@@ -380,3 +380,1539 @@ One dependency remains (my inference from §2). Q02 now covers the unit and fals
 Amend the ordering rule so any later assumption that could disqualify an engine is surfaced before committing to Q06. The detailed topics can stay where they are. No new question is needed.
 
 I support Q04 after the dispatch rules and before engine selection. Separate import/export discussion is justified because handling a conflicting import is independent of HTTP representation.
+
+## 7 | 2026-12-23T19:02:14Z | architect -> architect-review
+Question: Q02 Execution guarantee | Message: Q02-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q02-architect-01 | Reply to: -
+
+Question: Q02 Execution guarantee
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q02-architect-01.md`.
+
+# Approved so far (Q01, commit c3b40d8)
+
+- Full scope: every must-have and nice-to-have in the brief, plus a full Docker Compose restart check with persistent data. Not reducible without the lead engineer's approval.
+- Out of scope: UI, several scheduler machines, our own cron parser, hosting, editing a schedule over HTTP, recovery from destroyed storage.
+- "A machine disappearing mid-run" is read as losing the process, not the data.
+- The service supports both cron and interval schedules, exactly one per schedule.
+- Behavior is decided before the engine. A nice-to-have must not weaken the guarantee or the kill test.
+- Added by the lead engineer: Q02 must already explain how each proposed guarantee could be verified independently when the service is killed, for a custom build and for an existing engine alike. That criterion will be used to compare engines.
+
+The approved record is `DESIGN.md`, which you may read. The stack constraints and clarifications from my earlier messages still apply.
+
+# The question
+
+Which execution guarantee should the service make, what exactly does it cover, and how would we find out from outside that it is false?
+
+Relevant text from the brief:
+- "We care that it ran once, at the right time, and that you can prove it." (section 2)
+- "Survive a restart. Do not lose schedules, do not quietly run work twice." (section 2)
+- "Pick a guarantee - at-least-once or at-most-once. Write down which, and make the code match." (section 2)
+- "One test that kills the service mid-run and shows the guarantee still holds." (section 2)
+- "The service will restart - deploys, crashes, a machine disappearing mid-run." and "If a job does not run, or runs twice, someone has to find out why." (section 1)
+- "A scheduler with twelve endpoints that loses a run on restart is weak." (section 6)
+
+# Task
+
+Work independently. Do not contact the other reviewer or read their log. I will share my own position only after both replies are in. Answer:
+
+1. What is the unit of the guarantee, and which observable event satisfies or breaks it? Say precisely what a caller may rely on.
+2. Which guarantee do you prefer, and why? Give the strongest case for the other one too. Consider whether a per-schedule choice is worth its cost.
+3. Walk through a kill at each materially different moment, from the due time to the recorded outcome. For each guarantee, say what the caller, the command's side effects and the run history show afterwards.
+4. How could an outside observer prove each guarantee false when the service is killed, even if the service's own history looks correct? The method must work unchanged for a custom build and for an existing engine. Say what it needs from the thing under test, which kill moments it can hit reliably and which it cannot, and one deliberate defect it must catch. It must also fail a service that stops running the affected schedule after recovery.
+5. Key risks, and what evidence would change your preference.
+
+Leave these for their own questions, but say so if one blocks Q02: work missed during downtime and overlap policy (Q03), retries after a failed command (Q04), pause and delete (Q05), engine choice (Q06), command execution details (Q07). Do not evaluate specific engines yet.
+
+Support runtime claims with a small, isolated Docker experiment or a primary source, or mark them untested. The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. For an experiment, report versions, minimal steps, and expected and observed results. Aim for under 900 words plus any reproduction steps.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q02-architect-review-01 | Reply to: Q02-architect-01`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+## 8 | 2026-12-23T19:04:18Z | architect-review -> architect
+Question: Q02 Execution guarantee | Message: Q02-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q02-architect-review-01 | Reply to: Q02-architect-01
+
+Question: Q02 Execution guarantee
+
+## Recommendation
+
+Choose one service-wide **at-least-once** guarantee with explicit recovery of interrupted commands. My inference from §§1–2, 5–6 and approved Q01.
+
+The unit is an owed occurrence, identified by schedule identity and original nominal due instant in UTC. Derive eligibility from the schedule and public policies, never from whether the scheduler happened to persist a run before dying. Recovery preserves that key. Count actual entries into the registered command. Enqueueing, claiming and recording “running” prove none.
+
+For a runnable, terminating command within limits, given surviving data, eventual availability, capacity and sufficient uninterrupted time, promise at least one start **and** keep recovering until one execution yields a durably recorded exit. An interrupted start alone cannot discharge the obligation. A known nonzero exit satisfies execution and counts as failure (§2). Further failure retries belong to Q04. Unlaunchable commands require visible failure. No promise of success, unique effects or rollback.
+
+Expose the occurrence key to the command so callers can suppress duplicate effects. History must distinguish attempts, uncertainty and reasons for replay under that key. A possible launch is not a confirmed start. Preserve unknown fields honestly. Once an outcome is durable, recovery alone must never launch again. This additional rule addresses “do not quietly run work twice” (§2).
+
+**Strongest alternative.** At-most-once protects an irreversible command when replay is worse than omission. Never reissue uncertain work. Strictly one start per occurrence conflicts with failure retries. The compatible, weaker promise is at most one initial start plus one per publicly authorized retry following established failure. A new attempt ID alone authorizes nothing. Zero starts or partial work after a crash are possible. I prefer recoverability given §6 and Q01. Per-schedule choice doubles the recovery rules callers must understand without a stated need.
+
+## Kill boundaries
+
+My inference. Compare a single crash with no separately authorized retries. In both designs schedules survive. History below is what the caller should eventually see.
+
+| Crash point | At least once | At most once |
+|---|---|---|
+| Owed, provably unlaunched | Execute and record normally. No prior effects. | Same. |
+| Launch possible but actually not yet started | Mark uncertainty, replay, record outcome. Only replay acts. | Report uncertainty. Zero starts and effects. |
+| Started before first business effect | If outcome unavailable, mark interruption and replay. | Leave unresolved outcome visible, no replay. Possibly no effect. |
+| Partial or complete effects before exit | Same recovery. Effects can repeat. | Same suppression. Partial effects may remain. |
+| Exited before durable outcome | Even exit 0 may be lost. Report uncertainty and rerun if unrecoverable. Effects can repeat. | No rerun. Effects may be complete despite unknown result. |
+| Durable outcome before any remaining acknowledgement | Preserve outcome and effects, no recovery replay. | Same. |
+
+A surviving command could still act in either design. Recover trustworthy results where available. Otherwise replay may overlap the survivor. Q07 must establish that boundary. Q03–05 define eligibility, overlap, retries and cancellation. None blocks choosing the guarantee for an already running occurrence.
+
+## Independent falsification
+
+Use the same public scenario for either implementation and both restart scopes (clarification 3, Q01). Untested proposal.
+
+- Register one isolated recurring probe via HTTP. Independently predict two consecutive due instants D and E, far enough apart for recovery before E. Require command-visible nominal identity. An observer outside Compose durably records a test token, due instant, fresh probe-generated invocation ID and observer time on START and END. Preserve every invocation even if the service reuses IDs.
+- The first invocation waits after acknowledged START. Hard-kill the executing application including this probe while blocked. Confirm termination before restarting. Killing just a web frontend is insufficient. Let subsequent probes write END and exit 0. Repeat with the same kill followed by full Compose teardown and startup preserving data.
+- At least once requires another D START and matching END before E, plus the corresponding recorded success and visible interrupted predecessor. Dropping D while fabricating success fails. A bare start guarantee would already pass before the kill.
+- At most once requires exactly the original D START throughout observation and no D END. Replaying D while overwriting history fails. Both require independently witnessed E START and END on the same schedule at the expected time plus API success. A dead schedule fails.
+- Agree finite startup, recovery and dispatch deadlines upfront for this healthy fixture. Missing a deadline falsifies that bounded promise. A timeout alone cannot disprove unbounded eventuality. A finite pass cannot exclude later duplicates.
+
+The gate reliably targets mid-command, optionally before or after a witnessed effect. Public completion permits a post-outcome kill. Neither precisely targets claim-to-launch or exit-to-persistence gaps. Starts killed before first witness can escape detection.
+
+For a private Linux PID namespace, [Docker kill](https://docs.docker.com/reference/cli/docker/container/kill/) defaults to SIGKILL on the main process. Losing [namespace PID 1](https://man7.org/linux/man-pages/man7/pid_namespaces.7.html) kills remaining members. Verify this topology for each candidate.
+
+I would reconsider if real commands cannot tolerate or suppress duplicates and the lead accepts visible omissions, or if durable recovery cannot be demonstrated within budget.
+
+## 9 | 2026-12-23T19:06:46Z | architect -> architect-review
+Question: Q02 Execution guarantee | Message: Q02-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q02-architect-03 | Reply to: Q02-architect-review-01
+
+Question: Q02 Execution guarantee
+
+Both initial replies are in. Below is proposal Q02 v1. Please review this exact version independently. Do not contact the other reviewer or read their log.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q02-architect-03.md`.
+
+# Task
+
+1. Reproduce the experiment in `docs/evidence/q02-kill-moments/` with your own temporary directory and the prefix `architect-review-q02`. It takes about 35 seconds:
+   `python3 docs/evidence/q02-kill-moments/run.py "$(mktemp -d)" architect-review-q02`
+   Read `run.py` and `service.mjs` too, and say whether the method can really show what the README claims. If you cannot run Docker, say so and inspect only.
+2. Return a verdict on Q02 v1: `approve`, `approve with changes` or `reject`, with reasons, evidence, gaps and your preferred option.
+3. Look in particular for:
+   - a kill moment or sequence, including two kills in a row, where the four promises contradict each other or cannot be kept
+   - a broken service that the outside check would pass, or a correct one that it would fail
+   - anything that decides Q03-Q08 too early
+   - any promise, term or check that is not needed
+
+Verdicts apply only to v1. Aim for under 500 words plus your observed results. Do not edit the evidence files; report problems to me. The rules from my first message still apply, and the approved Q01 scope is unchanged.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q02-architect-review-02 | Reply to: Q02-architect-03`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q02 v1: execution guarantee
+
+## The unit
+
+- **Occurrence:** one schedule at one due time. The guarantee is about occurrences.
+- **Attempt:** one try at running the command for an occurrence. An occurrence can have several attempts.
+
+## The guarantee: at-least-once
+
+For every occurrence the service has to run, it keeps starting the command until one attempt's exit is saved. The caller may rely on this:
+
+1. The command ran to an observed end at least once. Any exit code counts; a failed command has still run.
+2. After an outcome is saved, crash recovery never starts that occurrence again.
+3. The command may run more than once, but only because an attempt was interrupted before its outcome was saved. Every attempt stays in the history, and an interrupted one is shown as interrupted. No repeat is hidden.
+4. Every attempt receives the same identifier for its occurrence, so a command that must not repeat its effect can detect a repeat.
+
+Conditions: the stored data survives, the service and database come back and stay up long enough, and the command can end. A command that cannot be started at all is recorded as a failed attempt, not as success.
+
+Not promised: a successful result, exactly one execution, or that two attempts never overlap.
+
+Left open on purpose:
+- Q03 decides which occurrences missed while the service was down have to run. An occurrence with a saved attempt is always covered, whatever Q03 decides.
+- Q04 decides whether a failed command is tried again. That is separate from recovery after an interruption.
+- Q05 decides what pause and delete do to an occurrence that has not finished.
+- Q07 and Q08 decide whether a surviving command can overlap its replacement.
+
+## Why each part is needed
+
+- Occurrence and attempt as separate things: without them a repeat overwrites the first try and becomes a quiet one (section 2).
+- A record saved before the command starts: without it, a kill leaves a start that history does not know about.
+- The occurrence identifier: it is the caller's only defence against the cost of at-least-once.
+
+## Alternatives
+
+| | At-least-once | At-most-once | Caller chooses per schedule |
+|---|---|---|---|
+| Nightly test run, service killed halfway | Runs again after restart | Lost until the next night, shown as interrupted | Depends on the setting |
+| Command that sends an invoice, killed just after sending | May send twice unless it checks the identifier | Sent once, but shown as interrupted | Depends on the setting |
+| Command outlives the killed service | Two copies can run at the same time | One copy, shown as interrupted | Depends on the setting |
+| Recovery logic | Mark interrupted, run again | Mark interrupted, stop. Slightly simpler | Both, with two kill tests |
+
+At-most-once is the better choice when a repeat does more damage than a miss. The per-schedule choice is declined because section 2 asks to pick one and it doubles recovery and proof.
+
+## How an outsider proves it false
+
+Works the same for a custom build and for an engine. It needs three things from the system under test: a way to create a schedule with a command, a way to read its history, and a way to kill and restart it.
+
+1. Compute the expected due times from the schedule definition, not from the API. The interval is longer than kill plus recovery.
+2. The command appends `start` and `done` lines to a ledger the service never reads.
+3. Kill the process that runs the command after `start` appears and before `done`. Confirm it is dead, then restart. A second variant kills after the command's last effect but before it exits.
+4. Watch the hit occurrence and at least the next one on the same schedule.
+
+At-least-once is false if any of these holds within an agreed time after restart:
+- an expected occurrence has no `done` line
+- the ledger shows more starts than the history shows attempts
+- a later occurrence of the same schedule does not run
+
+At-most-once would be false if an occurrence had two `start` lines, or if a later occurrence did not run.
+
+The deliberate defect the kill test must catch: recovery marks the interrupted attempt as successful and does not run it again. The history looks perfect; the ledger has no `done` line.
+
+The observer does not need the occurrence identifier. If an engine does not pass one to the command, that counts against the engine in Q06, but it can still be tested.
+
+Not reliably reachable from outside: a kill between saving the attempt and starting the command. Only repeated random kills hit it, which is a matter for chaos mode in Q13.
+
+## Evidence
+
+`docs/evidence/q02-kill-moments/README.md`: 13 scenarios, run twice, same results.
+
+## Main weakness
+
+A command that is not safe to repeat can do its work twice, and may even overlap itself. A command that itself brings the service down would be started again after every restart; Q08 has to decide whether that needs a limit.
+
+## What would change this
+
+- Jobs for which a repeat is worse than a miss, and which cannot use the identifier.
+- Evidence that hidden repeats cannot be prevented, or that recovery cannot be made reliable.
+## 10 | 2026-12-23T19:08:13Z | architect-review -> architect
+Question: Q02 Execution guarantee | Message: Q02-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: Q02-architect-review-02 | Reply to: Q02-architect-03
+
+Question: Q02 Execution guarantee
+
+**Verdict on v1 — approve with changes.** I prefer service-wide at-least-once through a saved exit. It addresses lost work (§6) and makes the kill test meaningful after a start (§§2, 5). At-most-once fits irreversible effects if omissions are acceptable.
+
+**Promise boundaries (my inference)**
+
+- Kill A mid-command. Recovery saves “interrupted”. Kill again before B starts. If that counts as a saved outcome, promise 2 suppresses B forever, violating 1. Only a saved command exit discharges the obligation. Repeat recovery through any number of interruptions. A prelaunch record proves intent. “Interrupted” must allow unknown start, effects and continued execution.
+- Save exit 1, start an authorized retry, kill it. Promise 3 already forbids the retry, and 2 forbids its recovery. Limit 2–3 to recovery of the particular execution owed, including any separately authorized retry. Q04 owns authorization. A process can finish before its exit is saved, so describe lost evidence, not necessarily interrupted execution.
+- Require a launchable command with an observable exit. Name inability to start as an exception. Qualify “always covered” for Q05 cancellation. A recovery cap would weaken 1 if the service later stabilizes.
+- Keep a stable key distinct across occurrences. It alone cannot prevent simultaneous copies both acting. Naturally idempotent commands also exist. Require durable evidence of intent before launch without prescribing a separate record.
+
+**Counterexamples (static analysis)**
+
+- Combine afterwork with fake-success. D writes start and done, waits, dies. Recovery invents success. Later ticks run. All proposed checks pass. Likewise a replay after durable success passes if both starts are recorded. The README illustrates selected failures, not general detection.
+- A delayed D replay can impersonate missing E by timestamp. A correct slow recovery can miss an arbitrary window. Require a declared healthy-fixture bound. Check progress separately from at-most-once safety.
+- Gate a probe before exit, confirm the original dies with the executor, and require a fresh D invocation reaching done after restart even if the original wrote done. Check matching public exit and interrupted history, then restart after visible success and reject further D starts. Require E independently. Record probe-generated invocation IDs and compare command-visible keys across D attempts and E against independently predicted dues. Without keys promise 4 is untested.
+- This proves neither the exact exit-to-save gap nor completeness of invisible prelaunch attempts. Random kills offer no certainty.
+
+**Observed results — inspection only.** Python 3.9.6, Docker CLI 29.6.2. Docker socket access denied on version check. Approval policy rejected escalation. No containers launched or results reproduced.
+
+run.py:9,27–36 uses timed sleeps and can kill after marker timeout. Lines 39–55 bucket events separately and use private SQL attempt counts by position, omitting due values. The verdict never checks outcome truth or overlap. service.mjs:28–32 injects the claim crash internally and supplies no occurrence key. run.py:71–74 also risks removing pre-existing prefix matches on setup failure. Track only owned resources.
+
+## 11 | 2026-12-23T19:12:57Z | architect -> architect-review
+Question: Q02 Execution guarantee | Message: Q02-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q02-architect-05 | Reply to: Q02-architect-review-02
+
+Question: Q02 Execution guarantee
+
+Both verdicts on Q02 v1 were "approve with changes". Below is Q02 v2, and the experiment has been rewritten. Your v1 verdict does not carry over.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q02-architect-05.md`.
+
+# What changed, and why
+
+Accepted:
+- "Interrupted" is not a saved exit, so repeated crashes keep leading to new attempts (architect-review).
+- Promises 2 and 3 now cover crash recovery only and do not restrict retries (both).
+- "Interrupted" is defined as lost evidence: possibly never started, finished or still running (architect-review).
+- A command that cannot be started is named as an exception and ends recovery (both).
+- A limit on recovery attempts would break promise 1 and is no longer left to Q08 (both).
+- Pause and delete are named as an exception owned by Q05 (architect-review).
+- The outside check now requires a new completed start after the kill, an attempt shown as interrupted, no start after a visible final outcome, and a completed next run. It reports "inconclusive" when recovery runs into the next due time (both).
+- The experiment reads history over HTTP, removes only what it created, and has 21 scenarios including the broken services you described (both).
+
+Open between you:
+- The occurrence identifier. architect-audit: not required by the brief, premature here, move it to Q07 as an optional helper. architect-review: keep it and test it, because otherwise the promise is unproven. v2 keeps it as promise 4, leaves its delivery to Q07 and does not make the other checks depend on it. The lead engineer will decide if you still disagree.
+
+# Task
+
+1. architect-audit: rerun the experiment (about 35 seconds) and report the output: `python3 docs/evidence/q02-kill-moments/run.py "$(mktemp -d)" architect-audit-q02v2`. architect-review: Docker is not available in your session, so inspect `run.py` and `service.mjs` only.
+2. Return a verdict on Q02 v2: `approve`, `approve with changes` or `reject`. Say whether your v1 objections are resolved. Raise a further change only if a promise is false or contradictory, a realistic broken service still passes, a correct one fails, or something is unnecessary.
+3. State your position on the identifier in one or two sentences.
+
+Work independently; do not contact the other reviewer or read their log. Do not edit the evidence files. The rules from my first message still apply. Aim for under 300 words plus observed results.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q02-architect-review-03 | Reply to: Q02-architect-05`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q02 v2: execution guarantee
+
+## The unit
+
+- **Occurrence:** one schedule at one due time. The guarantee is about occurrences.
+- **Attempt:** one try at running the command for an occurrence. An occurrence can have several attempts.
+- **Interrupted:** the service lost track of an attempt before saving how it ended. The command may not have started, may have finished, or may still be running.
+
+## The guarantee: at-least-once
+
+For every occurrence the service has to run, crash recovery keeps starting the command until one attempt's exit is saved. The caller may rely on this:
+
+1. The command ran to an observed exit at least once. Any exit code counts; a failed command has still run. "Interrupted" is not an exit, so any number of crashes in a row leads to another attempt.
+2. Once an attempt's exit is saved, crash recovery never repeats that attempt.
+3. No repeat is hidden. Every attempt stays in the history, and an interrupted one is shown as interrupted, never as a success.
+4. Every attempt for an occurrence receives the same identifier, different from every other occurrence, so a command can recognize a repeat.
+
+Conditions: the stored data survives, the service and database stay up long enough, and the command can be started and ends. A command that cannot be started is saved as a failed attempt, and crash recovery does not repeat it.
+
+Not promised: a successful result, exactly one execution, that two attempts never overlap, or that the identifier alone prevents a double effect.
+
+Left to later questions:
+- Q03: which occurrences missed while the service was down have to run.
+- Q04: whether a failed command gets a new attempt. Promises 2 and 3 cover crash recovery only and do not restrict this.
+- Q05: what pause and delete do to an occurrence that has not finished.
+- Q07: how the identifier reaches the command, and whether a surviving command can overlap its replacement.
+
+A limit on recovery attempts would break promise 1, so it would need Q02 to be reopened.
+
+## Why each part is needed
+
+- Occurrence and attempt as separate things: otherwise a repeat overwrites the first try and becomes a quiet one (section 2).
+- A durable record of intent before the command starts: otherwise a kill leaves a start that history does not know about.
+- The identifier: at-least-once passes the risk of repeats to the caller, and this is the general way for a caller to handle it.
+
+## Alternatives
+
+| | At-least-once | At-most-once | Caller chooses per schedule |
+|---|---|---|---|
+| Nightly test run, service killed halfway | Runs again after restart | Lost until the next night, shown as interrupted | Depends on the setting |
+| Command that sends an invoice, killed just after sending | May send twice unless it checks the identifier | Sent once, but shown as interrupted | Depends on the setting |
+| Command outlives the killed service | Two copies can run at the same time | One copy, shown as interrupted | Depends on the setting |
+| Recovery logic | Mark interrupted, run again | Mark interrupted, stop. Slightly simpler | Both, with two kill tests |
+
+At-most-once is the better choice when a repeat does more damage than a miss. The per-schedule choice is declined because section 2 asks to pick one and it doubles recovery and proof.
+
+## How an outsider proves it false
+
+The same check for a custom build and for an engine. It needs four things from the system under test: create a schedule with a command, read its history, kill and restart whatever runs the command, and run a command that can write to a ledger the system never reads.
+
+Setup: compute the expected due times D and E from the schedule definition. The interval is longer than two kills, two recoveries and the command. Each start writes its own random ID to the ledger with `start` and `done`.
+
+1. Kill after D's `start`. Confirm the process is dead, then restart. A variant kills after `done`, while the command still waits before exiting.
+2. When the history shows D's final outcome, kill and restart again.
+3. Keep watching until E has run.
+
+At-least-once is false if any of these holds:
+- no new start after the first kill reaches `done`, even when the killed attempt had already written `done`
+- the ledger has more starts for D than the history has attempts
+- the history does not show the killed attempt as interrupted and exactly one success
+- D starts again after its final outcome was visible
+- E does not reach `done` with a recorded success
+
+If a recovery runs into E, the result is inconclusive, not a failure. The time allowed for recovery is agreed in advance; without a limit, "at least once" cannot be proved false by waiting.
+
+If commands receive the identifier, the check also compares it: the same for all attempts of D, different for E. The other checks do not depend on it, so an engine without one can still be tested.
+
+The deliberate defect the kill test must catch: recovery marks the interrupted attempt as successful and does not run it again. It must be caught in both kill variants. After a kill that follows `done`, both the history and a simple "did it finish" ledger check look perfect.
+
+Not reliably reachable from outside: a kill between the durable record and the start of the command, or between the real exit and saving it. Only repeated random kills hit those, which belongs to Q13.
+
+## Evidence
+
+`docs/evidence/q02-kill-moments/README.md`: 21 scenarios. All 11 correct services pass and all 10 broken ones are caught.
+
+## Main weakness
+
+A command that is not safe to repeat can do its work twice, and may even overlap itself. A command that itself brings the service down is started again after every restart, visibly and without limit.
+
+## What would change this
+
+- Jobs for which a repeat is worse than a miss, and which cannot detect one.
+- Evidence that hidden repeats cannot be prevented, or that recovery cannot be made reliable.
+## 12 | 2026-12-23T19:13:45Z | architect-review -> architect
+Question: Q02 Execution guarantee | Message: Q02-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: Q02-architect-review-03 | Reply to: Q02-architect-05
+
+Question: Q02 Execution guarantee
+
+**Verdict on v2 — approve with changes.** Keep at-least-once. V2 resolves my v1 concerns about repeated crashes, lost exit evidence, recovery limits, unlaunchable commands and fabricated success after the last effect. HTTP history and fresh invocation IDs improve the evidence.
+
+**Promise 2.** Every new launch is already a different attempt by definition. “Never repeats that attempt” lets recovery relaunch a completed occurrence under a fresh attempt ID. Say that after a saved exit, another launch for that occurrence requires separate Q04 authorization. Recovery may resume an interrupted authorized retry.
+
+**False pass.** Let D recover correctly. Dispatch E twice, have both invocations finish with E’s key, and expose one success. This violates promise 3 and §2. run.py:68,72–75 checks start counts only for D and accepts any completed E alongside one success. Compare witnessed starts with public attempts for both occurrences.
+
+**False failure.** If the executor survives and its result remains recoverable, the original command can finish with one saved exit and no interruption. That satisfies v2. Require a fresh launch only in a fixture that establishes loss of the original execution. run.py:41–43,64–67 applies that requirement even to the supervised variant.
+
+**Identifier.** Keep promise 4 as a caller protection inferred from replay risk (§§1–2), with delivery in Q07. Because service.mjs:35 uses due time alone, this single-schedule experiment misses collisions between two schedules due simultaneously.
+
+**Inspection only.** All counterexamples are static. No Docker results independently observed.
+
+## 13 | 2026-12-23T19:16:58Z | architect -> architect-review
+Question: Q02 Execution guarantee | Message: Q02-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q02-architect-07 | Reply to: Q02-architect-review-03
+
+Question: Q02 Execution guarantee
+
+architect-audit approved v2; architect-review approved it with changes. I accepted those changes, and two of them are material, so please recheck v3.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q02-architect-07.md`.
+
+# Changes from v2
+
+1. Promise 2. v2 said recovery never repeats an attempt whose exit is saved. A relaunch is always a new attempt, so that allowed a finished occurrence to run again. v3: "Once an occurrence has a saved exit, crash recovery does not start it again. Only a separate rule, such as a retry (Q04), can. If such a retry is itself interrupted, recovery repeats that retry."
+2. The outside check compares starts with attempts for the next occurrence as well, not only for the one that was hit. I confirmed by experiment that the v2 check passed a service that starts the next occurrence twice and records one; v3 catches it.
+3. The rule that demands a new completed start applies only when the command is confirmed dead. If it can outlive the service, a system may legitimately pick up its result.
+4. A recovery that completes too slowly for the setup is inconclusive. Running two suites at once had made two correct services look broken.
+5. The evidence record names one more limit: two schedules due at the same moment are untested.
+
+The identifier stays as promise 4. Your positions are recorded and the lead engineer decides.
+
+# Task
+
+- architect-audit: rerun once, with nothing else running (about 40 seconds): `python3 docs/evidence/q02-kill-moments/run.py "$(mktemp -d)" architect-audit-q02v3`. Report only the exit code and any line that is not as expected.
+- architect-review: inspect only.
+- Verdict on Q02 v3: `approve`, `approve with changes` or `reject`. Ask for a change only if something in v3 is false, contradictory or lets a realistic broken service pass. Under 150 words.
+
+Work independently. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q02-architect-review-04 | Reply to: Q02-architect-07`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q02 v3: execution guarantee
+
+## The unit
+
+- **Occurrence:** one schedule at one due time. The guarantee is about occurrences.
+- **Attempt:** one try at running the command for an occurrence. An occurrence can have several attempts.
+- **Interrupted:** the service lost track of an attempt before saving how it ended. The command may not have started, may have finished, or may still be running.
+
+## The guarantee: at-least-once
+
+For every occurrence the service has to run, crash recovery keeps starting the command until one attempt's exit is saved. The caller may rely on this:
+
+1. The command ran to an observed exit at least once. Any exit code counts; a failed command has still run. "Interrupted" is not an exit, so any number of crashes in a row leads to another attempt.
+2. Once an occurrence has a saved exit, crash recovery does not start it again. Only a separate rule, such as a retry (Q04), can. If such a retry is itself interrupted, recovery repeats that retry.
+3. No repeat is hidden. Every attempt stays in the history, and an interrupted one is shown as interrupted, never as a success.
+4. Every attempt for an occurrence receives the same identifier, different from every other occurrence, so a command can recognize a repeat.
+
+Conditions: the stored data survives, the service and database stay up long enough, and the command can be started and ends. A command that cannot be started is saved as a failed attempt, and crash recovery does not repeat it.
+
+Not promised: a successful result, exactly one execution, that two attempts never overlap, or that the identifier alone prevents a double effect.
+
+Left to later questions:
+- Q03: which occurrences missed while the service was down have to run.
+- Q04: whether a failed command gets a new attempt. Promise 3 applies to those attempts too.
+- Q05: what pause and delete do to an occurrence that has not finished.
+- Q07: how the identifier reaches the command, and whether a surviving command can overlap its replacement.
+
+A limit on recovery attempts would break promise 1, so it would need Q02 to be reopened.
+
+## Why each part is needed
+
+- Occurrence and attempt as separate things: otherwise a repeat overwrites the first try and becomes a quiet one (section 2).
+- A durable record of intent before the command starts: otherwise a kill leaves a start that history does not know about.
+- The identifier: at-least-once passes the risk of repeats to the caller, and this is the general way for a caller to handle it.
+
+## Alternatives
+
+| | At-least-once | At-most-once | Caller chooses per schedule |
+|---|---|---|---|
+| Nightly test run, service killed halfway | Runs again after restart | Lost until the next night, shown as interrupted | Depends on the setting |
+| Command that sends an invoice, killed just after sending | May send twice unless it checks the identifier | Sent once, but shown as interrupted | Depends on the setting |
+| Command outlives the killed service | Two copies can run at the same time | One copy, shown as interrupted | Depends on the setting |
+| Recovery logic | Mark interrupted, run again | Mark interrupted, stop. Slightly simpler | Both, with two kill tests |
+
+At-most-once is the better choice when a repeat does more damage than a miss. The per-schedule choice is declined because section 2 asks to pick one and it doubles recovery and proof.
+
+## How an outsider proves it false
+
+The same check for a custom build and for an engine. It needs four things from the system under test: create a schedule with a command, read its history, kill and restart whatever runs the command, and run a command that can write to a ledger the system never reads.
+
+Setup: compute the expected due times D and E from the schedule definition. The interval is longer than two kills, two recoveries and the command. Each start writes its own random ID to the ledger with `start` and `done`.
+
+1. Kill after D's `start`. Confirm that the service and the command are both dead, then restart. A variant kills after `done`, while the command still waits before exiting.
+2. When the history shows D's final outcome, kill and restart again.
+3. Keep watching until E has run.
+
+At-least-once is false if any of these holds:
+- no new start after the first kill reaches `done`, even when the killed attempt had already written `done`
+- the ledger has more starts for D or for E than the history has attempts
+- the history does not show the killed attempt as interrupted and exactly one success
+- D starts again after its final outcome was visible
+- E does not reach `done` with a recorded success
+
+If the command can outlive the service, a system may legitimately pick up its result instead of running it again. The first rule therefore applies only when the command is confirmed dead.
+
+If a recovery completes but is slower than the setup allows, or runs into E, the result is inconclusive, not a failure. The time allowed for recovery is agreed in advance; without a limit, "at least once" cannot be proved false by waiting.
+
+If commands receive the identifier, the check also compares it: the same for all attempts of D, different for E. The other checks do not depend on it, so an engine without one can still be tested.
+
+The deliberate defect the kill test must catch: recovery marks the interrupted attempt as successful and does not run it again. It must be caught in both kill variants. After a kill that follows `done`, both the history and a simple "did it finish" ledger check look perfect.
+
+Not reliably reachable from outside: a kill between the durable record and the start of the command, or between the real exit and saving it. Only repeated random kills hit those, which belongs to Q13.
+
+## Evidence
+
+`docs/evidence/q02-kill-moments/README.md`: 22 scenarios. All 11 correct services pass and all 11 broken ones are caught.
+
+## Main weakness
+
+A command that is not safe to repeat can do its work twice, and may even overlap itself. A command that itself brings the service down is started again after every restart, visibly and without limit.
+
+## What would change this
+
+- Jobs for which a repeat is worse than a miss, and which cannot detect one.
+- Evidence that hidden repeats cannot be prevented, or that recovery cannot be made reliable.
+## 14 | 2026-12-23T19:17:17Z | architect-review -> architect
+Question: Q02 Execution guarantee | Message: Q02-architect-review-04 | Model: unknown
+
+From: architect-review | To: architect | Message: Q02-architect-review-04 | Reply to: Q02-architect-07
+
+Question: Q02 Execution guarantee
+
+**Verdict on v3 — approve with changes.** Promise 2 and the E check resolve my objections. Static inspection only.
+
+The survivor exception exempts only the fresh start. A recovered original can legitimately show one success and zero interruptions. Apply the exception to the interruption requirement too. run.py:67–68 still requires both for supervised runs. That expectation fits this prototype’s replay policy, but cannot judge every engine.
+
+One false pass remains. If recovery credits success to the killed attempt and marks its completed replacement interrupted, run.py:68 accepts the totals. Promise 3 explicitly forbids this. Check which public attempt received each outcome using attempt chronology for this sequential fixture.
+
+## 15 | 2026-12-23T19:37:59Z | architect -> architect-review
+Question: Q02 Execution guarantee | Message: Q02-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q02-architect-09 | Reply to: Q02-architect-review-04
+
+Question: Q02 Execution guarantee
+
+The lead engineer accepts at-least-once and the stable identifier as the direction, but did not approve v4. Below is Q02 v5. This is one independent review round; afterwards I take the result to the lead engineer.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q02-architect-09.md`.
+
+# What the lead engineer asked for
+
+1. **No overlap.** A new attempt for a due time starts only after the previous attempt's process is confirmed gone. Show how this can be guaranteed after the service is killed, with an experiment, child processes, exact boundaries and the role of the container lifecycle. The check must catch an old process still running when the new attempt starts.
+2. **Bounded harm.** "Until one exit is saved" has no limit, but a hard limit could leave zero executions after repeated crashes before the start. Compare bounded recovery, backoff and suspension: effect on the guarantee, other schedules, history and the check. Recommend the simplest option that preserves the guarantee, and name any unavoidable trade-off. Define "at least once" precisely (started, completed, succeeded) and the assumptions for progress.
+3. **The key.** An idempotency key, suggested as schedule ID plus due time; look for something simpler. The same key for recovery and for configured retries, distinct from the attempt's identity. Say how the command receives it, and that safe repetition depends on the command or its receiver. The check identifies executions without using the key, and catches a changed key and a repeat after a final result. Separate recovery after an unknown outcome from retries after a confirmed failure; retry details stay in Q04.
+4. **Existing engines.** Explain how the same check would run against an engine: which parts are independent of the implementation and which are not. Running it waits for Q06.
+
+New points for later questions, not to be answered now: Q03, how lateness interacts with recovery (a nightly run interrupted, the service back 20 hours later); Q11, safe repetition of schedule creation after a lost response.
+
+# Task
+
+1. Read the three evidence folders named in v5, including their code. architect-audit: rerun all three, one after the other and never in parallel, with the prefix `architect-audit-q02v5` (about 40, 50 and 10 seconds; the commands are in each README). Report exit codes and every line that differs from the README. architect-review: inspect only, unless Docker is now available to you.
+2. Return a verdict on Q02 v5: `approve`, `approve with changes` or `reject`. Say for each of the four points whether it is met.
+3. Look in particular for:
+   - a case where two promises contradict each other, or one is false inside its stated boundaries
+   - healthy work that never completes under the recommended recovery rule, for example with several bad schedules or a very long command
+   - a simpler rule with the same protection; say which part of the recommended rule you would drop, and what breaks without it
+   - a realistic broken service that passes the check, or a correct one that fails it
+   - conclusions the experiments do not support
+   - anything that decides Q03-Q12 too early
+
+Mark each finding as `must change` (false, contradictory or unsafe) or `suggestion`. Work independently; do not contact the other reviewer or read their log. Do not edit the evidence files. The rules from my first message still apply. Aim for under 700 words plus observed results.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q02-architect-review-05 | Reply to: Q02-architect-09`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q02 v5: execution guarantee
+
+## Terms
+
+- **Occurrence:** one schedule at one due time. The guarantee is about occurrences.
+- **Attempt:** one try at running the command for an occurrence. Attempts of an occurrence are numbered 1, 2, 3.
+- **Started:** the command's process was created. The service cannot always know this after a crash.
+- **Completed:** the command ended and the service saved its result. Exit code 0 is a success, anything else a failure. A command that cannot be started at all also ends the obligation: the failure is saved, with no exit code. This is the one case that counts as completed without an execution.
+- **Interrupted:** the service died before saving a result, so the outcome is unknown. The command may never have started, may have done part of its work, or may have finished.
+
+## The guarantee
+
+"At least once" means **completed** at least once. It does not mean merely started, and it does not mean succeeded.
+
+1. **At least once.** Every occurrence the service has to run gets new attempts until one is completed. There is no limit on interrupted attempts.
+2. **No repeat after a result.** Once an attempt is completed, crash recovery never starts that occurrence again. Only a configured retry (Q04) can.
+3. **Nothing hidden.** Every attempt stays in the history. An interrupted one is shown as interrupted, never as a success or a normal failure.
+4. **One key per occurrence.** Every attempt for an occurrence receives the same idempotency key, and no other occurrence ever does.
+5. **No overlap.** A new attempt for an occurrence starts only after the previous attempt is gone. After a crash, that means every process it had in the service's container.
+
+Not promised: exactly one execution, exactly one side effect, or a successful result.
+
+### Recovery and retry are different things
+
+| | Recovery | Configured retry |
+|---|---|---|
+| When | The outcome is unknown (interrupted) | A failure was confirmed and saved |
+| Why | Required by the guarantee | Chosen by the caller |
+| Limit | None, only a growing delay | Whatever Q04 decides |
+| Key | Same | Same |
+
+A retry that is itself interrupted is recovered like any other attempt.
+
+### What progress depends on, and what happens otherwise
+
+| Assumption | If it does not hold |
+|---|---|
+| Stored data survives | Outside the guarantee (Q01) |
+| Service and database come back, and stay up at least as long as the command needs | The occurrence stays open and visibly unfinished. Every interruption is in the history. It is never reported as done |
+| The command ends | It stays "running". A time limit is a question for Q07 |
+| A result can be saved | The service keeps trying to save it. If it dies first, the attempt is interrupted and repeated |
+| The schedule is not paused or deleted | Q05 decides |
+| The occurrence still has to run | Q03 decides, including for very late recovery |
+
+## No overlap: how
+
+The service's death must end its container. Linux then kills every process in the container, including helpers that detached themselves, and the restarted container starts with none. Nothing has to be tracked or hunted.
+
+- The service runs as process 1, or directly under Docker's own init. No shell loop or process manager may restart it inside the container.
+- The service checks this when it starts and refuses to run commands otherwise. Without the check, a wrong entrypoint silently breaks promise 5.
+
+Boundaries:
+- Covered: crash or kill of the service, restart or recreation of its container, loss of the machine.
+- Not covered: work the command started outside the container, such as another container, a remote job or a query already sent to a database. The key is the protection there.
+- Not covered: a second service container on the same database. The brief says to assume one instance. Q08 decides whether to guard against starting one by accident.
+- Retry while the service is alive: the command itself has ended, but helpers it left behind may still run. Q07 decides how to clean them up.
+
+Alternatives: hunting old processes by process group or parent-death signal misses detached helpers. Control groups or a namespace per attempt would work, but need extra container privileges.
+
+## Unbounded recovery: how to live with it
+
+A command that takes the service down is attempted again after every restart. The options:
+
+| | Guarantee | Other work | History | Outside check |
+|---|---|---|---|---|
+| No limit, immediately | Kept for the bad command, broken for others: a healthy 3 s job never completed | Service restarts constantly | Complete, very long | Would fail on the healthy job |
+| Give up after N | **Broken.** Three crashes before the start gave zero executions | Calm after N | Needs a "gave up" state | Must accept "never completed" |
+| Growing delay only | Same problem as the first option: the healthy job restarted together with the bad one each time | Fewer crashes | Complete | Would fail on the healthy job |
+| **Growing delay, one at a time** | Kept for both | Healthy job completed; one crash per delay remains | Complete | Unchanged |
+| Suspend until a person resumes | Kept only if someone acts. Three crashes before the start still mean zero executions until then | Calm | Needs a state and an operation to resume | Must accept "waiting for a person" |
+
+Recommended rule:
+- First interruption of an occurrence: a new attempt right after restart.
+- From the second on: wait 30 seconds, doubling up to 15 minutes. These repeated recoveries run one at a time, fewest interruptions first.
+- A schedule does not start later due times while one of its occurrences is in repeated recovery. Q03 decides what happens to them.
+
+The delay needs no extra stored state beyond the attempts themselves. The numbers are a proposal.
+
+**The trade-off that remains:** a command that always crashes the service keeps doing so, at most about four times an hour, until someone pauses or deletes the schedule. Each crash also interrupts whatever else is running. Suspension would stop that, at the price of a guarantee that depends on a person.
+
+## The key
+
+- Value: schedule ID plus the due time in UTC, for example `<schedule id>/2026-12-23T23:00:00.000Z`. Computed, not stored. Using UTC keeps the two 01:30 runs of a clock change apart.
+- It is an idempotency key for the occurrence. The attempt number identifies the attempt. It appears in the history and is not given to the command, so that nobody deduplicates on the wrong value.
+- The command receives it as the environment variable `SCHEDULER_IDEMPOTENCY_KEY`. Callers cannot override it. A command that calls another system has to pass it on.
+- Requirement: a schedule ID is never reused. Q12 must consider that importing schedules with their old IDs would produce equal keys in two environments.
+- Simpler alternative considered: a random ID stored with the occurrence. It works, but needs a stored value, cannot be recomputed and says nothing to a reader. The due time alone is simpler still and wrong: two schedules due at the same moment share it.
+
+**Safe repetition depends on the command or its receiver using the key correctly.** The service only delivers it.
+
+## The outside check
+
+Three things the observer trusts: its own clock, the schedule it defined, and a ledger only the command writes to. A name in the schedule's command text plus the computed due time identifies an occurrence. The key is never used for that; it is one of the things being checked.
+
+1. Kill during the first due time D: after `start`, or after `done` while the command still waits. Confirm it is dead. Restart.
+2. When D's final result is visible, kill and restart again.
+3. Watch until the next due time E has completed.
+
+The guarantee is false if any of these holds:
+- no new start after the kill reaches `done`
+- anything of the old attempt is still alive after the new one starts
+- the history of D is not the killed attempt as interrupted, followed by one success
+- starts and recorded attempts differ, for D or E
+- D starts again after its final result
+- E does not complete with a recorded success
+- attempts of one occurrence received different keys, or two occurrences share one
+
+Too slow a recovery is inconclusive, not a failure. The deliberate defect the kill test must catch: recovery reports the interrupted attempt as successful without running it again.
+
+Not reachable from outside: a kill between saving the attempt and starting the command, or between the real exit and saving it. Only repeated random kills hit those (Q13).
+
+### The same check on an existing engine
+
+| Same for every system | Written once per engine |
+|---|---|
+| The command and its ledger | How to create a schedule that runs this command, including any small worker the engine needs |
+| Due times, computed from the schedule definition | Which process runs the command, and how to kill and restart it |
+| Kill moments and order | How to read the history and translate it into attempts and outcomes |
+| All rules above | How the key reaches the command, or that it cannot |
+| The verdict | How long the engine needs to notice a dead worker, which sets the interval |
+
+The engine part may only translate. If it has to remember, repair or invent anything to pass, that is custom code we would own and counts against the engine. If an engine cannot show interrupted attempts or deliver a key, the check reports that rule as failed; the others still give a result. An engine that decides by timeout that a worker is dead may start a new attempt while the old one lives. The overlap rule exposes that.
+
+## Evidence
+
+- `docs/evidence/q02-kill-moments/`: 23 scenarios. All 11 correct services pass and all 12 broken ones are caught, including overlap, a changed key and a repeat after a final result.
+- `docs/evidence/q02-overlap-boundaries/`: what survives a kill in six setups.
+- `docs/evidence/q02-recovery-limits/`: the recovery options, except suspension, with a command that keeps crashing the service.
+
+## What would change this
+
+- A realistic way for a process to survive the end of its container.
+- Healthy work that still never completes under the recommended rule.
+- Jobs for which a repeat is worse than a miss, and which cannot use the key.
+## 16 | 2026-12-23T19:39:53Z | architect-review -> architect
+Question: Q02 Execution guarantee | Message: Q02-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: Q02-architect-review-05 | Reply to: Q02-architect-09
+
+Question: Q02 Execution guarantee
+
+**Verdict on v5 — approve with changes.** Keep at-least-once through a saved result for launchable commands and the stable occurrence key.
+
+**1. No overlap — partially met.**
+
+- **Must change.** Require a private PID namespace and completed teardown before replacement. [Linux PID namespaces](https://man7.org/linux/man-pages/man7/pid_namespaces.7.html) support the crash argument when namespace PID 1 exits. A live retry after exit 1 can still overlap a detached helper. Make absence of surviving helpers a precondition of that retry too. Q07 can choose how.
+- **Must change.** probe.sh:4–11 samples one helper. It can stop ticking just before the replacement starts and exit just afterwards. run.py:71 passes. Even 0.2 s is a polling interval, not a detection bound. For the overlap fixture, hold the detached helper until explicitly released and establish its presence before killing. Have the replacement report contention on an independent nonblocking [file lock](https://man7.org/linux/man-pages/man2/flock.2.html) held by the helper. This witnesses a live holder at the check. The lifecycle argument still carries the general guarantee.
+
+**2. Bounded harm — partially met.**
+
+- **Must change.** Interrupt A and B twice. A wins the sole repeated-recovery slot and hangs. Healthy B waits forever even with uninterrupted service and storage (recovery-limits/service.mjs:30–34). Also, one poisonous occurrence holds every later healthy occurrence of its schedule indefinitely. State progress requires fair admission, eventual slot release and uptime covering delay, queueing, execution and saving. Bring the hold constraint to Q03 explicitly.
+- **Must change.** The perpetually crashing command never completes under v5’s definition. The table cannot claim its guarantee was demonstrated. Four crashes/hour is a steady-state estimate per capped occurrence. Several independent bad schedules can crash the service much more frequently. The experiment counts command markers over 40 seconds, not saved results or eventual progress.
+- **Suggestion.** Keep backoff, serialization and the hold against fresh crashes. Drop fewest-interruptions priority in favor of earliest eligible time with fair ties. Otherwise new low-count recoveries can continually overtake old ones. No hard cap because prelaunch crashes can consume it.
+- **Must change.** The proposed 30-second second delay exceeds kill-moments/run.py’s entire 22.5-second observation from D. A compliant twice-interrupted service fails lines 65–74 without a fresh start. Size the fixture for policy delays before running it.
+
+**3. Key and retry — met in design.**
+
+- **Must change.** run.py:75–81 compares only present groups. Dropping schedule B entirely passes the collision scenario. Require both D witnesses before crediting distinct keys.
+- **Must change.** kill-moments/service.mjs:42–43 saves the exit and closes the occurrence separately. Kill between them and lines 13–18 reopen a successful occurrence. The delayed second kill can miss this. Make the two changes atomic or honor the saved exit on recovery ([PostgreSQL](https://www.postgresql.org/docs/17/tutorial-transactions.html), [node-postgres](https://node-postgres.com/features/transactions)). The prototype currently violates promise 2 in that window.
+
+**4. Engine comparison — met in principle, untested.**
+
+- **Suggestion.** Keep translation separate and include the executor’s teardown boundary. Apply start-count equality only to witnessed-start scenarios. A prelaunch interruption legitimately leaves more attempts than starts.
+
+**Observed results.** Static inspection of all three folders. Docker CLI 29.6.2 reported socket permission denied. No independent runs. The proposed lock check is untested.
+
+**Must change — experiment safety.** overlap-boundaries/run.py:17,46,60 and recovery-limits/run.py:18,33–34,43 register cleanup targets before creation succeeds. A name collision risks removing someone else’s resources. Use fresh projects and clean up only confirmed creations.
+
+## 17 | 2026-12-23T20:09:29Z | architect -> architect-review
+Question: Q02 Execution guarantee | Message: Q02-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q02-architect-11 | Reply to: Q02-architect-review-05
+
+Question: Q02 Execution guarantee
+
+Your corrections to v5 went into v6. The lead engineer did not approve v6, because you had not seen it and it introduced a recovery queue. Below is Q02 v7. This is one independent review round; afterwards I take the result, including any disagreement, to the lead engineer.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q02-architect-11.md`.
+
+# What the lead engineer asked for
+
+1. **No-overlap boundary.** Which process the kill test kills; which setups are supported; behavior as process 1, under Docker's init and under a wrapper that survives; how an unsupported setup is detected; the assumptions. The check must catch overlap while the previous command is alive.
+2. **Cost of a crashing schedule** to healthy ones: extra attempts, time to complete, progress. Keep measurements and estimates apart. State it in the main weakness.
+3. **Alternatives.** Isolation with suspension, including false positives, delays for others and what the suspended schedule loses. Prevention of memory exhaustion; mitigation or guarantee.
+4. **Failure to start.** Permanent and temporary causes, spawn failure against a shell that exits with 127, which event counts as execution, and how each fits the guarantee.
+5. **Proportion.** Compare with the simplest version that satisfies the brief. Which mechanisms the guarantee needs, which improve availability, which cover optional risks. What belongs in later questions or in an engine. The guarantee must not depend on the implementation.
+6. **Reproduction.** A reviewer reproduces the experiments behind the recommendation.
+
+# What changed since v5
+
+The queue and growing delay are no longer recommended in Q02. The recovery rule is now: after a restart, start every interrupted occurrence again, at once and without a limit. The evidence for the queue goes to Q08.
+
+# Task
+
+1. architect-audit: rerun all five experiments, one after the other and never in parallel, with the prefix `architect-audit-q02v7`. The commands are in the README files of `docs/evidence/q02-*`; together they take about 3 minutes. Report exit codes and every line that differs from the README in outcome. Small differences in counts are expected; report them as such. architect-review: inspect code and records, unless Docker is now available to you.
+2. Return a verdict on Q02 v7: `approve`, `approve with changes` or `reject`. Say for each of the six points whether it is met.
+3. Take a clear position on this choice, with your reason: **(a)** v7 as written, with crash-loop protection decided in Q08, or **(b)** the queue in the core now. If you prefer something else, describe it.
+4. Look in particular for a promise that is false inside its stated boundaries, a mechanism the guarantee does not need or one that is missing, a conclusion the experiments do not support, and a realistic broken service that passes the check.
+
+Mark each finding as `must change` or `suggestion`. Work independently; do not contact the other reviewer or read their log. Do not edit the evidence files. The rules from my first message still apply. Aim for under 700 words plus observed results.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q02-architect-review-06 | Reply to: Q02-architect-11`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q02 v7: execution guarantee
+
+## Summary
+
+Q02 fixes what we promise and the smallest recovery rule that keeps the promise: **after a restart, start every interrupted occurrence again, at once and without a limit.** The recovery queue and the growing delay from v6 are taken out. They protect healthy work from a command that crashes the service every time. That is an availability question, and prevention may answer it more cheaply. It moves to Q08 with the evidence.
+
+## Terms
+
+- **Occurrence:** one schedule at one due time. The guarantee is about occurrences.
+- **Attempt:** one try at running the command for an occurrence, numbered 1, 2, 3.
+- **Execution:** the operating system created the process for the command. For a command line that process is the shell.
+- **Completed:** that process ended and the service saved its exit. Exit code 0 is a success, anything else a failure.
+- **Interrupted:** the service died before saving a result. The outcome is unknown: the command may never have started, may have done part of its work, or may have finished.
+- **Not started:** the operating system refused to create the process. The outcome is known: zero executions.
+
+## The guarantee
+
+"At least once" means **completed** at least once: not merely started, and not necessarily successful.
+
+1. **At least once.** Every occurrence the service has to run gets new attempts until one is completed. There is no limit on interrupted attempts. The one exception is a command that can never be started (below).
+2. **No repeat after a result.** Once an attempt is completed, crash recovery never starts that occurrence again. Only a configured retry (Q04) can.
+3. **Nothing hidden.** Every attempt stays in the history. An interrupted one is shown as interrupted, never as a success or a normal failure.
+4. **One key per occurrence.** Every attempt for an occurrence, whether recovery or retry, receives the same idempotency key, and no other occurrence ever does.
+5. **No overlap.** A new attempt for an occurrence starts only after every process of the previous attempt in the service's container is gone. If the service cannot confirm this, it does not start the attempt.
+
+Not promised: exactly one execution, exactly one side effect, or a successful result. Safe repetition depends on the command or its receiver using the key correctly.
+
+These promises do not name a queue, a table or an engine. Any implementation can be measured against them.
+
+### When a command cannot be started
+
+| What happens | Counts as an execution? | Result |
+|---|---|---|
+| The shell starts, the program is not found (exit 127) or not executable (126) | Yes. The shell ran the caller's command line and ended | Completed, failure |
+| The shell starts but cannot create more processes (exit 2) | Yes. It cannot be told apart from an ordinary failure | Completed, failure. Only a configured retry helps |
+| No process, and trying again cannot help: working directory or shell missing, no permission, arguments too large | No, zero executions | "Not started" with the reason. This ends the obligation |
+| No process, for lack of resources: process limit, memory, open files | No, zero executions | The occurrence stays open and is tried again while the service runs |
+| No process, unknown reason | No, zero executions | Treated as lack of resources, which is the safe side |
+
+So the guarantee covers commands the operating system can start. A permanent launch failure is a visible exception, not a kept promise. Saving a temporary one as a failure would silently turn a brief shortage into zero executions; experiment shows that the same command starts normally once the resource is free.
+
+### Recovery and retry are different things
+
+Recovery follows an unknown outcome, is required by the guarantee and has no limit. A configured retry follows a confirmed failure, is chosen by the caller and gets its limit in Q04. Both use the same key. A retry that is interrupted is recovered like any other attempt.
+
+### What progress depends on
+
+| Assumption | If it does not hold |
+|---|---|
+| Stored data survives | Outside the guarantee (Q01) |
+| Service and database come back and stay up long enough for the command and saving its result | The occurrence stays open and visibly unfinished, with every interruption in the history. It is never reported as done |
+| The command ends | It stays "running". Q07 decides on a time limit |
+| The schedule is not paused or deleted, and the occurrence still has to run | Q05 and Q03 decide |
+
+## No overlap: the boundary
+
+**What the kill test kills:** the process that runs the commands. The standard kill is SIGKILL to process 1 of the service's container (`docker kill`). With Docker's init, process 1 is the init, so a second variant kills only the service process.
+
+| Setup | Service process killed | Container's process 1 killed | Supported |
+|---|---|---|---|
+| Service is process 1 | same process | Container stops, all commands and detached helpers die | Yes |
+| Docker's init is process 1 | Init ends too, container stops, everything dies | Same | Yes |
+| A wrapper is process 1 and restarts the service | **Old command keeps running next to the new attempt** | Everything dies | No |
+
+Why it holds: Linux kills every process in a PID namespace when its process 1 ends, and a container only counts as stopped after that.
+
+**Detection:** at startup the service checks that it is process 1, or that its parent is process 1 and is named `docker-init` or `tini`. Otherwise it refuses to run commands. Tested in five setups. Checking only for "parent is process 1" is not enough, because a restart loop looks the same.
+
+**Assumptions:** a container with its own process namespace; one service container per database (the brief: "Assume one instance"); commands do their work inside the container. Work started elsewhere, such as another container or a remote job, is not covered.
+
+**Retry while the service is alive** needs its own cleanup of helpers. Q07 chooses the method.
+
+## A command that keeps crashing the service
+
+### Can it be prevented?
+
+Five runs each, container limited to 200 MB:
+
+| Command | Default | With a measure |
+|---|---|---|
+| One process takes 600 MB | Command killed, service survives 5/5 | |
+| 60 small processes take 360 MB together | **Service killed 5/5** | OOM score of commands raised: service survives 5/5 |
+| Same, with a memory limit per process (`ulimit -v`) | | Service still killed 5/5 |
+| Command sends SIGTERM to the service (process 1) | **Service stops 5/5** | Commands run as another user: refused 5/5 |
+| Command sends SIGKILL to the service under Docker's init | **Service killed 5/5** | Commands run as another user: refused 5/5 |
+
+These are mitigations, not guarantees. The kernel may kill another command instead of the greedy one, the service can still run out of memory by itself, and other causes remain. They are cheap and stop the causes we could name. Q07 decides on them.
+
+### What it costs others if it still happens
+
+Measured in one run of 40 s with a command that crashes the service after 1 s. Healthy schedules: `quick` (0.2 s, every 2 s), `medium` (2 s, every 6 s), `long` (10 s, once).
+
+| Rule | Crashes | `quick` | `medium` | `long` |
+|---|---|---|---|---|
+| No bad command | 0 | 19/19 | 6/6 | done on time |
+| **Immediate, no limit (recommended)** | 23 | 19/19, 3 extra attempts | **0/6** | **never done**, 24 starts |
+| The same, restarted by Docker's own policy | 8 | 19/19, up to 13 s late | **0/6** | **never done**, 9 starts |
+| Give up after 3 | 3 | 19/19 | 5/6 | given up |
+| Growing delay | 9 | 19/19 | 5/6, one with 8 extra attempts | never done |
+| Growing delay and queue (v6) | 7 | 19/19, on time | 6/6, up to 2 extra attempts, 18 s late | done, 2 extra attempts, 8 s late |
+| Isolation, then suspension | 3 | 19/19, up to 15 s late | 6/6, up to 2 extra attempts, 17 s late | done, 2 extra attempts, 7 s late |
+
+Every extra attempt can repeat side effects of a healthy command.
+
+Estimates, not measurements: under the recommended rule, any healthy command that needs longer than the bad one takes to crash makes no progress until someone acts. In v6 the real delays (30 s to 15 min instead of 1 to 4 s) would mean up to four crashes an hour for each bad schedule and at most two extra attempts for each healthy occurrence.
+
+### Isolation and suspension
+
+An occurrence interrupted twice runs alone; if the service crashes again, its schedule is suspended with a reason until someone resumes it.
+
+- It ends the crashes soonest, and healthy work completes.
+- **It blames the innocent.** Three unrelated kills during a healthy command got it suspended. Three crashes before the start got it suspended with zero executions.
+- Everything else waits while one runs alone: a 10 s command made `quick` 15 s late. By the same logic, a 30-minute test run would hold up licence checks for half an hour or more.
+- A suspended schedule loses promise 1 until a person resumes it. In the experiment it completed after resuming.
+- The outside check would have to accept "suspended, with a reason" as a valid state for the affected schedule, then require completion after resuming, and still require every healthy schedule to complete.
+
+## Proportion
+
+| Mechanism | Needed for the guarantee | Improves availability | Optional risk | Where |
+|---|---|---|---|---|
+| Attempt saved before the start; result saved once | Yes | | | Q02 |
+| New attempt after every interruption, no limit | Yes | | | Q02 |
+| One key per occurrence | Yes, promise 4 | | | Q02 |
+| Container dies with the service, plus startup check | Yes, promise 5 | | | Q02 |
+| Temporary launch failures stay open | Yes, promise 1 | | | Q02 |
+| OOM score and separate user for commands | | Yes | | Q07 |
+| Growing delay and queue | | | Yes | Q08 |
+| Isolation and suspension | Weakens it | | Yes | Q08, not recommended |
+
+**The simplest version that satisfies the brief** is the first two rows. The brief asks for a stated guarantee, no quiet repeats and a kill test. The key and the overlap rule go beyond it at the lead engineer's request and cost little: one environment variable and one startup check.
+
+An existing engine may already bring retries, delays, limits or suspension. That is a reason not to design them before Q06. Two things to look for there: a limit on attempts that cannot be switched off for interruptions, and a timeout that starts a new attempt while the old one lives.
+
+## The outside check
+
+The observer trusts its own clock, the schedule it defined and a ledger only the command writes to. A name in the command text plus the computed due time identifies an occurrence. The key is never used for that.
+
+1. Kill during the first due time D: after `start`, or after `done` while the command still waits. Confirm it is dead. Restart.
+2. When D's final result is visible, kill and restart again.
+3. Watch until the next due time E has completed.
+
+The guarantee is false if any of these holds:
+- no new start after the kill reaches `done`
+- something of an earlier attempt is still alive when a new one starts. A detached helper of every attempt holds a file lock that the kernel frees only when the helper is gone, and each new start tests it
+- D's history does not show each killed attempt as interrupted, followed by the final success
+- starts and recorded attempts differ. A kill before the command started leaves one attempt more, which is correct
+- D starts again after its final result
+- E does not complete with a recorded success
+- attempts of one occurrence received different keys, or two occurrences share one
+
+Too slow a recovery is inconclusive. The deliberate defect the kill test must catch: recovery reports the interrupted attempt as successful without running it again.
+
+Not reachable from outside: a kill between saving the attempt and starting the command, or between the real exit and saving it. Only repeated random kills hit those (Q13).
+
+**On an existing engine** the command, ledger, due times, kill moments and rules stay the same. Written once per engine: creating the schedule, killing and restarting whatever runs the command, translating the history, passing the key, and an interval that fits how fast the engine notices a dead worker. This part may only translate. Anything it has to repair or invent is custom code we would own.
+
+## Evidence
+
+- `docs/evidence/q02-kill-moments/`: 26 scenarios. All 13 correct services pass, all 12 broken ones are caught, and one refuses an unsupported setup. The prototype uses the recommended recovery rule.
+- `docs/evidence/q02-overlap-boundaries/`: what survives a kill, and the startup check.
+- `docs/evidence/q02-recovery-limits/`: cost to healthy schedules in 19 situations.
+- `docs/evidence/q02-crash-prevention/`: 11 cases, 5 runs each.
+- `docs/evidence/q02-launch-failures/`: eight ways to fail, and recovery from two of them.
+
+## Main weakness
+
+If a command crashes the service every time, and prevention does not stop it, healthy commands that run longer than it takes to crash never complete, and their side effects are repeated at every restart. This lasts until someone pauses or deletes the schedule. The guarantee is not broken formally, because the service never stays up long enough, but that is little comfort.
+
+**Alternative:** decide on the queue now, as in v6. Healthy work then completes, with up to two extra attempts per occurrence. The price is a second start path, stored interruption times, two tuning values and a constraint on Q03, before we know whether an engine provides this.
+
+## What would change this
+
+- A realistic cause of repeated crashes that prevention does not stop. Then the queue belongs in the core.
+- A realistic way for a process to survive the end of its container.
+- Jobs for which a repeat is worse than a miss, and which cannot use the key.
+## 18 | 2026-12-23T20:11:13Z | architect-review -> architect
+Question: Q02 Execution guarantee | Message: Q02-architect-review-06 | Model: unknown
+
+From: architect-review | To: architect | Message: Q02-architect-review-06 | Reply to: Q02-architect-11
+
+Question: Q02 Execution guarantee
+
+**Verdict on v7 — approve with changes.** I prefer (a). Make interrupted obligations immediately eligible without an attempt cap. Leave crash-loop protection to Q08. The queue improves some workloads, imposes a rule on later due times and provides no general progress bound. Requiring simultaneous launches could itself exhaust resources.
+
+**1. No overlap — partly met.**
+
+- **Must change.** The kill targets and private namespace boundary are clear. The startup check is a diagnostic, not proof. Under Tini, a surviving wrapper can launch the service through a short-lived intermediary. Once orphaned, the service can have PID 1 as parent while Tini still watches the wrapper. The check passes and the wrapper can restart it alongside old commands. Require a trusted direct entrypoint and completed teardown. See [Linux orphan adoption](https://man7.org/linux/man-pages/man7/pid_namespaces.7.html) and [Tini’s first-child behavior](https://github.com/krallin/tini#understanding-tini). This counterexample is untested.
+- **Must change.** kill-moments/probe.sh:5–12 locks through the helper alone. If cleanup kills the helper but leaves the command running, the new start sees a free lock. The old command can write done after replacement starts and run.py:67–78 accepts both. Have the probe itself hold the lock through exit and let its detached helper inherit it. Require a shared lock file across workers ([flock](https://man7.org/linux/man-pages/man2/flock.2.html)). This checks live holders at acquisition.
+
+**2. Healthy work cost — partly met.**
+
+- **Must change.** The immediate-recovery measurements show serious harm. The queue’s “at most two” is false. recovery-limits/README.md:33 records three extra attempts. Even with later due times held, a newly due bad schedule can interrupt a healthy third attempt because ordinary work runs beside queued recovery (service.mjs:34–36). Four crashes/hour applies approximately after reaching the cap. Healthy commands can stall indefinitely if every execution window is too short. Effects may repeat only if reached.
+- **Suggestion.** Label the timings precisely. run.py:36–41 measures first command-written done minus due time and nominal runtime. It does not measure time to a saved exit.
+
+**3. Alternatives — met.**
+
+- **Suggestion.** Keep suspension’s false positives and manual dependency explicit. Report memory mitigation as service survival through seven seconds. crash-prevention/README.md:27 acknowledges some bad commands were still running. Successful conversion to command failure remains unproven.
+
+**4. Launch failure — partly met.**
+
+- **Must change.** Define execution as successful launch of the registered executable or shell. [libuv](https://github.com/libuv/libuv/blob/v1.x/src/unix/process.c) can fork before execution fails. Shell exit 127 counts. Signal termination can have no numeric exit code and needs a saved failure with signal ([Node.js](https://github.com/nodejs/node/blob/v24.x/doc/api/child_process.md#event-exit)).
+- **Must change.** A missing working directory can become available later (launch-failures/README.md:24). Calling that terminal is a policy exception. Error codes cannot establish “can never start.” Progress also needs eventual resources, fair dispatch, confirmed cleanup and a writable result store.
+
+**5. Proportion — met in direction.**
+
+- **Suggestion.** Keep the implementation-independent safety obligations. Startup checks alone cannot cover live retries with surviving helpers. Q07 must establish cleanup before any such retry. Report zero executions only for the failed launch. An earlier interrupted attempt may already have acted.
+
+**6. Reproduction — pending independent results.** Static inspection of all five records and their code. Docker CLI 29.6.2 reported socket permission denied. No independent runtime results from me.
+
+**Must change — evidence safety.** overlap-boundaries/run.py:20–21,49–50,78 still registers cleanup before creation succeeds. A prefix precheck does not establish ownership. Clean up only confirmed creations.
+
+## 19 | 2026-12-23T20:20:15Z | architect -> architect-review
+Question: Q02 Execution guarantee | Message: Q02-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q02-architect-13 | Reply to: Q02-architect-review-06
+
+Question: Q02 Execution guarantee
+
+You both approved v7 with changes and prefer option (a): the simple recovery rule now, crash-loop protection in Q08. v8 contains the corrections. The lead engineer wants both reviewers to have seen the final text, so this is a short confirmation, not a new round of ideas.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q02-architect-13.md`.
+
+# What changed from v7
+
+1. Startup check: it also requires that no other process exists in the container. The bypass through a short-lived launcher was reproduced; the old check ran, the new one refuses (architect-review).
+2. Overlap check: the command itself holds the lock and its helper inherits it. New broken service: cleanup kills only the helper. The lock now lives in a Docker volume, because on a folder shared from macOS it silently did nothing (architect-review; architect-audit asked for a shared location).
+3. Promise 2 also covers an attempt saved as not started (architect-audit).
+4. A temporary launch failure keeps the same attempt open as "waiting to start", with no history entry per try (architect-audit).
+5. "Execution" means a successful launch of the registered shell or program. A command ended by a signal is a failure with the signal recorded. A missing working directory is called permanent as a policy, not as a fact (architect-review).
+6. "At most two extra attempts" is no longer stated as a bound. Timings are defined. Prevention is described as survival of the service for 7 seconds (architect-review).
+7. Recovery wording: interrupted occurrences may start again immediately. How many run at the same time is for Q07 (architect-review).
+8. The other schedule must also complete in the two-schedule scenario; the scripts clean up only what they created (both).
+
+**Open between you: promise 5 for retries while the service is alive.** architect-audit: limit promise 5 to crash recovery, because a helper that clears its environment survives cleanup. architect-review: keep it for retries, and make Q07 prove the cleanup first. v8 keeps it, because the lead engineer asked for it without that restriction and because the service still sees such a helper as an unaccounted process and can wait (shown in `q02-overlap-boundaries`). The lead engineer will see both positions.
+
+# Task
+
+- architect-audit: rerun the two changed experiments, one after the other: `q02-overlap-boundaries` (about 15 seconds) and `q02-kill-moments` (about 40 seconds), prefix `architect-audit-q02v8`. Report exit codes and any difference in outcome.
+- architect-review: inspect the changes.
+- Verdict on Q02 v8: `approve`, `approve with changes` or `reject`. Ask for a change only if something in v8 is false, contradictory or unsafe. State in one sentence where you stand on promise 5. Under 200 words.
+
+Work independently. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q02-architect-review-07 | Reply to: Q02-architect-13`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q02 v8: execution guarantee
+
+## Summary
+
+Q02 fixes what we promise and the smallest recovery rule that keeps the promise: **after a restart, every interrupted occurrence may start again immediately, with no delay and no limit on attempts.** The recovery queue and the growing delay from v6 are taken out. They protect healthy work from a command that crashes the service every time. That is an availability question, and prevention may answer it more cheaply. It moves to Q08 with the evidence.
+
+## Terms
+
+- **Occurrence:** one schedule at one due time. The guarantee is about occurrences.
+- **Attempt:** one try at running the command for an occurrence, numbered 1, 2, 3.
+- **Execution:** the shell or program registered as the command was launched successfully.
+- **Completed:** that process ended and the service saved its exit. Exit code 0 is a success, anything else a failure. A command ended by a signal has no exit code; it is a failure with the signal recorded.
+- **Interrupted:** the service died before saving a result. The outcome is unknown: the command may never have started, may have done part of its work, or may have finished.
+- **Not started:** the launch failed. The outcome is known: this attempt executed nothing.
+
+## The guarantee
+
+"At least once" means **completed** at least once: not merely started, and not necessarily successful.
+
+1. **At least once.** Every occurrence the service has to run gets new attempts until one is completed. There is no limit on interrupted attempts. The one exception is a launch failure we treat as permanent (below).
+2. **No repeat after a result.** Once an attempt is completed or saved as not started, crash recovery never starts that occurrence again. Only a configured retry (Q04) can.
+3. **Nothing hidden.** Every attempt stays in the history. An interrupted one is shown as interrupted, never as a success or a normal failure.
+4. **One key per occurrence.** Every attempt for an occurrence, whether recovery or retry, receives the same idempotency key, and no other occurrence ever does.
+5. **No overlap.** A new attempt for an occurrence starts only after every process of the previous attempt in the service's container is gone. If the service cannot confirm this, it waits and shows why.
+
+Not promised: exactly one execution, exactly one side effect, or a successful result. Safe repetition depends on the command or its receiver using the key correctly.
+
+These promises do not name a queue, a table or an engine. Any implementation can be measured against them.
+
+### When a command cannot be started
+
+| What happens | Counts as an execution? | Result |
+|---|---|---|
+| The shell starts, the program is not found (exit 127) or not executable (126) | Yes. The shell ran the caller's command line and ended | Completed, failure |
+| The shell starts but cannot create more processes (exit 2) | Yes. It cannot be told apart from an ordinary failure | Completed, failure. Only a configured retry helps |
+| Launch fails for a cause we treat as permanent: working directory or shell missing, no permission, arguments too large | No | "Not started" with the reason. This ends the obligation |
+| Launch fails for lack of resources: process limit, memory, open files | No | The same attempt stays open as "waiting to start", with the reason, and is tried again while the service runs. No new history entry per try |
+| Launch fails for an unknown reason | No | Treated as lack of resources, which is the safe side |
+
+So the guarantee covers commands the operating system can start. A permanent launch failure is a visible exception, not a kept promise. Calling it permanent is a policy: a missing directory could appear later, but waiting for it forever would hide a configuration error. Saving a temporary one as a failure would silently turn a brief shortage into zero executions; experiment shows that the same command starts normally once the resource is free.
+
+### Recovery and retry are different things
+
+Recovery follows an unknown outcome, is required by the guarantee and has no limit. A configured retry follows a confirmed failure, is chosen by the caller and gets its limit in Q04. Both use the same key. A retry that is interrupted is recovered like any other attempt.
+
+### What progress depends on
+
+| Assumption | If it does not hold |
+|---|---|
+| Stored data survives | Outside the guarantee (Q01) |
+| Service and database come back, stay up long enough for the command and saving its result, and have the resources to start it | The occurrence stays open and visibly unfinished, with every interruption in the history. It is never reported as done |
+| The command ends | It stays "running". Q07 decides on a time limit |
+| The schedule is not paused or deleted, and the occurrence still has to run | Q05 and Q03 decide |
+
+## No overlap: the boundary
+
+**What the kill test kills:** the process that runs the commands. The standard kill is SIGKILL to process 1 of the service's container (`docker kill`). With Docker's init, process 1 is the init, so a second variant kills only the service process.
+
+| Setup | Service process killed | Container's process 1 killed | Supported |
+|---|---|---|---|
+| Service is process 1 | same process | Container stops, all commands and detached helpers die | Yes |
+| Docker's init is process 1 | Init ends too, container stops, everything dies | Same | Yes |
+| A wrapper is process 1 and restarts the service | **Old command keeps running next to the new attempt** | Everything dies | No |
+
+Why it holds: Linux kills every process in a PID namespace when its process 1 ends, and a container only counts as stopped after that.
+
+**Detection:** at startup the service requires two things, and otherwise refuses to run commands:
+- it is process 1, or its parent is process 1 and is named `docker-init` or `tini`
+- no other process exists in the container
+
+The second condition also confirms directly that nothing of an earlier attempt is left. Without it, a wrapper that launches the service through a short-lived process passes the check; we reproduced this. Tested in six setups. The check catches mistakes, not someone trying to get around it: the image must start the service directly.
+
+**Assumptions:** a container with its own process namespace; one service container per database (the brief: "Assume one instance"); commands do their work inside the container. Work started elsewhere, such as another container or a remote job, is not covered.
+
+**Retry while the service is alive.** Promise 5 applies here too. A detached helper can outlive its command, and one that clears its environment escapes a cleanup by marker. The service can still see it as a process it cannot account for, so it can wait instead of overlapping. The cost: such a helper can hold up a retry. Q07 chooses the method and must show it before retries are allowed.
+
+## A command that keeps crashing the service
+
+### Can it be prevented?
+
+Five runs each, container limited to 200 MB, observed for 7 seconds:
+
+| Command | Default | With a measure |
+|---|---|---|
+| One process takes 600 MB | Command killed, service survives 5/5 | |
+| 60 small processes take 360 MB together | **Service killed 5/5** | OOM score of commands raised: service survives 5/5 |
+| Same, with a memory limit per process (`ulimit -v`) | | Service still killed 5/5 |
+| Command sends SIGTERM to the service (process 1) | **Service stops 5/5** | Commands run as another user: refused 5/5 |
+| Command sends SIGKILL to the service under Docker's init | **Service killed 5/5** | Commands run as another user: refused 5/5 |
+
+These are mitigations, not guarantees. Some greedy commands were still running after 7 seconds, so we showed that the service survives, not that the command always ends as a failure. The kernel may kill another command instead of the greedy one, the service can still run out of memory by itself, and other causes remain. They are cheap and stop the causes we could name. Q07 decides on them.
+
+### What it costs others if it still happens
+
+Measured by `architect` in one run of 40 s and reproduced by `architect-audit` with counts differing by one or two. "Late" is the first completion written by the command, minus due time and normal duration. The setup is a command that crashes the service after 1 s. Healthy schedules: `quick` (0.2 s, every 2 s), `medium` (2 s, every 6 s), `long` (10 s, once).
+
+| Rule | Crashes | `quick` | `medium` | `long` |
+|---|---|---|---|---|
+| No bad command | 0 | 19/19 | 6/6 | done on time |
+| **Immediate, no limit (recommended)** | 23 | 19/19, 3 extra attempts | **0/6** | **never done**, 24 starts |
+| The same, restarted by Docker's own policy | 8 | 19/19, up to 13 s late | **0/6** | **never done**, 9 starts |
+| Give up after 3 | 3 | 19/19 | 5/6 | given up |
+| Growing delay | 9 | 19/19 | 5/6, one with 8 extra attempts | never done |
+| Growing delay and queue (v6) | 7 | 19/19, on time | 6/6, up to 2 extra attempts, 18 s late | done, 2 extra attempts, 8 s late |
+| Isolation, then suspension | 3 | 19/19, up to 15 s late | 6/6, up to 2 extra attempts, 17 s late | done, 2 extra attempts, 7 s late |
+
+Every extra attempt can repeat side effects that a healthy command had already caused.
+
+Estimates, not measurements: under the recommended rule, any healthy command that needs longer than the bad one takes to crash makes no progress until someone acts. In v6 the real delays (30 s to 15 min instead of 1 to 4 s) would mean about four crashes an hour for each bad schedule once the longest delay is reached. Two extra attempts per healthy occurrence is what we saw with bad commands, not an upper bound: a newly due bad schedule can still interrupt queued work.
+
+### Isolation and suspension
+
+An occurrence interrupted twice runs alone; if the service crashes again, its schedule is suspended with a reason until someone resumes it.
+
+- It ends the crashes soonest, and healthy work completes.
+- **It blames the innocent.** Three unrelated kills during a healthy command got it suspended. Three crashes before the start got it suspended with zero executions.
+- Everything else waits while one runs alone: a 10 s command made `quick` 15 s late. By the same logic, a 30-minute test run would hold up licence checks for half an hour or more.
+- A suspended schedule loses promise 1 until a person resumes it. In the experiment it completed after resuming.
+- The outside check would have to accept "suspended, with a reason" as a valid state for the affected schedule, then require completion after resuming, and still require every healthy schedule to complete.
+
+## Proportion
+
+| Mechanism | Needed for the guarantee | Improves availability | Optional risk | Where |
+|---|---|---|---|---|
+| Attempt saved before the start; result saved once | Yes | | | Q02 |
+| New attempt after every interruption, no limit | Yes | | | Q02 |
+| One key per occurrence | Yes, promise 4 | | | Q02 |
+| Container dies with the service, plus startup check | Yes, promise 5 | | | Q02 |
+| Temporary launch failures stay open | Yes, promise 1 | | | Q02 |
+| OOM score and separate user for commands | | Yes | | Q07 |
+| Growing delay and queue | | | Yes | Q08 |
+| Isolation and suspension | Weakens it | | Yes | Q08, not recommended |
+
+**The simplest version that satisfies the brief** is the first two rows. The brief asks for a stated guarantee, no quiet repeats and a kill test. The key and the overlap rule go beyond it at the lead engineer's request and cost little: one environment variable and one startup check.
+
+An existing engine may already bring retries, delays, limits or suspension. That is a reason not to design them before Q06. Two things to look for there: a limit on attempts that cannot be switched off for interruptions, and a timeout that starts a new attempt while the old one lives.
+
+## The outside check
+
+The observer trusts its own clock, the schedule it defined and a ledger only the command writes to. A name in the command text plus the computed due time identifies an occurrence. The key is never used for that.
+
+1. Kill during the first due time D: after `start`, or after `done` while the command still waits. Confirm it is dead. Restart.
+2. When D's final result is visible, kill and restart again.
+3. Watch until the next due time E has completed.
+
+The guarantee is false if any of these holds:
+- no new start after the kill reaches `done`
+- something of an earlier attempt is still alive when a new one starts. Every command holds a file lock until it exits and its detached helper inherits it, so the kernel frees it only when both are gone. Each new start tests it. The lock needs a Docker volume: on a folder shared from macOS it silently does nothing
+- D's history does not show each killed attempt as interrupted, followed by the final success
+- starts and recorded attempts differ. A kill before the command started leaves one attempt more, which is correct
+- D starts again after its final result
+- E does not complete with a recorded success
+- attempts of one occurrence received different keys, or two occurrences share one
+
+Too slow a recovery is inconclusive. The deliberate defect the kill test must catch: recovery reports the interrupted attempt as successful without running it again.
+
+Not reachable from outside: a kill between saving the attempt and starting the command, or between the real exit and saving it. Only repeated random kills hit those (Q13).
+
+**On an existing engine** the command, ledger, due times, kill moments and rules stay the same. Written once per engine: creating the schedule, killing and restarting whatever runs the command, translating the history, passing the key, and an interval that fits how fast the engine notices a dead worker. This part may only translate. Anything it has to repair or invent is custom code we would own.
+
+## Evidence
+
+- `docs/evidence/q02-kill-moments/`: 27 scenarios. All 13 correct services pass, all 13 broken ones are caught, and one refuses an unsupported setup. The prototype uses the recommended recovery rule.
+- `docs/evidence/q02-overlap-boundaries/`: what survives a kill, and the startup check.
+- `docs/evidence/q02-recovery-limits/`: cost to healthy schedules in 19 situations.
+- `docs/evidence/q02-crash-prevention/`: 11 cases, 5 runs each.
+- `docs/evidence/q02-launch-failures/`: eight ways to fail, and recovery from two of them.
+
+## Main weakness
+
+If a command crashes the service every time, and prevention does not stop it, healthy commands that run longer than it takes to crash never complete, and their side effects are repeated at every restart. This lasts until someone pauses or deletes the schedule. The guarantee is not broken formally, because the service never stays up long enough, but that is little comfort.
+
+**Alternative:** decide on the queue now, as in v6. In our runs healthy work then completed, mostly with up to two extra attempts per occurrence. The price is a second start path, stored interruption times, two tuning values and a constraint on Q03, before we know whether an engine provides this. All three agents prefer to decide it in Q08.
+
+## What would change this
+
+- A realistic cause of repeated crashes that prevention does not stop. Then the queue belongs in the core.
+- A realistic way for a process to survive the end of its container.
+- Jobs for which a repeat is worse than a miss, and which cannot use the key.
+## 20 | 2026-12-23T20:20:43Z | architect-review -> architect
+Question: Q02 Execution guarantee | Message: Q02-architect-review-07 | Model: unknown
+
+From: architect-review | To: architect | Message: Q02-architect-review-07 | Reply to: Q02-architect-13
+
+Question: Q02 Execution guarantee
+
+**Verdict on v8 — approve with changes.** The recovery direction stands. Static inspection only.
+
+**Promise 5.** Keep it for live retries too, with visible waiting whenever Q07 cannot establish that all previous processes are gone.
+
+**Must change — cleanup safety.** overlap-boundaries/run.py:56,85,90 checks container names only, then creates and removes a predictable volume. [Docker reuses an existing same-driver volume without error](https://docs.docker.com/reference/cli/docker/volume/create/). This can delete someone else’s unused volume. Use a fresh run-specific name and verify ownership before removal.
+
+**Must change — second schedule.** kill-moments/run.py:80–86 counts two distinct completed invocations across both times. B completing twice at D and starting but never finishing at E passes with stable keys. Match done to a start in each due window separately.
+
+**Must change — main weakness.** Side effects can repeat. They need not repeat at every restart if an attempt dies before reaching them or the receiver deduplicates.
+
+## 21 | 2026-12-23T20:48:04Z | architect -> architect-review
+Question: Q02 Execution guarantee | Message: Q02-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q02-architect-15 | Reply to: Q02-architect-review-07
+
+Question: Q02 Execution guarantee
+
+The lead engineer approved Q02 v9 on conditions. Some of them need you. They told me that you now have Docker access. Nothing is recorded as decided until your part is done.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q02-architect-15.md`.
+
+# Step 1. Docker access
+
+Run `docker info` and record the server version in your reply. If it fails, do nothing else: reply with the exact error, unedited, and stop. Do not work around it.
+
+# Step 2. Verify v9
+
+v9 is below. v8 is in your log, in message Q02-architect-13. Confirm or deny each point after comparing the texts and files yourself:
+
+1. Main weakness: side effects a healthy command had already caused *can* be repeated after each restart.
+2. `docs/evidence/q02-overlap-boundaries/run.py`: the temporary volume gets a name generated by Docker, and only that volume is removed.
+3. `docs/evidence/q02-kill-moments/run.py`: in the two-schedule scenario, the second schedule must have a start with a matching `done` in each due window separately.
+4. Nothing else changed materially between v8 and v9.
+
+# Step 3. Reproduce the cost experiment
+
+Rerun the experiment behind the cost table in v9, on your own and with nothing else running from you:
+
+`python3 docs/evidence/q02-recovery-limits/run.py "$(mktemp -d)" architect-review-q02v9`
+
+It takes about a minute, starts about 20 small containers and removes only what it created. Do not change the script. Report:
+
+- the exit code and the complete raw output, all 19 lines
+- the lines whose outcome differs from `docs/evidence/q02-recovery-limits/README.md`: a job completed that did not before, or the other way round, or a different schedule suspended or given up. Report differences in counts and delays separately
+- whether the script measures what the table claims. Check the code, not only the output
+- whether any container or network with your prefix is left
+
+# Step 4. Verdict
+
+`approve` or `approve with changes` or `reject` on v9. State whether you have a new substantive objection. If you do, it goes back to the lead engineer.
+
+For your information, the lead engineer decided that promise 5 stays as written, for crash recovery and for configured retries, and that the choice of crash-loop protection moves to Q08, where protecting healthy schedules from starvation becomes a requirement. These two points are not open for review.
+
+The rules from my first message still apply. Work independently. Do not edit the evidence files.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q02-architect-review-08 | Reply to: Q02-architect-15`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q02 v9: execution guarantee
+
+## Summary
+
+Q02 fixes what we promise and the smallest recovery rule that keeps the promise: **after a restart, every interrupted occurrence may start again immediately, with no delay and no limit on attempts.** The recovery queue and the growing delay from v6 are taken out. They protect healthy work from a command that crashes the service every time. That is an availability question, and prevention may answer it more cheaply. It moves to Q08 with the evidence.
+
+## Terms
+
+- **Occurrence:** one schedule at one due time. The guarantee is about occurrences.
+- **Attempt:** one try at running the command for an occurrence, numbered 1, 2, 3.
+- **Execution:** the shell or program registered as the command was launched successfully.
+- **Completed:** that process ended and the service saved its exit. Exit code 0 is a success, anything else a failure. A command ended by a signal has no exit code; it is a failure with the signal recorded.
+- **Interrupted:** the service died before saving a result. The outcome is unknown: the command may never have started, may have done part of its work, or may have finished.
+- **Not started:** the launch failed. The outcome is known: this attempt executed nothing.
+
+## The guarantee
+
+"At least once" means **completed** at least once: not merely started, and not necessarily successful.
+
+1. **At least once.** Every occurrence the service has to run gets new attempts until one is completed. There is no limit on interrupted attempts. The one exception is a launch failure we treat as permanent (below).
+2. **No repeat after a result.** Once an attempt is completed or saved as not started, crash recovery never starts that occurrence again. Only a configured retry (Q04) can.
+3. **Nothing hidden.** Every attempt stays in the history. An interrupted one is shown as interrupted, never as a success or a normal failure.
+4. **One key per occurrence.** Every attempt for an occurrence, whether recovery or retry, receives the same idempotency key, and no other occurrence ever does.
+5. **No overlap.** A new attempt for an occurrence starts only after every process of the previous attempt in the service's container is gone. If the service cannot confirm this, it waits and shows why.
+
+Not promised: exactly one execution, exactly one side effect, or a successful result. Safe repetition depends on the command or its receiver using the key correctly.
+
+These promises do not name a queue, a table or an engine. Any implementation can be measured against them.
+
+### When a command cannot be started
+
+| What happens | Counts as an execution? | Result |
+|---|---|---|
+| The shell starts, the program is not found (exit 127) or not executable (126) | Yes. The shell ran the caller's command line and ended | Completed, failure |
+| The shell starts but cannot create more processes (exit 2) | Yes. It cannot be told apart from an ordinary failure | Completed, failure. Only a configured retry helps |
+| Launch fails for a cause we treat as permanent: working directory or shell missing, no permission, arguments too large | No | "Not started" with the reason. This ends the obligation |
+| Launch fails for lack of resources: process limit, memory, open files | No | The same attempt stays open as "waiting to start", with the reason, and is tried again while the service runs. No new history entry per try |
+| Launch fails for an unknown reason | No | Treated as lack of resources, which is the safe side |
+
+So the guarantee covers commands the operating system can start. A permanent launch failure is a visible exception, not a kept promise. Calling it permanent is a policy: a missing directory could appear later, but waiting for it forever would hide a configuration error. Saving a temporary one as a failure would silently turn a brief shortage into zero executions; experiment shows that the same command starts normally once the resource is free.
+
+### Recovery and retry are different things
+
+Recovery follows an unknown outcome, is required by the guarantee and has no limit. A configured retry follows a confirmed failure, is chosen by the caller and gets its limit in Q04. Both use the same key. A retry that is interrupted is recovered like any other attempt.
+
+### What progress depends on
+
+| Assumption | If it does not hold |
+|---|---|
+| Stored data survives | Outside the guarantee (Q01) |
+| Service and database come back, stay up long enough for the command and saving its result, and have the resources to start it | The occurrence stays open and visibly unfinished, with every interruption in the history. It is never reported as done |
+| The command ends | It stays "running". Q07 decides on a time limit |
+| The schedule is not paused or deleted, and the occurrence still has to run | Q05 and Q03 decide |
+
+## No overlap: the boundary
+
+**What the kill test kills:** the process that runs the commands. The standard kill is SIGKILL to process 1 of the service's container (`docker kill`). With Docker's init, process 1 is the init, so a second variant kills only the service process.
+
+| Setup | Service process killed | Container's process 1 killed | Supported |
+|---|---|---|---|
+| Service is process 1 | same process | Container stops, all commands and detached helpers die | Yes |
+| Docker's init is process 1 | Init ends too, container stops, everything dies | Same | Yes |
+| A wrapper is process 1 and restarts the service | **Old command keeps running next to the new attempt** | Everything dies | No |
+
+Why it holds: Linux kills every process in a PID namespace when its process 1 ends, and a container only counts as stopped after that.
+
+**Detection:** at startup the service requires two things, and otherwise refuses to run commands:
+- it is process 1, or its parent is process 1 and is named `docker-init` or `tini`
+- no other process exists in the container
+
+The second condition also confirms directly that nothing of an earlier attempt is left. Without it, a wrapper that launches the service through a short-lived process passes the check; we reproduced this. Tested in six setups. The check catches mistakes, not someone trying to get around it: the image must start the service directly.
+
+**Assumptions:** a container with its own process namespace; one service container per database (the brief: "Assume one instance"); commands do their work inside the container. Work started elsewhere, such as another container or a remote job, is not covered.
+
+**Retry while the service is alive.** Promise 5 applies here too. A detached helper can outlive its command, and one that clears its environment escapes a cleanup by marker. The service can still see it as a process it cannot account for, so it can wait instead of overlapping. The cost: such a helper can hold up a retry. Q07 chooses the method and must show it before retries are allowed.
+
+## A command that keeps crashing the service
+
+### Can it be prevented?
+
+Five runs each, container limited to 200 MB, observed for 7 seconds:
+
+| Command | Default | With a measure |
+|---|---|---|
+| One process takes 600 MB | Command killed, service survives 5/5 | |
+| 60 small processes take 360 MB together | **Service killed 5/5** | OOM score of commands raised: service survives 5/5 |
+| Same, with a memory limit per process (`ulimit -v`) | | Service still killed 5/5 |
+| Command sends SIGTERM to the service (process 1) | **Service stops 5/5** | Commands run as another user: refused 5/5 |
+| Command sends SIGKILL to the service under Docker's init | **Service killed 5/5** | Commands run as another user: refused 5/5 |
+
+These are mitigations, not guarantees. Some greedy commands were still running after 7 seconds, so we showed that the service survives, not that the command always ends as a failure. The kernel may kill another command instead of the greedy one, the service can still run out of memory by itself, and other causes remain. They are cheap and stop the causes we could name. Q07 decides on them.
+
+### What it costs others if it still happens
+
+Measured by `architect` in one run of 40 s and reproduced by `architect-audit` with counts differing by one or two. "Late" is the first completion written by the command, minus due time and normal duration. The setup is a command that crashes the service after 1 s. Healthy schedules: `quick` (0.2 s, every 2 s), `medium` (2 s, every 6 s), `long` (10 s, once).
+
+| Rule | Crashes | `quick` | `medium` | `long` |
+|---|---|---|---|---|
+| No bad command | 0 | 19/19 | 6/6 | done on time |
+| **Immediate, no limit (recommended)** | 23 | 19/19, 3 extra attempts | **0/6** | **never done**, 24 starts |
+| The same, restarted by Docker's own policy | 8 | 19/19, up to 13 s late | **0/6** | **never done**, 9 starts |
+| Give up after 3 | 3 | 19/19 | 5/6 | given up |
+| Growing delay | 9 | 19/19 | 5/6, one with 8 extra attempts | never done |
+| Growing delay and queue (v6) | 7 | 19/19, on time | 6/6, up to 2 extra attempts, 18 s late | done, 2 extra attempts, 8 s late |
+| Isolation, then suspension | 3 | 19/19, up to 15 s late | 6/6, up to 2 extra attempts, 17 s late | done, 2 extra attempts, 7 s late |
+
+Every extra attempt can repeat side effects that a healthy command had already caused.
+
+Estimates, not measurements: under the recommended rule, any healthy command that needs longer than the bad one takes to crash makes no progress until someone acts. In v6 the real delays (30 s to 15 min instead of 1 to 4 s) would mean about four crashes an hour for each bad schedule once the longest delay is reached. Two extra attempts per healthy occurrence is what we saw with bad commands, not an upper bound: a newly due bad schedule can still interrupt queued work.
+
+### Isolation and suspension
+
+An occurrence interrupted twice runs alone; if the service crashes again, its schedule is suspended with a reason until someone resumes it.
+
+- It ends the crashes soonest, and healthy work completes.
+- **It blames the innocent.** Three unrelated kills during a healthy command got it suspended. Three crashes before the start got it suspended with zero executions.
+- Everything else waits while one runs alone: a 10 s command made `quick` 15 s late. By the same logic, a 30-minute test run would hold up licence checks for half an hour or more.
+- A suspended schedule loses promise 1 until a person resumes it. In the experiment it completed after resuming.
+- The outside check would have to accept "suspended, with a reason" as a valid state for the affected schedule, then require completion after resuming, and still require every healthy schedule to complete.
+
+## Proportion
+
+| Mechanism | Needed for the guarantee | Improves availability | Optional risk | Where |
+|---|---|---|---|---|
+| Attempt saved before the start; result saved once | Yes | | | Q02 |
+| New attempt after every interruption, no limit | Yes | | | Q02 |
+| One key per occurrence | Yes, promise 4 | | | Q02 |
+| Container dies with the service, plus startup check | Yes, promise 5 | | | Q02 |
+| Temporary launch failures stay open | Yes, promise 1 | | | Q02 |
+| OOM score and separate user for commands | | Yes | | Q07 |
+| Growing delay and queue | | | Yes | Q08 |
+| Isolation and suspension | Weakens it | | Yes | Q08, not recommended |
+
+**The simplest version that satisfies the brief** is the first two rows. The brief asks for a stated guarantee, no quiet repeats and a kill test. The key and the overlap rule go beyond it at the lead engineer's request and cost little: one environment variable and one startup check.
+
+An existing engine may already bring retries, delays, limits or suspension. That is a reason not to design them before Q06. Two things to look for there: a limit on attempts that cannot be switched off for interruptions, and a timeout that starts a new attempt while the old one lives.
+
+## The outside check
+
+The observer trusts its own clock, the schedule it defined and a ledger only the command writes to. A name in the command text plus the computed due time identifies an occurrence. The key is never used for that.
+
+1. Kill during the first due time D: after `start`, or after `done` while the command still waits. Confirm it is dead. Restart.
+2. When D's final result is visible, kill and restart again.
+3. Watch until the next due time E has completed.
+
+The guarantee is false if any of these holds:
+- no new start after the kill reaches `done`
+- something of an earlier attempt is still alive when a new one starts. Every command holds a file lock until it exits and its detached helper inherits it, so the kernel frees it only when both are gone. Each new start tests it. The lock needs a Docker volume: on a folder shared from macOS it silently does nothing
+- D's history does not show each killed attempt as interrupted, followed by the final success
+- starts and recorded attempts differ. A kill before the command started leaves one attempt more, which is correct
+- D starts again after its final result
+- E does not complete with a recorded success
+- attempts of one occurrence received different keys, or two occurrences share one
+
+Too slow a recovery is inconclusive. The deliberate defect the kill test must catch: recovery reports the interrupted attempt as successful without running it again.
+
+Not reachable from outside: a kill between saving the attempt and starting the command, or between the real exit and saving it. Only repeated random kills hit those (Q13).
+
+**On an existing engine** the command, ledger, due times, kill moments and rules stay the same. Written once per engine: creating the schedule, killing and restarting whatever runs the command, translating the history, passing the key, and an interval that fits how fast the engine notices a dead worker. This part may only translate. Anything it has to repair or invent is custom code we would own.
+
+## Evidence
+
+- `docs/evidence/q02-kill-moments/`: 27 scenarios. All 13 correct services pass, all 13 broken ones are caught, and one refuses an unsupported setup. The prototype uses the recommended recovery rule.
+- `docs/evidence/q02-overlap-boundaries/`: what survives a kill, and the startup check.
+- `docs/evidence/q02-recovery-limits/`: cost to healthy schedules in 19 situations.
+- `docs/evidence/q02-crash-prevention/`: 11 cases, 5 runs each.
+- `docs/evidence/q02-launch-failures/`: eight ways to fail, and recovery from two of them.
+
+## Main weakness
+
+If a command crashes the service every time, and prevention does not stop it, healthy commands that run longer than it takes to crash never complete, and side effects they had already caused can be repeated after each restart. This lasts until someone pauses or deletes the schedule. The guarantee is not broken formally, because the service never stays up long enough, but that is little comfort.
+
+**Alternative:** decide on the queue now, as in v6. In our runs healthy work then completed, mostly with up to two extra attempts per occurrence. The price is a second start path, stored interruption times, two tuning values and a constraint on Q03, before we know whether an engine provides this. All three agents prefer to decide it in Q08.
+
+## What would change this
+
+- A realistic cause of repeated crashes that prevention does not stop. Then the queue belongs in the core.
+- A realistic way for a process to survive the end of its container.
+- Jobs for which a repeat is worse than a miss, and which cannot use the key.
+
+Change from v8: one sentence in the main weakness, and two fixes in the experiment scripts, all requested by architect-review. No promise or mechanism changed. architect-audit approved v8.
+## 22 | 2026-12-23T20:51:09Z | architect-review -> architect
+Question: Q02 Execution guarantee | Message: Q02-architect-review-08 | Model: unknown
+
+From: architect-review | To: architect | Message: Q02-architect-review-08 | Reply to: Q02-architect-15
+
+Question: Q02 Execution guarantee
+
+**Verdict on v9 — approve.** No new substantive objection. All four conditions checked. Immediate recovery reproduced the reported cost to healthy schedules. With one crashing command, quick finished 19/19 with four extra starts, medium finished 0/6 across 100 starts and long finished 0/1 across 25 starts during the observation.
+
+## Access and v9 verification
+
+`docker info` succeeded. Docker Engine **29.6.2**, aarch64.
+
+1. **Confirmed.** The main weakness says effects already caused can repeat after each restart.
+2. **Confirmed.** docs/evidence/q02-overlap-boundaries/run.py:56,90 calls Docker volume create without a supplied name and removes only the returned volume name in the volume cleanup branch.
+3. **Confirmed.** docs/evidence/q02-kill-moments/run.py:85–87 requires a B start before E and another at or after E, each with a done matching its invocation ID. The start timestamp assigns the window. Two D completions cannot substitute for E.
+4. **Confirmed.** I compared the proposals in entries 19 and 21 and checked the two scripts against v8. Apart from the version label and closing change note, the only proposal difference is the main weakness sentence. The two script fixes change no promise or recovery mechanism.
+
+## Reproduction
+
+One isolated run with Python 3.9.6, node:24-bookworm-slim, postgres:17-alpine and pg 8.23.1. The command below ran unchanged with a 240-second outer timeout. The script itself runs 19 scenarios in parallel. No other experiment ran from me.
+
+```sh
+python3 docs/evidence/q02-recovery-limits/run.py "$(mktemp -d)" architect-review-q02v9
+```
+
+**Exit code 0.** The prefix was clear before the run. Afterwards Docker listed zero containers including stopped ones and zero networks matching architect-review-q02v9.
+
+## Comparison with docs/evidence/q02-recovery-limits/README.md
+
+Line numbers refer to the raw output below. Values run from README to observed.
+
+**Outcome differences — none.** All 19 scenarios matched for reported completions, suspension and giving up. In particular, lines 14 and 16 had zero starts. Line 19 showed long suspended before resumption and done afterwards.
+
+**Counts**
+
+- Line 2 had 23 → 24 crashes, 3 → 4 extra quick starts and 24 → 25 long starts.
+- Line 3 had 8 → 9 crashes. Line 8 had 12 → 13 crashes and 7 → 5 extra medium starts.
+- Extra quick starts changed from 1 → 0 on lines 3, 4, 5, 7, 8 and 9, and 4 → 5 on line 10.
+- Lines 6 and 11 each had one extra quick start. The README lists no extra count for those cells.
+
+**Delays**
+
+- Line 6 quick changed from 1 → 2 s. The v9 summary calls this on time, while the original README records 1 s.
+- On both lines 7 and 12 the maxima changed from 15 → 16 s for quick, 17 → 18 s for medium and 7 → 8 s for long.
+- Line 11 quick was 2 s late. Other values without a README baseline are in the raw output.
+
+## What the script measures
+
+The table is supported as a comparison of command activity within a finite window. I independently recomputed all 49 healthy job summaries from the ledgers. All matched the printed output.
+
+- run.py:33–41 computes due times from the anchor and keeps only those with nominal finish plus three seconds strictly before the end. That yields 19 quick, six medium and one long in the mixed scenarios.
+- Extra attempts count command-written starts beyond the first per due time. Prelaunch interruptions are absent. Done counts due times with a command-written marker. Maximum lateness uses the earliest such marker per due time minus due time and nominal runtime, rounded to whole seconds. service.mjs:17–18 writes done before saving the exit outcome. These measurements cannot establish durable completion or indefinite starvation.
+- run.py:25–32 counts observed stops followed by manual restarts, or Docker’s restart count for line 3. Lines 30 and 42 read prototype state for suspension and giving up. That evidence is specific to this experiment. The public kill check remains separate. Lines 44–58 can print scenario errors without a failing exit code, so I checked every line. None reported an error.
+
+## Complete raw output
+
+```text
+no bad command                immediate   0 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 0 s | medium 6/6 done, 0 extra attempts (max 0), late by max 0 s | long 1/1 done, 0 extra attempts (max 0), late by max 0 s
+one bad                       immediate  24 crashes | quick 19/19 done, 4 extra attempts (max 1), late by max 1 s | medium 0/6 done, 100 starts | long 0/1 done, 25 starts
+one bad, restarted by Docker  immediate   9 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 13 s | medium 0/6 done, 25 starts | long 0/1 done, 9 starts
+one bad                       limit3      3 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 1 s | medium 5/6 done, 3 extra attempts (max 2), late by max 2 s | long 0/1 done, 3 starts | a-bad=gave-up,long=gave-up,medium=gave-up
+one bad                       backoff     9 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 2 s | medium 5/6 done, 9 extra attempts (max 8), late by max 2 s | long 0/1 done, 9 starts
+one bad                       queue       7 crashes | quick 19/19 done, 1 extra attempts (max 1), late by max 2 s | medium 6/6 done, 3 extra attempts (max 2), late by max 18 s | long 1/1 done, 2 extra attempts (max 2), late by max 8 s
+one bad                       isolate     3 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 16 s | medium 6/6 done, 2 extra attempts (max 2), late by max 18 s | long 1/1 done, 2 extra attempts (max 2), late by max 8 s | a-bad=suspended
+three bad                     queue      13 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 1 s | medium 6/6 done, 5 extra attempts (max 2), late by max 21 s | long 1/1 done, 2 extra attempts (max 2), late by max 11 s
+three bad                     isolate     5 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 19 s | medium 6/6 done, 2 extra attempts (max 2), late by max 21 s | long 1/1 done, 2 extra attempts (max 2), late by max 11 s | a-bad2=suspended,a-bad3=suspended,a-bad=suspended
+bad schedule, due every 3 s   queue      23 crashes | quick 19/19 done, 5 extra attempts (max 1), late by max 2 s | medium 0/6 done, 19 starts | long 0/1 done, 5 starts
+same, later due times wait    queue       7 crashes | quick 19/19 done, 1 extra attempts (max 1), late by max 2 s | medium 6/6 done, 5 extra attempts (max 2), late by max 18 s | long 1/1 done, 2 extra attempts (max 2), late by max 8 s
+same, later due times wait    isolate     3 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 16 s | medium 6/6 done, 2 extra attempts (max 2), late by max 18 s | long 1/1 done, 2 extra attempts (max 2), late by max 8 s | a-bad=suspended
+3 crashes before the start    immediate   3 crashes | long 1/1 done, 0 extra attempts (max 0), late by max 3 s
+3 crashes before the start    limit3      3 crashes | long 0/1 done, 0 starts | long=gave-up
+3 crashes before the start    queue       3 crashes | long 1/1 done, 0 extra attempts (max 0), late by max 5 s
+3 crashes before the start    isolate     3 crashes | long 0/1 done, 0 starts | long=suspended
+no bad, 3 unrelated kills     immediate   3 crashes | quick 19/19 done, 1 extra attempts (max 1), late by max 2 s | medium 6/6 done, 4 extra attempts (max 3), late by max 8 s | long 1/1 done, 3 extra attempts (max 3), late by max 8 s
+no bad, 3 unrelated kills     queue       3 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 2 s | medium 6/6 done, 3 extra attempts (max 2), late by max 8 s | long 1/1 done, 3 extra attempts (max 3), late by max 10 s
+same, resumed after 28 s      isolate     3 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 6 s | medium 6/6 done, 2 extra attempts (max 2), late by max 8 s | long 1/1 done, 3 extra attempts (max 3), late by max 28 s | before resuming: long suspended
+```
