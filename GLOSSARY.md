@@ -68,6 +68,26 @@ _Avoid_: Pending, failed
 A new **Attempt** after an **Interrupted** one. The guarantee requires it, and it has no limit.
 _Avoid_: Retry
 
+**Time limit**:
+How long one **Attempt** may run. After that it is ended, which is a failure.
+_Avoid_: Timeout, deadline
+
+**Place**:
+Permission to run one command. There is a fixed number, and an **Attempt** keeps its place until its **Clean-up** is confirmed.
+_Avoid_: Slot, worker
+
+**Eligible**:
+Said of an **Occurrence** that could start now and lacks nothing but a **Place**.
+_Avoid_: Ready, queued
+
+**Clean-up**:
+Ending every process that an **Attempt** has left behind. It is confirmed when ending them has worked and none is left.
+_Avoid_: Teardown
+
+**Blocked**:
+Said of a **Schedule** whose **Clean-up** cannot be confirmed. It keeps its **Place** and starts nothing.
+_Avoid_: Stuck, paused
+
 **Retry**:
 A new **Attempt** after a saved failure, because the caller asked for it. Each **Schedule** has its own limit.
 _Avoid_: Recovery, rerun

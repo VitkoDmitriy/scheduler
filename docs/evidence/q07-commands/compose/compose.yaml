@@ -1,0 +1,6 @@
+services:
+  probe:
+    image: node:24-bookworm-slim
+    init: true
+    volumes: ["..:/app:ro"]
+    command: ["bash", "/app/ordinary.sh"]

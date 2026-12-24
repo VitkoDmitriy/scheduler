@@ -4,6 +4,20 @@ Register a command and when it should run. The service runs it and keeps a recor
 
 **Status:** design phase, there is no code yet. This file describes what callers can rely on, as far as it is decided. The reasons are in [DESIGN.md](DESIGN.md), the terms in [GLOSSARY.md](GLOSSARY.md).
 
+## What a command can rely on
+
+A command runs in a shell, as its own operating system user without special rights. It receives:
+
+| Variable | Example |
+|---|---|
+| `SCHEDULER_DUE_TIME` | `2026-12-24T11:00:00.000Z` |
+| `SCHEDULER_IDEMPOTENCY_KEY` | `<schedule id>/2026-12-24T11:00:00.000Z` |
+
+- **Use the due time, not the clock.** A command can start much later than planned, after downtime, a pause or when all places are taken. The due time stays the same for every attempt, so a report for 11:00 covers the right hour even at 13:10. If the work is no longer useful, the command can end with exit code 0.
+- **Time limit:** 1 hour, or 1 second to 24 hours if the schedule says so. After that the command is killed at once, without a warning. It can leave half-done work behind. This counts as a failure.
+- **Background processes are ended when the command ends.** If the service cannot confirm that all are gone, it shows the schedule as blocked and does not start its next run.
+- **Up to 8 commands run at the same time,** and one can have up to 512 processes and threads. The operator can change both.
+
 ## Pause, resume and delete
 
 | Request | Once it is confirmed |

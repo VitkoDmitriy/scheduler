@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_PASSWORD: x}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "postgres", "-qc", "select 1"], interval: 500ms, retries: 60}
+  service:
+    build: {context: .., dockerfile: evidence-file/Dockerfile}
+    init: true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: {db: {condition: service_healthy}}
+    environment: {DB: "postgres://postgres:x@db/postgres", ANCHOR: "${ANCHOR}", COMMANDS: "${COMMANDS}"}
+    volumes: ["evidence:/evidence", "ledger:/ledger"]
+    ports: ["127.0.0.1::3000"]
+    stop_grace_period: 1s
+volumes: {data: {}, evidence: {}, ledger: {}}

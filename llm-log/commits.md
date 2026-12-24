@@ -373,6 +373,61 @@ It was discussed together with Q05, so its messages are in the table of [Q05](#q
 - **Evidence:** [existing engines and our own under the same failures](../docs/evidence/q06-engines/README.md).
 - **Recorded in:** [DESIGN.md, Build or reuse the engine](../DESIGN.md#build-or-reuse-the-engine-q06), [ADR 0006](../docs/adr/0006-small-engine-on-postgresql.md).
 
+## Q07
+
+**Command execution, timeouts and surviving child processes.** Decision ID: Q07. Approved version: v8, with the confirmations of entry 241. Status: approved.
+
+The same messages carry a revision with its own decision ID and commit: Q03-R2 (a due time is accepted before there is an attempt).
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Q06 commit receipt | [architect.md](architect.md) 198 | Administrative |
+| Architect's initial position, written before the reviewers were asked | [architect.md](architect.md) 199 | Input to v1 |
+| Q07-architect-01 and 02, neutral question | [architect.md](architect.md) 200, 201, [architect-review.md](architect-review.md) 67, [architect-audit.md](architect-audit.md) 65 | Answered |
+| First preferences of both reviewers | [architect.md](architect.md) 202, 203, [architect-review.md](architect-review.md) 68, [architect-audit.md](architect-audit.md) 66 | Input to v1 |
+| Q07-architect-03 and 04, review of v1 | [architect.md](architect.md) 204, 205, [architect-review.md](architect-review.md) 69, [architect-audit.md](architect-audit.md) 67 | Both: approve with changes |
+| Automatic context summary | [architect.md](architect.md) 206 | Text omitted |
+| Verdicts on v1 | [architect.md](architect.md) 207, 208, [architect-review.md](architect-review.md) 70, [architect-audit.md](architect-audit.md) 68 | Led to v2 |
+| Q07-architect-05 and 06, review of v2 | [architect.md](architect.md) 209, 210, [architect-review.md](architect-review.md) 71, [architect-audit.md](architect-audit.md) 69 | Review: approve with changes. Audit: approve |
+| Verdicts on v2 | [architect.md](architect.md) 211, 212, [architect-review.md](architect-review.md) 72, [architect-audit.md](architect-audit.md) 70 | Led to v3 |
+| Q07-architect-07 and 08, review of v3 | [architect.md](architect.md) 213, 214, [architect-review.md](architect-review.md) 73, [architect-audit.md](architect-audit.md) 71 | Review: approve with changes. Audit: approve |
+| Verdicts on v3 | [architect.md](architect.md) 215, 216, [architect-review.md](architect-review.md) 74, [architect-audit.md](architect-audit.md) 72 | Led to v4 |
+| Q07-architect-09 and 10, review of v4 | [architect.md](architect.md) 217, 218, [architect-review.md](architect-review.md) 75, [architect-audit.md](architect-audit.md) 73 | Both: approve |
+| Verdicts on v4 | [architect.md](architect.md) 219, 220, [architect-review.md](architect-review.md) 76, [architect-audit.md](architect-audit.md) 74 | No material finding |
+| Question on v4 | [architect.md](architect.md) 221, 222, 223 | The first two were too long and not sent. Answered in entry 224 |
+| Lead engineer's reply to v4 | [architect.md](architect.md) 224 | **Not approved.** Direction supported, eight points for v5 |
+| Q07-architect-11 and 12, review of v5 | [architect.md](architect.md) 225, 226, [architect-review.md](architect-review.md) 77, [architect-audit.md](architect-audit.md) 75 | Both: approve with changes |
+| Verdicts on v5 | [architect.md](architect.md) 227, 228, [architect-review.md](architect-review.md) 78, [architect-audit.md](architect-audit.md) 76 | Led to v6 |
+| Automatic context summary | [architect.md](architect.md) 229 | Text omitted |
+| Question on v6 | [architect.md](architect.md) 230 | Answered in entry 231 |
+| Lead engineer's reply to v6 | [architect.md](architect.md) 231 | **Not approved for recording.** Direction and defaults accepted in principle, a third alternative to Q03-R1 asked for |
+| Q07-architect-13 and 14, review of v7 | [architect.md](architect.md) 232, 233, [architect-review.md](architect-review.md) 79, [architect-audit.md](architect-audit.md) 77 | Both: approve with changes, both choose Q03-R2 |
+| Verdicts on v7 | [architect.md](architect.md) 234, 235, [architect-review.md](architect-review.md) 80, [architect-audit.md](architect-audit.md) 78 | Led to v8 |
+| Q07-architect-15 and 16, confirmation of v8 | [architect.md](architect.md) 236, 237, [architect-review.md](architect-review.md) 81, [architect-audit.md](architect-audit.md) 79 | Review: approve with changes. Audit: approve |
+| Verdicts on v8 | [architect.md](architect.md) 238, 239, [architect-review.md](architect-review.md) 82, [architect-audit.md](architect-audit.md) 80 | One disagreement left, for the lead engineer |
+| Question on v8 | [architect.md](architect.md) 240 | Answered in entry 241 |
+| Lead engineer's decision | [architect.md](architect.md) 241 | **Approved,** with confirmations before recording |
+| Automatic context summary, and a correction of its time | [architect.md](architect.md) 242, 243 | Text omitted |
+| Q07-architect-17 and 18, final verification of wording and behavior | [architect.md](architect.md) 244, 245, [architect-review.md](architect-review.md) 83, [architect-audit.md](architect-audit.md) 81 | Answered |
+| Replies | [architect.md](architect.md) 246, 247, [architect-review.md](architect-review.md) 84, [architect-audit.md](architect-audit.md) 82 | No problem with the decisions. Review: two material mistakes in the prototype and its checks. Audit: confirmed, all five experiments reproduced |
+| Q07-architect-19 and 20, check of the corrections | [architect.md](architect.md) 248, 249, [architect-review.md](architect-review.md) 85, [architect-audit.md](architect-audit.md) 83 | Answered |
+| Replies | [architect.md](architect.md) 250, 251, [architect-review.md](architect-review.md) 86, [architect-audit.md](architect-audit.md) 84 | Both: confirmed. Audit reproduced the final state |
+
+- **Decision:** each schedule runs its commands as its own user number, and a place is free only after a confirmed clean-up. 1 hour per attempt, killed at once. 8 places, longest waiting first. 512 processes and threads for each schedule. Commands receive their original due time.
+- **The lead engineer's reasons:** a recovery after half a second instead of ten does not justify starving six healthy schedules in a crash loop. Commands must be able to judge late work and process the right period. The numbers are accepted as engineering judgments.
+- **Confirmed before recording:**
+  1. Acceptance while the own clean-up is blocked, with the hourly example, a kill, a pause and a deletion: [evidence](../docs/evidence/q07-places/README.md#accepted-while-the-clean-up-is-blocked-the-example-of-the-lead-engineer-checkspy).
+  2. The original due time reaches every attempt. Checked from outside in every case.
+  3. When waiting begins, what is eligible, and what progress depends on: [Places](../DESIGN.md#places).
+  4. The limits together, the range of the user numbers, collisions and exhaustion: [Rights and limits](../DESIGN.md#rights-and-limits). The range changed from 10000 to 59999 (v6) to 30000 to 59998, to stay away from normal users.
+  5. Q06: what stays ours with any engine is recorded in [When we would decide again](../DESIGN.md#when-we-would-decide-again).
+  6. Native Linux is carried to Q13, blocked places to Q11, the result of the crash loop to Q08.
+- **Corrected in the final verification:** a retry that finds no resources was shown as a first attempt, an interrupted attempt was shown as running until it got a place, and the check of a deletion during the clean-up was too lenient.
+- **Positions of the reviewers:** `architect-review` preferred 4 places, `architect-audit` 8.
+- **Withdrawn on the way:** cgroups as an additional protection, a pool of numbers, a process prepared for the clean-up, 6 hours as the default.
+- **Evidence:** [cleaning up](../docs/evidence/q07-commands/README.md), [boundaries](../docs/evidence/q07-boundaries/README.md) with [v6](../docs/evidence/q07-boundaries/proposal-v6.md), [places, limits and causes](../docs/evidence/q07-places/README.md) with [v8](../docs/evidence/q07-places/proposal-v8.md).
+- **Recorded in:** [DESIGN.md, Running commands](../DESIGN.md#running-commands-q07), [ADR 0007](../docs/adr/0007-one-user-number-per-schedule.md), [README.md](../README.md#what-a-command-can-rely-on), [GLOSSARY.md](../GLOSSARY.md).
+
 ## Cumulative complexity
 
 What we have to build, and which engine could take it over. Looked at again after every decision that adds to it. The findings that reopen Q06 are in [DESIGN.md](../DESIGN.md#when-we-would-decide-again).
@@ -386,10 +441,13 @@ What we have to build, and which engine could take it over. Looked at again afte
 | Latest due time, reasons for skips, what a failure is, pause and delete | Q03 to Q05 | None |
 | No launch after a confirmed pause | Q05 | None |
 | Starting commands | Q02 | None |
+| User numbers and rights, clean-up, blocked state, process limit, cause of an end, check at the start | Q07 | None. The worker of an engine would need them too |
+| Number of places, who is next, timer of the limit | Q07 | pg-boss, DBOS, Temporal, each with its own order |
 
 | After | Added | Measured cost | Result |
 |---|---|---|---|
 | Q06 | The list above | Prototype: PostgreSQL 47 % of a CPU core, 78 to 136 MB. Temporal: 11 % with its server, 416 to 473 MB | Building stands. The CPU has to come down (Q15) |
+| Q07 | Two rows above. In the prototype about 20 lines could go to an engine, and the rest stays ours | Not measured again. Cleaning up after a command at its process limit took 26 to 99 ms | Building stands. The next look is after Q08 |
 
 ## Pending questions
 
@@ -397,7 +455,6 @@ Provisional titles in dependency order. None is assigned or investigated before 
 
 | ID | Title |
 |---|---|
-| Q07 | Command execution, timeouts and surviving child processes |
 | Q08 | Crash recovery, shutdown and database outage, for both restart scopes |
 | Q09 | Cron dialect, intervals, timezones and daylight saving |
 | Q10 | Run evidence: recorded fields, captured output, retention |
@@ -407,15 +464,16 @@ Provisional titles in dependency order. None is assigned or investigated before 
 | Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
 | Q14 | Final review, always the last one |
 
-Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q07, Q08, Q09, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
+Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q09, Q11, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
-- **Q07** (from Q02, `architect`): removing helpers that an ended command left behind before a retry, a time limit for commands that hang, and process 1 not cleaning up after commands without Docker's init. Also: raising the OOM score of commands, running them as another user, and how many commands may run at the same time after a restart.
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
-- **Q07** (from Q04, `architect`): whether a time limit counts as a failure that can be retried.
 - **Q08:** whether to guard against a second service container started by accident on the same database (first raised by `architect` in Q02). Lock first relies on a single instance. What it does and does not protect is in [DESIGN.md](../DESIGN.md#when-a-commit-is-in-doubt).
 - **Q08:** pausing or deleting a problematic schedule during a crash loop, if recovery crashes the service before the request can be saved. The mechanism is open.
 - **Q08** (from Q06, `architect`): the prototype of Q06 read which start was not launched before its turn, and let decisions queue up in front of a pause. Both were mistakes.
 - **Q08:** the final limits for transactions and checks, with their justification. The 5 s in the Q04 experiment are only a parameter.
+- **Q08** (from Q07, `architect`): the service can be ready before the database, for example after `docker compose restart`. The first prototype gave up, so it has to wait. Commands can no longer end the service by a signal, but they can still use up memory. Raising the OOM score of commands, so that Linux ends them before the service, was noted for Q07 and is not decided.
+- **Q10** (from Q07, `architect`): the history keeps due time, acceptance and launch apart, and shows limit, duration, kill and end of a command as separate facts.
+- **Q13** (from Q07, `architect`): the named volume for the evidence of the kill test, and a second installation next to a running one, for example the test next to normal use. Both share the process limit.
 - **Q08** (from Q04, `architect`): a command that the service itself ends at shutdown is not a failure of the command.
 - **Q09** (from Q03, `architect`): `cron-parser` and `croner` count differently when summer time ends. The count of skipped due times must come from the library that decides when a schedule is due. An update of the library or its time zone data can change how an old gap is read.
 - **Q10** (from Q03, `architect`): how the history shows skipped gaps, an unfinished count, and possibly when the service last started.

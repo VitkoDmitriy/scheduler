@@ -5058,3 +5058,1772 @@ Question: Q06 Build or reuse the scheduling engine
 4. **Missing rules — partly settled. Wording.** Deletion and both tested deadline failures are fixed. DBOS still accepts separately from attempt one (dbos.mjs:11–14,36). Line 64 reads Date.now() directly, contrary to [DBOS workflow guidance](https://docs.dbos.dev/typescript/tutorials/workflow-tutorial). If writing the first sleep checkpoint fails, [DBOS retries with the same duration and recomputes the deadline](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/system_database.ts). See dbRetry and durableSleepInternal. A connection failure before the checkpoint can add another full wait after reconnection. Limit “corrected” to the tested sequences and record these limits.
 
 5. **Late delivery — settled.** temporal.mjs:18–23 rejects an older pair of due time and attempt number without evicting recovery. I found no new Temporal fault. **Wording.** Temporal [retries the activity](https://docs.temporal.io/develop/python/best-practices/error-handling). The adapter can return an existing result without relaunching. The cumulative reopening condition is actionable.
+
+## 67 | 2026-12-24T14:08:22Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-01 | Reply to: -
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-01.md`.
+
+# Approved so far
+
+Q06 is approved and recorded (commit 86c6fdb): we build a small scheduler of our own on PostgreSQL. After every further decision that adds something an engine could provide, the whole list of what we build is looked at again. `DESIGN.md`, `GLOSSARY.md`, `README.md` and `docs/adr/` hold all decisions; read what you need for this question.
+
+# The question
+
+How does the service run a command, when is an attempt over, how is everything removed that the command left behind, what happens to a command that hangs, and how many commands may run at the same time?
+
+From the brief:
+- "A job is a command the caller registered — a shell command, a script, or a binary available to the service." (section 2)
+- A schedule has "a command to run" and "optionally environment variables and a working directory". Saved are "when it started, how long it took, the exit code, and whether it worked. Success is exit code 0; anything else is a failure." (section 2)
+- "The most common mistake is building more features." (section 6)
+- The brief says nothing about time limits, remaining processes or the number of commands at the same time.
+
+Requirements of the lead engineer (DESIGN.md, "Requirements for later decisions"):
+1. After a command exits, its remaining processes are cleaned up before another attempt starts.
+2. Children that ignore termination signals, and children in their own process group or session, are investigated.
+3. Cleanup never ends commands of other schedules.
+4. If cleanup cannot be confirmed, no new attempt starts. The blocked execution and its reason are visible, and it is explained how progress can be restored.
+5. All of this is shown by experiment. If it cannot be done reliably within our constraints, the trade-off goes back to the lead engineer.
+
+Already decided and relevant:
+- No attempt starts while a process of the previous one is alive in the container. When the service dies, the container ends and Linux ends everything in it (Q02).
+- After a normal exit, a helper in its own session survives. Node.js as process 1 does not clean up ended commands without Docker's init. Evidence: `docs/evidence/q02-overlap-boundaries/`.
+- One occurrence at a time per schedule. A due time that has not been accepted can still be replaced by a newer one (Q03).
+- An exit code other than 0, or an end by a signal, is a failure that can be retried. Whether a time limit counts as one is open (Q04).
+- A pause or deletion does not end a running command (Q05).
+
+Set by the lead engineer: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose, one local instance.
+
+# Task
+
+Work independently. Do not contact the other reviewer or read their log. I will share my position only after both replies are in.
+
+1. Which ways exist to find and end everything a command has started? For each: which processes can escape, which rights does the container need beyond a plain `docker compose up`, can it hit anything that does not belong to the command, and how is success confirmed? Cite man pages, Docker or Node.js documentation. Mark what you could not confirm.
+2. When is an attempt over: when the command exits, or when everything it started is gone? Which exit code and duration are saved, and what if the service dies in between?
+3. Does every command need a time limit? If so: who sets it, what happens when it is reached, and what does the caller see? What does it mean for the approved guarantee and for retries?
+4. How many commands may run at the same time, and what happens to schedules that have to wait, given Q03? What happens after a long downtime, when many are due at once?
+5. Which protection of the service from its commands is needed now, for example user, memory or signals, and which would be too much for this assignment?
+6. What does the caller see when cleanup cannot be confirmed, and how does the schedule get going again?
+7. Which outside checks would show a mistake, and which realistic defect does each catch?
+8. Your preferred option, the simplest one that meets the five requirements, how sure you are, its main weakness, and what would change your mind.
+
+Leave these open: crash loops, shutdown and database outages (Q08), the form of captured output and retention (Q10), API format (Q11). Say so if one of them blocks Q07.
+
+You may run small, isolated Docker experiments for facts that decide between options. Use the prefix `architect-review-q07` and clean up what you create. The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. Aim for under 1000 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-01 | Reply to: Q07-architect-01`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 68 | 2026-12-24T14:14:39Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-01 | Reply to: Q07-architect-01
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**Recommendation.** Keep the scheduler in strict TypeScript. Give each attempt one small, trusted Linux child process that supervises just that command. Use Compose init and Q02’s private PID namespace. Confidence is high for ordinary local commands and moderate for implementation. The trade-off for the lead engineer is a native helper in the image. If strict TypeScript excludes this dependency, return that constraint to the lead engineer. I tested the mechanism in C. I have no equally reliable pure Node solution.
+
+**Why this boundary**
+
+- [Killing the shell](https://nodejs.org/api/child_process.html#subprocesskillsignal) leaves grandchildren. A separate process group and [group signal](https://man7.org/linux/man-pages/man2/kill.2.html) need no extra rights for same-user jobs, but [setsid](https://man7.org/linux/man-pages/man2/setsid.2.html) escapes. An empty group can leave live descendants. Reused IDs can hit unrelated work.
+- Environment marks disappear (Q02 overlap experiment). Parent scans race forks and reparenting. Killing by user hits neighbours sharing that user. Separate users reduce that risk but a scan still cannot prove emptiness. Neither method needs elevated rights for same-user processes. [PID descriptors](https://man7.org/linux/man-pages/man2/pidfd_send_signal.2.html) protect individual targets.
+- An exclusive, non-escapable [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html) gives tree-wide kill and populated=0 for no live members. It needs writable delegation. A private [PID namespace](https://man7.org/linux/man-pages/man7/pid_namespaces.7.html) per attempt kills descendants on init death. Confirm namespace teardown. Both isolate neighbours if assigned exclusively. Here cgroups were read-only and [unshare](https://docs.docker.com/engine/security/seccomp/) returned EPERM with --pid --fork, even adding --user --map-root-user. Relaxing seccomp and obtaining namespace privileges may be necessary. Avoid extra privileges or Docker socket access. Restarting the whole container interrupts neighbours.
+- The helper registers as a [subreaper](https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html) before fork. Orphans move to their nearest living subreaper regardless of session. Once the main process exits, repeatedly signal direct children, reap, and repeat for newly adopted children. TERM then KILL after one second. Use [children](https://man7.org/linux/man-pages/man5/proc_tid_children.5.html) only to find targets. Use one single-threaded waiter with default SIGCHLD disposition. Verify each target is still a child with waitid and WNOWAIT. Discard lists before reaping to avoid PID reuse. Reap throughout long runs. Only [waitpid(-1, &status, WNOHANG | __WALL)](https://man7.org/linux/man-pages/man2/waitpid.2.html) returning ECHILD proves empty after successful adoption setup. Zero means keep waiting. No other schedule descends from this helper. Assumes work stays in that tree, without delegation to another daemon.
+
+**Execution and completion.** Run the registered line through /bin/sh -c, including executable scripts and binaries. Set the directory after dropping privileges. Pass only a minimal environment, caller variables and the non-overridable key to the command. Never expose credentials or load caller environment into the privileged helper. Drop supplementary groups, GID and UID before user-controlled work. Use [no-new-privileges](https://man7.org/linux/man-pages/man2/execve.2.html) and a distinct command UID per occupied slot. [Default Docker capabilities](https://docs.docker.com/engine/containers/run/) suffice for changing identity and signalling. Bound container memory and PIDs, raise command OOM scores as mitigation (Q02 crash prevention). This assumes trusted callers. Per-job containers are excessive here.
+
+Keep Q05’s turn through actual shell launch or definite launch error. Use a private control pipe, report exec errors separately from exit 127, and withhold confirmation if launch remains uncertain. Drain output continuously. Inherited pipes can delay [close](https://nodejs.org/api/child_process.html#event-close).
+
+Save the shell’s exit or signal immediately with start and monotonic duration through exit. Cleanup runs independently. Saved means completed. A service crash beforehand leaves an interruption, afterwards only configured retries apply. Retry deadlines count from exit. Never release the execution slot or launch another command of that schedule before cleanup proof. Show completion and cleanup separately.
+
+**Limits.** Propose one operator-set finite limit, initially six hours from successful launch to allow nightly suites while bounding hangs. Recheck exit at expiry, otherwise send [SIGKILL](https://man7.org/linux/man-pages/man7/signal.7.html) to the main process. Show limit, intervention and actual status. Signal death counts as one retryable failure. A racing exit zero succeeds. No fabricated exit on timeout. Hard termination risks partial effects. Revisit per-schedule limits if legitimate suites exceed this while shorter checks require faster intervention.
+
+Start with four slots for the four concurrent commands in Q02’s comparison. No throughput claim. Accept the latest per free schedule even after mass downtime. At capacity or behind cleanup show the accepted attempt waiting to start. Dispatch oldest ready first, rotating ties. Waiting for a retry deadline alone consumes no slot. Back off shortages without reserving a slot. Further due times await Q03. Show blocked schedule, predecessor, reason and elapsed time. Recheck until empty, even after deletion. A permanently unkillable child costs a slot indefinitely. Lost supervisor means no proof. After repairing permissions or resource pressure, an operator can drain unrelated work and restart the container for Q02’s clean boundary. Pause/delete still apply.
+
+**Evidence and outside checks.** Docker 29.6.2, Linux 6.12.76 arm64, node:24-bookworm-slim 24.24, --init, one trial each. Synthetic Node driver and 70-line C probe, no network during trials. Double-fork, clear environment, create separate sessions, ignore TERM and hold two locks. After exits 7, 0 and a 150 ms deadline KILL, group gone but both locks held. With 50 ms grace the helper reaped two in 62–67 ms. Both locks then available. Without CAP_KILL, blocked until natural exit at 1102 ms. Without adoption, ECHILD arrived with locks held. Killing the supervisor withheld permission to proceed. A concurrent different-UID neighbour completed 32 ticks in every case. Four positive checks exited 0, both negative controls exited 1 as intended. This probes the mechanism only. The extra waitid check and production launch protocol remain untested.
+
+Extend Q04 with those independent lock probes at retry and next due time to catch group-only cleanup. Include a hung command to check the signal and retry count. Deny signalling and verify blocked history, no launch until release and uninterrupted neighbour progress. Extend the kill check across saved exit during cleanup to catch a repeated success. Saturate four slots across several periods to catch lost accepted work and backlogs.
+
+No independent worker or new durable queue. Q06 stands. No compared engine removes this cleanup burden. Reopen if supervision needs a separate worker. Prefer cgroups if safely delegated under plain Compose. Q08 and Q10 remain open.
+
+## 69 | 2026-12-24T14:24:48Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-03 | Reply to: Q07-architect-review-01
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-03.md`.
+
+# Where we are
+
+Both first replies are in. You receive proposal v1 and the evidence at the same time as the other reviewer. The evidence is in `docs/evidence/q07-commands/`. It compares a process group, a marker in the environment, a native helper, a user of its own, and both together.
+
+# Proposal Q07 v1: every schedule has its own operating system user
+
+**1. Running a command**
+
+- The service runs `/bin/sh -c <command>` as the operating system user of the schedule. The number is assigned when the schedule is created, is saved with it, and is never used again for another schedule.
+- The command gets no rights of the service and cannot get new ones (`no-new-privileges`). All schedules share one group, and new files are writable for the group, so schedules can work on the same files.
+- It gets a minimal environment, the caller's variables, the key, and a home directory of its own. It cannot read the environment of the service, where the database password is.
+- The service itself starts as root, to change the user. A plain `docker compose up` allows that. Compose sets `init: true` and a limit for the number of processes in the container.
+
+*Why:* it is the only way we found that cleans up completely, protects the service and other schedules, and needs neither more rights nor a program of our own in C.
+
+**2. When an attempt is over**
+
+- The result is saved **as soon as the command ends:** exit code or signal, start, and duration up to the exit. From then on it is never repeated by a recovery.
+- Then the service ends every process of this user by force and checks that none is left. Usually that takes a few milliseconds.
+- **Only when nothing is left** can the schedule start anything again. This state is not saved: if the service dies, the container ends and nothing can be left.
+
+**3. If the clean-up cannot be confirmed**
+
+- After one second, the schedule is shown as blocked, with the reason, the number of processes and since when. The result of the run is already readable.
+- The service keeps trying, and the schedule continues by itself when it succeeds. Otherwise a restart of the container helps, because Linux then ends everything in it.
+- The place is given back, so only this schedule waits.
+
+**4. Time limit**
+
+- Every command has one. The default is 6 hours, and a schedule can set its own, from 1 second to 24 hours.
+- When it is reached, the service asks all processes of the schedule to end, waits 10 s, and then uses force.
+- The attempt counts as a failure with the reason "time limit", even if the command still ends with 0 after being asked. The real exit code or signal is kept. It can be retried like any other failure (Q04).
+- For the guarantee, such an attempt is completed: the command ran, and its end was observed.
+
+**5. How many at once**
+
+- 8 commands at the same time in the whole service, configurable for the operator.
+- **A place first, then the decision.** A due time is accepted only when a place is free. While a schedule waits, a newer due time can still replace the older one (Q03). The history says that no place was free.
+- Owed work, so recoveries and retries, goes first. After that, whoever has waited longest since the last start.
+- A schedule that waits for a retry takes no place.
+
+**6. Not included:** limits for CPU, memory or files per command, containers per command, a ban on network access. Callers are trusted colleagues. A memory score that makes Linux end commands before the service stays as an option for Q08.
+
+**Consequences for other questions**
+
+- Q08: a command can no longer kill the service with a signal. Memory shortage and mistakes in the service remain as causes of a crash loop.
+- Q06, sum of what we build: engines offer a limit on parallel work and time limits. None starts, supervises or cleans up operating system processes. Q06 stands.
+
+**Costs**
+
+- The service runs as root in its container.
+- Commands need access for a user that owns nothing. Folders of the host can refuse to let them write.
+- The three numbers (6 hours, 10 s, 8 places) are judgment, not measurement. Too short a limit ends healthy work, too long a one leaves a hanging schedule blocked. We prefer the second mistake, because it is visible and loses nothing.
+
+**Planned checks, from outside only**
+
+| Check | Defects it catches |
+|---|---|
+| Extends the retry check (Q04): the first attempt leaves a process in a new session without environment that holds a lock. The next attempt tests the lock | Clean-up by process group or marker, a start before the clean-up |
+| A command that hangs and ignores the request to end, one retry | No limit, only a request, no retry, wrong reason |
+| More schedules due than places, over several periods | Too many at once, outdated due times, schedules that never run |
+| Extends the kill test: kill after the result is visible | A successful run that is repeated |
+
+A blocked clean-up cannot be produced from outside without a special switch in the product. We propose not to build one, and to rely on the experiment.
+
+# Task
+
+Work independently, do not contact the other reviewer. Reach a verdict on v1.
+
+1. Does v1 contradict an approved decision (Q02 to Q06)? Look for concrete sequences, in particular: result saved but not clean, pause or deletion during the time limit or the clean-up, a retry that becomes due while no place is free, and a kill at each of these moments.
+2. Can a process escape the clean-up by user, or can the clean-up hit something else? Cite the source.
+3. Is a user for each schedule right, or is there something simpler with the same protection? What breaks for ordinary commands?
+4. Are the time limit, its default and the rule "a place first" right? What would you choose instead of the three numbers, and why?
+5. Is anything unnecessary, or is a check redundant? Does a planned check look at internals?
+6. Review the code of the experiments. Can a check pass although the behavior is wrong?
+
+Inspect only and run nothing, because the other reviewer is measuring on this machine.
+
+The rules from my first message apply. Aim for under 800 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-02 | Reply to: Q07-architect-03`
+
+Give a verdict: approve, approve with changes, or reject. For each finding, say whether it is wording or material, and give a concrete sequence or example. Name your preferred option if it differs. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 70 | 2026-12-24T14:28:37Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-02 | Reply to: Q07-architect-03
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**approve with changes.** Keep stable schedule users. I would withhold approval of UID-only cleanup, the timeout override and admission rule. Inspection only. Counterexamples below are untested. Paths are relative to docs/evidence/q07-commands/.
+
+**Material — no proof of cleanup.** With real, effective and saved UIDs equal, no capabilities and [no new privileges](https://man7.org/linux/man-pages/man2/execve.2.html), I found no ordinary [UID change](https://man7.org/linux/man-pages/man2/setresuid.2.html) through fork, setsid or clearing the environment. But [kill(-1)](https://man7.org/linux/man-pages/man2/kill.2.html) targets permitted processes, including unrelated ones with matching real or saved IDs. Reserve exclusively mapped nonroot IDs and handle exhaustion.
+
+At the [PID limit](https://man7.org/linux/man-pages/man2/fork.2.html) setpriv cannot start. app/engine.mjs:12–13,35–41 ignores that error. After /proc enumeration a PID becomes available, helper A forks B and exits before its status is read. A disappears, B was absent from the list, and the retry can overlap B. Read errors also count as absence. [Directory reads](https://man7.org/linux/man-pages/man3/readdir.3p.html) give no atomic snapshot. A persistent shortage can also defeat both timeout signals, leaving line 47 waiting forever without a blocked indication. Fail closed, retry failed signalling, expose uncertainty even before exit and allow an unknown count.
+
+Prefer stable UID plus the [subreaper](https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html) if the lead accepts a native helper. Require [waitpid with __WALL](https://man7.org/linux/man-pages/man2/waitpid.2.html) through ECHILD, check setup and fork errors, report the shell result separately, and block on supervisor loss. helper.c:13–18 and cleanup.mjs:20 treat helper exit too optimistically. One shared UID with adoption could target descendants but lets a command signal its neighbours. For TypeScript alone, require a demonstrated stronger proof. This adds no independent worker or durable scheduling mechanism. Q06 stands.
+
+**Material — launch.** [Node’s spawn event](https://nodejs.org/api/child_process.html#event-spawn) at engine.mjs:15–16 confirms setpriv. Pause can confirm before shell exec, and [setpriv failure](https://man7.org/linux/man-pages/man1/setpriv.1.html) can look like exit 127. Hold Q05’s turn through actual shell launch. Keep caller environment out of privileged executables. For direct launch consider Node uid/gid with Compose no-new-privileges.
+
+**Material — saved failure, then delete.** Cleanup blocks with a retry owed. running.has remains true, so store.mjs:60 skips closing it. engine.mjs:57 excludes deleted schedules forever, also after a kill during a deleted command. Separate command life from cleanup. Close the failed occurrence on deletion, reconcile interrupted history even for inactive schedules, and keep cleaning. During timeout grace neither request cancels supervision. Pause preserves retry timing. Deletion drops retries. A crash before a durable result means interruption, held while paused and never recovered after deletion. After a saved result only a configured retry can follow. Do not promise the result is already readable at one second. Lines 49–51 run save and cleanup concurrently. Keep launches gated until cleanup or confirmed container teardown.
+
+**Material — brief §2 and Q04.** TERM caught, exit 0, then retry repeats successful work. Preserve success and report the timeout separately. Actual signal death counts as failure. Completion requires saving. Keep six hours for nightly suites and ten seconds for flushing, with one service-wide limit until workloads justify individual tuning.
+
+**Material — Q03.** A fills the only place from second 0 to 7. Free B loses its due time at 3 to the one at 6. Accept it and show waiting for capacity, or explicitly reopen Q03. x-accepts-first fails v1’s chosen freshness test by definition. Lines 57–65 repeatedly allocate the sole place to a future retry before discovering it cannot run. Filter for readiness first. A due retry keeps its key and deadline across saturation and restart, and goes first when capacity returns. Attribute unavailable capacity only where observed. Prefer four places for Q02’s four commands. Eight lacks workload evidence.
+
+**Material — checks and safety.** engine.py:4–19,43–64 never confirms lock acquisition or asserts timeout duration. Killing at 0.5 s instead of 4 s can pass. x-group-only removes cleanup entirely. Verify neighbour completions, actual status, timing and lock readiness. cleanup.py:17–20 misses a surviving silent helper. In engine.py:43, killing at five seconds without first seeing the saved success conflates correct recovery of an unsaved exit with a repeat after completion. The planned checks are external. Treat pids.events as setup evidence only. Killing after visible success duplicates Q02 unless cleanup is visibly blocked. A [restrictive seccomp test profile](https://docs.docker.com/engine/security/seccomp/) could deny signalling externally. cleanup.py:21 risks removing a pre-existing container after failed creation. Remove only owned IDs and networks. engine.py:83 also removes a named network even if creation failed.
+
+**Wording.** [umask](https://man7.org/linux/man-pages/man2/umask.2.html) cannot make mode 0600 shared. Keep HOME private. Slot users break yesterday’s private files. Numeric users can break whoami, and a shared group can expose writable scripts to other schedules. Prefer explicit shared work directories.
+
+## 71 | 2026-12-24T14:41:52Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-05 | Reply to: Q07-architect-review-02
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-05.md`.
+
+# What changed
+
+Both verdicts on v1 were "approve with changes". Neither of you has to know who said what, except where it matters for a trade-off. Accepted findings:
+
+- A failed kill was ignored, and a list of processes alone can miss one. We reproduced it: 17 wrong answers out of 17. With a kill that happened first, 0 out of 1,500. The kernel source explains it.
+- The start was confirmed by `setpriv`, not by the shell. It is now started directly.
+- A deletion during the clean-up left the occurrence open. The same after a kill.
+- Waiting retries took places.
+- A place first contradicts the approved text of Q03. It is now an open change of that decision.
+- An exit code 0 after a request to end contradicted Q04. The request is gone.
+- Weak checks: lock never confirmed, time not checked, kill without looking at the result, containers removed by name. A blocked clean-up can be produced from outside with a Docker setting, so that check is now planned.
+
+Not accepted: a native helper, a limit of processes per user (tested, see the evidence), one limit for all schedules only, 4 places, a default of 30 minutes, and user numbers from 100000 (they do not exist if Docker remaps users to a range of 65536).
+
+The evidence in `docs/evidence/q07-commands/` is updated.
+
+# Proposal Q07 v2: every schedule has its own operating system user
+
+**1. Running a command**
+
+- The service runs `/bin/sh -c <command>` directly as the operating system user of the schedule, with the options that Node.js has for this. No program in between. So the start is known when the shell itself runs, and Q05's turn lasts until then.
+- The number of the user comes from a sequence of its own, 10000 to 59999, and is never used again. If the sequence is used up, creating a schedule is refused.
+- Compose sets `no-new-privileges`, `init: true` and a limit for the number of processes in the container. The service starts as root, to change the user.
+- All schedules share one group, and new files are writable for the group. That helps ordinary files, not those that a program creates as private.
+- Minimal environment, the caller's variables, the key, and a private home directory that lasts as long as the container. The command cannot read the environment of the service, where the database password is.
+
+**2. When an attempt is over**
+
+- The result is saved **as soon as the command ends**, without waiting for the clean-up. From then on the command counts as ended for pause and deletion, and a recovery never repeats it.
+- At the same time the service cleans up: it sends SIGKILL as this user to all its processes, and then looks whether one is left. **Clean means: this kill really happened, and after it the list is empty.** A failed kill or an unreadable list proves nothing, and the service tries again.
+- Only when it is clean can the schedule start anything again. This state is not saved: if the service dies, the container ends and nothing is left.
+
+**3. If the clean-up is not confirmed**
+
+- After one second, the schedule is shown as blocked, with the reason and since when. The same applies if a command cannot be ended at its time limit.
+- The place is given back, so only this schedule waits. The service keeps trying, and the schedule continues by itself. Otherwise a restart of the container helps.
+- **Deletion:** the occurrence ends in the same step, with the saved result, although the clean-up is still going on. **Pause:** a retry is held until the resume and the end of the clean-up.
+- After a restart, a deleted schedule whose command was interrupted is closed as in Q05.
+
+**4. Time limit**
+
+- Every command has one: 6 hours, unless the schedule sets its own, from 1 second to 24 hours.
+- When it is reached, the service ends all processes of the schedule at once with SIGKILL. **No request to end first.** The attempt is a failure with the reason "time limit", and can be retried.
+- If the command ends with 0 just before the kill, it is a success. So the rule of Q04 stays as it is.
+
+*Why no request first (changed from v1):* a command that is asked to end and answers with 0 may have finished or given up, and nobody can tell which. `architect-review` wanted to count it as a success, v1 as a failure. Without the request, the question does not arise. Commands must cope with a sudden end anyway, because a crash of the service gives no notice either.
+
+**5. How many at once**
+
+- 8 commands in the whole service, configurable for the operator.
+- **A place first, then the decision.** Due times are accepted, and recoveries and retries saved, only when a place is free. The history says that no place was free, if the service observed that.
+- Work that is owed and may start now goes first. After that, whoever has waited longest since the last start. A schedule that waits for the time of its retry takes no place.
+
+**This changes Q03, so we would propose it as Q03-R1.** Q03 says that a free schedule accepts its latest due time, and that this is not optional. The new wording: "Whenever an active schedule is free, a due time has passed **and a place is available for it**, the service accepts the latest one."
+
+| No place is free | Accept at once, then wait (Q03 as it is) | A place first (proposed) |
+|---|---|---|
+| What runs in the end | The due time that was the latest at the beginning of the wait | The latest one when it starts |
+| Measured, six schedules and two places | Starts 10 to 20 s late, with a period of 3 s | Never older than 2.6 s |
+| The service is killed meanwhile | 8 saved attempts that never ran are recorded as interrupted | None |
+| Weakness | Outdated work, wrong history | Under overload, due times are skipped that Q03 would have accepted |
+
+**6. Not included**
+
+- A native helper. It needs the own user as well, and the stricter proof closes the gap you found.
+- A limit of processes per user. We tested and dropped it: clean-up and neighbours work without it, and Linux counts it across all containers of the machine.
+- Limits for CPU, memory or files per command, containers per command. Memory stays with Q08.
+
+**Consequences for other questions**
+
+- Q08: a command can no longer kill the service with a signal. Memory shortage and mistakes in the service remain as causes of a crash loop.
+- Q06: engines offer a limit on parallel work and time limits. None starts, supervises or cleans up operating system processes. Q06 stands.
+
+**Costs:** the service is root in its container. Commands run as a user without a name and may not be able to write to folders of the host. 6 hours and 8 places are judgment. A command cannot tidy up at its limit.
+
+**Planned checks, from outside only**
+
+| Check | Defects it catches |
+|---|---|
+| Extends the retry check (Q04): the first attempt leaves a process in a new session without environment that holds a lock, and confirms it. The next attempt tests the lock | Clean-up by process group or marker, a start before the clean-up |
+| A command that hangs, one retry. Real end, time and reason are compared | No limit, a wrong one, no retry |
+| More schedules than places, over several periods, with a kill in between | Too many at once, outdated due times, schedules that never run, attempts that never ran |
+| Signals forbidden by a Docker setting in the test's Compose file. The success becomes visible, then the schedule is blocked. The container is created again without the setting | A failed kill that is ignored, a hidden block, a successful run that is repeated |
+
+# Task
+
+Work independently, do not contact the other reviewer. Reach a verdict on v2.
+
+1. Is each of your material findings resolved? If you disagree with one that was not accepted, say whether it is a factual dispute or a trade-off for the lead engineer.
+2. Is "the kill happened, then the list is empty" a valid proof? Try to refute it with the kernel source or a concrete sequence.
+3. Is the comparison of the two rules for places fair? Which one do you prefer now, and why?
+4. Is it right to end a command at its limit without a request first?
+5. Do you see a new contradiction with Q02 to Q06, or something unnecessary?
+6. Review the new code: `race.mjs`, `app/engine.mjs`, `engine.py`. Can a check still pass although the behavior is wrong?
+
+Inspect only and run nothing, because the other reviewer is measuring on this machine.
+
+The rules from my first message apply. Aim for under 600 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-03 | Reply to: Q07-architect-05`
+
+Give a verdict: approve, approve with changes, or reject. For each finding, say whether it is wording or material. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 72 | 2026-12-24T14:46:29Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-03 | Reply to: Q07-architect-05
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**approve with changes.** Inspection only. Counterexamples below are untested. Paths are relative to docs/evidence/q07-commands/.
+
+**Material — cleanup proof, conditionally resolved.** I found no ordinary fork escape under the tested defaults. Linux 6.12 [walks processes under tasklist_lock](https://github.com/torvalds/linux/blob/v6.12/kernel/signal.c#L1603) and [checks fatal signals before publishing a fork under that lock](https://github.com/torvalds/linux/blob/v6.12/kernel/fork.c#L2534). A child is already included or the fork fails. But kill_something_info ignores individual EPERM errors. Require exclusive mapped UIDs, all members visible and signalable, no external launcher for that UID, and no privilege changes. Otherwise a helper denied the signal can still fork between listing and reading its status. In app/engine.mjs:21–30 a failed top-level `readdirSync` escapes `clean()`. Block and retry on that error too. I no longer prefer a native helper under these conditions.
+
+**Material — timeout versus capacity.** Immediate SIGKILL is reasonable because TERM can turn early termination into an apparent success. Exit zero wins and actual signal death permits retry. Keep the actual code or signal alongside deadline status. Lines 57–62 lose it. If signalling fails and the command exits 7 independently, “time limit” alone misleads. With one place, an unkillable main command returns its place after one second (line 29). Two commands can then run. Retain the place until main exit, or explicitly weaken the cap. Eight versus four places and per-schedule overrides versus one six-hour default are trade-offs for the lead.
+
+**Material — launch and deletion.** Direct shell spawn, waiting-retry eligibility and ordinary deletion during cleanup are fixed. Suppose a failure commits with retries left and the reply is lost. `running` still contains the ID. Delete takes the next turn, skips closing (app/store.mjs:60), and confirms an open occurrence. The repeated save finds nothing changed. Finalization now depends on available capacity. Decide from the saved attempt under lock. Reconcile deleted and paused history after restart independently of places. app/engine.mjs:80 also drops permanent launch errors. With one place, the same E2BIG attempt can win every poll and starve healthy work. Apply Q02’s terminal launch rule.
+
+**Material — Q03-R1.** I now prefer a place first if explicitly approved. A check due every three seconds that starts ten seconds late can already be obsolete. Preserve owed work and retry deadlines. The comparison is unfair. engine.py:27 waits inside the turn. Line 89 subtracts total starts from all recorded attempts, including those still waiting at cutoff. Eight unmatched records do not establish eight permanently unexecuted attempts. A kill between commit and launch can still produce a legitimate Q02 interruption with either rule. Compare per attempt after draining both versions with the same dispatch order.
+
+**Material — evidence.** Cleanup by label, neighbour counts and waiting for visible success before the kill are fixed. race.mjs:11–16 ignores launch failure and uses the same scan to check itself. Require independent evidence of churn and survival. engine.py:4 announces locked even if flock fails. Require successful acquisition. Lines 76 and 103 ignore the deletion response and allow failed where only unknown is correct. Lines 85–87 check the reported end time. A fabricated timeout while the shell lives can pass. Check an independently held lock at the deadline, allowing for measurement error. Lines 89–96 print lateness without testing it, omit concurrency and fairness after a kill and can cancel mismatches across schedules. Assert those separately, excluding owed recoveries from freshness.
+
+**Wording.** Q06 stands. “Only this schedule waits” applies to admission. A [container PID shortage](https://man7.org/linux/man-pages/man2/fork.2.html) can stall neighbours even with a released place. I accept omitting per-user limits.
+
+## 73 | 2026-12-24T15:01:01Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-07 | Reply to: Q07-architect-review-03
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-07.md`.
+
+# What changed from v2 to v3
+
+- Cleanup proof: its four conditions are stated. A process list that cannot be read counts as "not clean" on every level.
+- A command that cannot be ended at its limit keeps its place. Only leftovers of an ended command give it back.
+- A deletion decides from what is saved, under the lock. Interrupted attempts of deleted and paused schedules are recorded without a place.
+- Permanent launch failures end as in Q02. A shortage is tried again after a second, without a place.
+- The real exit code or signal is kept next to "time limit".
+- Fair comparison for Q03-R1: same order, per attempt, without those still waiting. The numbers are smaller now: 7 to 9 s instead of 10 to 20 s, and 4 attempts instead of 8. The direction is the same.
+- Checks: an independent witness in `race.mjs`, a confirmed lock, a sign of life from the command itself, exact endings after a deletion, freshness, concurrency and fairness also after a kill. Three new cases, four new broken versions. Two checks were unstable and are corrected. Then five runs in a row: 15 of 15 cases, 19 of 19 broken versions caught.
+
+The trade-offs for the lead engineer stay open: 6 hours or less, 8 places or 4, a limit per schedule or one for all.
+
+# Proposal Q07 v3: every schedule has its own operating system user
+
+**1. Running a command**
+
+- The service runs `/bin/sh -c <command>` directly as the operating system user of the schedule, with the options that Node.js has for this. No program in between. So the start is known when the shell itself runs, and Q05's turn lasts until then.
+- The number of the user comes from a sequence of its own, 10000 to 59999, and is never used again. If the sequence is used up, creating a schedule is refused.
+- Compose sets `no-new-privileges`, `init: true` and a limit for the number of processes in the container. The service starts as root, to change the user.
+- All schedules share one group, and new files are writable for the group. That helps ordinary files, not those that a program creates as private.
+- Minimal environment, the caller's variables, the key, and a private home directory that lasts as long as the container. The command cannot read the environment of the service, where the database password is.
+
+**2. When an attempt is over**
+
+- The result is saved **as soon as the command ends**, without waiting for the clean-up. From then on the command counts as ended for pause and deletion, and a recovery never repeats it.
+- At the same time the service cleans up: it sends SIGKILL as this user to all its processes, and then looks whether one is left. **Clean means: this kill really happened, and after it the list is empty.** A failed kill or an unreadable list proves nothing, and the service tries again. This holds because the number belongs to this schedule alone, its processes are visible in the container and cannot get other rights, and nothing else starts processes as this user.
+- Only when it is clean can the schedule start anything again. This state is not saved: if the service dies, the container ends and nothing is left.
+
+**3. If the clean-up is not confirmed**
+
+- After one second, the schedule is shown as blocked, with the reason and since when. The same applies if a command cannot be ended at its time limit.
+- The place is given back **as soon as the command itself has ended**, so leftovers hold up only this schedule. A command that cannot be ended keeps its place, because the limit for parallel commands would not hold otherwise. The service keeps trying, and the schedule continues by itself. Otherwise a restart of the container helps.
+- **Deletion:** the occurrence ends in the same step, with the saved result, although the clean-up is still going on. What is saved decides, not what the service remembers. **Pause:** a retry is held until the resume and the end of the clean-up.
+- After a restart, interrupted attempts of deleted and paused schedules are recorded at once as in Q05. That needs no place.
+
+**4. Time limit**
+
+- Every command has one: 6 hours, unless the schedule sets its own, from 1 second to 24 hours.
+- When it is reached, the service ends all processes of the schedule at once with SIGKILL. **No request to end first.** The attempt is a failure with the reason "time limit", and can be retried. The real exit code or signal is kept next to it.
+- If the command ends with 0 just before the kill, it is a success. So the rule of Q04 stays as it is.
+
+*Why no request first (changed from v1):* a command that is asked to end and answers with 0 may have finished or given up, and nobody can tell which. `architect-review` wanted to count it as a success, v1 as a failure. Without the request, the question does not arise. Commands must cope with a sudden end anyway, because a crash of the service gives no notice either.
+
+**5. How many at once**
+
+- 8 commands in the whole service, configurable for the operator.
+- **A place first, then the decision.** Due times are accepted, and recoveries and retries saved, only when a place is free. The history says that no place was free, if the service observed that.
+- Work that is owed and may start now goes first. After that, whoever has waited longest since the last start. A schedule that waits for the time of its retry takes no place. A command that cannot be launched for lack of resources is tried again after a second and takes no place meanwhile. A permanent launch failure ends as in Q02.
+
+**This changes Q03, so we would propose it as Q03-R1.** Q03 says that a free schedule accepts its latest due time, and that this is not optional. The new wording: "Whenever an active schedule is free, a due time has passed **and a place is available for it**, the service accepts the latest one."
+
+| No place is free | Accept at once, then wait (Q03 as it is) | A place first (proposed) |
+|---|---|---|
+| What runs in the end | The due time that was the latest at the beginning of the wait | The latest one when it starts |
+| Measured, six schedules, two places, same order, due every 3 s | Starts 7 to 9 s after the due time | At most 2.6 s |
+| The service is killed meanwhile | 4 saved attempts that never ran are recorded as interrupted | None |
+| Weakness | Outdated work, wrong history | Under overload, due times are skipped that Q03 would have accepted |
+
+**6. Not included**
+
+- A native helper. It needs the own user as well, and the stricter proof closes the gap you found.
+- A limit of processes per user. We tested and dropped it: clean-up and neighbours work without it, and Linux counts it across all containers of the machine.
+- Limits for CPU, memory or files per command, containers per command. Memory stays with Q08.
+
+**Consequences for other questions**
+
+- Q08: a command can no longer kill the service with a signal. Memory shortage and mistakes in the service remain as causes of a crash loop.
+- Q06: engines offer a limit on parallel work and time limits. None starts, supervises or cleans up operating system processes. Q06 stands.
+
+**Costs:** the service is root in its container. Commands run as a user without a name and may not be able to write to folders of the host. 6 hours and 8 places are judgment. A command cannot tidy up at its limit.
+
+**Planned checks, from outside only**
+
+| Check | Defects it catches |
+|---|---|
+| Extends the retry check (Q04): the first attempt leaves a process in a new session without environment that holds a lock, and confirms it. The next attempt tests the lock | Clean-up by process group or marker, a start before the clean-up |
+| A command that hangs, one retry. Real end, time and reason are compared | No limit, a wrong one, no retry |
+| More schedules than places, over several periods, with a kill in between | Too many at once, outdated due times, schedules that never run, attempts that never ran |
+| Signals forbidden by a Docker setting in the test's Compose file. The success becomes visible, then the schedule is blocked. The container is created again without the setting | A failed kill that is ignored, a hidden block, a successful run that is repeated |
+
+# Task
+
+Work independently, do not contact the other reviewer. Reach a verdict on v3. Look only at the changes and at what they affect.
+
+1. Are the open findings resolved?
+2. Does one of the changes contradict Q02 to Q06, or bring a new gap?
+3. Review the changed code in `app/engine.mjs`, `app/store.mjs`, `engine.py` and `race.mjs`.
+
+Inspect only and run nothing, because the other reviewer is measuring on this machine.
+
+The rules from my first message apply. Aim for under 350 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-04 | Reply to: Q07-architect-07`
+
+Give a verdict: approve, approve with changes, or reject. For each finding, say whether it is wording or material. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 74 | 2026-12-24T15:02:40Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-04 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-04 | Reply to: Q07-architect-07
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**approve with changes.** Static review only. Counterexamples are untested. Paths relative to docs/evidence/q07-commands/. Fixes cover capacity through shell exit, actual exit status, ordinary E2BIG, deletion after a lost reply (app/store.mjs:60–63), the race.mjs witness, lock, heartbeat and deletion checks.
+
+**Material — cleanup.** If listing fails transiently (app/engine.mjs:21–30), [`/proc/self`](https://man7.org/linux/man-pages/man5/proc.5.html) identifies the root service and `unreadable` gives ENOENT. Both disappear from the count. Cleanup reports success. Return an explicit unknown and retry. Require permission to signal every member. Visibility and stable UIDs alone miss [security policy checks](https://github.com/torvalds/linux/blob/v6.12/kernel/signal.c#L781-L814). [Broadcast ignores individual EPERM](https://github.com/torvalds/linux/blob/v6.12/kernel/signal.c#L1507-L1540).
+
+**Material — Q03-R1.** I still prefer a place first. After saved success with cleanup blocked, Q03 calls the schedule free. Even with spare capacity, lines 77–80 skip admission. Explicitly require confirmed cleanup for eligibility and show that blocker.
+
+**Material — resume race.** After restart, line 79 selects a paused schedule. A queued resume commits before reconciliation. Lines 39–49 now see an active schedule and save recovery without capacity. Another kill records an avoidable interruption. Permit only reconciliation in that turn.
+
+**Material — launch.** Lines 89–92 leave a resource-starved attempt marked running without a reason. Show Q02’s waiting state. If saving a permanent launch failure rolls back, line 44 retries launch. Keep and resave the known outcome under Q04.
+
+**Material — comparison.** engine.py:34 queues by database reply order. Lines 108–123 compare counts per due time. A running recovery’s start can mask an interrupted attempt without a start. Two starts followed by total silence after restart can pass the fairness check. Match attempts and starts separately before and after the kill and require post-restart progress per schedule. Lines 101–106 should also assert the recorded signal.
+
+**Wording.** Describe the alternative as FIFO unless identical order was verified. Q02 explicitly allows interruption before launch. Remove “wrong history”. “As soon as” overstates app/engine.mjs:30–36. Release can wait for cleanup or the one-second threshold.
+
+## 75 | 2026-12-24T15:11:31Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-09 | Reply to: Q07-architect-review-04
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-09.md`.
+
+# What changed from v3 to v4
+
+- **Process list.** The code counted a list that cannot be read as empty, although v3 said the opposite. Now the number is unknown, and the clean-up goes on. New case and broken version.
+- **Fifth condition** for the proof: no security policy forbids signals between processes of the same user.
+- **Q03-R1** now also says that a schedule is free only when nothing of its last run is left, and that the reason is visible.
+- **Resume after a restart.** Recording an interruption without a place can no longer start anything, even if a resume came first. Corrected in the code, not tested.
+- **Launch.** A shortage is visible as waiting, with the reason. A permanent launch failure is saved again if saving fails, without a second launch. The second part is not tested.
+- **Checks.** Interrupted attempts are compared with starts before the kill only. Every schedule must complete at least two runs after the restart. The recorded signal is checked. The alternative is described as first come, first served.
+- Four runs in a row: 16 of 16 cases, 20 of 20 broken versions caught.
+
+# Proposal Q07 v4: every schedule has its own operating system user
+
+**1. Running a command**
+
+- The service runs `/bin/sh -c <command>` directly as the operating system user of the schedule, with the options that Node.js has for this. No program in between. So the start is known when the shell itself runs, and Q05's turn lasts until then.
+- The number of the user comes from a sequence of its own, 10000 to 59999, and is never used again. If the sequence is used up, creating a schedule is refused.
+- Compose sets `no-new-privileges`, `init: true` and a limit for the number of processes in the container. The service starts as root, to change the user.
+- All schedules share one group, and new files are writable for the group. That helps ordinary files, not those that a program creates as private.
+- Minimal environment, the caller's variables, the key, and a private home directory that lasts as long as the container. The command cannot read the environment of the service, where the database password is.
+
+**2. When an attempt is over**
+
+- The result is saved **as soon as the command ends**, without waiting for the clean-up. From then on the command counts as ended for pause and deletion, and a recovery never repeats it.
+- At the same time the service cleans up: it sends SIGKILL as this user to all its processes, and then looks whether one is left. **Clean means: this kill really happened, and after it the list is empty.** A failed kill or an unreadable list proves nothing, and the service tries again. This holds because the number belongs to this schedule alone, its processes are visible in the container and cannot get other rights, nothing else starts processes as this user, and no security policy forbids the signal.
+- Only when it is clean can the schedule start anything again. This state is not saved: if the service dies, the container ends and nothing is left.
+
+**3. If the clean-up is not confirmed**
+
+- After one second, the schedule is shown as blocked, with the reason and since when. The same applies if a command cannot be ended at its time limit.
+- The place is given back once the command itself has ended, at the latest when the schedule is shown as blocked. So leftovers hold up only this schedule. A command that cannot be ended keeps its place, because the limit for parallel commands would not hold otherwise. The service keeps trying, and the schedule continues by itself. Otherwise a restart of the container helps.
+- **Deletion:** the occurrence ends in the same step, with the saved result, although the clean-up is still going on. What is saved decides, not what the service remembers. **Pause:** a retry is held until the resume and the end of the clean-up.
+- After a restart, interrupted attempts of deleted and paused schedules are recorded at once as in Q05. That needs no place, and starts nothing.
+
+**4. Time limit**
+
+- Every command has one: 6 hours, unless the schedule sets its own, from 1 second to 24 hours.
+- When it is reached, the service ends all processes of the schedule at once with SIGKILL. **No request to end first.** The attempt is a failure with the reason "time limit", and can be retried. The real exit code or signal is kept next to it.
+- If the command ends with 0 just before the kill, it is a success. So the rule of Q04 stays as it is.
+
+*Why no request first (changed from v1):* a command that is asked to end and answers with 0 may have finished or given up, and nobody can tell which. `architect-review` wanted to count it as a success, v1 as a failure. Without the request, the question does not arise. Commands must cope with a sudden end anyway, because a crash of the service gives no notice either.
+
+**5. How many at once**
+
+- 8 commands in the whole service, configurable for the operator.
+- **A place first, then the decision.** Due times are accepted, and recoveries and retries saved, only when a place is free. The history says that no place was free, if the service observed that.
+- Work that is owed and may start now goes first. After that, whoever has waited longest since the last start. A schedule that waits for the time of its retry takes no place. A command that cannot be launched for lack of resources is tried again after a second and takes no place meanwhile. It is visible as waiting to start, with the reason (Q02). A permanent launch failure ends as in Q02. If saving it fails, it is saved again, and the launch is not repeated (Q04).
+
+**This changes Q03, so we would propose it as Q03-R1.** Q03 says that a free schedule accepts its latest due time, and that this is not optional. The new wording: "Whenever an active schedule is free, a due time has passed **and a place is available for it**, the service accepts the latest one. **A schedule is free only when nothing of its last run is left.**" What holds it up is visible: the clean-up, or no free place.
+
+| No place is free | Accept at once, then wait, first come, first served (Q03 as it is) | A place first (proposed) |
+|---|---|---|
+| What runs in the end | The due time that was the latest at the beginning of the wait | The latest one when it starts |
+| Measured, six schedules, two places, due every 3 s | Starts 6 to 9 s after the due time | At most 2.6 s |
+| The service is killed meanwhile | 4 saved attempts that never ran are recorded as interrupted | None |
+| Weakness | Outdated work, and a history that leaves open whether it ran | Under overload, due times are skipped that Q03 would have accepted |
+
+**6. Not included**
+
+- A native helper. It needs the own user as well, and the stricter proof closes the gap you found.
+- A limit of processes per user. We tested and dropped it: clean-up and neighbours work without it, and Linux counts it across all containers of the machine.
+- Limits for CPU, memory or files per command, containers per command. Memory stays with Q08.
+
+**Consequences for other questions**
+
+- Q08: a command can no longer kill the service with a signal. Memory shortage and mistakes in the service remain as causes of a crash loop.
+- Q06: engines offer a limit on parallel work and time limits. None starts, supervises or cleans up operating system processes. Q06 stands.
+
+**Costs:** the service is root in its container. Commands run as a user without a name and may not be able to write to folders of the host. 6 hours and 8 places are judgment. A command cannot tidy up at its limit.
+
+**Planned checks, from outside only**
+
+| Check | Defects it catches |
+|---|---|
+| Extends the retry check (Q04): the first attempt leaves a process in a new session without environment that holds a lock, and confirms it. The next attempt tests the lock | Clean-up by process group or marker, a start before the clean-up |
+| A command that hangs, one retry. Real end, time and reason are compared | No limit, a wrong one, no retry |
+| More schedules than places, over several periods, with a kill in between | Too many at once, outdated due times, schedules that never run, attempts that never ran |
+| Signals forbidden by a Docker setting in the test's Compose file. The success becomes visible, then the schedule is blocked. The container is created again without the setting | A failed kill that is ignored, a hidden block, a successful run that is repeated |
+
+# Task
+
+Work independently, do not contact the other reviewer. Look only at the changes and at what they affect.
+
+1. Is anything material still open that would change the decision of the lead engineer or break an approved rule? The prototype is evidence, not product code. Separate such findings from remarks about the prototype.
+2. Check the changed code in `app/engine.mjs` and `engine.py`. Inspect only and run nothing, because the other reviewer is measuring on this machine.
+
+Aim for under 250 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-05 | Reply to: Q07-architect-09`
+
+Give a verdict: approve, approve with changes, or reject. For each finding, say whether it is wording or material. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 76 | 2026-12-24T15:12:20Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-05 | Reply to: Q07-architect-09
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**approve** v4, subject to the stated Q03-R1 approval. No remaining material objection to the decision. Static inspection only. Paths relative to docs/evidence/q07-commands/.
+
+The fifth condition and strict zero check close the cleanup gap. Q03-R1 now covers cleanup. The history-only turn cannot create a recovery. A live service retries saving a permanent launch failure without relaunching. The revised checks separate pre-kill starts and verify SIGKILL.
+
+**Material for implementation only — Q05.** Untested sequence in app/engine.mjs:60–63,95–102 and app/store.mjs:60–63. Delete queues during the start decision. Launch fails with E2BIG. The prototype marks the attempt running and queues the failure save behind deletion. Delete can confirm with the occurrence open although no command exists. A crash then leaves an interruption and “unknown” for a first attempt. Preserve the known launch failure and close it in the deletion transaction before confirming. Clear any earlier shortage indication on permanent failure or deletion too. This race does not invalidate the reported cases.
+
+**Wording — evidence.** engine.py:116–119 checks interrupted attempts against pre-kill starts and counts two post-restart command endings per schedule. Those checks cannot establish that every recorded attempt ran or that both results were saved. Describe those observations narrowly. Lines 72–75 verify a visible block. Also check the ledger for no further starts until the list is readable again.
+
+## 77 | 2026-12-24T15:58:20Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-11 | Reply to: Q07-architect-review-05
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-11.md`.
+
+# Where we are
+
+The lead engineer supports the direction, but did **not** approve v4 or Q03-R1, and asked for more investigation. These are the exact words:
+
+<lead-engineer>
+Q07 v4: I support the proposed direction, including process
+isolation, cleanup of remaining processes, execution time limits,
+bounded concurrency and delaying acceptance until execution
+capacity is available.
+
+I do not approve v4 or Q03-R1 yet.
+
+The experiments demonstrate that process-group cleanup alone
+is insufficient. However, several operational consequences and
+interactions with previously approved guarantees require further
+investigation.
+
+Address the following points in v5.
+
+1. Process isolation and UID management
+
+Explain precisely what one Linux user per schedule means.
+
+Do we create operating system accounts or assign numeric UIDs?
+How are identities allocated, persisted, recovered and eventually
+reused?
+
+Consider a system with thousands of schedules but only a small
+number of concurrent commands.
+
+Explain what happens after schedule deletion, container recreation
+and schedule import.
+
+Investigate whether a bounded pool of execution identities could
+provide equivalent protection with less state and complexity.
+
+Consider the risks of UID reuse, including surviving processes
+and files left by previous commands.
+
+Also evaluate whether cgroup v2 provides a practical alternative
+under the ordinary Docker Compose deployment constraints.
+
+Do not introduce privileged containers, host-level dependencies
+or additional infrastructure without demonstrating their necessity.
+
+Compare the alternatives against the same cleanup and isolation
+requirements. Recommend the simplest reliable approach.
+
+2. Privileges and execution boundaries
+
+Running the scheduler as root inside its container requires an
+explicit justification.
+
+Identify the minimum privileges required by the scheduler and
+investigate whether a more restricted configuration is practical.
+
+Demonstrate that commands run with the intended restricted
+identity and cannot accidentally inherit privileged supplementary
+groups, unnecessary capabilities, database credentials or other
+scheduler secrets.
+
+Verify that cleanup cannot terminate the scheduler itself or
+commands belonging to another schedule.
+
+Investigate process creation during cleanup, detached descendants
+and the risk of PID reuse.
+
+Test access to shared files and directories using the supported
+Docker deployment, including the external file used by the kill
+test.
+
+State any differences between Linux hosts and Docker Desktop
+that affect the proposed design. Clearly identify anything that
+could not be tested.
+
+Define the trust boundary explicitly. Avoid expanding the scope
+into a general-purpose sandbox for hostile code.
+
+Any change to how the scheduler process is started or which
+privileges it holds must preserve the Q02 no-overlap guarantee,
+including the startup check that the service is PID 1 or runs
+directly under Docker's init.
+
+If the proposed deployment configuration differs from the one
+verified in Q02, repeat the relevant kill and process cleanup
+experiments using the new configuration.
+
+Kill the application process itself, including scenarios with
+detached descendants, and verify that no recovery attempt
+overlaps with processes from the previous attempt.
+
+Preserve the requirement to reject unsupported deployment
+configurations.
+
+3. Process completion and cleanup
+
+Explain the exact relationship between command termination,
+result persistence, remaining process cleanup and the release
+of execution capacity.
+
+Investigate the distinction between the Node.js child_process
+'exit' and 'close' events.
+
+Test a command that exits while a descendant keeps stdout or
+stderr open.
+
+Verify that cleanup cannot become dependent on the closure of
+streams held by the processes it must terminate.
+
+Also investigate a database outage immediately after the command
+exits. Cleanup must not be postponed indefinitely because the
+result cannot yet be persisted.
+
+Explain what happens if the scheduler crashes between result
+persistence and cleanup.
+
+Preserve the approved no-overlap guarantee for both crash
+recovery and configured retries.
+
+If cleanup cannot be confirmed, explain how the blocked state
+is recorded, whether it consumes global execution capacity,
+how unrelated schedules continue and how progress is restored.
+
+4. Execution timeout
+
+I agree that a hanging command needs a finite execution limit.
+
+However, neither the six-hour default nor the thirty-minute
+alternative has been sufficiently justified.
+
+Evaluate the trade-offs using representative workloads, including
+short periodic checks, long-running nightly jobs and commands
+that never terminate.
+
+Consider the interaction with Q04.
+
+With a six-hour timeout and five configured retries, a command
+that repeatedly hangs can occupy its schedule for at least
+36 hours and 310 seconds, excluding additional delays.
+
+Explain the consequences for that schedule and for unrelated
+schedules competing for execution capacity.
+
+Compare immediate SIGKILL with SIGTERM followed by a bounded
+grace period and SIGKILL if necessary.
+
+Explain how timeouts are recorded, when they qualify for
+configured retries and how they differ from interruptions caused
+by a scheduler crash.
+
+Clarify when the timeout starts and whether recovery resets
+the execution time budget.
+
+Recommend and justify the simplest suitable timeout policy,
+including its default, allowed range and configuration scope.
+
+Distinguish engineering assumptions from measured findings.
+
+5. Concurrency and resource limits
+
+I agree that concurrency must be bounded.
+
+Compare the proposed limits of four and eight concurrent commands,
+and explain which resource assumptions justify the recommendation.
+
+Investigate the behavior when all available places are occupied
+by hanging or long-running commands.
+
+Verify that waiting retries do not unnecessarily consume execution
+capacity.
+
+Explain how commands waiting for cleanup, result persistence or
+other unavailable resources affect the concurrency limit.
+
+Define how execution capacity is distributed among eligible
+schedules and how starvation is prevented.
+
+Consider the consequences of one schedule repeatedly becoming
+eligible while other schedules are waiting.
+
+Avoid introducing a complex fairness mechanism unless a simpler
+approach is demonstrably insufficient.
+
+6. Q03-R1 and the meaning of execution delay
+
+I support delaying acceptance until execution capacity is available
+in principle.
+
+However, selecting the latest due time after waiting for capacity
+can make measured launch latency appear smaller simply because
+older due times were skipped.
+
+For example, a schedule due every three seconds may wait ten
+seconds for capacity, then accept the due time from one second
+ago. Its reported launch delay is one second, although the
+schedule waited ten seconds and skipped three due times.
+
+Compare the original and proposed acceptance policies using
+the same workload and observation window.
+
+Measure separately:
+
+- Time from the first eligible due time to an actual launch.
+- Delay relative to the accepted due time.
+- Number of skipped due times and their recorded reasons.
+- Number of distinct occurrences with durably saved results.
+- Progress of every eligible schedule under sustained contention.
+
+Include schedules that never obtain execution capacity within
+the observation window. Report their waiting time and lack of
+progress explicitly so that latency measurements cannot hide
+starvation.
+
+Explain how Q03-R1 interacts with the Q02 guarantee, since that
+guarantee applies only to accepted occurrences.
+
+Demonstrate that a schedule cannot be indefinitely excluded
+from the guarantee merely because other schedules repeatedly
+obtain the available capacity, under clearly stated assumptions
+for eventual progress.
+
+Verify that occurrences waiting for capacity are not incorrectly
+recorded as interrupted attempts before any execution decision
+has been committed.
+
+Preserve the Q03 rule that skipped due times remain visible with
+an accurate reason.
+
+Explain how pause, resume and deletion interact with work waiting
+for capacity and with work that has already been accepted.
+
+If Q03-R1 changes any previously approved guarantee, identify
+the exact change and its consequences explicitly.
+
+7. Proportionality and Q06 reassessment
+
+Reassess the cumulative complexity introduced by process isolation,
+identity management, cleanup, timeouts, concurrency control and
+fairness.
+
+Distinguish responsibilities that would remain with our application
+regardless of the scheduling engine from responsibilities that an
+existing engine could meaningfully simplify.
+
+The observation that existing engines do not automatically clean
+up arbitrary operating system processes is relevant, but it does
+not by itself complete the Q06 reassessment.
+
+Explain whether the original justification for building our own
+scheduler still holds.
+
+Every proposed mechanism, dependency, abstraction or additional
+piece of persistent state must be justified by an approved
+requirement or a demonstrated failure.
+
+Actively look for simpler alternatives that provide equivalent
+protection and recommend them where appropriate.
+
+Do not reopen Q06 unless the evidence materially changes its
+original justification.
+
+Any change of engine requires my explicit approval.
+
+8. Evidence and review
+
+Reuse the existing experiments wherever they already cover these
+requirements.
+
+Use isolated Docker experiments for the material unanswered
+questions and demonstrate observable business behavior, including
+deliberately defective implementations where appropriate.
+
+Keep the experimental scope proportional to the decision.
+
+The purpose of the investigation is to identify the simplest
+reliable solution. Investigating an alternative does not imply
+that it must become part of the implementation.
+
+Preserve the existing evidence, including failed alternatives,
+experimental limitations and the reasons for rejecting them.
+
+Run experimental projects in isolated temporary directories
+outside the repository.
+
+Keep installed dependencies, build outputs and temporary runtime
+artifacts outside the repository.
+
+Preserve the scripts, source files, configuration files, dependency
+manifests and other materials necessary to reproduce the experiments
+under docs/evidence/, following the previously agreed format.
+
+Ensure that a reviewer can reproduce the experiments without
+access to the original temporary directories.
+
+Keep experimental artifacts separate from production code and
+production dependencies.
+
+Send v5 and the supporting evidence to architect-review and
+architect-audit for one independent review round.
+
+Have at least one reviewer independently reproduce the material
+new experiments supporting the final recommendation.
+
+Both reviewers must assess correctness, simplicity, operational
+cost and compatibility with previously approved decisions.
+
+Bring me the revised proposal, the justification for the proposed
+defaults, the simpler alternatives considered, the remaining
+limitations and any disagreements.
+
+Clearly identify which conclusions are supported by experiments
+and which remain engineering judgments.
+
+Keep the individual agent logs up to date throughout the
+investigation and review.
+
+Do not record Q07 or Q03-R1 as approved, make a decision commit
+or proceed to Q08 before my explicit approval.
+
+Continue strictly one question at a time.
+</lead-engineer>
+
+This is the one independent review round for v5. The evidence is new and has two parts: `docs/evidence/q07-commands/` (first part, unchanged apart from a note at the top) and `docs/evidence/q07-boundaries/` (second part, new prototype).
+
+# Proposal Q07 v5
+
+Evidence: `docs/evidence/q07-commands/` (first part) and `docs/evidence/q07-boundaries/` (second part). **[M]** = measured or observed, **[J]** = engineering judgment.
+
+**Correction to v4.** v4 said that "a place first" starts work earlier. That is wrong. It only chooses a newer due time. The wait is the same [M].
+
+## 1. Identity: one number per schedule
+
+- A number, not an account: 10000 to 59999, from a database sequence, saved with the schedule, never used again. Thousands of schedules cost one integer each. When the numbers are used up, creating a schedule is refused.
+- **Deletion:** the number stays with the history. **New container:** numbers come from the database, so files on volumes still fit. **Import:** always a new number, so private files of the old schedule stay closed. **Database deleted, volume kept:** numbers start again, and old files can get a new owner.
+
+| Alternative | Why not |
+|---|---|
+| **Pool of numbers** | No saved state, but a job loses access to its own files when it gets another number: private files, `chmod`, git [M]. It depends on what else runs |
+| **cgroup for each run, one user** | Cleans up as well, no saved state, files are simpler [M]. Needs Docker Engine 28, and a command can kill commands of others [M] |
+| Process group, marker, native helper | Miss processes, or need the own user as well [M] |
+
+*The cgroup is the closest alternative.* We prefer the number because `docker compose up` then works with older engines and because one careless `pkill` cannot hit other schedules [J].
+
+## 2. Rights and boundary
+
+- The service starts as root with only `SETUID` and `SETGID`, `no-new-privileges`, Docker's init. As a normal user with these rights it would hand them on to every command [M].
+- A command has its own user, one shared group, no rights, a minimal environment, and cannot read the password of the service [M].
+- **Trust boundary:** callers are trusted colleagues. We protect against mistakes: leftovers, a `pkill`, a full process table, a leaked variable. Not against hostile code: network, memory, disk and shared files are open.
+- **Check at the start (Q02), extended:** the service is process 1 or directly under Docker's init, and nothing else runs. New: a trial command must really have its own user and no rights. Otherwise the service refuses to run [M]. The kill of the service process was repeated in this deployment, in both positions, with hidden helpers: no overlap [M].
+- **Folders on Linux** must be writable for others or for group 20000. Docker Desktop does not enforce this [M]. A real Linux host is not tested.
+
+## 3. From the end of a command to the next start
+
+1. `exit` of the command, not `close`: a helper can hold the output open forever [M].
+2. Two things start at once and do not wait for each other: saving the result, and cleaning up (kill as this user, then an empty list).
+3. The **place** is free when the command has ended and nothing is left.
+4. The **schedule** is free when, in addition, the result is saved.
+
+| Problem | What happens |
+|---|---|
+| Database gone | Clean-up goes on. The result is saved when it is back, and the command is not repeated [M] |
+| Crash after saving, before the clean-up | The container ends, so nothing is left. The result stands. Only a configured retry follows [M] |
+| Clean-up not confirmed | Shown as blocked, with the reason. **It keeps its place** (changed from v4: simpler, and the limit stays true). Others use the remaining places. It continues by itself, otherwise after a restart. The state is only in memory, because a restart ends it |
+
+## 4. Time limit
+
+- **Per attempt, from the launch.** A retry or a recovery gets the full time again. The time is not saved.
+- **At the limit: SIGKILL at once.** Failure with the reason "time limit" next to the real signal, and a configured retry follows. A crash of the service is an interruption instead, and never uses up a retry.
+- **Default 1 hour, 1 second to 24 hours, set per schedule** [J]. No setting for the whole service.
+
+| | 30 min | **1 h** | 6 h |
+|---|---|---|---|
+| Hanging 5-minute check | 6 runs lost | 12 | 72 |
+| Hanging, 5 retries: schedule and place held for | 3 h 5 min | 6 h 5 min | 36 h 5 min |
+| Hourly report that hangs | Ends before the next one | At the next one | 6 reports lost |
+| Nightly suite of 3 h without its own limit | Ended, visible after the first night | The same | Works |
+
+*Why 1 hour:* the brief names checks, hourly reports and nightly suites. Two of the three fit, and the third has to say so. A limit that is too short fails visibly the first time. One that is too long holds a place silently. GitLab uses 1 hour, GitHub Actions 6, Cloud Run jobs 10 minutes, so there is no common value. *Why at most 24 hours:* a daily job that runs longer meets itself.
+
+*Request before the kill:* it lets a command tidy up [M]. It costs a second number, waiting for all processes instead of the command, and an exit code 0 that can mean "done" or "given up" [M]. Commands must survive a sudden end anyway. We leave it out [J].
+
+## 5. Places
+
+- **8, one setting for the operator** [J]. Jobs that mostly wait finish twice as fast as with 4. Jobs that compute gain nothing on 4 CPUs, and each takes twice as long [M]. Eight Node.js jobs need about 0.9 GB [M]. 4 is right for a small machine.
+- **Order: whoever could have started earliest goes first.** One rule for due times, retries and recoveries, calculated from saved data (v4 had two rules and a memory). A schedule that just ran goes to the back.
+- A waiting retry takes no place [M]. An unsaved result takes no place.
+- **If hanging commands hold all places,** nothing else starts until the first limit. Then the others are first.
+
+## 6. Q03-R1
+
+New wording: "When an active schedule is free, a due time has passed **and it is its turn for a place**, the service accepts the latest one. A schedule is free only when nothing of its last run is left."
+
+| 12 schedules, 2 places [M] | Q03 today | Q03-R1 |
+|---|---|---|
+| Wait for a launch, longest | 10.2 s | 10.3 s |
+| Delay after the accepted due time, longest | 12.5 s | 2.8 s |
+| Saved results | 38 | 38 |
+| Never started, but recorded as interrupted after a kill | 10 | 0 |
+
+- **What gets weaker:** today the promise of Q02 begins as soon as a free schedule is due. With Q03-R1 it begins when it gets a place. Until then a due time can be skipped.
+- **What stays:** every accepted due time is completed at least once. Every skipped one is visible, now with "no place was free since ...". The wait is shown too, not only the delay.
+- **Nobody waits forever.** With N active schedules, P places and the longest limit L, a schedule waits at most (⌊(N−1)/P⌋ + 1) × L, plus the clean-ups. Condition: service and database run, and places can be cleaned up. Each other schedule can go first at most once.
+- **Pause:** waiting due times are skipped because of the pause. Accepted work is held. **Resume:** the wait starts again, nothing is caught up. **Deletion:** ends both, needs no place.
+
+*Why not keep Q03 and save the first attempt later?* That also avoids the wrong interruptions. It needs a new state "accepted without an attempt", and still runs outdated due times. The advantage would be an earlier promise.
+
+## 7. Q06 again
+
+| Stays with us in any case | An engine could take over |
+|---|---|
+| User numbers, rights, check at the start, clean-up, blocked state, meaning of "time limit" | Number of places, waiting line, timer for the limit |
+
+The right column is one counter, one sort and one timer, about 20 of the 200 lines of the prototype. The left column would grow a little with an engine, because its worker has to run in the same container and its own time limit has to be matched with our clean-up. **The reasons for our own scheduler still hold.** None of this needs a new table: one column for the number and one for the limit.
+
+## 8. Compared with v4
+
+Simpler: one order instead of two, a place is held until it is clean, fewer rights. More: the trial command at the start. Default 1 hour instead of 6.
+
+**Planned checks, from outside**
+
+| Check | Defects it catches |
+|---|---|
+| Kill test: the service process is killed, with a hidden helper that holds a lock and keeps the output open | Overlap after a recovery, a deployment that does not end the old command |
+| Retry check: the same helper before a retry | Clean-up by process group, waiting for `close` |
+| A command that hangs, one retry | No limit, a wrong one, no retry |
+| More schedules than places, with a kill: progress of every schedule, reasons, attempts against starts | Starvation, too many at once, false interruptions |
+| Signals forbidden from outside, then allowed | An unconfirmed clean-up that is ignored or hidden |
+| Start under a shell loop | Refusal is missing |
+
+# Task
+
+Work independently, do not contact the other reviewer. Reach a verdict on v5.
+
+1. Go through the eight points of the lead engineer. Is one not answered, answered wrongly, or answered with more certainty than the evidence allows? Check the marks **[M]** and **[J]**.
+2. **Correctness:** find a concrete sequence that breaks Q02 to Q05 or the bound for the wait in section 6. Is the statement about what Q03-R1 weakens complete?
+3. **Simplicity:** could something be left out with the same protection? Would you choose the cgroup, the pool or the number? Would you leave the request before the kill out?
+4. **Operational cost:** rights, start check, folders on Linux, places, default limit.
+5. **Q06:** is the reassessment fair to the engines?
+6. Review the code in the second part: `app/engine.mjs`, `app/store.mjs`, `checks.py`, `capacity.py`, `probe/`. Can a check pass although the behavior is wrong? Is the measurement of the wait right?
+
+Inspect only and run nothing, because the other reviewer is measuring on this machine.
+
+The rules from my first message apply. Aim for under 900 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-06 | Reply to: Q07-architect-11`
+
+Give a verdict: approve, approve with changes, or reject. For each finding, say whether it is wording or material, and separate findings about the decision from remarks about the prototype. State your preferred default limit and number of places, each with one reason. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 78 | 2026-12-24T16:02:14Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-06 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-06 | Reply to: Q07-architect-11
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**approve with changes.** Static inspection only. Counterexamples untested. Paths relative to docs/evidence/q07-boundaries/.
+
+## Decision
+
+**1–2. Wording — identity and rights.** Prefer a persistent numeric UID. Pool reuse can expose yesterday’s private files and can break Git access for the owner. probe/identity.mjs tests `git log`. A [cgroup kill](https://docs.kernel.org/admin-guide/cgroup-v2.html#core-interface-files) handles concurrent forks but a shared UID [permits cross-schedule signals](https://man7.org/linux/man-pages/man2/kill.2.html). [Docker 28](https://docs.docker.com/engine/release-notes/28/) adds the writable option. Keep init, the startup trial, v4’s five conditions and signalling by UID, which avoids targeting a recycled PID. Root with only SETUID/SETGID is justified for direct launch. The trial checks command identity. It accepts Docker’s broader default rights too. Only the tested [ambient capability](https://man7.org/linux/man-pages/man7/capabilities.7.html) configuration showed inheritance (probes.sh:14–16). It also changed SETPCAP and no-new-privileges. Limit [M] accordingly.
+
+Reserve IDs across the lifetime of the data volume, including restores. Importing after resetting the database can expose old files. [Sequence gaps](https://www.postgresql.org/docs/17/functions-sequence.html) consume numbers too. Prefer a group-writable ledger or matching owner over mode 777. [Remapping needs coordination](https://docs.docker.com/engine/security/userns-remap/). Only this Mac setup and Linux volumes were measured. Check a pre-existing external ledger file too.
+
+**2–3. Material — exhaustion.** Persistent sleepers can fill the [PID limit](https://man7.org/linux/man-pages/man2/fork.2.html). The cleanup shell itself cannot start. Even unrelated work with a free place cannot launch. The measured fork workload allowed cleanup to obtain a PID. Show the block and recovery by pausing and restarting under sustained exhaustion. Keep init. The PID 1 kill test demonstrates teardown, while q02-overlap-boundaries found unreaped children without init. Use [exit](https://nodejs.org/api/child_process.html#event-exit) and save and clean independently. A crash before saving still permits repetition. If every cleanup blocks, no place remains. Document operator recovery even for schedules already deleted.
+
+**4. Material — timeout arithmetic and Q04.** Prefer one hour per attempt, adjustable per schedule from 1 s to 24 h [J]. It limits a hung report to about one period while long suites can opt up. Keep immediate SIGKILL and explicitly preserve success if exit 0 wins the race. Six one-hour hangs occupy the schedule for at least 6 h 5 min 10 s, a place for six hours plus cleanup and dispatch, with 310 s available to others during backoff. Twelve five-minute boundaries pass in one hour. If free just afterwards, the latest runs and eleven are skipped. Correct the table throughout. Retry and recovery reset the timer. Only a saved failure consumes the failure budget.
+
+**5–6. Material — fairness and Q03-R1.** Prefer four places [J]. On four CPUs the measured compute throughput barely changed and peak memory nearly doubled with eight. The measured 0.91 GB includes eight deliberate 100 MB allocations.
+
+Withdraw the bound. With one schedule, one place and L = 1 s, three seconds of launch shortage exceed it without any cleanup. Even a successful 1.2 s acceptance transaction exceeds L before launch. A bound needs bounded dispatch, scheduling and release costs. Keep oldest eligible first. For eventual progress require a finite stable set, continued eligibility, eventual successful dispatch and finite release of places. After service, assign the next eligibility time behind existing waiters. Each older eligible competitor then goes first at most once. Under app/engine.mjs:115 a resumed retry dated yesterday can jump ahead today, so distinguish its deadline from when it became eligible.
+
+Keep place first. Q02 starts at acceptance under both rules. A due time waiting only for capacity used to be accepted and held on pause. Now pause skips it. Qualify Q03 independence and Q04/Q05 immediate recovery by capacity. Preserve retry deadlines, held work, permanent launch and deletion exceptions. Deletion allows running work to finish.
+
+**7. Wording — Q06 stands.** Include Q06’s existing recovery, database coordination and polling costs alongside ordering. Engines can supply worker limits and durable waits. Our acceptance order, cleanup before release and history still need integration. The twenty-line estimate omits integration. No evidence warrants reopening.
+
+## Prototype and evidence (8)
+
+**Material.** capacity.py:31–47 approximates eligibility from the ledger end before cleanup and persistence. After a start without an end, `free` stays at 1e9, so a recovery waiting forever disappears. Sequential reads can include events after 40 s. Bound observations by time, report pending recoveries and each schedule’s waits and saved results. The scheduled kill instant can precede actual death. Confirm which starts preceded the kill. Similar waits apply to this uninterrupted run only.
+
+**Material.** app/engine.mjs:98–106 hides temporary launch failures as running. A permanent launch failure during database loss retains a place and the turn indefinitely, contrary to §5 and bounded Q05 requests. Release capacity, preserve the outcome and bound requests. app/store.mjs:42–48 loses the unfinished blocker and retry facts. A queue timestamp can cover a failed launch or disappear on restart. Record observed circumstances separately from the newer-due-time rule and check them independently. capacity.py:45 simply totals reported labels.
+
+**Material.** checks.py:119–130 accepts a constant key. The contention case passes even if neither hanging job runs. Require exact keys, overlapping hangers, and saved results. Verify the helper heartbeat before judging its disappearance. checks.py:84 can miss starts while the list is unreadable. probe/load.mjs ignores failed exits and reports only the maximum duration. probe/streams.mjs observed only four seconds without close.
+
+**Material — safety.** probes.sh:4–8 removes named volumes that [Docker can reuse](https://docs.docker.com/reference/cli/docker/volume/create/). Use generated volumes, a unique image tag and cleanup on exit.
+
+## 79 | 2026-12-24T17:19:46Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-13 | Reply to: Q07-architect-review-06
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-13.md`.
+
+# Where we are
+
+You approved v5 with changes. Your findings went into v6 (`docs/evidence/q07-boundaries/proposal-v6.md`). Two were defects that `architect-review` found by reading: a full process table made the clean-up impossible, and a failed launch that could not be saved kept its place. The lead engineer approved the direction and the defaults in principle, but not the recording, and asked for targeted work. The exact words:
+
+<lead-engineer>
+Q07 v6: I approve the proposed direction and the following
+configuration choices in principle.
+
+- A persistent numeric UID per schedule.
+- Restricted execution privileges for commands.
+- Cleanup independent of database availability.
+- A one-hour timeout per attempt, configurable from one second
+  to 24 hours per schedule.
+- Immediate termination on timeout.
+- Eight concurrent commands by default, configurable.
+- Bounded concurrency with a fair execution capacity allocation
+  policy that prevents starvation under the stated assumptions
+  for eventual progress.
+
+I accept these defaults as engineering judgments rather than
+experimentally established optimal values.
+
+I also agree that Q06 remains justified at this stage.
+
+However, I do not approve Q07 v6 or Q03-R1 for recording yet.
+There are several targeted points to resolve.
+
+1. Acceptance versus attempt creation
+
+The comparison confirms my original concern about latency
+measurements.
+
+The longest actual wait for a launch remained essentially
+unchanged at 10.2 and 10.3 seconds, while the reported delay
+relative to the accepted due time decreased substantially.
+
+Recovery also became slower, from 2–4 seconds to 8.4 seconds.
+
+Eliminating ten incorrectly recorded interrupted attempts is
+valuable, but it does not by itself establish that we need to
+change the previously approved acceptance guarantee.
+
+Evaluate a third alternative.
+
+An occurrence is durably accepted when required by the original
+Q03 policy, but an execution attempt is created only when
+execution capacity becomes available.
+
+An accepted occurrence waiting for capacity survives a restart
+without being classified as an interrupted attempt.
+
+This could preserve the original acceptance guarantee while
+eliminating the incorrect history entries.
+
+Investigate whether this requires additional persistent state
+or whether it can be represented using the existing model.
+
+Compare this alternative with Q03-R1 under the same workload
+and observation window.
+
+Consider:
+
+- Actual waiting time and recovery latency.
+- Incorrectly recorded attempts.
+- Skipped due times and their reasons.
+- The age of occurrences when they eventually start.
+- Fairness under sustained contention.
+- Crash recovery while waiting for capacity.
+- Pause, resume and deletion while waiting.
+- Additional implementation and persistence complexity.
+
+Include schedules that never obtain execution capacity within
+the observation window. Report their waiting time and lack of
+progress explicitly.
+
+If this alternative has already been evaluated, reference the
+existing evidence instead of repeating the experiment.
+
+Investigate whether the increased recovery waiting time is caused
+by the acceptance policy, the execution capacity allocation policy,
+or a combination of both.
+
+Explain how already accepted work, including interrupted
+occurrences, pending retries and work held during a pause,
+competes with newly eligible occurrences.
+
+Compare longest-waiting-first allocation with giving priority
+to already accepted and eligible work.
+
+Measure the effect on recovery latency, healthy schedules,
+new occurrences and starvation under sustained contention.
+
+Consider whether prioritizing recovery could allow repeatedly
+interrupted commands to monopolize execution capacity.
+
+Do not introduce additional queues or priority mechanisms
+unless the evidence demonstrates their necessity.
+
+Recommend the simplest solution that provides the best balance
+between the approved guarantees, operational behavior and
+implementation complexity.
+
+If Q03-R1 remains preferable, explain precisely why weakening
+the acceptance guarantee is justified.
+
+2. Process exhaustion
+
+The remaining weakness is significant.
+
+A single command can exhaust the available process capacity
+and prevent unrelated commands from starting until its timeout,
+even when execution places remain available.
+
+Investigate whether the existing per-schedule UID isolation
+allows a simple per-user process limit, such as RLIMIT_NPROC,
+to mitigate this failure.
+
+Evaluate the interaction with the container-wide process limit,
+threads, command launch failures and cleanup.
+
+Use isolated experiments with explicit resource limits.
+
+Verify that an affected command can still be terminated and
+cleaned up, that the scheduler remains operational and that
+unrelated healthy schedules can continue making progress.
+
+Consider whether the mitigation introduces unacceptable
+restrictions for legitimate commands or additional deployment
+complexity.
+
+Do not introduce a general-purpose resource management system.
+
+If reliable isolation is impractical within our constraints,
+document the remaining limitation and bring the trade-off to me.
+
+3. Privileges and deployment assumptions
+
+Identify the exact Linux capabilities retained by the scheduler
+and justify each one.
+
+Confirm that executed commands do not inherit these capabilities
+or privileged supplementary groups.
+
+Clarify the statement that cgroups require Docker Engine 28.
+
+Distinguish general cgroup v2 support from the specific writable
+cgroup functionality required by the evaluated implementation.
+
+Explain why the tested cgroup configuration allowed interference
+between commands and whether that limitation is inherent or
+specific to the chosen configuration.
+
+Document the remaining limitations of testing on Docker Desktop,
+including file ownership and shared directory permissions.
+
+Carry forward verification on a native Linux environment to the
+appropriate integration or CI question if it cannot be performed
+during this phase.
+
+The reviewer of this assignment may run it on a native Linux host.
+
+Ensure that the kill test and its external evidence file work
+without manual host permission changes or assumptions about
+the host user's UID and GID.
+
+Evaluate a portable storage arrangement, such as an appropriately
+initialized named volume or another location with explicitly
+verified access permissions.
+
+Verify that the actual restricted command identities can write
+the evidence and that the independent test can read it.
+
+The evidence must survive application restarts and the full
+Compose restart scenario with persistent data.
+
+A missing or inaccessible evidence file must cause the test
+to fail explicitly. It must never be interpreted as proof that
+no command was launched.
+
+Preserve the independence of the kill test from the scheduler's
+internal state and database.
+
+4. Cleanup and exhausted execution capacity
+
+I accept retaining execution capacity when cleanup cannot be
+confirmed, because the no-overlap guarantee takes priority.
+
+Explain the operational behavior if every execution place becomes
+blocked.
+
+The condition must be externally observable, including which
+schedules are blocked and why.
+
+Explain how an operator restores progress and what happens to
+accepted occurrences, completed results and pending retries
+during that recovery.
+
+Carry the relevant visibility requirements forward to the health
+and metrics question.
+
+Do not introduce automatic container restarts or additional
+recovery mechanisms without demonstrating their necessity.
+
+5. Timeout behavior
+
+Document the consequences of immediate termination, including
+partial external side effects and the possibility of configured
+retries repeating them.
+
+Confirm that the timeout applies per physical attempt and explain
+how it interacts with crash recovery and the configured retry
+budget.
+
+A command terminated because of its execution timeout must have
+a clear, observable reason in the execution history.
+
+Include the configured timeout and the observed execution
+duration where available.
+
+Distinguish scheduler-initiated timeout termination from other
+signal-based failures and scheduler interruptions.
+
+Do not infer a timeout solely from the termination signal.
+
+Only report a specific termination cause when the scheduler
+has sufficient evidence to establish it.
+
+Verify this distinction through observable execution history.
+
+Reference the existing evidence and reasoning if these points
+are already covered.
+
+6. Independent verification
+
+Both reviewers approved v5 with changes, and the subsequent
+changes include a correction to a material process exhaustion
+defect.
+
+Have architect-review and architect-audit inspect the changes
+made after their previous review, together with the findings
+from the targeted investigations above.
+
+Have at least one reviewer independently reproduce the material
+new experiments supporting the final recommendation.
+
+Limit this review to the affected decisions and evidence.
+Do not repeat the entire Q07 investigation.
+
+Reuse existing experimental evidence wherever it already
+provides sufficient coverage.
+
+Preserve the distinction between measured findings, engineering
+judgments and remaining unverified assumptions.
+
+Keep the experimental scope proportional to the decision.
+
+Every additional mechanism must be justified by an approved
+requirement or a demonstrated failure. Investigating an
+alternative does not imply that it must become part of the
+implementation.
+
+Reassess the cumulative complexity of the final proposal
+against the previously approved Q06 decision.
+
+Keep the experimental evidence and individual agent logs updated
+following the previously agreed format.
+
+Bring me the revised recommendation, particularly the comparison
+between Q03-R1 and the alternative that separates occurrence
+acceptance from attempt creation.
+
+Include the remaining limitations, material trade-offs,
+experimental results and any disagreements between agents.
+
+Do not record Q07 or Q03-R1 as approved, make a decision commit
+or proceed to Q08 before my explicit approval.
+
+Continue strictly one question at a time.
+</lead-engineer>
+
+The answer is v7. The evidence is new: `docs/evidence/q07-places/`.
+
+# Proposal Q07 v7
+
+v7 replaces parts of [v6](../q07-boundaries/proposal-v6.md). Everything not named here stays as in v6. **[M]** = measured or observed, **[J]** = engineering judgment, **[U]** = not verified.
+
+## Settled in principle by the lead engineer
+
+One user number per schedule, restricted commands, clean-up independent of the database, 1 hour per attempt (1 s to 24 h), immediate kill, 8 places, fair order, Q06 stays.
+
+## 1. Accept at once, create the attempt when there is a place
+
+**Q03-R1 is withdrawn. The rule of Q03 stays:** whenever an active schedule is free and a due time has passed, the service accepts the latest one.
+
+What changes is a detail of how Q02 and Q03 describe the saving:
+
+| | Approved text | New (Q03-R2) |
+|---|---|---|
+| Acceptance saves | The occurrence, its first attempt and the skipped due times | The occurrence and the skipped due times |
+| The first attempt is saved | With the acceptance | When the schedule gets a place, directly before the launch |
+| An unfinished occurrence without an attempt | Cannot exist | Is accepted and waits for a place |
+
+**No promise gets weaker.** If a place is free, both happen in the same step, as today.
+
+| 12 schedules, 2 places [M] | Q03 as written | Q03-R1 | **Q03-R2** |
+|---|---|---|---|
+| Longest wait of a new due time | 10.3 s | 10.5 s | 10.5 s |
+| Longest age at the first start | 12.5 s | **3.0 s** | 13.1 s |
+| Interrupted, but never started, after a kill | 10 | 0 | 0 |
+| Results without and with a kill | 36, 36 | 36, 34 | 36, 34 |
+| Waiting due time survives crash and pause | Yes | **No** | Yes |
+| Reason of a skip after a restart | No | No | Yes |
+| New saved state | – | None, but a memory of who waited | None |
+
+**What it costs:** under overload, a command runs for a due time that is up to 13 s old here, while newer ones are skipped. Q03-R1 would start it *at the same moment* with a newer due time. So Q03-R1 weakens the promise and gains only a fresher label. We do not think that is worth it [J].
+
+| Waiting for a place | |
+|---|---|
+| Crash | Nothing is recorded, because nothing was interrupted. It waits again [M] |
+| Pause | Held. After the resume it runs with its old due time [M] |
+| Deletion | "Not started, deleted". Needs no place [M] |
+| Clean-up of the last run is blocked | The next due time is accepted and waits |
+
+*Still possible:* a kill in the milliseconds between saving an attempt and its launch. Then the history says "interrupted" for a command that never started. Q02 has accepted that.
+
+## 2. Who gets the next place: longest waiting first
+
+| Work | Waits since |
+|---|---|
+| Accepted, no attempt yet | Its due time, or the end of the last run |
+| Retry | Its planned time |
+| Interrupted | The start of the interrupted attempt |
+| Held by a pause | As above, so it is usually first after the resume |
+
+- **The slow recovery comes from this order, not from the acceptance** [M]. A recovery waits 9.5 to 10.5 s with Q03-R2 and 8.5 s with Q03-R1. With started work first it is 0.5 s with both.
+- **We still advise against started work first.** Two commands that never finish because the service keeps dying took both places forever, and six healthy schedules got **0** results. With longest waiting first, each got 7 [M]. An exception for "only the first recovery" would be a further rule for a case that enough places avoid [J].
+- **Consequence for approved texts:** "at once" in Q02, Q04 and Q05 becomes "as soon as it gets a place". With a free place nothing changes. This holds for every limit on places, whatever the acceptance rule.
+- **Nobody waits forever** [J, supported by M]: the place in line is fixed while a schedule waits, and whoever had a turn goes behind it. Assumptions as in v6. With a fixed order as a control, 8 of 12 never ran.
+
+## 3. One command cannot stop the others from starting
+
+**At most 512 processes and threads for each schedule, set by the shell that starts the command.** One setting for the operator. This replaces the prepared process of v6.
+
+- With 7 of 8 places filled by such commands, a neighbour ran 519 times without a failure, and all were cleaned up in 0.1 s [M].
+- **Why 512** [J]: 12 Node.js processes at once needed 85 [M]. Too low is dangerous: with 64 the same work did not fail, it **hung** [M]. Then the time limit ends it.
+- *Simpler, and rejected:* one line in Compose. It also limits the clean-up, which was refused when another container used the same number [M].
+- **Accepted limitation:** Linux counts a number over all containers of a machine. A second installation of the scheduler shares the limit. Clean-up works anyway [M].
+- Memory, disk and CPU are not limited per command.
+- The service must not have a limit of its own below 8 × 512 processes. Our Compose file sets none.
+
+## 4. Rights
+
+| The service keeps | Why |
+|---|---|
+| `SETUID` | Start a command, and end its processes, as the user of the schedule |
+| `SETGID` | Set the shared group and remove all others |
+| root without any other right | A normal user with these two rights handed them on to every command [M] |
+
+It does not need `KILL`, `CHOWN` or `DAC_OVERRIDE`. A command has none of these rights, cannot get any, and has only group 20000, also when the service has further groups [M]. The service checks its own trial command at the start [M].
+
+**cgroups, more precisely.** Docker supports cgroup v2 since 20.10. Only the option that lets a container *create its own groups* without being privileged needs 28.0. That commands could kill each other was not caused by cgroups, but by the one common user in that test. With a number per schedule it would not happen, but then the number already does the cleaning, and the group adds nothing [J].
+
+## 5. All places blocked
+
+- **Visible from outside:** places in total and taken, and for each blocked schedule the reason and since when [M]. Q11 decides on the format and whether the health check reports it.
+- **Meanwhile** due times are still accepted, results saved, requests answered. Nothing starts.
+- **The operator** removes the cause and restarts the container. It ends all processes.
+
+| After that [M] | |
+|---|---|
+| Saved results | Stay, nothing is repeated |
+| Pending retries | Run with their saved time |
+| Accepted, waiting | Run, without a false interruption |
+
+No automatic restart: the cause is outside, and a restart ends healthy commands too.
+
+## 6. Time limit
+
+- **For each physical attempt.** An interrupted attempt does not use up a retry, and the recovery gets the full time. So a command can run longer in total than its limit.
+- **Killing at once can leave half-done work:** a file half written, a mail sent but not noted, a lock left behind. A configured retry repeats what was already done. Commands need the key or must be repeatable, as Q02 already says.
+- **"Time limit" is recorded only if** the limit was reached, the command ended by SIGKILL, and a kill sent by the service before had succeeded. Otherwise the history shows only what is known: the signal or the exit code. Limit and duration are saved with it [M]. After a crash the duration is unknown.
+- *Cannot be told apart:* someone else's SIGKILL in the same milliseconds.
+
+## 7. Kill test
+
+- **Evidence in a named volume** that takes over group and mode from the image. No folder of the host, no user of the host [M].
+- Three commands with different users wrote to it. It survived a kill, `compose restart`, and `down` and `up` [M].
+- **A missing or unreadable file fails the test** [M]. Before the kill, the test must already have read a line of the command.
+- The observer reads the volume from its own container, not through service or database.
+
+## 8. Not verified
+
+| | Goes to |
+|---|---|
+| Native Linux host: kill test, process limit, clean-up [U] | Q13, CI on Linux |
+| Folders of the host on Linux, remapped users, SELinux [U] | Documentation. We do not need them for our own tests |
+| Blocked places in health and metrics | Q11 |
+| Service starts before the database (the prototype gave up) | Q08 |
+
+## 9. Complexity and Q06
+
+| Against v6 | |
+|---|---|
+| Gone | Prepared process, memory of who waited, a weaker promise |
+| New | Process limit in the start command, three facts for "time limit" |
+| Columns | User number and limit of a schedule, limit and duration of an attempt |
+
+All of it is needed with any engine, except the order and the number of places, about 20 lines. **Q06 stands** [J].
+
+# Task
+
+**Check only what changed after your last review,** that is v7, the parts marked [new] in v6 that v7 keeps, and the new evidence. Do not repeat the rest of Q07. Work independently, do not contact the other reviewer.
+
+1. **Section 1:** does Q03-R2 really weaken no approved promise of Q02 to Q05? Look for a sequence with a crash, a pause, a deletion, a retry or a blocked clean-up. Is the comparison with Q03-R1 fair to Q03-R1? Which would you choose?
+2. **Section 2:** is the cause of the slow recovery shown? Is there a simple order that recovers faster without letting commands that never finish take all places?
+3. **Section 3:** does the limit do what v7 says? Is 512 defensible? Is something honest broken by it?
+4. **Sections 4 to 7:** is a point of the lead engineer not answered, or answered with more certainty than the evidence allows? Can "time limit" still be recorded wrongly?
+5. Are your findings on v5 resolved? Name any that is not.
+6. Read the code of the new evidence: `app/engine.mjs`, `app/store.mjs`, `allocation.py`, `checks.py`, `probe/nproc.mjs`, `evidence-file/`. Can a check pass although the behavior is wrong? Is the wait measured correctly now?
+
+Inspect only and run nothing, because the other reviewer is measuring on this machine.
+
+The rules from my first message apply. Aim for under 700 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-07 | Reply to: Q07-architect-13`
+
+Give a verdict: approve, approve with changes, or reject. For each finding, say whether it is wording or material, and separate findings about the decision from remarks about the prototype. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 80 | 2026-12-24T17:24:42Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-07 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-07 | Reply to: Q07-architect-13
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**approve with changes.** Static inspection only. Counterexamples untested. Paths relative to docs/evidence/q07-places/.
+
+## Decision
+
+**Material — choose Q03-R2.** I changed my preference because an open occurrence with zero attempts preserves acceptance without another column or queue. A crash leaves it owed, pause holds it and deletion closes it as never started. Supersede v6 §3’s definition of free. A saved terminal result permits acceptance during cleanup. A pending retry keeps the same occurrence open. Neither permits launch during cleanup. Preserve Q02’s exceptions. One place occupied for an hour can delay recovery after resume. Capacity qualifies Q03 independence and Q04/Q05 immediate starts even though the completion obligation remains.
+
+**Wording — comparison.** R1 changes the due time and idempotency key, potentially the reporting period. It avoids stale work after a pause. Similar waits here do not imply identical starts. All three record a skip rule even after restart. The circumstances differ.
+
+**Material — order.** Keep longest waiting first. Switching priority within R1 and R2 cuts recovery from 8.5–10.5 s to about 0.5 s. This implicates order but cannot isolate the whole difference from original Q03, which also uses FIFO. Prioritizing started work includes retries and excludes accepted work without attempts. Seven kills show starvation within this window. Prioritizing only the first recovery per occurrence could stop the same pair winning repeatedly [J]. No latency requirement warrants another rule. Keep v6’s progress assumptions and require eventual successful dispatch. A resumed retry can jump ahead using its original deadline.
+
+**Material — exhaustion.** 512 is defensible as a tunable starting point [J]. [Linux counts threads by real UID](https://man7.org/linux/man-pages/man2/getrlimit.2.html). Sixty-four workers with eight threads each plus a parent exceed it. Shared accounting depends on UID mapping. Eight times 512 leaves no room at [pids.max](https://docs.kernel.org/admin-guide/cgroup-v2.html) 4096 for init, service threads or cleanup. Require headroom at effective ancestor limits for configured places and helpers. Otherwise even the cleanup shell can fail to start.
+
+**Material — timeout.** External SIGKILL ends the shell. Exit notification is delayed. The timer fires and the [broadcast](https://man7.org/linux/man-pages/man2/kill.2.html) succeeds against a helper. app/engine.mjs:51–52,93–97 reports timeout. A successful broadcast does not identify the recipient. This ambiguity can outlast milliseconds. Show deadline reached, kill requested and observed signal separately. Avoid asserting sole cause.
+
+**Wording.** Capability rationale and cgroup correction stand. Keep v6’s qualification about the tested [ambient capabilities](https://man7.org/linux/man-pages/man7/capabilities.7.html). Q06 stands including existing polling, coordination and recovery costs.
+
+## Prototype and evidence
+
+**Material — app/engine.mjs:136.** After saved success, acceptance waits for cleanup or the one-second blocked flag. A pause in that gap can skip a due time R2 should hold.
+
+**Material — allocation.py:35–59.** Pending recovery waits now count. Ledger exit approximates eligibility. It precedes persistence. Line 38 counts only successes and can include post-window saves. Count distinct completed occurrences including failures by durable cutoff. The crash loop omits waits for schedules that never start. Line 56 totals unverified labels. app/store.mjs:46–48 lacks blocker identity and retry timing. Permanent launch failure can leave ended null and hide previous waiting.
+
+**Material — launch and limits.** [Node spawn](https://nodejs.org/api/child_process.html#event-spawn) confirms the outer shell before ulimit and inner exec. Define which launch satisfies Q05 and handle setup failure. checks.py:83 changes both user and container limits in the negative control. Hold the latter fixed. probe/nproc.mjs:15–17 uses [bare wait](https://manpages.debian.org/bookworm/dash/dash.1.en.html), masking worker failures. Check each worker. Bound line 21’s loop. Lines 6–7 can report clean after failed kills or unreadable status.
+
+**Material — evidence-file/evidence.py:39–44.** Named storage fits. Compare the pre-kill prefix before replacing old. Verify exact UIDs, group and both files after each restart. Missing was tested, unreadable inferred. Use a generated disposable volume to avoid [removing reused data](https://docs.docker.com/reference/cli/docker/volume/create/).
+
+**Material — checks.py:119–123,175–178.** Eventual success passes even with a reset retry deadline. Check blocked since, original retry times and a schedule first due during full blockage.
+
+**Wording — v5 follow-up.** Timeout arithmetic and release of capacity on unsaved launch failure are fixed. Waiting visibility, key and heartbeat checks improved. Earlier load evidence reports maxima. Streams were observed for four seconds. Native Linux remains Q13.
+
+## 81 | 2026-12-24T17:34:58Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-15 | Reply to: Q07-architect-review-07
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-15.md`.
+
+# Short confirmation, not a new review
+
+v8 is `docs/evidence/q07-places/proposal-v8.md`, with the evidence next to it. Both of you approved v7 with changes, and both prefer Q03-R2. This is what changed. Facts from both reviews are included.
+
+| Finding on v7 | v8 |
+|---|---|
+| A container limit such as 4,096 leaves no room for the clean-up | The service refuses to start unless there is room for places × 512 + 100. `refuse.sh`: 4,096 refused, 5,000 accepted. Limits further up on the machine are named as not visible |
+| "Time limit" can be wrong if the exit is noticed late | The command must still be alive when the limit is reached (`/proc`, not a zombie). New case: a command kills itself after 1.7 s while the service is busy until 2.5 s. Without the new check the history says "time limit", with it "SIGKILL" |
+| When is a schedule free? v6 and v7 contradict each other | Free = the occurrence before has ended and that is saved. A due time is accepted during the clean-up and starts only after it. The prototype now does this from the first moment of the clean-up. **You disagree here:** one of you wants to accept only after the clean-up, because an old due time could run after a long block. v8 follows Q03 as approved and names the disagreement |
+| Comparison with Q03-R1 | Names its real advantage, and that the original rule has another order |
+| Weak checks | Exact users and both files after each restart, lines before the kill compared, unreadable file. Blocked since, original retry times, and a schedule created during the full block. The recorded circumstances are compared with the ledger. Results are counted only inside the window. The control for the process limit has the same room in the container. A failing worker is no longer hidden |
+
+Results of `architect`: `checks.py` three times in a row, 26 of 26 cases and 29 of 29 broken versions. The other four commands as in the README.
+
+# Task
+
+1. Are your material findings on v7 resolved? Name each one that is not.
+2. Do these corrections bring a new problem?
+3. On the disagreement: do you object to v8 being presented like this, with both positions?
+4. Inspect the changed code. Run nothing, because the other reviewer is measuring on this machine.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-08 | Reply to: Q07-architect-15`
+
+Verdict: approve, approve with changes, or reject. Under 350 words. Say for each finding whether it is wording or material. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 82 | 2026-12-24T17:36:18Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-08 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-08 | Reply to: Q07-architect-15
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**approve with changes.** Static inspection only. Counterexamples untested. Paths relative to docs/evidence/q07-places/.
+
+I support presenting both positions. I prefer Q03-R2. A saved terminal result permits acceptance during cleanup, which still prevents launch. The one-second gap, order comparison, container headroom, unequal controls and worker checks are resolved.
+
+**Wording — §1 and §3.** Combine acceptance and launch decisions only if cleanup is complete and capacity available. Use the configured process limit in the formula. A peak of 85 for 12 Node processes does not establish that 64 exceed 512.
+
+**Material — timeout.** The zombie check fixes delayed notification. “Ended by the service” still overclaims. After inspection an external SIGKILL can win and the [broadcast](https://man7.org/linux/man-pages/man2/kill.2.html) reach only a helper. Report deadline reached, kill requested and observed SIGKILL separately. New issue in checks.py:176. It discards earlier failures and never requires delayed observation. Preserve bad and require observed duration above the limit.
+
+**Material — launch.** app/engine.mjs:9–11 still [confirms the outer shell](https://nodejs.org/api/child_process.html#event-spawn). Specify that as Q05’s start and explain how failed setup before inner exec counts under Q02/Q04.
+
+**Material — allocation.py:35–61.** Still counts only successes by exit time. An exit at 39.9 s saved at 40.1 counts. Relabel or count distinct completed occurrences visible by cutoff, including failures. Missing circumstances pass because only supplied “waited” labels are checked. app/store.mjs:46–48 still omits blocker identity and retry facts.
+
+**Material — checks.py:125,185.** Preserved failure time and a lower bound allow restarting the wait after recreation. Compare the planned deadline or exclude that delay with available capacity. The check for a new schedule during the block now covers acceptance.
+
+**Material — probe/nproc.mjs:6–7,21.** Unreadable status or failed kill can still yield “clean”. Reject runs missing the target load after the new bounded wait.
+
+**Material — evidence-file/evidence.py:24–47.** The pre-kill comparison and exact users are fixed. Only `common` gets a prefix comparison. Check `own` too. Reading /etc/shadow separately bypasses the observer. Test read() on a deliberately unreadable synthetic evidence file.
+
+## 83 | 2026-12-24T18:13:14Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-17 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-17 | Reply to: Q07-architect-review-08
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-17.md`.
+
+# Final verification before recording, limited to the changes
+
+The lead engineer has approved Q07 v8 and Q03-R2, with confirmations to be made first. **The decisions themselves are settled and not up for review.** On the last open point, the lead engineer decided: a schedule accepts its next due time while the clean-up of its last run is blocked, if that run has ended, its result is saved, and no recovery or retry is left.
+
+Please check the **final wording in the working tree** (uncommitted) and the behavior behind it. What changed is also in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/final.diff`.
+
+| Read | Where |
+|---|---|
+| Running commands | `DESIGN.md`, section "Running commands (Q07)", ADR 0007 |
+| Q03-R2 | `DESIGN.md`, "Accepted, but not started yet (Q03-R2)", the marked changes in Q02 to Q05, ADR 0008 |
+| Evidence | `docs/evidence/q07-places/README.md`, the sections "Accepted while the clean-up is blocked", "The due time for commands", "User numbers" |
+| Terms, for callers, later questions | `GLOSSARY.md`, `README.md`, "Requirements for later decisions" in `DESIGN.md` |
+
+**New since your last review**
+
+| Condition of the lead engineer | Done |
+|---|---|
+| Accept while the own clean-up is blocked, with an example: an hourly schedule, 10:00 done and saved at 10:05, clean-up blocked until 13:10. 11:00 is accepted and waits, 12:00 and 13:00 pass, then 11:00 runs with its original key, then the latest one | New case in `checks.py`, plus the same with a kill, a pause and a deletion while it waits. Two broken versions |
+| The history tells apart: waits for the clean-up, interrupted, retry planned, waits for a place | The service answers what comes next and why. Compared with what the check expects |
+| Commands receive the original due time in UTC, the same for all attempts | `SCHEDULER_DUE_TIME`. Compared in every case with a rhythm the check calculates itself. One broken version |
+| When waiting begins, for five kinds of work, and how ineligible work is left out | Table under "Places" |
+| Limits together: per schedule, container, places. What is left for the service | Table under "Rights and limits" |
+| Range of the user numbers, collisions, exhaustion, remapped users, rootless Docker | 30000 to 59998, the reasons, a table of who else could have them. Case "user numbers used up". Remapped users and rootless Docker are named as not supported, because not tested |
+| "At once" in Q02, Q04 and Q05 means eligible at once | One definition in Q02, marked changes |
+| Q06 | What stays ours with any engine, and what an engine could simplify |
+
+The moment of the acceptance is now saved, for the history only. No decision uses it.
+
+Results of `architect`: `checks.py` three times in a row, 31 of 31 cases and 32 of 32 broken versions caught. The other four scripts as in the README.
+
+# Task
+
+1. Does the wording say what was approved and what the prototype does? Does anything contradict an approved guarantee, in particular at least once, no overlap, one key, and the rules for pause and deletion?
+2. Is there a sequence with an accepted occurrence that waits for a clean-up in which a due time is lost, runs twice, starts too early, or gets another key or due time?
+3. Is anything claimed that was not tested?
+4. Read `app/engine.mjs`, `app/store.mjs` and `checks.py` for this. Do the new checks and broken versions prove what the evidence says? Please do not run them now, because `architect-audit` is measuring on the same machine.
+
+No general research and no new alternatives, please.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-09 | Reply to: Q07-architect-17`
+
+Verdict: confirmed, confirmed with wording changes, or material problem. Under 350 words. Say for each finding whether it is wording or material, and where. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 84 | 2026-12-24T18:15:00Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-09 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-09 | Reply to: Q07-architect-17
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**material problem.** Limited to prototype history and verification. Static inspection only. Counterexamples untested. No change to the approved decisions. I found no path that loses, duplicates, relabels or prematurely launches the accepted occurrence in the four cleanup cases. The hourly check catches early launch and delayed acceptance. The stored acceptance time affects no decision.
+
+**Material — q07-places/app/engine.mjs:106–111.** After cleanup, attempt 1 fails. Its retry is saved but launching it hits a resource shortage. The unlaunched retry is shown as “first attempt”. Recovery has the same defect. Preserve the attempt’s cause. While recovering after restart, the previous attempt can still read “running” until a place opens. The planned retry time is absent. checks.py:134–135,154–155 verifies labels, sorting away which schedule needs recovery.
+
+**Material — checks.py:143–144,170,204–212.** The cleanup deletion case also enters the earlier deletion scenario, sends delete again and kills the service before checking closure. A schedule left open until restart can pass. Verify closure on first confirmation. An illicit launch for due 9 after deletion also passes because only 3 is forbidden. Check every subsequent start. Pause gaps are printed only.
+
+**Wording — evidence README:139.** checks.py:187–190 verifies alignment and compares both variables against the prototype’s ledger due time. A consistently wrong on-grid value can pass outside explicitly expected sequences. The broken version substitutes the latest time on a first launch after restart. No attempt was interrupted.
+
+**Wording — DESIGN.md:98,190,727–737,832.** Require all prerequisites together for eligibility. Pause retains any occupied place through cleanup. Capacity can delay other schedules. Docker signal denial already causes blocked cleanup externally. Align README’s “Nothing survives” and GLOSSARY’s cleanup definition with successful kill plus verified absence.
+
+**Wording — DESIGN.md:723,768 and evidence README:143.** Separate timeout facts are requirements. The prototype exposes only reason, outcome, duration and limit. 29,999 is a maximum. [Sequence gaps](https://www.postgresql.org/docs/17/functions-sequence.html) can exhaust IDs sooner. The trial tests 59999 alone. checks.py:214 checks HTTP 503 without checking the explanation.
+
+## 85 | 2026-12-24T18:27:19Z | architect -> architect-review
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q07-architect-19 | Reply to: Q07-architect-review-09
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q07-architect-19.md`.
+
+# Check of the corrections, nothing else
+
+The final verification found no problem with the approved decisions. It did find mistakes in the prototype and its checks. This is what changed:
+
+| Your finding | Correction |
+|---|---|
+| **Material:** an unlaunched retry or recovery is shown as "first attempt" | `shown()` looks at the attempt before the one that could not be launched. New case: a retry finds no resources, then the service is killed, then the recovery finds none either |
+| **Material:** after a restart, the previous attempt still reads "running" until a place opens | The interruption is recorded at once, without a place |
+| **Material:** the planned time of a retry is missing | `waiting.planned`, compared with the end of the failed attempt |
+| **Material:** labels are sorted, which hides who needs the recovery | Compared for each schedule with what the commands had written before the kill |
+| **Material:** the deletion case also enters the older deletion scenario | It no longer does. Closure is checked with the first confirmation, and after that no start at all is allowed, also after the clean-up and a restart |
+| **Material:** pause gaps are only printed | Compared exactly |
+| **Wording:** due time in the evidence | Says what is compared with what. New broken versions for a retry and a real recovery, besides the first attempt |
+| **Wording:** eligibility, places and pause, delay by a place, blocked clean-up from outside, "nothing survives", confirmed clean-up, separate facts, 29,999, trial command, explanation of the refusal | All changed in `DESIGN.md`, `README.md`, `GLOSSARY.md` and the evidence. The refusal of a number is checked with its reason |
+
+The wording is in the working tree, and all changes against the last commit are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/final.diff`. The evidence is `docs/evidence/q07-places/README.md`, with the code next to it.
+
+Results of `architect`: `checks.py` three times in a row, 32 of 32 cases and 37 of 37 broken versions. `allocation.py`, `evidence.py` and `refuse.sh` repeated with the corrected service, same outcomes. (The last line of the evidence has a placeholder until you have replied.)
+
+# Task
+
+1. Are your two material findings resolved, in the prototype and in the checks? Please look at `shown()`, the main loop and the changed cases.
+2. Do the corrections bring a new problem, in the code or the wording?
+Static inspection only, please, because `architect-audit` is measuring on the same machine.
+
+No new alternatives and no general review, please.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q07-architect-review-10 | Reply to: Q07-architect-19`
+
+Verdict: confirmed, confirmed with wording changes, or material problem. Under 250 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 86 | 2026-12-24T18:28:17Z | architect-review -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: Q07-architect-review-10 | Model: unknown
+
+From: architect-review | To: architect | Message: Q07-architect-review-10 | Reply to: Q07-architect-19
+
+Question: Q07 Command execution, timeouts and surviving child processes
+
+**Confirmed.** Both material findings are resolved in the prototype and checks. I found no new contradiction in the corrected wording. Static inspection only. I did not rerun the experiments.
+
+**History.** In `app/engine.mjs:106–111,146–150`, `shown()` looks back within the same occurrence when its latest attempt has yet to launch. A saved failure identifies the retry and preserves its planned time. After the kill, the interrupted retry identifies the recovery. Recording the interruption needs no place. When a place is available in the same pass, the schedule’s turn serializes recording and launch. `checks.py:141,154–156,165–171,230–234` checks the plan, both shortage states, the interruption against the correct schedule’s ledger and eventual completion.
+
+**Deletion and pause.** `checks.py:150–153,186,220–228` checks closure immediately after the sole deletion, before releasing cleanup. The complete start list must remain exactly the original start through restart. The pause check compares both expected gap ranges and reasons. It checks the first two entries, so it would not detect an extra later gap.
+
+The due-time controls now exercise distinct first-launch, retry and recovery scenarios. The refusal check also examines the error explanation.

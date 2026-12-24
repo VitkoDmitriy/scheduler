@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next.
 
-**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries), Q05 (pause, resume and delete), Q06 (build a small engine on PostgreSQL). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"), Q02-R3 (pause and deletion limit promise 1), Q04-R1 (a saved start is launched only if the schedule is active). Next: Q07 (command execution, time limits and surviving processes). The decision index is [llm-log/commits.md](llm-log/commits.md).
+**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries), Q05 (pause, resume and delete), Q06 (build a small engine on PostgreSQL), Q07 (running commands). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"), Q02-R3 (pause and deletion limit promise 1), Q04-R1 (a saved start is launched only if the schedule is active). Next: Q08 (crash recovery, shutdown and database outage). The decision index is [llm-log/commits.md](llm-log/commits.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3:
 
@@ -65,7 +65,7 @@ For recovery after a crash we compared five rules: start again at once, give up 
 1. **At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt may start immediately. A permanent launch failure ends this promise, and so does the deletion of the schedule. While the schedule is paused, the promise waits (Q02-R3).
 2. **No repeat after a result.** Once an attempt is completed, or saved as not started, recovery never starts that occurrence again. Only a configured retry can.
 3. **Nothing hidden.** Every attempt stays in the history. An interrupted attempt is shown as interrupted, never as a success or an ordinary failure.
-4. **One key per occurrence.** All attempts for an occurrence, recovery and retry alike, receive the same idempotency key. No other occurrence ever does. The key is the schedule ID plus the due time in UTC, for example `<schedule id>/2026-12-23T23:00:00.000Z`, passed as the environment variable `SCHEDULER_IDEMPOTENCY_KEY`.
+4. **One key per occurrence.** All attempts for an occurrence, recovery and retry alike, receive the same idempotency key. No other occurrence ever does. The key is the schedule ID plus the due time in UTC, for example `<schedule id>/2026-12-23T23:00:00.000Z`, passed as the environment variable `SCHEDULER_IDEMPOTENCY_KEY`. The due time is also passed on its own (Q07).
 5. **No overlap.** A new attempt for an occurrence starts only after every process of the previous attempt in the service's container is gone. This covers recovery and configured retries. If the service cannot confirm it, it waits and shows why.
 
 We do not promise a single execution, a single side effect or a successful result. Safe repetition depends on the command, or whatever receives its effects, using the key.
@@ -91,7 +91,7 @@ Progress needs all of the following. If one does not hold, the occurrence stays 
 - Stored data survives (Q01).
 - The service and database come back, and stay up long enough to finish the command and save its result.
 - There are enough resources to start the command.
-- The command ends. Q07 decides on a time limit.
+- The command ends. If it does not, its [time limit](#running-commands-q07) ends it.
 - The processes of the previous attempt are gone (promise 5).
 
 **When a command cannot be started**
@@ -124,7 +124,7 @@ The lead engineer's reasons:
 - The execution guarantee should remain independent of the recovery mechanism.
 - We should understand what an existing engine provides before committing to a custom recovery queue.
 
-The team's analysis: a lost run stays lost until a person notices the interruption and repeats it, while a repeated run can be recognized by its key. Starting again at once is the only rule we tested that never gives up on work and needs no extra state. Both reviewers preferred it to a queue in Q02. `architect-audit` wanted promise 5 to cover crash recovery only, because a leftover helper process could block a retry forever. The lead engineer kept it for both and made process cleanup a requirement for Q07.
+The team's analysis: a lost run stays lost until a person notices the interruption and repeats it, while a repeated run can be recognized by its key. Starting again at once is the only rule we tested that never gives up on work and needs no extra state. Both reviewers preferred it to a queue in Q02. `architect-audit` wanted promise 5 to cover crash recovery only, because a leftover helper process could block a retry forever. The lead engineer kept it for both and made process cleanup a requirement for [Q07](#running-commands-q07).
 
 ### Cost to healthy schedules
 
@@ -184,7 +184,7 @@ We also considered two settings per schedule: a maximum lateness, and running ev
 - The same rule covers downtime, a slow restart and a command that takes longer than its period.
 - A schedule is free when none of its occurrences is running, waiting to start, waiting for a [retry](#retries-and-backoff-q04), or interrupted and still to be recovered.
 - Due times keep their original rhythm. A late run does not move the next one.
-- Schedules are independent: one that is not free does not hold up the others.
+- Schedules are independent: one that is not free does not hold up the others, except by the [place](#places) it takes.
 - There are no settings per schedule. A maximum lateness can be added later without changing the rule.
 
 **Accepting a due time.** The service takes responsibility for a due time by accepting it. One database transaction saves the occurrence, its first attempt and the skipped due times before it. The command starts after that.
@@ -256,7 +256,7 @@ Counting the due times of a cron schedule one by one took about half a second fo
 - Work for older periods is lost, visibly. If every hourly report covers its own hour, someone has to produce the missing ones by hand.
 - A heavy nightly job can start in the middle of the day.
 - A command that always takes longer than its period runs without a pause.
-- A stuck occurrence stops its own schedule until Q07 ends it.
+- A stuck occurrence stops its own schedule until its [time limit](#running-commands-q07).
 - The history does not list single skipped due times. Range and schedule identify them, as long as the cron library and its time zone data give the same answer later.
 
 Evidence: [which due times run](docs/evidence/q03-missed-work/README.md), [recording skips](docs/evidence/q03-skip-records/README.md).
@@ -317,7 +317,7 @@ Three starts, three attempts in the history, one key. **So 5 retries do not mean
 |---|---|---|
 | Exit code 0 | Success, the occurrence ends | No |
 | Any other exit code, including 126 and 127 | A retry if one is left. Otherwise the occurrence ends as failed | Yes |
-| Ended by a signal while the service is alive | The same. Q07 and Q08 decide about signals the service itself sent | Yes |
+| Ended by a signal while the service is alive | The same, also at the [time limit](#running-commands-q07). Q08 decides about a shutdown | Yes |
 | Interrupted, because the service died | Recovery | No |
 | Temporary launch failure (shortage) | The same attempt is tried again | No |
 | Permanent launch failure | The occurrence ends, even if retries are left | No |
@@ -499,7 +499,7 @@ The team's analysis:
 
 - Held work starts right after the resume, even if it is days old. Only a deletion drops it.
 - Due times during a pause are skipped, so a short pause at the wrong moment costs a nightly run, visibly.
-- A pause does not end a command that hangs (Q07).
+- A pause does not end a command that hangs. Its [time limit](#running-commands-q07) does.
 - During a crash loop, a request must be saved while the service is up. If it crashes too fast, nobody can pause or delete the schedule (Q08).
 
 Evidence: [pause, resume and delete](docs/evidence/q05-pause-delete/README.md).
@@ -616,7 +616,7 @@ The decision rests on the sum of what we have to build, not on each part. **From
 
 | Finding | Question |
 |---|---|
-| Processes cannot be supervised or cleaned up reliably from the service, so commands need a separate worker | Q07 |
+| Processes cannot be supervised or cleaned up reliably from the service, so commands need a separate worker | Q07: did not happen |
 | Protection against crash loops needs a second process, or a queue with its own state and timing | Q08 |
 | Pausing or deleting during a crash loop needs a coordinator outside the service | Q08 |
 | The rules for locks and uncertain transactions need more than one kind of transaction, or a guard against a second instance that is a protocol of its own | Q08 |
@@ -626,11 +626,165 @@ The decision rests on the sum of what we have to build, not on each part. **From
 | Finding due work costs clearly more than an engine would, at the delay we need | Q15 |
 | **None of the above alone, but** an engine could now replace a substantial part of our code for coordination, recovery and waiting together, and keep the guarantee and the history | Any, from the whole list |
 
+**After Q07** the decision stands. Q07 added two kinds of work:
+
+| Ours with any engine | An engine could simplify it |
+|---|---|
+| User numbers and rights, clean-up, blocked state, process limit, the cause of an end, the check at the start | The number of places, who is next, the timer of the limit |
+
+The right column is about 20 lines of the prototype. The left column would not get smaller, because the worker of an engine would have to run in the same container and its own timeout would have to fit our clean-up.
+
 Two mechanisms that are reasonable alone can be too much together. That is why the whole list is looked at each time. An engine counts as an alternative only for what it really takes over. A change of engine needs the lead engineer's explicit approval.
 
 ### How it will be checked
 
 No test of its own. The kill test and the failure tests of Q02 to Q05 see only the HTTP interface and the ledger that the commands write. They know nothing about the engine, so any alternative can be judged by the same behavior and the same guarantee.
+
+## Running commands (Q07)
+
+The short form of this decision is [ADR 0007](docs/adr/0007-one-user-number-per-schedule.md).
+
+### What was proposed
+
+- **Finding everything a command leaves behind:** by process group, by a marker, with a native helper, with a cgroup for each run, or by the user it runs as (chosen).
+- **At the time limit:** ask the command to stop and kill it later, or kill it at once (chosen).
+- **Who runs next:** work that had already started, or whoever has waited longest (chosen).
+- **A process limit:** none, one for the whole container, or one for each command (chosen).
+
+### What we will do
+
+**Every schedule has its own user number.** Its commands run as this operating system user, without any special rights. One call ends every process of that user and no other, also hidden ones.
+
+**What a command is told,** as environment variables:
+
+| Variable | Example | |
+|---|---|---|
+| `SCHEDULER_IDEMPOTENCY_KEY` | `<schedule id>/2026-12-24T11:00:00.000Z` | [Q02](#execution-guarantee-q02) |
+| `SCHEDULER_DUE_TIME` | `2026-12-24T11:00:00.000Z` | The original due time, always in UTC |
+
+Both are the same for every attempt of an occurrence: first attempt, retry, recovery, and after a pause. So a late command can work on the right period, or decide that its work is no longer useful and end with exit code 0. The service itself never drops accepted work because of its age.
+
+**From the end of a command to the next start**
+
+1. The command ends. Processes that hold its output open do not delay this.
+2. Two things begin at once and do not wait for each other: saving the result, and the clean-up. So the clean-up works without the database.
+3. The clean-up is **confirmed** when a kill has worked and no process of this user is left. Only then the place is free, and the next attempt of this schedule can start.
+4. If that takes longer than a second, the schedule is shown as **blocked**, with the reason and since when. It keeps its place until the clean-up is confirmed.
+
+**Time limit.** 1 hour, or 1 second to 24 hours if the schedule says so.
+
+- It applies to each attempt from its launch. A recovery or a retry gets the full time again.
+- At the limit everything is killed at once. That is a failure, so a configured retry follows. It can leave half-done work behind, for example a file written in part, and the retry repeats what was already done.
+- The history shows separate facts: limit, duration, whether the limit was reached, whether the service sent a kill, and how the command ended. It says **"time limit"** only if the limit was reached, the command was still alive then, the kill of the service worked, and the command ended by SIGKILL. The signal alone proves nothing. After a crash the duration is unknown.
+
+#### Places
+
+**At most 8 commands run at the same time.** The operator can change that. A place is taken from the launch until the clean-up is confirmed, also if the schedule is paused or deleted meanwhile. A waiting retry or an unsaved result takes none.
+
+**Whoever has waited longest is next, among those that are eligible.** *Eligible* means that nothing but a place is missing: the schedule is active and has accepted work, a planned time has come, and its last run is cleaned up. **All of this together.** Everything else is left out of the choice. It can hold up others only by a place that it still occupies.
+
+| Work | Eligible from, if nothing else is missing | Waits since |
+|---|---|---|
+| Newly accepted | The acceptance | Its due time, or the end of the last run if that is later |
+| Interrupted | The restart | The start of the interrupted attempt |
+| Retry | Its planned time | Its planned time |
+| Held by a pause | The resume | The same as without the pause, so it is usually next |
+| Held up by the clean-up of the last run | The confirmed clean-up | The same as without the hold-up, so it is usually next |
+
+*Waits since* decides the order, and it is calculated from saved data, so it survives a restart. It is not the moment of the launch. The history keeps due time, acceptance and launch apart.
+
+**Nobody waits forever,** because this time is fixed while a schedule waits, and whoever had a turn goes behind it. That needs:
+
+- a fixed number of schedules, and nobody who resumes held work again and again,
+- places that become free, so commands that can be ended and cleaned up,
+- commands that can be launched,
+- a service and a database that stay up long enough. In a crash loop they do not. That is [Q08](#requirements-for-later-decisions).
+
+There is no promise of how long the wait is.
+
+**A blocked schedule takes one place, not more.** If all places are blocked, nothing starts any more. Due times are still accepted, results saved and requests answered, and the service shows which schedules block and why. The operator removes the cause and restarts the container, which ends all processes. Saved results stay, retries keep their time, and accepted work runs. The service does not restart itself: the cause lies outside, and a restart would end healthy commands too.
+
+#### Rights and limits
+
+**The service** runs as root with only two rights: `SETUID` and `SETGID`, to start and end commands as another user. As a normal user it handed them on to every command. **A command** has no rights, cannot get any, and cannot see the environment of the service. Its only group is 20000, for folders that several schedules share. This protects against mistakes, not against hostile code: network, memory, disk and shared folders are open.
+
+**At most 512 processes and threads for each schedule.** The operator can change that. The shell that starts a command sets the limit. It does not apply to the clean-up.
+
+| | |
+|---|---|
+| The container needs room for | Places × limit + 100, so 4,196. Whoever raises one has to check the others |
+| The 100 | Are out of reach for commands. The service, Docker's init and the clean-up use them, so watching, ending and recovering still work when every command is at its limit |
+| If the container has less room | The service does not start and says why. It cannot see limits further up on the machine |
+| Not reserved | Memory, CPU and disk. A command can still use them up |
+
+**The numbers are 30000 to 59998,** given out in order and never again, not even after a deletion.
+
+- *Why this range:* the system uses the numbers below 1000, normal users are counted up from 1000, and 60000 to 65535 are reserved. Larger ones often do not exist in a container with remapped users or in rootless Docker, which by default have 65,536 numbers.
+- *Used up,* after at most 29,999 schedules, because a failed attempt to create one can use up a number too: creating one is refused with a clear error. The others carry on. The way out is a new installation.
+- *At the start,* the service runs a trial command as 59999. If that number does not exist, or the command has more rights than it should, the service does not start.
+
+**If someone else on the machine has the same number:**
+
+| Who | Effect |
+|---|---|
+| A second installation of this service | Both share the process limit, because Linux counts a number over all containers. If one is at the limit, commands in the other cannot start processes. Clean-up still works |
+| A user of a Linux host, for example from a company directory | The same. This user can also end these commands, and owns the files they write to a folder of the host |
+| This service with a new database but old data folders | New schedules own the files of old ones. Reset both together |
+
+**Supported:** one installation per machine, Docker in its normal mode with Docker's init, and named volumes. **Not supported, because not tested:** rootless Docker, remapped users, SELinux and folders of the host on Linux. **A native Linux host is planned, but not verified yet** (Q13).
+
+The service checks its position at the start, as in Q02. When its process dies, Linux ends all commands, whoever they run as.
+
+### Why
+
+The lead engineer's reasons:
+
+- A recovery after half a second instead of ten does not justify that healthy schedules starve completely in a crash loop.
+- A command has to know its original due time, so that it can process the right period and judge whether late work is still useful.
+- The numbers 1 hour, 8 and 512 are accepted as engineering judgments.
+
+The team's analysis:
+
+| Left behind, or done by the command | Process group | Marker | Native helper | **Own user** |
+|---|---|---|---|---|
+| A process in a new session | Survives | Ended | Ended | Ended |
+| The same, without environment | Survives | Survives | Ended | Ended |
+| Kills everything it can reach | Service dead | Service dead | Service dead | Ended |
+
+- **A cgroup for each run** is the closest alternative. It needs Docker 28 for writable cgroups. With one common user, a careless `pkill` hits other schedules. With a user for each schedule, it adds nothing.
+- **A pool of numbers** needs no saved number, but then a job loses access to its own files.
+
+| 2 places | Longest waiting first | Started work first |
+|---|---|---|
+| Recovery after a kill waits | About 10 s | About 0.5 s |
+| Results of each of six healthy schedules in a crash loop | **7** | **0** |
+
+- **1 hour:** the brief names checks, hourly reports and nightly suites. Two of them fit, and a suite sets its own limit. Too short fails visibly, too long holds a place in silence.
+- **Kill at once:** commands have to survive a sudden end anyway. A request first needs a second time and makes exit code 0 ambiguous.
+- **8 places:** jobs that mostly wait finish twice as fast as with 4. Jobs that compute gain nothing on 4 CPUs. `architect-review` preferred 4, `architect-audit` 8.
+- **512 processes:** *measured* is that seven commands at this limit did not disturb a neighbour, and that twelve Node.js processes needed 85. *Judged* is the number itself. With 64 the same work did not fail but hung. One line in Compose would be simpler, but also stops the clean-up when another container uses the same number.
+
+**Limitations we accept**
+
+- Under load, a recovery, a retry or resumed work waits for a place like all others. If all places are taken for an hour, it can wait an hour.
+- Someone else's SIGKILL in the milliseconds before ours is recorded as "time limit".
+- A nightly suite of more than an hour fails until someone raises its limit.
+
+Evidence: [cleaning up](docs/evidence/q07-commands/README.md), [boundaries of the clean-up](docs/evidence/q07-boundaries/README.md), [places, limits and causes](docs/evidence/q07-places/README.md).
+
+### How it will be checked
+
+The command writes its start, key and due time to a file in a named volume. The observer reads it from its own container, not through the service or its database. **If the file is missing or cannot be read, the test fails.** That is never taken as proof that nothing was launched.
+
+| Scenario | Expected | Defects it catches |
+|---|---|---|
+| Extends the kill test: the command leaves a hidden process behind that holds a lock | The lock is free when the next attempt starts. The due time is the original one | A clean-up that misses it, a new due time for a recovery |
+| Extends the Q04 check: the same before a retry | The same | The same, while the service is alive |
+| A command that hangs, one retry | Ended at the limit, "time limit", one retry. A command that kills itself is not called that | No limit, no retry, a guess from the signal |
+| More schedules than places, with a kill | Every schedule makes progress. No attempt in the history that never started | Starvation, too many at once, false interruptions |
+| A command that starts processes without end | A neighbour stays on time. The command is ended at its limit | No process limit, a clean-up that cannot start |
+
+A blocked clean-up can be caused from outside, by a container that forbids kill signals, as in the experiment. Q13 decides whether this becomes a test of the product.
 
 ## Project constraints
 
@@ -651,18 +805,12 @@ Things the brief does not say, and how we read them.
 | Callers accept that only the latest missed due time runs, possibly late. | Q03 |
 | A caller who asks for retries accepts that the schedule skips due times while it waits. | Q04 |
 | Whoever pauses a schedule wants the time of the pause to be left out, and unfinished work to be kept. | Q05 |
+| Callers are trusted. Commands are protected from each other's mistakes, not from attacks. | Q07 |
+| One installation runs on a machine, and nobody else there uses the numbers 30000 to 59999. | Q07 |
 
 ## Requirements for later decisions
 
 Set by the lead engineer with Q02 and Q02-R1. The mechanisms are open, and an existing engine may provide them.
-
-**Q07, process cleanup**
-
-- After a command exits, its remaining processes are cleaned up before another attempt starts.
-- Children that ignore termination signals, and children in their own process group or session, are investigated.
-- Cleanup never ends commands of other schedules.
-- If cleanup cannot be confirmed, no new attempt starts. The blocked execution and its reason are visible, and it is explained how progress can be restored.
-- All of this is shown by experiment. If it cannot be done reliably within our constraints, the trade-off goes back to the lead engineer.
 
 **Q08, crash-loop protection** (criterion revised in Q02-R1)
 
@@ -690,6 +838,8 @@ Set by the lead engineer with Q02 and Q02-R1. The mechanisms are open, and an ex
 | Isolation, then suspension | Passes | 5 of 7 saved |
 
 *Added with Q06, an unsolved problem:* in the [comparison](docs/evidence/q06-engines/README.md#rules-that-the-twelve-scenarios-do-not-reach-gapspy), a healthy command of 2 s never finished within 42 s next to a crashing one, with our own prototype, pg-boss, DBOS and Temporal. Q08 has to show a solution that meets the requirements above, with the revisions from Q02-R1 and Q03. The thresholds stay provisional, and the final ones are justified without looking at the candidate mechanisms. For healthy schedules it measures additional attempts, delays, skipped due times and saved results.
+
+*Added with Q07:* the order of waiting work matters in a crash loop. With 2 places, two commands that never finish and a kill every 5 s, six healthy schedules got 0 results each if started work goes first, and 7 with [longest waiting first](docs/evidence/q07-places/README.md). Q08 keeps this result. Its own mechanism must not bring the starvation back.
 
 *Added with Q05:* a problematic schedule can be paused or deleted during a crash loop. If recovery crashes the service again before a request can be saved, the rules for pause and delete do not help. Q08 investigates this and decides the mechanism.
 
@@ -721,6 +871,10 @@ Evidence: [healthy schedules next to a crashing command](docs/evidence/q03-late-
 
 **Q09, cron library:** the choice is justified by documentation and practical experiments: time zones, both changes of daylight saving time, local times that do not exist or occur twice, and what they mean for keys made from due times in UTC.
 
-**Q13:** the crash-loop scenario is part of the kill test suite or the chaos mode. The kill test and the failure tests stay independent of the engine.
+**Q11, blocked places:** health and metrics show places in total and taken, and which schedules block them, why and since when.
+
+**Q13:** the crash-loop scenario is part of the kill test suite or the chaos mode. The kill test and the failure tests stay independent of the engine. A missing or unreadable evidence file fails the test.
+
+*Native Linux.* So far everything ran on Docker Desktop. On a native Linux host, Q13 verifies process limits and user numbers, the owner of files and the rights on shared storage, that commands have no special rights, the clean-up of processes that detached themselves, and the kill test with its evidence volume. Until then we do not claim that it works there.
 
 **Q15, finding due work:** asking regularly, being notified, waiting for the next known time, or a mix. The prototype of Q06 asked every 50 ms and kept PostgreSQL busy with 47 to 61 % of a CPU core for five schedules. The proposal compares CPU at rest and under load, database round trips, the delay of a start, and what happens after a crash or a lost connection. Mechanism and settings are justified by measurements.
