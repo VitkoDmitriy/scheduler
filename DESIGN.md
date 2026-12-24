@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next.
 
-**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work). Next: Q04 (retries). The decision index is [llm-log/commits.md](llm-log/commits.md).
+**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work). Reopened once: Q02-R1 (provisional criterion for Q08). Next: Q04 (retries). The decision index is [llm-log/commits.md](llm-log/commits.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3:
 
@@ -271,7 +271,7 @@ Things the brief does not say, and how we read them.
 
 ## Requirements for later decisions
 
-Set by the lead engineer with Q02. The mechanisms are open, and an existing engine may provide them.
+Set by the lead engineer with Q02 and Q02-R1. The mechanisms are open, and an existing engine may provide them.
 
 **Q07, process cleanup**
 
@@ -281,13 +281,56 @@ Set by the lead engineer with Q02. The mechanisms are open, and an existing engi
 - If cleanup cannot be confirmed, no new attempt starts. The blocked execution and its reason are visible, and it is explained how progress can be restored.
 - All of this is shown by experiment. If it cannot be done reliably within our constraints, the trade-off goes back to the lead engineer.
 
-**Q08, crash-loop protection**
+**Q08, crash-loop protection** (criterion revised in Q02-R1)
 
 - Protecting healthy schedules from starvation is a requirement, not an optional improvement.
-- Acceptance: under the conditions of the [Q02 experiment](docs/evidence/q02-recovery-limits/README.md) with one crashing command, all six runs of the healthy 2 s job complete, and so does the healthy 10 s job. It does not matter whether the mechanism tolerates the crashes or stops the crashing schedule.
-- No healthy schedule is suspended or given up. If the crashing schedule is stopped, its status and reason are visible in the history.
-- Observation window: 40 s from the first due time, as in Q02. Extra attempts and delays of healthy schedules are recorded.
+- It does not matter whether the mechanism tolerates the crashes or stops the crashing schedule. If it stops the schedule, status and reason are visible in the history.
 - If a schedule can be suspended, the proposal explains the effect on the guarantee, how false positives are handled and how execution resumes. Weakening the guarantee needs the lead engineer's explicit approval.
+
+*Provisional acceptance criterion.* Conditions as in the [Q02 experiment](docs/evidence/q02-recovery-limits/README.md) with one crashing command: an immediate restart, observed for 40 s from the first due time. An occurrence counts only when its result is durably saved. For every healthy schedule:
+
+1. The first result is saved within 25 s.
+2. No accepted occurrence is delayed by more than 25 s.
+3. A recurring schedule never goes more than 25 s without a saved result.
+4. At least half of its due times have a saved result: 10 of 20 for the 0.2 s job, 4 of 7 for the 2 s job.
+5. From second 25 on, at most one due time has no saved result. Only those that can end by second 39 count.
+6. Every due time is accepted, skipped with a reason, or visibly awaiting.
+7. The 10 s job completes and its result is saved.
+8. None is suspended or given up.
+
+| Tested with the Q03 rule | Result at 25 s | 2 s job |
+|---|---|---|
+| No protection, growing delay | Fails | 0 of 7 saved |
+| Give up after 3 | Fails | Healthy work given up |
+| A service that waits four periods after each result | Fails | 2 of 7 saved |
+| Queue | Passes | 5 of 7 saved, 4 of 7 in one run |
+| Isolation, then suspension | Passes | 5 of 7 saved |
+
+*Known weaknesses of this criterion:*
+
+- **The 25 s bound was chosen after seeing the first results.** The first result of the 2 s job came after 19 to 22 s, which leaves only 3 s of margin in the slowest case we observed.
+- **At 20 s the outcome varied between runs.** The queue passed 4 of 10 runs and isolation 7 of 10. Both passed all 10 at 25 s. The cause of the variation is not established. These counts use command completions, because the first three runs did not record saved results.
+- The recalculation and the last two of the ten runs were done by `architect` alone and are **not yet independently reproduced**.
+- Isolation passes although it can hold a fast schedule back for 18 s. A 2 s job that skips every second due time passes too.
+- The verdicts come from the prototype's database, with protection delays scaled down to 1-4 s. No existing engine was tested. An engine with longer fixed delays must be configurable to be judged this way (Q06).
+
+*Before the final comparison, Q08 defines and records:*
+
+- The workload and the observation window.
+- Which due times count, including those near the end of the window.
+- The number of runs per candidate, and how several runs lead to one verdict.
+- The thresholds and their justification. It must not depend on the candidates, but consider schedule period, command duration, crash rate and window, and explain how the criterion translates beyond this scaled-down experiment.
+
+*For the comparison itself:*
+
+- Only durably saved results count. Command completion alone is not enough.
+- The same method applies to every candidate, with fresh runs made after the criterion is final. All runs are reported, including failures.
+- At least one reviewer independently reproduces the measurements that support the final criterion.
+- Additional attempts are reported per healthy schedule and candidate, separately from distinct occurrences. They have no hard limit for now. When candidates are otherwise comparable, fewer additional attempts decide, because each one can repeat side effects.
+
+*Original criterion, replaced:* all six runs of the healthy 2 s job complete, and so does the healthy 10 s job (Q02, commit `8705d3e`). Under Q03 a delayed schedule skips older due times on purpose, so this could have forced behavior we rejected.
+
+Evidence: [healthy schedules next to a crashing command](docs/evidence/q03-late-recovery/README.md), including why the queue was reported with 6 of 6, 4 of 6 and 5 of 7.
 
 **Q05:** how promise 1 applies to paused and deleted schedules.
 

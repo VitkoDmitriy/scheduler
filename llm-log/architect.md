@@ -7613,3 +7613,9 @@ No further review round is needed for these clarifications.
 
 Record Q03 and Q02-R1, update the documentation and logs, make
 and verify the local commits, then proceed to Q04.
+
+## 102 | 2026-12-24T08:34:41Z | architect -> architect
+Question: Q02-R1 Acceptance criterion for Q08 | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Q03 is committed: `bd1a18e`, "docs: record Q03 missed and overlapping work, latest due time only". Recorded: the rule and the point of acceptance in DESIGN.md, ADR 0002, the glossary, two evidence folders and the decision index. The lookup by decision ID returns this commit. Q02-R1 follows as its own commit.
+

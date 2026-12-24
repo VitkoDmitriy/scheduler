@@ -146,6 +146,32 @@ The same messages carry the revision of the Q08 criterion. It has its own decisi
 - **Evidence:** [which due times run](../docs/evidence/q03-missed-work/README.md), [recording skips](../docs/evidence/q03-skip-records/README.md).
 - **Recorded in:** [DESIGN.md, Missed and overlapping work](../DESIGN.md#missed-and-overlapping-work-q03), promise 1 in [DESIGN.md, Execution guarantee](../DESIGN.md#execution-guarantee-q02), [ADR 0002](../docs/adr/0002-latest-due-time-only.md), [GLOSSARY.md](../GLOSSARY.md).
 
+## Q02-R1
+
+**Revised, provisional acceptance criterion for Q08.** Decision ID: Q02-R1. Reopens part of [Q02](#q02), commit `8705d3ed1a2804b305fe48c5b0c819e06890abf2`. Approved version: v3, with corrections. Status: approved, provisional until Q08.
+
+It was discussed together with Q03, so its messages are in the table of [Q03](#q03). The ones that matter here:
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Lead engineer asks for the revision | [architect.md](architect.md) 83 | Q02-R1 v1, in proposal v4 |
+| Reviews of Q02-R1 v1 | [architect.md](architect.md) 86, 87 | `architect-review` rejects it: a timeline with 4 of 20 due times passed. `architect-audit`: approve with changes |
+| Reviews of Q02-R1 v2, in proposal v5 | [architect.md](architect.md) 90, 91 | Both accept the criterion. `architect-review` asks for changes to the evidence |
+| Check of Q02-R1 v3, in proposal v6 | [architect.md](architect.md) 93 | `architect-review`: approve |
+| Question and approval | [architect.md](architect.md) 95, 96 | Approved as provisional, with requirements for Q08. Stop if a recorded result changes |
+| Report of a wrong result | [architect.md](architect.md) 100 | "At 20 s the queue fails" held in 6 of 10 runs only |
+| Lead engineer's reply | [architect.md](architect.md) 101 | Correction approved, with three additions |
+| Q03 commit receipt | [architect.md](architect.md) 102 | Administrative |
+
+- **Decision:** healthy schedules must keep saving results within provisional bounds, instead of completing every due time. The choice of protection stays open for Q08.
+- **The lead engineer's reason:** skipping older due times is expected for a delayed schedule, so requiring all six could force behavior that was explicitly rejected.
+- **Original decision:** unchanged in the history and quoted in DESIGN.md. Its evidence stays in [recovery rules](../docs/evidence/q02-recovery-limits/README.md).
+- **Corrected before recording:** the outcome at 20 s varied between runs, with an unknown cause. The queue passed 4 of 10 and isolation 7 of 10. Both passed all 10 at 25 s, with 3 s of margin in the slowest case.
+- **Not reviewed or reproduced:** the correction, the recalculation over ten runs and the two newest runs are by `architect` alone. The lead engineer asked for no further review round, and requires an independent reproduction in Q08.
+- **Disagreement, decided by the lead engineer:** `architect-audit` wanted a limit or a justification for extra attempts of healthy schedules. There is no hard limit for now. Q08 reports them, and fewer decide between comparable candidates.
+- **Evidence:** [healthy schedules next to a crashing command](../docs/evidence/q03-late-recovery/README.md).
+- **Recorded in:** [DESIGN.md, Requirements for later decisions](../DESIGN.md#requirements-for-later-decisions).
+
 ## Pending questions
 
 Provisional titles in dependency order. None is assigned or investigated before its turn.
@@ -169,7 +195,7 @@ Points to cover when a question is reached. Added by the lead engineer unless ma
 - **Q04** (from Q03, `architect`): whether a schedule that waits for a configured retry is free for its next due time.
 - **Q06** (from Q03, `architect`): engines that report the restart time instead of the missed due time, or that do not hold a schedule while an interrupted occurrence is recovered.
 - **Q07** (from Q02, `architect`): removing helpers that an ended command left behind before a retry, a time limit for commands that hang, and process 1 not cleaning up after commands without Docker's init. Also: raising the OOM score of commands, running them as another user, and how many commands may run at the same time after a restart.
-- **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. The Q02 experiment did not check saved results; the Q08 check must.
+- **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
 - **Q08** (from Q02, `architect`): whether to guard against a second service container started by accident on the same database.
 - **Q09** (from Q03, `architect`): `cron-parser` and `croner` count differently when summer time ends. The count of skipped due times must come from the library that decides when a schedule is due. An update of the library or its time zone data can change how an old gap is read.
 - **Q10** (from Q03, `architect`): how the history shows skipped gaps, an unfinished count, and possibly when the service last started.
