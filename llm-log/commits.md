@@ -97,13 +97,61 @@ Process rules the lead engineer added with this approval:
 - **Evidence:** [kill moments](../docs/evidence/q02-kill-moments/README.md), [overlap boundaries](../docs/evidence/q02-overlap-boundaries/README.md), [recovery rules](../docs/evidence/q02-recovery-limits/README.md), [crash prevention](../docs/evidence/q02-crash-prevention/README.md), [launch failures](../docs/evidence/q02-launch-failures/README.md).
 - **Recorded in:** [DESIGN.md, Execution guarantee](../DESIGN.md#execution-guarantee-q02), [DESIGN.md, Requirements for later decisions](../DESIGN.md#requirements-for-later-decisions), [ADR 0001](../docs/adr/0001-at-least-once-execution.md), [GLOSSARY.md](../GLOSSARY.md).
 
+## Q03
+
+**Missed and overlapping work.** Decision ID: Q03. Approved version: v6. Status: approved.
+
+The same messages carry the revision of the Q08 criterion. It has its own decision ID, Q02-R1, and its own commit.
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Q02 commit receipt | [architect.md](architect.md) 65 | Administrative |
+| Architect's initial position, written before the reviewers were asked | [architect.md](architect.md) 66 | Input to v1 |
+| Q03-architect-01, neutral question | [architect.md](architect.md) 67, [architect-review.md](architect-review.md) 23 | Answered by Q03-architect-review-01 |
+| Q03-architect-02, neutral question | [architect.md](architect.md) 68, [architect-audit.md](architect-audit.md) 21 | Answered by Q03-architect-audit-01 |
+| First preferences of both reviewers | [architect.md](architect.md) 69, 70, [architect-review.md](architect-review.md) 24, [architect-audit.md](architect-audit.md) 22 | Input to v1 |
+| Q03-architect-03, review of v1 | [architect.md](architect.md) 71, [architect-review.md](architect-review.md) 25 | Q03-architect-review-02: approve with changes |
+| Q03-architect-04, review of v1 | [architect.md](architect.md) 72, [architect-audit.md](architect-audit.md) 23 | Q03-architect-audit-02: approve with changes |
+| Verdicts on v1 | [architect.md](architect.md) 73, 74, [architect-review.md](architect-review.md) 26, [architect-audit.md](architect-audit.md) 24 | Led to v2 |
+| Q03-architect-05, review of v2 | [architect.md](architect.md) 75, [architect-review.md](architect-review.md) 27 | Q03-architect-review-03: approve with changes |
+| Q03-architect-06, review of v2 | [architect.md](architect.md) 76, [architect-audit.md](architect-audit.md) 25 | Q03-architect-audit-03: approve |
+| Verdicts on v2 | [architect.md](architect.md) 77, 78, [architect-review.md](architect-review.md) 28, [architect-audit.md](architect-audit.md) 26 | Led to v3 |
+| Q03-architect-07, check of v3 | [architect.md](architect.md) 79, [architect-review.md](architect-review.md) 29 | Q03-architect-review-04: approve |
+| Verdict on v3 | [architect.md](architect.md) 80, [architect-review.md](architect-review.md) 30 | No open objection |
+| Proposal v3, full text | [architect.md](architect.md) 81 | Approved in principle |
+| Question on v3 | [architect.md](architect.md) 82 | Answered in entry 83 |
+| Lead engineer's reply to v3 | [architect.md](architect.md) 83 | Rule approved in principle; three changes, one of them became Q02-R1 |
+| Q03-architect-08, review of v4 | [architect.md](architect.md) 84, [architect-review.md](architect-review.md) 31 | Q03-architect-review-05: approve with changes; rejects the revised Q08 criterion |
+| Q03-architect-09, review of v4 | [architect.md](architect.md) 85, [architect-audit.md](architect-audit.md) 27 | Q03-architect-audit-04: approve with changes |
+| Verdicts on v4 | [architect.md](architect.md) 86, 87, [architect-review.md](architect-review.md) 32, [architect-audit.md](architect-audit.md) 28 | Led to v5 |
+| Q03-architect-10, review of v5 | [architect.md](architect.md) 88, [architect-review.md](architect-review.md) 33 | Q03-architect-review-06: approve with changes |
+| Q03-architect-11, review of v5 | [architect.md](architect.md) 89, [architect-audit.md](architect-audit.md) 29 | Q03-architect-audit-05: approve |
+| Verdicts on v5 | [architect.md](architect.md) 90, 91, [architect-review.md](architect-review.md) 34, [architect-audit.md](architect-audit.md) 30 | Led to v6 |
+| Q03-architect-12, check of v6 | [architect.md](architect.md) 92, [architect-review.md](architect-review.md) 35 | Q03-architect-review-07: approve |
+| Verdict on v6 | [architect.md](architect.md) 93, [architect-review.md](architect-review.md) 36 | No open objection |
+| Proposal v6, full text, with Q02-R1 v3 | [architect.md](architect.md) 94 | Approved |
+| Question on v6 | [architect.md](architect.md) 95 | Answered in entry 96 |
+| Lead engineer's decision | [architect.md](architect.md) 96 | Approved, with notes on skip reasons, the Q08 criterion and extra attempts |
+| Automatic context summary | [architect.md](architect.md) 97 | Logged late, text omitted |
+| Draft over the word limit, and its correction | [architect.md](architect.md) 98, 99 | Never sent |
+| Report: one recorded result was wrong | [architect.md](architect.md) 100 | Answered in entry 101. Concerns Q02-R1 only |
+| Lead engineer's reply | [architect.md](architect.md) 101 | Correction approved; additions for Q02-R1; both decisions to be recorded |
+
+- **Decision:** a schedule runs one occurrence at a time and, when free, the latest due time that has passed. Older ones are skipped visibly. Promise 1 covers accepted occurrences only. Skips are recorded as one entry per gap. No settings per schedule.
+- **The lead engineer's reasons:** the policy avoids an unbounded backlog after downtime while preserving responsibility for accepted occurrences. The long-outage experiment is a convincing justification for one entry per gap.
+- **Note recorded with the approval:** the history separates the circumstances of a delay from the rule that caused a skip, and claims no cause the service cannot establish. No infrastructure is added just to reconstruct the downtime. No further review round was needed for this.
+- **Changed from v3 to v6 at the lead engineer's request:** the point at which the service takes responsibility, with an example; Q02-R1; and the comparison of skip records.
+- **Reviews beyond the one round requested:** `architect-review` rejected the first version of the Q08 criterion, so v5 and v6 were checked again.
+- **Disagreement, resolved in the reviews:** `architect-audit` first preferred to skip while busy, and to count skips in the metrics only.
+- **Evidence:** [which due times run](../docs/evidence/q03-missed-work/README.md), [recording skips](../docs/evidence/q03-skip-records/README.md).
+- **Recorded in:** [DESIGN.md, Missed and overlapping work](../DESIGN.md#missed-and-overlapping-work-q03), promise 1 in [DESIGN.md, Execution guarantee](../DESIGN.md#execution-guarantee-q02), [ADR 0002](../docs/adr/0002-latest-due-time-only.md), [GLOSSARY.md](../GLOSSARY.md).
+
 ## Pending questions
 
 Provisional titles in dependency order. None is assigned or investigated before its turn.
 
 | ID | Title |
 |---|---|
-| Q03 | Missed and overlapping work |
 | Q04 | Retries and backoff after a failed command |
 | Q05 | Pause, resume and delete, including work in flight |
 | Q06 | Build or reuse the scheduling engine |
@@ -116,12 +164,14 @@ Provisional titles in dependency order. None is assigned or investigated before 
 | Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
 | Q14 | Final review |
 
-Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements set with Q02 for Q03, Q05, Q07, Q08 and Q13 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
+Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q05, Q07, Q08 and Q13 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
-- **Q03:** how lateness interacts with recovery after a crash, for example an interrupted nightly run when the service comes back 20 hours later, and how the decision affects the execution guarantee.
-- **Q03** (from Q02, `architect`): if a recovery queue is ever added, a schedule must not start a later due time while an earlier one is in it; otherwise healthy work can starve.
+- **Q04** (from Q03, `architect`): whether a schedule that waits for a configured retry is free for its next due time.
+- **Q06** (from Q03, `architect`): engines that report the restart time instead of the missed due time, or that do not hold a schedule while an interrupted occurrence is recovered.
 - **Q07** (from Q02, `architect`): removing helpers that an ended command left behind before a retry, a time limit for commands that hang, and process 1 not cleaning up after commands without Docker's init. Also: raising the OOM score of commands, running them as another user, and how many commands may run at the same time after a restart.
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. The Q02 experiment did not check saved results; the Q08 check must.
 - **Q08** (from Q02, `architect`): whether to guard against a second service container started by accident on the same database.
+- **Q09** (from Q03, `architect`): `cron-parser` and `croner` count differently when summer time ends. The count of skipped due times must come from the library that decides when a schedule is due. An update of the library or its time zone data can change how an old gap is read.
+- **Q10** (from Q03, `architect`): how the history shows skipped gaps, an unfinished count, and possibly when the service last started.
 - **Q12** (from Q02, `architect`): importing schedules with their old IDs would produce equal idempotency keys in two environments.
 - **Q11:** safe repetition of schedule creation over HTTP after a lost response. Compare the available approaches and their complexity before proposing an API change.

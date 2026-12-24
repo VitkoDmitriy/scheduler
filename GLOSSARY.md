@@ -8,9 +8,25 @@ Runs registered commands when they are due and keeps a record of every run.
 A registered command together with the rule that says when it is due.
 _Avoid_: Job, task
 
+**Due time**:
+A moment at which a **Schedule** should run.
+_Avoid_: Slot, tick
+
+**Accepted**:
+Said of a **Due time** for which the service has taken responsibility. It then becomes an **Occurrence**, and no newer due time can replace it.
+_Avoid_: Chosen, claimed
+
 **Occurrence**:
-One **Schedule** at one due time. The execution guarantee is about occurrences.
+An **Accepted** due time of a **Schedule**. The execution guarantee is about occurrences.
 _Avoid_: Slot, run
+
+**Skipped**:
+Said of a **Due time** that was never accepted, because a newer one was accepted instead. Its command never starts.
+_Avoid_: Missed, dropped, failed
+
+**Awaiting**:
+Said of a past **Due time** that is neither **Accepted** nor **Skipped** yet.
+_Avoid_: Pending, queued
 
 **Attempt**:
 One try at running the command of an **Occurrence**. An occurrence can have several.

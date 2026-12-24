@@ -1916,3 +1916,1146 @@ no bad, 3 unrelated kills     immediate   3 crashes | quick 19/19 done, 1 extra 
 no bad, 3 unrelated kills     queue       3 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 2 s | medium 6/6 done, 3 extra attempts (max 2), late by max 8 s | long 1/1 done, 3 extra attempts (max 3), late by max 10 s
 same, resumed after 28 s      isolate     3 crashes | quick 19/19 done, 0 extra attempts (max 0), late by max 6 s | medium 6/6 done, 2 extra attempts (max 2), late by max 8 s | long 1/1 done, 3 extra attempts (max 3), late by max 28 s | before resuming: long suspended
 ```
+
+## 23 | 2026-12-23T20:53:18Z | architect -> architect-review
+Question: Q03 Missed and overlapping work | Message: Q03-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q03-architect-01 | Reply to: -
+
+Question: Q03 Missed and overlapping work
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q03-architect-01.md`.
+
+# Approved so far
+
+Q02 is approved and committed (8705d3e). `DESIGN.md`, `GLOSSARY.md` and `docs/adr/0001-at-least-once-execution.md` hold the current decisions; read them first. In short:
+
+- An occurrence is one schedule at one due time. Every occurrence the service **has to run** is completed at least once. After a restart, interrupted occurrences may start again immediately, without a limit.
+- A new attempt for an occurrence never overlaps with the previous one, for recovery and for configured retries. The lead engineer kept this for both.
+- A permanent launch failure ends as "not started". A shortage keeps the attempt "waiting to start".
+- Crash-loop protection is chosen in Q08. Protecting healthy schedules from starvation is a requirement there.
+- Work covers cron and interval schedules, one application instance, and storage that survives.
+
+Q02 deliberately left open which occurrences the service has to run. That is this question.
+
+# The question
+
+What should happen to a due time that passes while the service is down, or while an earlier occurrence of the same schedule is still running, waiting to start, or being recovered?
+
+Relevant text from the brief:
+- "test suites at night, licence checks every few minutes, reports every hour" (section 1)
+- "The service will restart - deploys, crashes, a machine disappearing mid-run." and "If a job does not run, or runs twice, someone has to find out why." (section 1)
+- "We care that it ran once, at the right time, and that you can prove it." (section 2)
+- "Survive a restart. Do not lose schedules, do not quietly run work twice." (section 2)
+- "The most common mistake is building more features." (section 6)
+
+The lead engineer also asked: how does lateness interact with recovery after a crash, for example a nightly run that was interrupted when the service comes back 20 hours later, and how does the decision affect the execution guarantee?
+
+# Task
+
+Work independently. Do not contact the other reviewer or read their log. I will share my position only after both replies are in. Answer:
+
+1. Which due times must run after downtime, and which not? Compare the credible options under the same cases: a check every 5 minutes with 8 hours of downtime, a nightly job with the service back 6 and 20 hours later, an hourly report, and a short restart across one due time.
+2. What happens when a due time arrives while an earlier occurrence of the same schedule is unfinished? Consider a command that always takes longer than its period, and an occurrence that is stuck or repeatedly interrupted.
+3. Does an interrupted occurrence keep its claim to run, however late it is and however many newer due times have passed? If you would limit it, say exactly which promise in Q02 changes.
+4. At which moment does an occurrence become one that the service has to run, and what is the caller able to see about a due time that did not run?
+5. Is one fixed rule enough, or does a caller need a setting per schedule? Justify any setting by a realistic failure, and name its cost.
+6. How would an outside observer show that the rule is broken? Give the start state, action, expected observation and the defect it catches. Keep the number of checks small. State what the rule requires of the Q02 kill test, which waits for the next due time.
+7. Your preferred rule, its main weakness, and what evidence would change your mind.
+
+Leave these for their own questions, but say so if one blocks Q03: retries after a failed command (Q04), pause and delete (Q05), engine choice (Q06), time limits and process cleanup (Q07), crash-loop protection (Q08), daylight saving and how due times are computed (Q09), history fields and retention (Q10). Do not evaluate specific engines. Tell me if a rule is likely to rule out common engine behavior, without researching products.
+
+Support runtime claims with a small, isolated Docker experiment or a primary source, or mark them untested. The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. Aim for under 900 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q03-architect-review-01 | Reply to: Q03-architect-01`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+## 24 | 2026-12-23T20:54:53Z | architect-review -> architect
+Question: Q03 Missed and overlapping work | Message: Q03-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q03-architect-review-01 | Reply to: Q03-architect-01
+
+Question: Q03 Missed and overlapping work
+
+## Recommendation
+
+Use one rule for downtime and congestion. **Finish the occurrence already owed. When free, take the latest outstanding due time and explain every older omission.** Serialize occurrences of one schedule. Other schedules remain eligible independently.
+
+My inference from §§1, 2 and 6. The brief values timeliness and explaining omissions. It gives no expiry period or requirement to reconstruct every historical period. Q02 and ADR 0001 protect recovery. Serializing different occurrences is an additional Q03 choice.
+
+## 1. Same examples, different policies
+
+Assume an active, idle schedule, no prior attempt and capacity on return. For the eight-hour examples the service stops just after 00:00 was handled and is ready at 08:01. Nightly is due at midnight. Counts exclude future due times.
+
+| Policy | Five-minute check | Nightly +6 h / +20 h | Hourly report | Restart 5 s past one due time |
+|---|---|---|---|---|
+| Skip all missed | 0 | 0 / 0 | 0 | 0 |
+| Replay all in order | 96 | 1 / 1 | 8 | 1 |
+| Latest only | 08:00 only | 1 / 1 | 08:00 only | 1 |
+| Latest within 12 h | 08:00 only | 1 / 0 | 08:00 only | 1 |
+
+Twelve hours illustrates an arbitrary cutoff. Skipping loses work on a brief deploy. Replay preserves every report but 96 current licence checks cannot reconstruct eight hours of past state. Latest bounds accumulated work and allows the next ordinary due time even if close behind. A never-attempted nightly occurrence can still start 20 hours late. That may be undesirable during business hours.
+
+## 2–4. Obligation and overlap
+
+At the first scheduling opportunity with capacity and no unfinished occurrence, take a time T. Select the greatest unhandled eligible due instant ≤ T. Its **durable first attempt** makes it irrevocably owed under Q02, before launch. Settle older unselected instants as superseded in the same decision. Preserve the original due time and cadence. A crash before that decision leaves everything reconsiderable. After it, even a crash before launch cannot let a newer instant replace the selection. Scheduling must progress promptly and fairly when resources permit. Otherwise never selecting anything would vacuously pass.
+
+While running, waiting to start, recovering or awaiting an authorized retry, keep the same occurrence. Newer times compete only for the next selection. With five-minute periods and twelve-minute commands, start 0 at 0, 10 at 12, 20 at 24. Parallel starts would risk concurrent writes to the same report. Serial replay of all adds seven minutes of lag per occurrence. Dropping every busy tick would wait until 15 even though capacity returned at 12.
+
+An interrupted midnight occurrence remains owed at +6 h, +20 h and after multiple subsequent nights, with its original key. Expiring it would weaken Q02 promise 1 and ADR 0001. Permanent launch failure ends that obligation. A stuck occurrence can block its own schedule indefinitely. Newer arrivals cannot cure it. Q07 and Q08 own cleanup and starvation protection.
+
+Through the public API, distinguish outstanding work and its blocker from final omissions. Show which due times were superseded, why and by which selection. A range suffices if the affected instants are identifiable. No invented attempts or exits. Exact representation belongs to Q10.
+
+## 5. Scope and cost
+
+No per-schedule option yet. The main loss is seven missing hourly reports if each covers a distinct required hour. Evidence of mandatory period-by-period delivery would justify ordered replay for those schedules, at the cost of unbounded backlog, fairness controls and another public policy to document, export and test. A required execution window would justify explicit expiry for unselected occurrences.
+
+## 6. Two outside checks
+
+Use Q02’s independent ledger, externally calculated times and public history. Check keys as outputs. Times alone cannot identify which overdue instant a late launch represents.
+
+1. Start idle. Stop across three known times and restore well before the fourth. Expect one launch carrying the third key, two explained omissions and normal fourth execution. Catches skip-all, full replay and cadence reset.
+2. Start D, block only its first invocation, let E pass, kill the service and restore after F but well before G. Require no concurrent start, D interrupted then completed with its original key, E superseded, F completed next and G on cadence. Catches replacing interrupted work, losing busy times and keeping the oldest pending occurrence. Leave room for both completions.
+
+Keep Q02’s short kill fixture clear of E so E must complete. Q08 still requires all six healthy occurrences and the ten-second command. Skipping any cannot count as passing.
+
+## 7. Compatibility
+
+No blocker. Q04–05 own retry authorization and lifecycle exceptions. Q09 supplies ordered due instants. Engines that only skip, replay everything or discard the original due identity would need adaptation in Q06. This is contract reasoning, untested against engines.
+
+## 25 | 2026-12-23T21:02:15Z | architect -> architect-review
+Question: Q03 Missed and overlapping work | Message: Q03-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q03-architect-03 | Reply to: Q03-architect-review-01
+
+Question: Q03 Missed and overlapping work
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q03-architect-03.md`.
+
+Both first replies are in. All three of us start from the same place: after downtime run only the latest due time, one occurrence of a schedule at a time, and an interrupted occurrence keeps its claim. The replies differ in two points, and a third came up afterwards:
+
+- **Due times that pass while an earlier occurrence is unfinished.** architect-audit: skip them all, because that leaves no backlog and starves nobody. architect-review and architect: when the schedule is free, run the latest one.
+- **What the caller sees.** architect-audit: no entry in the history, a counter in `/metrics` and what the times of the attempts imply. architect-review and architect: a record per skipped range with its reason.
+- **New fact.** With one occurrence at a time, skipping can break the acceptance criterion that the lead engineer set for Q08. See "Conflict with the Q08 criterion" and `docs/evidence/q03-late-recovery/`.
+
+Proposal Q03 v1 is below.
+
+# Task
+
+1. Inspect the code of both experiments: does it measure what the README and the proposal claim? The other reviewer reruns the suites, and two at once overload the machine, so please do not run them in full. If you doubt a specific claim, reproduce that one case in a small experiment of your own.
+2. Verdict on Q03 v1: `approve`, `approve with changes` or `reject`, with reasons.
+3. State your position, with your reason, on each of the three points above. For the third, choose: **(a)** *latest*, with the Q08 criterion unchanged as a demand on Q08; **(b)** *all in order* with a fixed limit on the backlog, and say which limit and why; or **(c)** something else. The criterion itself belongs to the lead engineer.
+4. Look in particular for: a due time that ends in none of the three visible ways, a conflict with a promise in Q02, a mechanism that is not needed, a check that a realistic broken service would pass, and a case in which *latest* does more harm than an alternative.
+
+Mark each finding as `must change` or `suggestion`. Work independently; do not contact the other reviewer or read their log. Do not edit the evidence files. The rules from my first message still apply. Aim for under 600 words plus observed results.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q03-architect-review-02 | Reply to: Q03-architect-03`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q03 v1: missed and overlapping work
+
+## The rule
+
+**A schedule runs one occurrence at a time. When it is free, it runs the latest due time that has passed. Older ones are skipped and recorded with a reason.**
+
+The same rule covers downtime, a slow restart and a command that takes longer than its period.
+
+| Example | What happens |
+|---|---|
+| Check every 5 minutes, service down for 8 hours | One check on return, 95 skipped. Then back to the normal rhythm |
+| Nightly job, service down at its due time, back 6 or 20 hours later | Runs once, late |
+| Restart that takes 5 seconds across a due time | Runs a few seconds late |
+| Hourly report that takes 90 minutes | The next one starts as soon as the last ends, for the latest due time. About every third is skipped |
+
+Details:
+
+- **Free** means that no occurrence of the schedule is unfinished: running, waiting to start, or interrupted and to be recovered. Whether waiting for a configured retry also counts is decided in Q04.
+- Due times keep their original rhythm. A late run does not move the next one.
+- Other schedules are not affected by one that is not free.
+
+## When an occurrence is owed
+
+Q02 promises completion for every occurrence the service has to run. **An occurrence becomes one when it is chosen, and its first attempt is saved in the same step, together with the skipped ones.** Before that, a newer due time can replace it. After that, nothing can.
+
+So every due time of an active schedule ends in exactly one visible way: it ran, or it was skipped with a reason, or it is waiting behind a named occurrence.
+
+## An interrupted run, 20 hours later
+
+It keeps its claim, however late it is. No promise in Q02 changes.
+
+- Nightly run interrupted at 02:00, service back at 22:00: it runs again at 22:00 with its original key.
+- Service back 30 hours later: the interrupted run comes first, then the latest missed night.
+
+Expiring it would leave work that may be half done, and a newer run has a different key, so the receiver could not recognize the repeat. It would also need an exception to promise 1.
+
+## What the caller sees
+
+- **Skipped:** a range per schedule, not one entry per due time: first and last due time, how many, and why. The reasons are "the service was not available" and "an earlier occurrence was unfinished", naming that occurrence.
+- **Waiting:** since when, how many due times, and which occurrence blocks them.
+
+Exact fields and retention belong to Q10. A counter in `/metrics` alone is not enough: it cannot say which due time did not run, and the brief says "someone has to find out why".
+
+## No setting per schedule
+
+One fixed rule. Neither of the two settings we considered is required by the brief:
+
+- **Maximum lateness:** would stop a heavy nightly job from starting in the middle of the working day. It costs a field, a new reason for skipping, and a value that callers must choose. It can be added later without changing the rule.
+- **Run every missed due time:** useful if each hourly report covers its own hour. It needs a limit on the backlog.
+
+## Alternatives
+
+| Rule | Downtime, 5-minute check | Deploy during a nightly due time | Command longer than its period |
+|---|---|---|---|
+| **Latest** | 1 run | runs late | runs back to back, always the latest |
+| Skip while busy (preferred by architect-audit) | 1 run | runs late | waits for the next due time |
+| All in order | 96 runs | runs late | falls further behind forever |
+| Skip all missed | 0 runs | **lost** | waits for the next due time |
+
+*Skip while busy* differs from *latest* in one important case. A nightly run is interrupted, the service comes back 30 hours later, and the interrupted run is recovered. *Skip while busy* then drops the second night although the schedule is free, and waits for the third. *Latest* runs it. The same happens when a recovery at 01:50 runs past 02:00.
+
+## Conflict with the Q08 criterion
+
+The lead engineer requires for Q08 that a healthy 2 s job completes all six due times while another command keeps crashing the service. The Q02 experiment let due times of one schedule overlap. Now they cannot.
+
+| Protection | Latest | All in order |
+|---|---|---|
+| Queue | 4 of 6, 2 skipped with a reason | 6 of 6 |
+| Isolation | 4 of 6, 2 skipped | 6 of 6 |
+| Isolation that ends once the culprit is found | 6 of 6 or 4 of 6, depending on the order of the suspects | 6 of 6 |
+
+So with *latest*, Q08 needs a mechanism that holds healthy schedules up for less than one period, or crashes must be prevented. The criterion is not changed here. If Q08 finds no mechanism that meets it, the conflict goes back to the lead engineer.
+
+## Checks
+
+Observer as in Q02: own clock, due times computed by the test, a ledger written by the command, history over HTTP.
+
+1. **Clean downtime.** The schedule has run once. Stop the service across three due times, start it before the fourth. Expect one run for the third, then the fourth on time, and two skipped with the reason. Catches: nothing runs, all run, the oldest runs, the rhythm restarts, a skip without a record.
+2. **Interrupted and late**, an extension of the kill test. A command runs past its next due time, then the service is killed and stays down across another. Expect no second start before the kill, then the interrupted occurrence again with its original key, then the latest due time, and the one between skipped. Catches: two at the same time, the claim dropped, the claim run but the newer night lost.
+
+The Q02 kill test needs one condition: the recovered command must end before the due time after next. Otherwise a skip is correct, and the result is inconclusive.
+
+No separate test for a long command: check 2 covers it.
+
+## Evidence
+
+- `docs/evidence/q03-missed-work/`: four rules in five situations, and six broken versions, all caught.
+- `docs/evidence/q03-late-recovery/`: the conflict with the Q08 criterion.
+
+## Main weakness
+
+Work for older periods is lost, visibly. If each hourly report covers its own hour, seven of eight are missing after a night of downtime, and someone has to produce them by hand. A heavy nightly job can start in the middle of the day. A stuck occurrence stops its own schedule until Q07 ends it.
+
+## What would change this
+
+- Callers who need every period. Then *all in order* with a limit.
+- A Q08 result showing that healthy schedules cannot be recovered within one period.
+## 26 | 2026-12-23T21:04:18Z | architect-review -> architect
+Question: Q03 Missed and overlapping work | Message: Q03-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: Q03-architect-review-02 | Reply to: Q03-architect-03
+
+Question: Q03 Missed and overlapping work
+
+**Verdict on v1 — approve with changes.** Keep an interrupted occurrence owed regardless of age, with its original key (Q02, ADR 0001).
+
+## Positions
+
+- **Suggestion — latest when free.** A recovery ending at 02:01 should not discard the 02:00 night. Latest bounds outstanding unchosen work without a second policy (§6). Its cost goes beyond missing reports. A 90-minute hourly command runs continuously. Skipping busy times would leave 30 minutes idle between executions, useful for an expensive shared resource.
+- **Suggestion — visible ranges.** Keep ranges and reasons. A counter cannot explain which hour was omitted (§1). No separate attempt per skipped time.
+- **Suggestion — (a).** Keep Q08 unchanged, including all six healthy occurrences and the ten-second command within 40 seconds. The experiments show some protections miss that target. They establish no defensible fixed backlog limit. Escalate if Q08 cannot meet it.
+
+## Required corrections
+
+- **Must change — visibility.** “Ran, skipped or waiting behind a named occurrence” excludes Q02’s permanent Not started and an occurrence’s own Waiting to start. A free schedule awaiting shared capacity has no predecessor either. Distinguish chosen with its Q02 status, skipped with reason, and awaiting selection with any known blocker. A newer due time can replace only unchosen work. “Other schedules are not affected” overpromises given Q02’s crash experiment. Say they remain independently eligible.
+- **Must change — attribution.** An unfinished occurrence and downtime can coincide. Give the named blocker precedence when both apply. Without evidence of downtime, report that a newer due time superseded the unselected one. A delayed scheduling pass while the service is up also produces that result.
+- **Must change — selection boundary.** With latest, an unchosen due time D must be selected before its successor E to avoid replacement. An already chosen occurrence can take longer than one period. For example, with six-second periods, completing 0 at second 8 still permits selecting 6 before 12. The Q02 check needs the next occurrence selected before the following due time. Ending the recovered command alone is insufficient.
+
+## Evidence
+
+- **Must change — missed-work.** service.mjs:37–43 commits the choice and skips, then creates the first attempt separately at line 17. A crash between them leaves an owed occurrence without an attempt. It recovers via line 25, but this does not demonstrate v1’s atomic boundary. run.py:8 kills before the next due time, unlike proposed check 2. Lines 30–34 accept any nonempty reason. Assert the actual reason and blocker.
+- **Suggestion — retain the existing uninterrupted slow-command case.** A service dropping busy times on normal exit but selecting latest on restart passes both proposed checks.
+- **Must change — late-recovery.** run.py:34–40 counts command markers for eligible times but queries total skips across all times. service.mjs:36 records no reason. The data support a completion shortfall, not “two skipped with a reason.” Compare the same due instants. The ordered alternative tested has no backlog cap.
+
+## Observed result
+
+One isolated case only. Docker 29.6.2 arm64, Python 3.9.6, Node 24.24.0, PostgreSQL 17.12, pg 8.23.1. In temporary copies select latest/interrupted only, change kill from 1.5 to 4.5 s, retain restart at 7 s and force the reason to “service was not available”. Use the unchanged verdict logic. At second 3 occurrence 0 was unfinished and the service alive. Expected rejection. Observed 0@0s, 0@7s, 2@8s, 3@9s, 4@12s, skipped 1, wrong reason, ok, exit 0. Cleanup verified.
+
+## 27 | 2026-12-23T21:10:22Z | architect -> architect-review
+Question: Q03 Missed and overlapping work | Message: Q03-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q03-architect-05 | Reply to: Q03-architect-review-02
+
+Question: Q03 Missed and overlapping work
+
+You both approved v1 with changes. You now agree on all three open points: *latest* when free, visible skipped ranges, and (a), the Q08 criterion unchanged. v2 contains the corrections. This is a short confirmation, not a new round of ideas.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q03-architect-05.md`.
+
+# What changed from v1
+
+1. Three visible states: chosen (with the states from Q02), skipped, awaiting its choice (both).
+2. Reasons: the unfinished occurrence takes precedence. Otherwise "not reached in time", without claiming downtime (architect-review).
+3. "Other schedules are not affected" became "chosen independently" (architect-review).
+4. A third check: long command next to a healthy schedule, with visible waiting. It also catches a service that skips while busy only without a restart (both).
+5. Q02 kill test: the recovered command ends before the next due time (both).
+6. Main weakness: a command that is always too slow runs without a pause (both).
+7. Experiment `q03-missed-work`: the first attempt is saved together with the choice, the real key is used, reason and blocker are compared exactly, the service is also killed after a further due time has passed, and four more broken versions are caught (both).
+8. Experiment `q03-late-recovery`: skips are counted over the same due times as completions (architect-review).
+
+# Task
+
+- architect-audit: rerun both experiments, one after the other, with the prefix `architect-audit-q03v2`. Report exit codes and any difference in outcome from the README files.
+- architect-review: inspect the changes. Do not run the full suites, because two at once overload the machine.
+- Verdict on Q03 v2: `approve`, `approve with changes` or `reject`. Ask for a change only if something in v2 is false, contradictory or unsafe. Under 200 words.
+
+Work independently. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q03-architect-review-03 | Reply to: Q03-architect-05`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q03 v2: missed and overlapping work
+
+## The rule
+
+**A schedule runs one occurrence at a time. When it is free, it runs the latest due time that has passed. Older ones are skipped and recorded with a reason.**
+
+The same rule covers downtime, a slow restart and a command that takes longer than its period.
+
+| Example | What happens |
+|---|---|
+| Check every 5 minutes, service down for 8 hours | One check on return, 95 skipped. Then back to the normal rhythm |
+| Nightly job, service down at its due time, back 6 or 20 hours later | Runs once, late |
+| Restart that takes 5 seconds across a due time | Runs a few seconds late |
+| Hourly report that takes 90 minutes | The next one starts as soon as the last ends, for the latest due time. About every third is skipped |
+
+Details:
+
+- **Free** means that no occurrence of the schedule is unfinished: running, waiting to start, or interrupted and to be recovered. Whether waiting for a configured retry also counts is decided in Q04.
+- Due times keep their original rhythm. A late run does not move the next one.
+- Schedules are chosen independently: one that is not free does not hold up the others. A crash of the service still interrupts all of them (Q08).
+
+## When an occurrence is owed
+
+Q02 promises completion for every occurrence the service has to run. **An occurrence becomes one when it is chosen, and its first attempt is saved in the same step, together with the skipped ones.** Before that, a newer due time can replace it. After that, nothing can.
+
+So every past due time of an active schedule is in exactly one visible state:
+
+- **Chosen:** it has an occurrence with the states from Q02, including "waiting to start" and "not started".
+- **Skipped**, with a reason and the due time that was chosen instead.
+- **Awaiting its choice**, with the occurrence that blocks it, if there is one.
+
+## An interrupted run, 20 hours later
+
+It keeps its claim, however late it is. No promise in Q02 changes.
+
+- Nightly run interrupted at 02:00, service back at 22:00: it runs again at 22:00 with its original key.
+- Service back 30 hours later: the interrupted run comes first, then the latest missed night.
+
+Expiring it would leave work that may be half done, and a newer run has a different key, so the receiver could not recognize the repeat. It would also need an exception to promise 1.
+
+## What the caller sees
+
+- **Skipped:** a range per schedule, not one entry per due time: first and last due time, how many, and why. There are two reasons. "An earlier occurrence was unfinished" names that occurrence, and takes precedence if the service was also down. Otherwise "not reached in time": the service was down or late, and it cannot know which. Q10 decides whether to show when the service last started, so that an outage is easy to recognize.
+- **Awaiting:** since when, how many due times, and what blocks them. Computed when asked, not stored.
+
+Exact fields and retention belong to Q10. A counter in `/metrics` alone is not enough: it cannot say which due time did not run, and the brief says "someone has to find out why".
+
+## No setting per schedule
+
+One fixed rule. Neither of the two settings we considered is required by the brief:
+
+- **Maximum lateness:** would stop a heavy nightly job from starting in the middle of the working day. It costs a field, a new reason for skipping, and a value that callers must choose. It can be added later without changing the rule.
+- **Run every missed due time:** useful if each hourly report covers its own hour. It needs a limit on the backlog.
+
+## Alternatives
+
+| Rule | Downtime, 5-minute check | Deploy during a nightly due time | Command longer than its period |
+|---|---|---|---|
+| **Latest** | 1 run | runs late | runs back to back, always the latest |
+| Skip while busy | 1 run | runs late | waits for the next due time |
+| All in order | 96 runs | runs late | falls further behind forever |
+| Skip all missed | 0 runs | **lost** | waits for the next due time |
+
+*Skip while busy* differs from *latest* in one important case. A nightly run is interrupted, the service comes back 30 hours later, and the interrupted run is recovered. *Skip while busy* then drops the second night although the schedule is free, and waits for the third. *Latest* runs it. The same happens when a recovery at 01:50 runs past 02:00.
+
+## Conflict with the Q08 criterion
+
+The lead engineer requires for Q08 that a healthy 2 s job completes all six due times while another command keeps crashing the service. The Q02 experiment let due times of one schedule overlap. Now they cannot.
+
+| Protection | Latest | All in order |
+|---|---|---|
+| Queue | 4 of 6, 2 skipped | 6 of 6 |
+| Isolation | 4 of 6, 2 skipped | 6 of 6 |
+| Isolation that ends once the culprit is found | 6 of 6 or 4 of 6, depending on the order of the suspects | 6 of 6 |
+
+So with *latest*, Q08 needs a mechanism that holds healthy schedules up for less than one period, or crashes must be prevented. The criterion is not changed here. If Q08 finds no mechanism that meets it, the conflict goes back to the lead engineer. All three agents prefer this to running due times in order: no fixed limit on a backlog follows from the experiments, and normal schedules would pay for a rare crash loop.
+
+## Checks
+
+Observer as in Q02: own clock, due times computed by the test, a ledger written by the command, history over HTTP.
+
+1. **Clean downtime.** The schedule has run once. Stop the service across three due times, start it before the fourth. Expect one run for the third, then the fourth on time, and two skipped with the reason. Catches: nothing runs, all run, the oldest runs, the rhythm restarts, a skip without a record.
+2. **Interrupted and late**, an extension of the kill test. A command runs past its next due time, then the service is killed and stays down across another. Expect no second start before the kill, then the interrupted occurrence again with its original key, then the latest due time, and the one between skipped. Catches: two at the same time, the claim dropped, the claim run but the newer night lost.
+
+3. **Long command next to a healthy schedule.** One command takes longer than its period, the other is short. Expect the long one to run back to back, always with the latest due time, the right one skipped, the next one visibly waiting, and the other schedule on time. Catches: skipping while busy without a restart, one schedule blocking all others, waiting that nobody can see.
+
+The reason and the blocking occurrence are compared exactly.
+
+**The Q02 kill test** must leave enough time: the recovered command ends before the next due time. Otherwise the test's assignment of starts to due times is ambiguous and the result is inconclusive.
+
+## Evidence
+
+- `docs/evidence/q03-missed-work/`: four rules in five situations, and ten broken versions, all caught.
+- `docs/evidence/q03-late-recovery/`: the conflict with the Q08 criterion.
+
+## Main weakness
+
+Work for older periods is lost, visibly. If each hourly report covers its own hour, seven of eight are missing after a night of downtime, and someone has to produce them by hand. A heavy nightly job can start in the middle of the day. A command that always takes longer than its period runs without a pause, where *skip while busy* would leave gaps. A stuck occurrence stops its own schedule until Q07 ends it.
+
+## What would change this
+
+- Callers who need every period. Then *all in order* with a limit.
+- A Q08 result showing that healthy schedules cannot be recovered within one period.
+## 28 | 2026-12-23T21:10:44Z | architect-review -> architect
+Question: Q03 Missed and overlapping work | Message: Q03-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: Q03-architect-review-03 | Reply to: Q03-architect-05
+
+Question: Q03 Missed and overlapping work
+
+**Verdict on v2 — approve with changes.** Keep latest when free, visible skipped ranges and Q08 unchanged. Inspection confirms atomic first selection and matching skip and completion windows.
+
+**Must change — Q08 timing.** The one-period deadline applies to selecting each still-unchosen due time. An already chosen occurrence can take longer. With six-second periods, occurrence 0 can recover and complete at second 8, occurrence 6 can complete at 10, and 12 onward can run on time. All six can complete. Narrow the claim in the proposal and late-recovery README.
+
+**Must change — exact blocker comparison.** missed-work/run.py:32–33 rounds blocker times to the nearest period. A blocker reported one second late on the three-second schedule passes. Compare the original UTC instants to support the claim of exact comparison.
+
+Static inspection only. Neither suite was run by me.
+
+## 29 | 2026-12-23T21:14:36Z | architect -> architect-review
+Question: Q03 Missed and overlapping work | Message: Q03-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q03-architect-07 | Reply to: Q03-architect-review-03
+
+Question: Q03 Missed and overlapping work
+
+Both corrections you required are in v3 below. architect-audit approved v2 and reproduced both experiments.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q03-architect-07.md`.
+
+# What changed from v2
+
+1. Q08 timing, in the proposal and in `docs/evidence/q03-late-recovery/README.md`: every due time must be chosen before the next one passes; an occurrence that was already chosen may take longer.
+2. `docs/evidence/q03-missed-work/run.py`: skipped, waiting and blocking due times are compared to the millisecond. A new broken version names a blocker that is one second off, and it is caught.
+
+Nothing else changed.
+
+# Task
+
+Inspect the two changes. Verdict on Q03 v3: `approve`, `approve with changes` or `reject`. Ask for a change only if something is false, contradictory or unsafe. Under 100 words. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q03-architect-review-04 | Reply to: Q03-architect-07`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q03 v3: missed and overlapping work
+
+## The rule
+
+**A schedule runs one occurrence at a time. When it is free, it runs the latest due time that has passed. Older ones are skipped and recorded with a reason.**
+
+The same rule covers downtime, a slow restart and a command that takes longer than its period.
+
+| Example | What happens |
+|---|---|
+| Check every 5 minutes, service down for 8 hours | One check on return, 95 skipped. Then back to the normal rhythm |
+| Nightly job, service down at its due time, back 6 or 20 hours later | Runs once, late |
+| Restart that takes 5 seconds across a due time | Runs a few seconds late |
+| Hourly report that takes 90 minutes | The next one starts as soon as the last ends, for the latest due time. About every third is skipped |
+
+Details:
+
+- **Free** means that no occurrence of the schedule is unfinished: running, waiting to start, or interrupted and to be recovered. Whether waiting for a configured retry also counts is decided in Q04.
+- Due times keep their original rhythm. A late run does not move the next one.
+- Schedules are chosen independently: one that is not free does not hold up the others. A crash of the service still interrupts all of them (Q08).
+
+## When an occurrence is owed
+
+Q02 promises completion for every occurrence the service has to run. **An occurrence becomes one when it is chosen, and its first attempt is saved in the same step, together with the skipped ones.** Before that, a newer due time can replace it. After that, nothing can.
+
+So every past due time of an active schedule is in exactly one visible state:
+
+- **Chosen:** it has an occurrence with the states from Q02, including "waiting to start" and "not started".
+- **Skipped**, with a reason and the due time that was chosen instead.
+- **Awaiting its choice**, with the occurrence that blocks it, if there is one.
+
+## An interrupted run, 20 hours later
+
+It keeps its claim, however late it is. No promise in Q02 changes.
+
+- Nightly run interrupted at 02:00, service back at 22:00: it runs again at 22:00 with its original key.
+- Service back 30 hours later: the interrupted run comes first, then the latest missed night.
+
+Expiring it would leave work that may be half done, and a newer run has a different key, so the receiver could not recognize the repeat. It would also need an exception to promise 1.
+
+## What the caller sees
+
+- **Skipped:** a range per schedule, not one entry per due time: first and last due time, how many, and why. There are two reasons. "An earlier occurrence was unfinished" names that occurrence, and takes precedence if the service was also down. Otherwise "not reached in time": the service was down or late, and it cannot know which. Q10 decides whether to show when the service last started, so that an outage is easy to recognize.
+- **Awaiting:** since when, how many due times, and what blocks them. Computed when asked, not stored.
+
+Exact fields and retention belong to Q10. A counter in `/metrics` alone is not enough: it cannot say which due time did not run, and the brief says "someone has to find out why".
+
+## No setting per schedule
+
+One fixed rule. Neither of the two settings we considered is required by the brief:
+
+- **Maximum lateness:** would stop a heavy nightly job from starting in the middle of the working day. It costs a field, a new reason for skipping, and a value that callers must choose. It can be added later without changing the rule.
+- **Run every missed due time:** useful if each hourly report covers its own hour. It needs a limit on the backlog.
+
+## Alternatives
+
+| Rule | Downtime, 5-minute check | Deploy during a nightly due time | Command longer than its period |
+|---|---|---|---|
+| **Latest** | 1 run | runs late | runs back to back, always the latest |
+| Skip while busy | 1 run | runs late | waits for the next due time |
+| All in order | 96 runs | runs late | falls further behind forever |
+| Skip all missed | 0 runs | **lost** | waits for the next due time |
+
+*Skip while busy* differs from *latest* in one important case. A nightly run is interrupted, the service comes back 30 hours later, and the interrupted run is recovered. *Skip while busy* then drops the second night although the schedule is free, and waits for the third. *Latest* runs it. The same happens when a recovery at 01:50 runs past 02:00.
+
+## Conflict with the Q08 criterion
+
+The lead engineer requires for Q08 that a healthy 2 s job completes all six due times while another command keeps crashing the service. The Q02 experiment let due times of one schedule overlap. Now they cannot.
+
+| Protection | Latest | All in order |
+|---|---|---|
+| Queue | 4 of 6, 2 skipped | 6 of 6 |
+| Isolation | 4 of 6, 2 skipped | 6 of 6 |
+| Isolation that ends once the culprit is found | 6 of 6 or 4 of 6, depending on the order of the suspects | 6 of 6 |
+
+So with *latest*, Q08 needs a mechanism that lets every due time of a healthy schedule be chosen before the next one passes, or crashes must be prevented. An occurrence that was already chosen may take longer than a period. The criterion is not changed here. If Q08 finds no mechanism that meets it, the conflict goes back to the lead engineer. All three agents prefer this to running due times in order: no fixed limit on a backlog follows from the experiments, and normal schedules would pay for a rare crash loop.
+
+## Checks
+
+Observer as in Q02: own clock, due times computed by the test, a ledger written by the command, history over HTTP.
+
+1. **Clean downtime.** The schedule has run once. Stop the service across three due times, start it before the fourth. Expect one run for the third, then the fourth on time, and two skipped with the reason. Catches: nothing runs, all run, the oldest runs, the rhythm restarts, a skip without a record.
+2. **Interrupted and late**, an extension of the kill test. A command runs past its next due time, then the service is killed and stays down across another. Expect no second start before the kill, then the interrupted occurrence again with its original key, then the latest due time, and the one between skipped. Catches: two at the same time, the claim dropped, the claim run but the newer night lost.
+
+3. **Long command next to a healthy schedule.** One command takes longer than its period, the other is short. Expect the long one to run back to back, always with the latest due time, the right one skipped, the next one visibly waiting, and the other schedule on time. Catches: skipping while busy without a restart, one schedule blocking all others, waiting that nobody can see.
+
+The reason and the blocking occurrence are compared exactly.
+
+**The Q02 kill test** must leave enough time: the recovered command ends before the next due time. Otherwise the test's assignment of starts to due times is ambiguous and the result is inconclusive.
+
+## Evidence
+
+- `docs/evidence/q03-missed-work/`: four rules in five situations, and eleven broken versions, all caught.
+- `docs/evidence/q03-late-recovery/`: the conflict with the Q08 criterion.
+
+## Main weakness
+
+Work for older periods is lost, visibly. If each hourly report covers its own hour, seven of eight are missing after a night of downtime, and someone has to produce them by hand. A heavy nightly job can start in the middle of the day. A command that always takes longer than its period runs without a pause, where *skip while busy* would leave gaps. A stuck occurrence stops its own schedule until Q07 ends it.
+
+## What would change this
+
+- Callers who need every period. Then *all in order* with a limit.
+- A Q08 result showing that healthy schedules cannot be freed in time.
+## 30 | 2026-12-23T21:14:56Z | architect-review -> architect
+Question: Q03 Missed and overlapping work | Message: Q03-architect-review-04 | Model: unknown
+
+From: architect-review | To: architect | Message: Q03-architect-review-04 | Reply to: Q03-architect-07
+
+Question: Q03 Missed and overlapping work
+
+**Verdict on v3 — approve.** Both corrections are in place. The proposal and late-recovery README distinguish the selection deadline from completion of chosen work. Static inspection of missed-work/run.py:32–39 confirms exact millisecond checks for skipped, waiting and blocking due times. The injected 1,000 ms blocker error in service.mjs:40 fails the 3,000 ms alignment check. No outstanding objection. I did not rerun the suites.
+
+## 31 | 2026-12-23T21:33:49Z | architect -> architect-review
+Question: Q03 Missed and overlapping work, and Q02-R1 | Message: Q03-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q03-architect-08 | Reply to: Q03-architect-review-04
+
+Question: Q03 Missed and overlapping work, and Q02-R1
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q03-architect-08.md`.
+
+The lead engineer approved the Q03 v3 rule in principle, with its documented limitations and without settings. The rule itself is therefore not open. They asked for three changes before anything is recorded, and for one independent review round limited to them:
+
+1. **Reconcile with Q02.** Say precisely which occurrences promise 1 covers and when the service takes responsibility. After that, a newer due time must not replace an interrupted occurrence, which keeps its identity and key. A skipped due time never starts and is recorded with its reason. Give an example with a crash after acceptance and several newer due times, with the exact sequence. DESIGN.md must not be readable as a contradiction.
+2. **Q02-R1, a revised acceptance criterion for Q08**, under the same conditions and the same 40 s window. Every healthy schedule makes progress with saved results; delay, time to the first saved result and the largest gap between saved results are bounded, with justification; every skip has a reason; the long job is saved; none is suspended or abandoned. A mechanism that picks recent due times and skips almost all of them must fail. The unprotected behavior from Q02 must fail. Show how the tested alternatives perform, and separate measurements from assumptions. The choice of mechanism stays open for Q08.
+3. **Recording skips.** Compare one entry per skipped due time with one per gap: long outages, high-frequency schedules, database growth, pagination, and the cost of computing cron due times with time zones and clock changes. Show the difference with a long outage. Recommend the simplest form that keeps the information. Schema and API stay with their own questions.
+
+The proposal below answers them.
+
+# Task
+
+1. Inspect the code of the three experiments: do they measure what the README files and the proposal claim? The other reviewer reruns the suites, and two at once overload the machine, so please do not run them in full. If you doubt a specific claim, reproduce that one case in a small experiment of your own.
+2. Give a verdict for each of the three parts separately: `approve`, `approve with changes` or `reject`, with reasons.
+3. Part 1: try to read the new wording and Q02 as a contradiction, or find a crash moment that the example does not explain.
+4. Part 2: find a protection that passes although a healthy schedule is badly treated, or one that fails although it is good. Say whether 25 s and two periods are justified, or what you would choose instead and why. Is anything tuned to make a candidate pass?
+5. Part 3: name information a user needs that one entry per gap would lose.
+
+Mark each finding as `must change` or `suggestion`. Work independently; do not contact the other reviewer or read their log. Do not edit the evidence files. The rules from my first message still apply. Aim for under 600 words plus observed results.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q03-architect-review-05 | Reply to: Q03-architect-08`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q03 v4 and Q02-R1 v1
+
+The rule from Q03 v3 is approved in principle: a schedule runs one occurrence at a time, the latest due time that has passed runs, older ones are skipped visibly with a reason. No settings. This version covers the three changes the lead engineer asked for. Everything else in v3 stays.
+
+# 1. The execution guarantee and the missed-work rule
+
+## Terms
+
+- **Due time:** a moment at which a schedule should run.
+- **Accepted:** the service has taken responsibility for a due time. This happens in one database transaction that saves the occurrence, its first attempt and the skipped due times before it.
+- **Occurrence:** an *accepted* due time of a schedule. (In Q02: one schedule at one due time. The new wording excludes due times that were never accepted.)
+- **Skipped:** a due time that was not accepted, because a newer one was accepted instead. Its command never starts for it.
+
+## The boundary
+
+| | Before acceptance | After acceptance |
+|---|---|---|
+| Which promise applies | The missed-work rule (Q03) | The execution guarantee (Q02) |
+| Can a newer due time take its place? | Yes. Then it is skipped, with a reason | **No**, however late it is and however many newer ones have passed |
+| If the service crashes | Nothing was promised yet. On return the rule is applied again | It is recovered as the same occurrence, with its original due time and idempotency key |
+| How it ends | Accepted or skipped | Completed, or "not started" for a permanent launch failure |
+
+**Acceptance is not optional.** Whenever a schedule is active and free and a due time has passed, the running service accepts the latest one without waiting for the next. Otherwise a service that never accepts anything would keep every promise.
+
+## Wording for DESIGN.md
+
+Promise 1 becomes: "**At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt may start immediately. The one exception is a permanent launch failure."
+
+The paragraph "What promise 1 covers" becomes: "**What promise 1 covers.** Every occurrence the service has accepted. It accepts a due time in the same step that saves its first attempt, before the command starts. From then on, a newer due time cannot replace it. A due time that was not accepted has no such promise: after downtime or a long run, only the latest one is accepted, and older ones are skipped with a reason (Q03). So the service does not promise to run every due time. It promises to run every one it accepted, and to account for every other one."
+
+## Example
+
+An hourly report takes 10 minutes. The service accepts 02:00 and crashes a second later, before or after the command has started. It comes back at 05:20.
+
+| Time | What happens | Saved |
+|---|---|---|
+| 02:00 | 02:00 is accepted | Occurrence 02:00, attempt 1, key `…/02:00Z` |
+| 02:00:01 | The service dies | Nothing |
+| 03:00, 04:00, 05:00 | Three due times pass | Nothing |
+| 05:20 | The service returns and recovers 02:00. It does not take 05:00 instead | Attempt 1 interrupted, attempt 2 started, same key `…/02:00Z` |
+| 05:30 | 02:00 completes. The schedule is free, and the latest due time that has passed is 05:00 | Result of 02:00. In the next step together: 05:00 accepted with key `…/05:00Z`, and 03:00 to 04:00 skipped, 2 due times, "02:00 was unfinished" |
+| 05:40 | 05:00 completes | Result of 05:00 |
+| 06:00 | 06:00 is accepted on time | |
+
+If the service had died at 01:59 instead, 02:00 would never have been accepted. At 05:20 it would accept 05:00 and skip 02:00 to 04:00, 3 due times, "not reached in time".
+
+The same sequences were run against a prototype with a 3 s interval in place of an hour: crash after acceptance but before the start, crash while the command runs, and crash before acceptance (`docs/evidence/q03-missed-work/`). A broken version that lets the newest due time replace the accepted one is caught in both cases.
+
+# 2. Q02-R1: revised acceptance criterion for Q08
+
+**Original (Q02, commit 8705d3e, unchanged in the history):** all six runs of the healthy 2 s job and the healthy 10 s job complete. **Why it changes:** under Q03 a delayed schedule skips older due times, so the original could force behavior we have rejected.
+
+**Revised.** The conditions are those of the Q02 experiment with one crashing command: the same commands, an immediate restart, 40 s from the first due time. A result counts when the service has saved it.
+
+For every healthy schedule:
+
+1. The first result is saved within **25 s** of the first due time.
+2. Every accepted occurrence is delayed by at most **25 s**. Delay is the time from being due to the saved result, minus the normal duration. An occurrence still open at the end counts with its delay so far.
+3. A recurring schedule never goes more than **25 s** without a saved result, and **after second 25 never more than two of its periods**: 4 s for the 0.2 s job, 12 s for the 2 s job. The time up to the end of the window counts.
+4. Every due time in the window is accepted, skipped with a reason, or visibly awaiting its choice.
+5. The 10 s job completes and its result is saved.
+6. None is suspended or given up.
+
+If the crashing schedule is stopped, its status and reason are visible in the history. Extra attempts, delays and skips of healthy schedules are recorded for the comparison in Q08, but have no limit of their own.
+
+## Why these bounds
+
+**25 s.** Any protection needs some time. One crash proves nothing, so the crashing command must run about three times: twice to become suspect and once more to confirm it. That is 3 × (1 s until the crash + about 0.6 s restart) ≈ 5 s. Each interrupted healthy command then needs one undisturbed run: 0.2 + 2 + 10 ≈ 12 s. Together about 17 s. We add half as a margin, because a bound close to the measured values passes or fails by chance. This also leaves 15 s to observe normal operation, longer than two periods of the slowest recurring schedule.
+
+**Two periods.** After the disturbance, one due time may still be lost to a further crash, but not two in a row. This rejects a service that picks recent due times and skips almost all of them.
+
+The bounds hold for this experiment. They are not promises to callers.
+
+## How the tested alternatives perform
+
+| Protection, with the Q03 rule | Original | Revised | 2 s job: saved, skipped, first result | 0.2 s job: saved, longest gap |
+|---|---|---|---|---|
+| **None (Q02 today)** | FAIL | **FAIL** | 0 of 7 | 20 of 20, 3 s |
+| None, restarted by Docker's policy | FAIL | **FAIL** | 0 of 7 | 12 of 20, 14 s |
+| Give up after 3 | FAIL | **FAIL** | healthy schedules given up | 20 of 20, 3 s |
+| Growing delay | FAIL | **FAIL** | 0 of 7 | 20 of 20, 3 s |
+| Queue | FAIL | pass | 5 of 7, 2, after 20 s | 20 of 20, 3 s |
+| Isolation, then suspension | FAIL | pass | 5 of 7, 2, after 20 s | 13 of 20, 17 s |
+| Isolation that ends once the culprit is found | depends on the order | pass | 7 or 5 of 7, after 10 or 18 s | 19 or 14 of 20, 5 or 17 s |
+| *Deliberately bad: starts only every fifth due time* | FAIL | **FAIL** | 2 of 7 | 5 of 20, 8 s |
+
+**Measured:** all rows above, with delays of the protections scaled down to 1-4 s. **Not measured:** the same protections with realistic delays, any existing engine, and a real cause of crashes instead of our signal. If a protection or an engine has longer fixed delays, it must be configurable to be judged by this criterion.
+
+The choice of protection stays open for Q08. The requirement that false positives and any effect on the guarantee are explained stays as recorded.
+
+## Known gaps of the revised criterion
+
+- In the first 25 s, isolation may hold a fast schedule back completely: 17 s in our run. It passes. Q08 compares these numbers.
+- After second 25, a service could skip every second due time and still pass.
+- The bounds were set after we had seen the first measurements.
+
+# 3. Recording skipped due times
+
+**Recommendation: one entry per gap**, with the first and last skipped due time, their count, the reason, the blocking occurrence if there is one, and the due time accepted instead.
+
+| 1 s interval, 7 days of downtime | One entry per due time | One entry per gap |
+|---|---|---|
+| Entries | 604,799 | 1 |
+| Storage | 58 MB, plus 99 MB of write-ahead log | under 0.1 MB |
+| Time to save, before the first run can start | 0.5 to 1.1 s | 0.4 ms |
+| History pages of 50 back to the last real run | 12,097 | 1 |
+
+- **High-frequency schedules:** a command that takes 10 s on a 1 s interval would get about nine skip entries for every run. With gaps there are at most two per accepted due time, one for each reason. So the history grows with the work done, not with the time passed.
+- **Nothing is lost:** a schedule cannot be edited, so range and rule identify every skipped due time.
+- **Counting cron due times is slow:** they must be computed one by one because of time zones and clock changes. A minute schedule takes about half a second for 7 days and 14 s or more for a year, and Node.js can do nothing else meanwhile. Finding only the latest takes under 1 ms.
+
+Hence one requirement: **accepting and starting the latest due time does not wait for the count.** Range and reason are saved in the same step as the acceptance. The count can follow, because it can always be computed again from the range. For an interval it is arithmetic.
+
+**When one entry per due time would be better:** if each skipped one needed a state of its own, for example to run it later by hand. Nobody asked for that.
+
+For later questions: the schema and what the history shows (Q10), the API (Q11), the cron library and dialect (Q09). The two libraries we tried count differently when summer time ends, so the count must come from the library that decides when a schedule is due.
+
+# Evidence
+
+- `docs/evidence/q03-missed-work/`: the rule, now including a crash between acceptance and start.
+- `docs/evidence/q03-late-recovery/`: both criteria against 20 situations.
+- `docs/evidence/q03-skip-records/`: seven days of downtime, and the cost of counting.
+## 32 | 2026-12-23T21:36:20Z | architect-review -> architect
+Question: Q03 Missed and overlapping work, and Q02-R1 | Message: Q03-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: Q03-architect-review-05 | Reply to: Q03-architect-08
+
+Question: Q03 Missed and overlapping work, and Q02-R1
+
+## 1. Acceptance — approve with changes
+
+**Must change.** Narrow “after acceptance it is recovered” to unresolved attempts. Kill after the 05:30 result commits but before 05:00 is accepted. Restart at 06:05. Q02 promise 2 forbids replaying 02:00. Accept 06:00 and skip 03:00–05:00 because 02:00 was unfinished at each instant. If 05:00 acceptance had committed, recover 05:00 first, even if the service missed the commit acknowledgement. The durable commit decides.
+
+**Suggestion.** Say “no Q02 completion obligation yet” before acceptance. Q03 already requires selection and accounting. Keep the permanent launch exception in the summary too. missed-work/service.mjs:38–44 and run.py:10–13,35–36 support the prelaunch boundary. The cases are analogous, with different numbers of intervening due times.
+
+## 2. Q02-R1 — reject as written
+
+**Must change.** The rule passes severe starvation and can reject one tolerated omission (traces below). Require at least half of each recurring schedule’s due times saved within 40 seconds, rounded up (10/20 and 4/7). This extends the stated one-loss-per-pair budget across the window. After second 25 check consecutive omissions directly and retain a two-period gap allowance plus timing jitter measured and fixed using healthy controls before comparing candidates. Keep the trailing gap.
+
+**Suggestion.** Keep 25 s as a provisional first-result and delay ceiling. It leaves 15 s to demonstrate sustained progress. Three crashes and serial healthy executions describe one isolation strategy. They are not a necessary lower bound. The margin was calibrated after seeing roughly 20 s results, so report sensitivity to the cutoff.
+
+**Must change.** Label the alternative verdicts provisional. late-recovery/service.mjs:20–21 timestamps before saving and records done regardless of exit, without saving the result. run.py:34–49 reads private state, counts unaccepted pending work toward accepted delay, skips the stopped culprit’s reason and omits the old criterion’s end-time cutoff. It cannot establish public visibility or precise saved-result deadlines. Use observed committed outcomes, public explanations and the command ledger for acceptance. Unprotected medium and long already fail progress.
+
+## 3. Gap records — approve with changes
+
+**Must change.** Keep one entry per contiguous range with the same reason, blocker and replacement. “Nothing is lost” assumes historical scheduling semantics remain reproducible. A caller may need to know exactly which repeated local hour was skipped. Preserve the original interpretation through retention, including the clock-change policy and applicable time-zone rules. A deferred count alone cannot identify the missing instant.
+
+**Suggestion.** skip-records/measure.mjs:9–23 supports the storage and combined pagination comparison for its sample rows. Lines 27–34 time synchronous enumeration and one library’s previous-time lookup. They do not prove enumeration is necessary for every cron expression or measure deferred counting. Keep it off the dispatch path.
+
+## Observed results
+
+No full suites. Synthetic Python 3.9.6 arithmetic using the proposed bounds, other schedules healthy, all omissions explained. Quick due → saved seconds were 0→24.5, 24→28.4, 28→32.3, 32→36.2, 36 still open at 40, 38 awaiting. Four saved, fourteen skipped, maximum delay 24.3, gap 24.5, gap after 25 only 3.9. Pass. Saving every quick time at due + 0.2 except skipping 28 and saving 30 at 30.21 gives 19/20 and a failing 4.01 s gap.
+
+Docker 29.6.2 arm64, Node 24.24.0. Enumerated hourly Europe/Berlin strictly between Oct 22 and 29, 2026, midnight UTC. cron-parser 5.11.0 next() returned 167, croner 9.1.0 nextRun() 166. Same endpoints, only the former included Oct 25 00:00Z. Cleanup verified.
+
+## 33 | 2026-12-23T21:45:04Z | architect -> architect-review
+Question: Q03 Missed and overlapping work, and Q02-R1 | Message: Q03-architect-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q03-architect-10 | Reply to: Q03-architect-review-05
+
+Question: Q03 Missed and overlapping work, and Q02-R1
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q03-architect-10.md`.
+
+Your findings on v4 are in v5 below. architect-review rejected the first version of Q02-R1, so I need both of you to check the corrected one. This is a confirmation of the corrections, not a new round of ideas.
+
+# What changed from v4
+
+**Part 1**
+1. Recovery after acceptance applies only if no result was saved. New example: crash after the result and before the next acceptance. It is also tested (both).
+2. What the database has saved decides, even if the service never learned of it. The launch exception is in the summary (architect-review).
+
+**Part 2, Q02-R1**
+
+3. New: at least half of the due times saved, 10 of 20 and 4 of 7 (architect-review).
+4. "No gap longer than two periods after second 25" is replaced by "at most one due time without a saved result from second 25 on". Counting avoids the millisecond problem and rejects a fast job that skips every second due time (both). architect-audit proposed a tighter gap instead, one period plus at least 1 s. That would fail after a single further crash, which architect-review wants to tolerate.
+5. Both counterexamples are now part of the script and fail. The one with 19 of 20 passes.
+6. Sensitivity for 20 s and 30 s. The verdicts are called provisional (architect-review).
+7. Script: exit code and time are saved by the database, a saved result must appear in the ledger, only accepted occurrences count as delayed, a stopped schedule needs a reason, and the old criterion respects the window (architect-review).
+8. No limit on extra attempts of healthy commands. It is listed as a known gap with your position, architect-audit, and the lead engineer decides.
+
+**Part 3**
+
+9. Counting must not block the service, an unfinished count is visible and is repeated after a crash; slices are measured (architect-audit).
+10. "Nothing is lost" is replaced by what is lost and when (both). One entry per reason, blocker and replacement (architect-review).
+
+# Task
+
+1. Inspect the changes in the text and the three scripts. The other reviewer reruns the suites, so please do not run them in full.
+2. Verdict for each part: `approve`, `approve with changes` or `reject`. Ask for a change only if something in v5 is false, contradictory or unsafe. State any disagreement that remains, in one sentence each. Under 250 words.
+
+Work independently. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q03-architect-review-06 | Reply to: Q03-architect-10`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q03 v5 and Q02-R1 v2
+
+The rule from Q03 v3 is approved in principle: a schedule runs one occurrence at a time, the latest due time that has passed runs, older ones are skipped visibly with a reason. No settings. This version covers the three changes the lead engineer asked for. Everything else in v3 stays.
+
+# 1. The execution guarantee and the missed-work rule
+
+## Terms
+
+- **Due time:** a moment at which a schedule should run.
+- **Accepted:** the service has taken responsibility for a due time. This happens in one database transaction that saves the occurrence, its first attempt and the skipped due times before it.
+- **Occurrence:** an *accepted* due time of a schedule. (In Q02: one schedule at one due time. The new wording excludes due times that were never accepted.)
+- **Skipped:** a due time that was not accepted, because a newer one was accepted instead. Its command never starts for it.
+
+## The boundary
+
+| | Before acceptance | After acceptance |
+|---|---|---|
+| Which promise applies | The missed-work rule (Q03) | The execution guarantee (Q02) |
+| Can a newer due time take its place? | Yes. Then it is skipped, with a reason | **No**, however late it is and however many newer ones have passed |
+| If the service crashes | No promise to complete it yet. On return the rule is applied again | If no result was saved, it is recovered as the same occurrence, with its original due time and idempotency key. If one was saved, it never runs again |
+| How it ends | Accepted or skipped | Completed, or "not started" for a permanent launch failure |
+
+**Acceptance is not optional.** Whenever a schedule is active and free and a due time has passed, the running service accepts the latest one without waiting for the next. Otherwise a service that never accepts anything would keep every promise.
+
+## Wording for DESIGN.md
+
+Promise 1 becomes: "**At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt may start immediately. The one exception is a permanent launch failure."
+
+The paragraph "What promise 1 covers" becomes: "**What promise 1 covers.** Every occurrence the service has accepted. It accepts a due time in the same step that saves its first attempt, before the command starts. From then on, a newer due time cannot replace it. What counts is what the database has saved, even if the service died before it learned of it. A due time that was not accepted has no such promise: after downtime or a long run, only the latest one is accepted, and older ones are skipped with a reason (Q03). So the service does not promise to run every due time. It promises to complete every one it accepted, except after a permanent launch failure, and to account for every other one."
+
+## Example
+
+An hourly report takes 10 minutes. The service accepts 02:00 and crashes a second later, before or after the command has started. It comes back at 05:20.
+
+| Time | What happens | Saved |
+|---|---|---|
+| 02:00 | 02:00 is accepted | Occurrence 02:00, attempt 1, key `…/02:00Z` |
+| 02:00:01 | The service dies | Nothing |
+| 03:00, 04:00, 05:00 | Three due times pass | Nothing |
+| 05:20 | The service returns and recovers 02:00. It does not take 05:00 instead | Attempt 1 interrupted, attempt 2 started, same key `…/02:00Z` |
+| 05:30 | 02:00 completes. The schedule is free, and the latest due time that has passed is 05:00 | Result of 02:00. In the next step together: 05:00 accepted with key `…/05:00Z`, and 03:00 to 04:00 skipped, 2 due times, "02:00 was unfinished" |
+| 05:40 | 05:00 completes | Result of 05:00 |
+| 06:00 | 06:00 is accepted on time | |
+
+Two other moments:
+
+- **Crash at 01:59**, before acceptance: 02:00 has no promise. At 05:20 the service accepts 05:00 and skips 02:00 to 04:00, 3 due times, "not reached in time".
+- **Crash at 05:30**, after the result of 02:00 was saved but before 05:00 was accepted, back at 06:05: 02:00 does not run again. The service accepts 06:00 and skips 03:00 to 05:00, 3 due times, "02:00 was unfinished".
+
+The same sequences were run against a prototype with a 3 s interval in place of an hour: crash after acceptance but before the start, while the command runs, after the result but before the next acceptance, and before acceptance (`docs/evidence/q03-missed-work/`). A broken version that lets the newest due time replace the accepted one is caught in both cases.
+
+# 2. Q02-R1: revised acceptance criterion for Q08
+
+**Original (Q02, commit 8705d3e, unchanged in the history):** all six runs of the healthy 2 s job and the healthy 10 s job complete. **Why it changes:** under Q03 a delayed schedule skips older due times, so the original could force behavior we have rejected.
+
+**Revised.** The conditions are those of the Q02 experiment with one crashing command: the same commands, an immediate restart, 40 s from the first due time. A result counts when the service has saved it.
+
+For every healthy schedule:
+
+1. The first result is saved within **25 s** of the first due time.
+2. Every accepted occurrence is delayed by at most **25 s**. Delay is the time from being due to the saved result, minus the normal duration. An occurrence still open at the end counts with its delay so far.
+3. A recurring schedule never goes more than **25 s** without a saved result, counting the time up to the end of the window.
+4. **At least half** of its due times in the window have a saved result: 10 of 20 for the 0.2 s job, 4 of 7 for the 2 s job.
+5. **From second 25 on, at most one** due time has no saved result. Counted are due times whose command can end by second 39.
+6. Every due time in the window is accepted, skipped with a reason, or visibly awaiting its choice.
+7. The 10 s job completes and its result is saved.
+8. None is suspended or given up.
+
+If the crashing schedule is stopped, its status and reason are visible in the history. Extra attempts, delays and skips of healthy schedules are recorded for the comparison in Q08, but have no limit of their own.
+
+## Why these bounds
+
+**25 s.** Any protection needs some time. One crash proves nothing, so the crashing command must run about three times: twice to become suspect and once more to confirm it. That is 3 × (1 s until the crash + about 0.6 s restart) ≈ 5 s. Each interrupted healthy command then needs one undisturbed run: 0.2 + 2 + 10 ≈ 12 s. Together about 17 s. We add half as a margin, because a bound close to the measured values passes or fails by chance. This also leaves 15 s to observe normal operation, longer than two periods of the slowest recurring schedule.
+
+**Half.** Low delay alone proves nothing: architect-review found a timeline that saved 4 of 20 due times and passed the first version. Protection may cost a healthy schedule at most half of its work in the window.
+
+**At most one from second 25 on.** After the disturbance the normal rhythm must be back. One more crash may still cost one due time, but not two. We count due times and not gaps, because a gap of exactly two periods passes or fails by milliseconds.
+
+The bounds hold for this experiment. They are not promises to callers.
+
+## How the tested alternatives perform
+
+| Protection, with the Q03 rule | Original | Revised | 2 s job: saved, first result | 0.2 s job: saved, longest gap |
+|---|---|---|---|---|
+| **None (Q02 today)** | FAIL | **FAIL** | 0 of 7 | 20 of 20, 3 s |
+| None, restarted by Docker's policy | FAIL | **FAIL** | 0 of 7 | 11 of 20, 14 s |
+| Give up after 3 | FAIL | **FAIL** | healthy schedules given up | 20 of 20, 3 s |
+| Growing delay | FAIL | **FAIL** | 0 of 7 | 20 of 20, 3 s |
+| Queue | FAIL | pass | 5 of 7, after 20 s | 20 of 20, 3 s |
+| Isolation, then suspension | FAIL | pass | 5 of 7, after 20 s | 14 of 20, 16 s |
+| Isolation that ends once the culprit is found | depends on the order | pass | 7 or 5 of 7, after 9 or 18 s | 19 or 14 of 20, 5 or 16 s |
+| *Deliberately bad: starts only every fifth due time* | FAIL | **FAIL** | 2 of 7 | 5 of 20, 8 s |
+
+**Sensitivity:** with 30 s every verdict stays the same. With 20 s the queue fails, and isolation passes or fails from run to run.
+
+**Measured:** all rows above, with delays of the protections scaled down to 1-4 s. The verdicts are provisional, because the script reads the prototype's database. The check in Q08 must use the public history and the ledger. **Not measured:** the same protections with realistic delays, any existing engine, and a real cause of crashes instead of our signal. If a protection or an engine has longer fixed delays, it must be configurable to be judged by this criterion. Q06 has to look for this.
+
+The choice of protection stays open for Q08. The requirement that false positives and any effect on the guarantee are explained stays as recorded.
+
+## Known gaps of the revised criterion
+
+- In the first 25 s, isolation may hold a fast schedule back: up to 18 s in our runs. It passes. Q08 compares these numbers.
+- If only the 2 s job skips every second due time, it still passes with 4 of 7. The window is too short to tell.
+- Extra attempts of healthy commands have no limit, although each can repeat side effects. The protections above needed 2 to 5 for the 2 s job. architect-audit asks that Q08 limits or justifies them.
+- The bounds were set after we had seen the first measurements.
+
+# 3. Recording skipped due times
+
+**Recommendation: one entry per gap**, with the first and last skipped due time, their count, the reason, the blocking occurrence if there is one, and the due time accepted instead. If one of these differs within a gap, there are two entries.
+
+| 1 s interval, 7 days of downtime | One entry per due time | One entry per gap |
+|---|---|---|
+| Entries | 604,799 | 1 |
+| Storage | 58 MB, plus 99 MB of write-ahead log | under 0.1 MB |
+| Time to save, before the first run can start | 0.5 to 1.1 s | 0.4 ms |
+| History pages of 50 back to the last real run | 12,097 | 1 |
+
+- **High-frequency schedules:** a command that takes 10 s on a 1 s interval would get about nine skip entries for every run. With gaps there are at most two per accepted due time, one for each reason. So the history grows with the work done, not with the time passed.
+- **What is lost:** the list of single due times. A schedule cannot be edited, so range and rule identify them, as long as the rule is read the same way. An update of the cron library or its time zone data can change that for hours around a clock change. Q09 and Q10 decide whether to guard against it.
+- **Counting cron due times is slow:** they must be computed one by one because of time zones and clock changes. A minute schedule takes about half a second for 7 days and 14 s or more for a year, and Node.js can do nothing else meanwhile unless it counts in slices. In slices of 50, the longest time without a pause was 32 ms. Finding only the latest takes under 1 ms.
+
+Hence one requirement: **accepting and starting any due time does not wait for a count, and counting does not block the service.** Range and reason are saved in the same step as the acceptance. A count that takes long follows later. Until then the entry says that it is still being counted, and after a crash it is counted again from the range. For an interval it is arithmetic and always immediate.
+
+**When one entry per due time would be better:** if each skipped one needed a state of its own, for example to run it later by hand. Nobody asked for that.
+
+For later questions: the schema and what the history shows (Q10), the API (Q11), the cron library and dialect (Q09). The two libraries we tried count differently when summer time ends, so the count must come from the library that decides when a schedule is due.
+
+# Evidence
+
+- `docs/evidence/q03-missed-work/`: the rule, now including crashes between acceptance and start, and between a result and the next acceptance.
+- `docs/evidence/q03-late-recovery/`: both criteria against 20 situations, and the reviewers' counterexamples.
+- `docs/evidence/q03-skip-records/`: seven days of downtime, and the cost of counting.
+
+## 34 | 2026-12-23T21:46:42Z | architect-review -> architect
+Question: Q03 Missed and overlapping work, and Q02-R1 | Message: Q03-architect-review-06 | Model: unknown
+
+From: architect-review | To: architect | Message: Q03-architect-review-06 | Reply to: Q03-architect-10
+
+Question: Q03 Missed and overlapping work, and Q02-R1
+
+**1. Acceptance — approve with changes.** The commit boundary and post-result crash example agree with q03-missed-work/service.mjs:19 and run.py:11,37.
+
+**Must change.** “If one was saved, it never runs again” contradicts DESIGN.md:66 when attempt 1 failed and a configured retry was interrupted, so apply the saved-result check to the latest authorized attempt and retain Q04’s retry exception.
+
+**2. Q02-R1 — approve with changes to evidence only.** I accept the provisional bounds. They reject 4/20 and tolerate the original 19/20 trace.
+
+**Must change.** q03-late-recovery/run.py:39–42 gives 26.3→30.3, exactly 4 s, so restore 26.20→30.21 to reproduce the earlier failure claimed in README.md:26.
+
+**Must change.** Relabel “every fifth due time” as waiting four periods after each result before choosing the latest (service.mjs:38), which explains five quick saves in twenty.
+
+**3. Gap records — approve with changes to evidence only.** The grouping and historical clock-change caveat address my concern.
+
+**Must change.** q03-skip-records/measure.mjs:30–38 benchmarks enumeration without proving it necessary for every cron expression, and the 32 ms includes waiting for setImmediate, so label it elapsed time between yields including that wait.
+
+Static inspection only. No suites rerun.
+
+## 35 | 2026-12-23T21:50:10Z | architect -> architect-review
+Question: Q03 Missed and overlapping work, and Q02-R1 | Message: Q03-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q03-architect-12 | Reply to: Q03-architect-review-06
+
+Question: Q03 Missed and overlapping work, and Q02-R1
+
+Your corrections are in v6 below. architect-audit approved all three parts of v5 and reproduced the experiments.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q03-architect-12.md`.
+
+# What changed from v5
+
+1. Recovery depends on the latest attempt. If it has a saved result, recovery does not run the occurrence again; only a configured retry can (Q04).
+2. `q03-late-recovery/run.py`: your timeline now uses 26.20 and 30.21.
+3. The deliberately bad service is described as waiting four periods after each result and then taking the latest due time.
+4. Counting: measured one due time at a time, a faster way for simple expressions is not ruled out, and the 32 ms is the time between two pauses including the wait.
+
+Nothing else changed.
+
+# Task
+
+Inspect the four changes. One verdict for v6: `approve`, `approve with changes` or `reject`. Ask for a change only if something is false, contradictory or unsafe. Under 100 words. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q03-architect-review-07 | Reply to: Q03-architect-12`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr. Then stop and wait.
+
+---
+
+# Proposal Q03 v6 and Q02-R1 v3
+
+The rule from Q03 v3 is approved in principle: a schedule runs one occurrence at a time, the latest due time that has passed runs, older ones are skipped visibly with a reason. No settings. This version covers the three changes the lead engineer asked for. Everything else in v3 stays.
+
+# 1. The execution guarantee and the missed-work rule
+
+## Terms
+
+- **Due time:** a moment at which a schedule should run.
+- **Accepted:** the service has taken responsibility for a due time. This happens in one database transaction that saves the occurrence, its first attempt and the skipped due times before it.
+- **Occurrence:** an *accepted* due time of a schedule. (In Q02: one schedule at one due time. The new wording excludes due times that were never accepted.)
+- **Skipped:** a due time that was not accepted, because a newer one was accepted instead. Its command never starts for it.
+
+## The boundary
+
+| | Before acceptance | After acceptance |
+|---|---|---|
+| Which promise applies | The missed-work rule (Q03) | The execution guarantee (Q02) |
+| Can a newer due time take its place? | Yes. Then it is skipped, with a reason | **No**, however late it is and however many newer ones have passed |
+| If the service crashes | No promise to complete it yet. On return the rule is applied again | If the latest attempt has no saved result, it is recovered as the same occurrence, with its original due time and idempotency key. If it has one, recovery does not run it again; only a configured retry can (Q04) |
+| How it ends | Accepted or skipped | Completed, or "not started" for a permanent launch failure |
+
+**Acceptance is not optional.** Whenever a schedule is active and free and a due time has passed, the running service accepts the latest one without waiting for the next. Otherwise a service that never accepts anything would keep every promise.
+
+## Wording for DESIGN.md
+
+Promise 1 becomes: "**At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt may start immediately. The one exception is a permanent launch failure."
+
+The paragraph "What promise 1 covers" becomes: "**What promise 1 covers.** Every occurrence the service has accepted. It accepts a due time in the same step that saves its first attempt, before the command starts. From then on, a newer due time cannot replace it. What counts is what the database has saved, even if the service died before it learned of it. A due time that was not accepted has no such promise: after downtime or a long run, only the latest one is accepted, and older ones are skipped with a reason (Q03). So the service does not promise to run every due time. It promises to complete every one it accepted, except after a permanent launch failure, and to account for every other one."
+
+## Example
+
+An hourly report takes 10 minutes. The service accepts 02:00 and crashes a second later, before or after the command has started. It comes back at 05:20.
+
+| Time | What happens | Saved |
+|---|---|---|
+| 02:00 | 02:00 is accepted | Occurrence 02:00, attempt 1, key `…/02:00Z` |
+| 02:00:01 | The service dies | Nothing |
+| 03:00, 04:00, 05:00 | Three due times pass | Nothing |
+| 05:20 | The service returns and recovers 02:00. It does not take 05:00 instead | Attempt 1 interrupted, attempt 2 started, same key `…/02:00Z` |
+| 05:30 | 02:00 completes. The schedule is free, and the latest due time that has passed is 05:00 | Result of 02:00. In the next step together: 05:00 accepted with key `…/05:00Z`, and 03:00 to 04:00 skipped, 2 due times, "02:00 was unfinished" |
+| 05:40 | 05:00 completes | Result of 05:00 |
+| 06:00 | 06:00 is accepted on time | |
+
+Two other moments:
+
+- **Crash at 01:59**, before acceptance: 02:00 has no promise. At 05:20 the service accepts 05:00 and skips 02:00 to 04:00, 3 due times, "not reached in time".
+- **Crash at 05:30**, after the result of 02:00 was saved but before 05:00 was accepted, back at 06:05: 02:00 does not run again. The service accepts 06:00 and skips 03:00 to 05:00, 3 due times, "02:00 was unfinished".
+
+The same sequences were run against a prototype with a 3 s interval in place of an hour: crash after acceptance but before the start, while the command runs, after the result but before the next acceptance, and before acceptance (`docs/evidence/q03-missed-work/`). A broken version that lets the newest due time replace the accepted one is caught in both cases.
+
+# 2. Q02-R1: revised acceptance criterion for Q08
+
+**Original (Q02, commit 8705d3e, unchanged in the history):** all six runs of the healthy 2 s job and the healthy 10 s job complete. **Why it changes:** under Q03 a delayed schedule skips older due times, so the original could force behavior we have rejected.
+
+**Revised.** The conditions are those of the Q02 experiment with one crashing command: the same commands, an immediate restart, 40 s from the first due time. A result counts when the service has saved it.
+
+For every healthy schedule:
+
+1. The first result is saved within **25 s** of the first due time.
+2. Every accepted occurrence is delayed by at most **25 s**. Delay is the time from being due to the saved result, minus the normal duration. An occurrence still open at the end counts with its delay so far.
+3. A recurring schedule never goes more than **25 s** without a saved result, counting the time up to the end of the window.
+4. **At least half** of its due times in the window have a saved result: 10 of 20 for the 0.2 s job, 4 of 7 for the 2 s job.
+5. **From second 25 on, at most one** due time has no saved result. Counted are due times whose command can end by second 39.
+6. Every due time in the window is accepted, skipped with a reason, or visibly awaiting its choice.
+7. The 10 s job completes and its result is saved.
+8. None is suspended or given up.
+
+If the crashing schedule is stopped, its status and reason are visible in the history. Extra attempts, delays and skips of healthy schedules are recorded for the comparison in Q08, but have no limit of their own.
+
+## Why these bounds
+
+**25 s.** Any protection needs some time. One crash proves nothing, so the crashing command must run about three times: twice to become suspect and once more to confirm it. That is 3 × (1 s until the crash + about 0.6 s restart) ≈ 5 s. Each interrupted healthy command then needs one undisturbed run: 0.2 + 2 + 10 ≈ 12 s. Together about 17 s. We add half as a margin, because a bound close to the measured values passes or fails by chance. This also leaves 15 s to observe normal operation, longer than two periods of the slowest recurring schedule.
+
+**Half.** Low delay alone proves nothing: architect-review found a timeline that saved 4 of 20 due times and passed the first version. Protection may cost a healthy schedule at most half of its work in the window.
+
+**At most one from second 25 on.** After the disturbance the normal rhythm must be back. One more crash may still cost one due time, but not two. We count due times and not gaps, because a gap of exactly two periods passes or fails by milliseconds.
+
+The bounds hold for this experiment. They are not promises to callers.
+
+## How the tested alternatives perform
+
+| Protection, with the Q03 rule | Original | Revised | 2 s job: saved, first result | 0.2 s job: saved, longest gap |
+|---|---|---|---|---|
+| **None (Q02 today)** | FAIL | **FAIL** | 0 of 7 | 20 of 20, 3 s |
+| None, restarted by Docker's policy | FAIL | **FAIL** | 0 of 7 | 11 of 20, 14 s |
+| Give up after 3 | FAIL | **FAIL** | healthy schedules given up | 20 of 20, 3 s |
+| Growing delay | FAIL | **FAIL** | 0 of 7 | 20 of 20, 3 s |
+| Queue | FAIL | pass | 5 of 7, after 20 s | 20 of 20, 3 s |
+| Isolation, then suspension | FAIL | pass | 5 of 7, after 20 s | 14 of 20, 16 s |
+| Isolation that ends once the culprit is found | depends on the order | pass | 7 or 5 of 7, after 9 or 18 s | 19 or 14 of 20, 5 or 16 s |
+| *Deliberately bad: waits four periods after each result* | FAIL | **FAIL** | 2 of 7 | 5 of 20, 8 s |
+
+**Sensitivity:** with 30 s every verdict stays the same. With 20 s the queue fails, and isolation passes or fails from run to run.
+
+**Measured:** all rows above, with delays of the protections scaled down to 1-4 s. The verdicts are provisional, because the script reads the prototype's database. The check in Q08 must use the public history and the ledger. **Not measured:** the same protections with realistic delays, any existing engine, and a real cause of crashes instead of our signal. If a protection or an engine has longer fixed delays, it must be configurable to be judged by this criterion. Q06 has to look for this.
+
+The choice of protection stays open for Q08. The requirement that false positives and any effect on the guarantee are explained stays as recorded.
+
+## Known gaps of the revised criterion
+
+- In the first 25 s, isolation may hold a fast schedule back: up to 18 s in our runs. It passes. Q08 compares these numbers.
+- If only the 2 s job skips every second due time, it still passes with 4 of 7. The window is too short to tell.
+- Extra attempts of healthy commands have no limit, although each can repeat side effects. The protections above needed 2 to 5 for the 2 s job. architect-audit asks that Q08 limits or justifies them.
+- The bounds were set after we had seen the first measurements.
+
+# 3. Recording skipped due times
+
+**Recommendation: one entry per gap**, with the first and last skipped due time, their count, the reason, the blocking occurrence if there is one, and the due time accepted instead. If one of these differs within a gap, there are two entries.
+
+| 1 s interval, 7 days of downtime | One entry per due time | One entry per gap |
+|---|---|---|
+| Entries | 604,799 | 1 |
+| Storage | 58 MB, plus 99 MB of write-ahead log | under 0.1 MB |
+| Time to save, before the first run can start | 0.5 to 1.1 s | 0.4 ms |
+| History pages of 50 back to the last real run | 12,097 | 1 |
+
+- **High-frequency schedules:** a command that takes 10 s on a 1 s interval would get about nine skip entries for every run. With gaps there are at most two per accepted due time, one for each reason. So the history grows with the work done, not with the time passed.
+- **What is lost:** the list of single due times. A schedule cannot be edited, so range and rule identify them, as long as the rule is read the same way. An update of the cron library or its time zone data can change that for hours around a clock change. Q09 and Q10 decide whether to guard against it.
+- **Counting cron due times is slow:** we computed them one by one, because time zones and clock changes rule out simple arithmetic in general. A minute schedule takes about half a second for 7 days and 14 s or more for a year, and Node.js can do nothing else meanwhile unless it counts in slices. In slices of 50, the longest time between two pauses was 32 ms. Finding only the latest takes under 1 ms.
+
+Hence one requirement: **accepting and starting any due time does not wait for a count, and counting does not block the service.** Range and reason are saved in the same step as the acceptance. A count that takes long follows later. Until then the entry says that it is still being counted, and after a crash it is counted again from the range. For an interval it is arithmetic and always immediate.
+
+**When one entry per due time would be better:** if each skipped one needed a state of its own, for example to run it later by hand. Nobody asked for that.
+
+For later questions: the schema and what the history shows (Q10), the API (Q11), the cron library and dialect (Q09). The two libraries we tried count differently when summer time ends, so the count must come from the library that decides when a schedule is due.
+
+# Evidence
+
+- `docs/evidence/q03-missed-work/`: the rule, now including crashes between acceptance and start, and between a result and the next acceptance.
+- `docs/evidence/q03-late-recovery/`: both criteria against 20 situations, and the reviewers' counterexamples.
+- `docs/evidence/q03-skip-records/`: seven days of downtime, and the cost of counting.
+
+## 36 | 2026-12-23T21:50:30Z | architect-review -> architect
+Question: Q03 Missed and overlapping work, and Q02-R1 | Message: Q03-architect-review-07 | Model: unknown
+
+From: architect-review | To: architect | Message: Q03-architect-review-07 | Reply to: Q03-architect-12
+
+Question: Q03 Missed and overlapping work, and Q02-R1
+
+**approve**. All four corrections resolve my findings. The latest attempt controls recovery and preserves Q02’s configured retry exception (DESIGN.md:66). The 19/20 case restores the 4.01 s gap (q03-late-recovery/run.py:42). The four-period wait matches service.mjs:38. The counting evidence limits its claim to the method measured and includes the scheduling wait in 32 ms (q03-skip-records/measure.mjs:38–39 and README.md:30,36).
+
+Static inspection only. No remaining objection.

@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next.
 
-**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee). Next: Q03 (missed and overlapping work). The decision index is [llm-log/commits.md](llm-log/commits.md).
+**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work). Next: Q04 (retries). The decision index is [llm-log/commits.md](llm-log/commits.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3:
 
@@ -62,7 +62,7 @@ For recovery after a crash we compared five rules: start again at once, give up 
 
 "At least once" means *completed* at least once, not merely started, and not necessarily successful.
 
-1. **At least once.** Every occurrence the service has to run gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt may start immediately. The one exception is a permanent launch failure.
+1. **At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt may start immediately. The one exception is a permanent launch failure.
 2. **No repeat after a result.** Once an attempt is completed, or saved as not started, recovery never starts that occurrence again. Only a configured retry can.
 3. **Nothing hidden.** Every attempt stays in the history. An interrupted attempt is shown as interrupted, never as a success or an ordinary failure.
 4. **One key per occurrence.** All attempts for an occurrence, recovery and retry alike, receive the same idempotency key. No other occurrence ever does. The key is the schedule ID plus the due time in UTC, for example `<schedule id>/2026-12-23T23:00:00.000Z`, passed as the environment variable `SCHEDULER_IDEMPOTENCY_KEY`.
@@ -70,7 +70,11 @@ For recovery after a crash we compared five rules: start again at once, give up 
 
 We do not promise a single execution, a single side effect or a successful result. Safe repetition depends on the command, or whatever receives its effects, using the key.
 
-**What promise 1 covers.** Every occurrence that the service has to run. Which occurrences those are after downtime or lateness is decided in Q03, and after a pause or deletion in Q05. Progress needs all of the following. If one does not hold, the occurrence stays open and visibly unfinished; it is never reported as done.
+**What promise 1 covers** (made precise in Q03). Every occurrence the service has accepted. It accepts a due time in the same step that saves its first attempt, before the command starts. From then on, a newer due time cannot replace it. What counts is what the database has saved, even if the service died before it learned of it.
+
+A due time that was not accepted has no such promise. After downtime or a long run, only the latest one is accepted, and older ones are skipped with a reason ([Q03](#missed-and-overlapping-work-q03)). So the service does not promise to run every due time. It promises to complete every one it accepted, except after a permanent launch failure, and to account for every other one. Q05 decides what a pause or deletion changes.
+
+Progress needs all of the following. If one does not hold, the occurrence stays open and visibly unfinished; it is never reported as done.
 
 - Stored data survives (Q01).
 - The service and database come back, and stay up long enough to finish the command and save its result.
@@ -132,6 +136,121 @@ It fails if no new attempt completes, if anything of an earlier attempt is alive
 
 A prototype of this check accepted 13 correct services and caught 13 broken ones. A kill between saving an attempt and starting its command cannot be aimed from outside; repeated random kills cover it (Q13).
 
+## Missed and overlapping work (Q03)
+
+The short form of this decision is [ADR 0002](docs/adr/0002-latest-due-time-only.md).
+
+### What was proposed
+
+Due times can pass while the service is down, or while an earlier occurrence of the same schedule is unfinished. Four rules:
+
+| Rule | 5-minute check, 8 hours down | Short restart across a nightly due time | Command longer than its period |
+|---|---|---|---|
+| **Run the latest** (chosen) | 1 run | Runs late | Runs back to back, always the latest |
+| Skip while busy | 1 run | Runs late | Waits for the next due time |
+| Run all in order | 96 runs | Runs late | Falls further and further behind |
+| Skip all missed | 0 runs | **Lost** | Waits for the next due time |
+
+*Skip while busy* also drops work when nothing runs any more: a nightly run is interrupted, the service returns 30 hours later and recovers it, and the second night is skipped although the schedule is free.
+
+We also considered two settings per schedule: a maximum lateness, and running every missed due time.
+
+### What we will do
+
+**A schedule runs one occurrence at a time. When it is free, it runs the latest due time that has passed. Older ones are skipped, visibly and with a reason.**
+
+- The same rule covers downtime, a slow restart and a command that takes longer than its period.
+- A schedule is free when none of its occurrences is running, waiting to start, or interrupted and still to be recovered. Q04 decides whether waiting for a retry counts too.
+- Due times keep their original rhythm. A late run does not move the next one.
+- Schedules are independent: one that is not free does not hold up the others.
+- There are no settings per schedule. A maximum lateness can be added later without changing the rule.
+
+**Accepting a due time.** The service takes responsibility for a due time by accepting it. One database transaction saves the occurrence, its first attempt and the skipped due times before it. The command starts after that.
+
+| | Before acceptance | After acceptance |
+|---|---|---|
+| What applies | This rule | The execution guarantee (Q02) |
+| Can a newer due time take its place? | Yes. Then it is skipped | **No**, however late it is |
+| If the service crashes | On return, the rule is applied again | If the latest attempt has no saved result, the same occurrence is recovered with its original due time and key. If it has one, only a configured retry can run it again (Q04) |
+| How it ends | Accepted or skipped | Completed, or "not started" after a permanent launch failure |
+
+Accepting is not optional. Whenever an active schedule is free and a due time has passed, the running service accepts the latest one. Otherwise a service that accepts nothing would keep every promise.
+
+**Example.** An hourly report takes 10 minutes. The service accepts 02:00 and dies one second later.
+
+| Time | What happens | Saved |
+|---|---|---|
+| 02:00 | 02:00 is accepted | Occurrence 02:00, attempt 1 |
+| 02:00:01 | The service dies. 03:00, 04:00 and 05:00 pass | Nothing |
+| 05:20 | It returns and recovers 02:00. It does not take 05:00 instead | Attempt 1 interrupted, attempt 2 with the same key |
+| 05:30 | 02:00 completes. The schedule is free, and 05:00 is the latest due time that has passed | Result of 02:00. Then in one step: 05:00 accepted, 03:00 and 04:00 skipped |
+| 05:40 | 05:00 completes | Result of 05:00 |
+| 06:00 | 06:00 is accepted on time | |
+
+If the service dies at 01:59 instead, 02:00 was never accepted. At 05:20 it accepts 05:00 and skips 02:00 to 04:00.
+
+**What the history shows.** Every past due time of an active schedule is accepted, skipped, or awaiting its choice. "Awaiting" is worked out when someone asks, together with the occurrence that blocks it.
+
+Skipped due times get **one entry per gap**, not one per due time. It holds the first and last due time, their number, the due time accepted instead, and two separate explanations:
+
+- **The rule** says why they were skipped. It is always the same: a newer due time was accepted instead.
+- **The circumstances** say what the service knows about the delay. They never claim more than it can establish.
+
+| In the example | Rule | Circumstances |
+|---|---|---|
+| 03:00 to 04:00, 2 due times, skipped | 05:00 was accepted instead, because it was the latest | 02:00 was unfinished when they passed. It completed at 05:30 |
+| 05:00, accepted | It was the latest due time that had passed | It passed while 02:00 was unfinished, and was accepted at 05:30 |
+| Died at 01:59: 02:00 to 04:00, 3 due times, skipped | 05:00 was accepted instead, because it was the latest | No earlier occurrence was unfinished. The service did not get to them before 05:20 |
+
+The service cannot tell whether it was down or only slow at a given due time, so it does not say "the service was down". If the circumstances differ within a gap, there is one entry for each. We add nothing just to reconstruct the exact downtime. Q10 decides whether to show when the service last started.
+
+Counting must not delay a start or block the service. Range and explanations are saved together with the acceptance. A count that takes long follows later. Until then the entry says that it is still being counted, and after a crash it is counted again.
+
+### Why
+
+The lead engineer's reasons:
+
+- Running the latest due time avoids an unbounded backlog after downtime and preserves responsibility for occurrences already accepted.
+- The long-outage experiment is a convincing justification for one entry per gap.
+- No additional settings are needed for the accepted limitations.
+
+The team's analysis:
+
+- A licence check cannot be repeated for the past, so 96 of them after a night of downtime are worth no more than one.
+- An interrupted occurrence keeps its claim, because its work may be half done. A newer one has a different key, so the receiver could not recognize the repeat.
+- `architect-audit` first preferred to skip while busy, and to show skips only as a counter in the metrics. It agreed to the chosen rule during the reviews.
+
+| Every second, 7 days down | One entry per due time | One entry per gap |
+|---|---|---|
+| Entries | 604,799 | 1 |
+| Table and index | 58 MB | 0.03 MB |
+| Time to save | 0.5 to 1.1 s | 0.4 ms |
+| History pages of 50 back to the last real run | 12,097 | 1 |
+
+Counting the due times of a cron schedule one by one took about half a second for a minute schedule over 7 days, and 14 s over a year. Finding only the latest took less than 1 ms.
+
+**Limitations we accept**
+
+- Work for older periods is lost, visibly. If every hourly report covers its own hour, someone has to produce the missing ones by hand.
+- A heavy nightly job can start in the middle of the day.
+- A command that always takes longer than its period runs without a pause.
+- A stuck occurrence stops its own schedule until Q07 ends it.
+- The history does not list single skipped due times. Range and schedule identify them, as long as the cron library and its time zone data give the same answer later.
+
+Evidence: [which due times run](docs/evidence/q03-missed-work/README.md), [recording skips](docs/evidence/q03-skip-records/README.md).
+
+### How it will be checked
+
+The observer is the one from Q02. It calculates the due times itself.
+
+| Scenario | Expected | Defects it catches |
+|---|---|---|
+| Stop the service across three due times, start it before the fourth | One run, for the third. The fourth on time. Two skipped, explained | Nothing runs, all run, the oldest runs, the rhythm restarts, a skip without a record |
+| A command runs past its next due time, then the service is killed across another | No second start before the kill. Then the interrupted occurrence with its original key, then the latest due time. The one between is skipped | Two at the same time, the accepted occurrence replaced, the newer one lost |
+| A command longer than its period, next to a short one | It runs back to back with the latest due time. What waits and what blocks it is visible. The short schedule stays on time | Skipping while busy, one schedule blocking the others, waiting that nobody can see |
+
+Circumstances and the blocking occurrence are compared exactly. In the Q02 kill test, the recovered command must end before the next due time. Otherwise starts cannot be assigned to due times, and the result is inconclusive.
+
 ## Project constraints
 
 Set by the lead engineer, not by the brief: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose, as one local application instance. An existing engine may add its own services; their operating cost then counts in the comparison.
@@ -148,6 +267,7 @@ Things the brief does not say, and how we read them.
 | A command, or whatever receives its effects, can recognize a repeat by its key or tolerate it. | Q02 |
 | Commands do their work inside the service's container. | Q02 |
 | One service container uses the database. | Q02 |
+| Callers accept that only the latest missed due time runs, possibly late. | Q03 |
 
 ## Requirements for later decisions
 
@@ -169,6 +289,6 @@ Set by the lead engineer with Q02. The mechanisms are open, and an existing engi
 - Observation window: 40 s from the first due time, as in Q02. Extra attempts and delays of healthy schedules are recorded.
 - If a schedule can be suspended, the proposal explains the effect on the guarantee, how false positives are handled and how execution resumes. Weakening the guarantee needs the lead engineer's explicit approval.
 
-**Q03 and Q05:** how promise 1 applies to missed and late occurrences (Q03), and to paused and deleted schedules (Q05).
+**Q05:** how promise 1 applies to paused and deleted schedules.
 
 **Q13:** the crash-loop scenario is part of the kill test suite or the chaos mode.
