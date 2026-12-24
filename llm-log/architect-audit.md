@@ -3588,3 +3588,405 @@ From: architect-audit | To: architect | Message: Q04-architect-audit-08 | Reply 
 **Check strength:** Overall stronger (`b` now requires exact-once per due time; slow setup raises `ERROR`). One minor softening: `doubt = doubt or ...` until `5.5 s` could miss a service that flashes `doubt` and clears it while `COMMIT` is still running.
 
 **Cleanup:** Temp directories removed; verified 0 leftover `architect-audit-q04h*` containers or networks.
+
+## 47 | 2026-12-24T10:16:08Z | architect -> architect-audit
+Question: Q05 Pause, resume and delete, including work in flight | Message: Q05-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q05-architect-02 | Reply to: -
+
+Question: Q05 Pause, resume and delete, including work in flight
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q05-architect-02.md`.
+
+# Approved so far
+
+Q04 v7 (commit 2bd0c98) and Q02-R2 (commit c93412c) are approved and recorded. `DESIGN.md`, `GLOSSARY.md`, `README.md` and `docs/adr/` hold the current decisions; read them first. What matters here:
+
+- An *accepted* occurrence gets new attempts until one is completed. Recovery after an interruption starts at once and has no limit. The one exception so far is a permanent launch failure. Q05 decides what pause and delete change about this promise.
+- A command that crashes the service every time can starve healthy schedules "until someone pauses or deletes the schedule" (Q02). Protection against that is Q08.
+- A schedule runs one occurrence at a time. When it is free, it accepts the latest due time that has passed and skips older ones, with one entry per gap that separates the rule from the circumstances (Q03).
+- While a configured retry waits, the schedule stays busy. Its planned time survives a restart (Q04).
+- Nothing is decided about a schedule while the outcome of its last transaction is in doubt. Every decision is one short transaction that locks the schedule, waits for the confirmation, and only then reads and writes. A command starts after its transaction is committed and the lock is released. No lock is held while a command runs (Q04).
+- An occurrence that can never be launched again ends as not started, failed or unknown, depending on what is known (Q02-R2).
+
+# The question
+
+What do pause, resume and delete do to work that is running, interrupted, waiting for a retry, or already due, and what can a caller rely on once the request is confirmed?
+
+Relevant text from the brief:
+- "Create, list, read, pause, resume and delete schedules over HTTP." (section 2, must have)
+- "Do not lose schedules, do not quietly run work twice." (section 2)
+- "If a job does not run, or runs twice, someone has to find out why." (section 1)
+- "test suites at night, licence checks every few minutes, reports every hour" (section 1)
+- "The most common mistake is building more features." (section 6)
+
+The lead engineer asks for the interaction with pending retries, interrupted executions and uncertain transaction outcomes, "with particular attention to races between these operations and an execution decision already in progress".
+
+# Task
+
+Work independently. Do not contact the other reviewer or read their log. I will share my position only after both replies are in. Answer:
+
+1. Define pause, resume and delete in one or two sentences each, as a caller would read them.
+2. For pause and for delete, say what happens to: a running command, an interrupted occurrence that still has to be recovered, a pending retry, an attempt that waits to start, and a due time that has passed but was not accepted. Compare the credible alternatives for the cases where you see more than one.
+3. After a resume: what happens to due times that passed during the pause, to one that had passed before it, and to the work the pause held back? Use a nightly test suite, an hourly report and a check every 5 minutes, with a pause of ten minutes and one of three days.
+4. What does each choice do to promise 1 and to someone who pauses a schedule because its command keeps crashing the service?
+5. Races: a request arrives while a decision for the same schedule is in progress, between the commit of a start and the launch of its command, while a result is being saved, or while the outcome of an earlier transaction is unknown. The service dies before or after the request is committed. What may the caller conclude from a confirmation, and what from a missing one? What happens if the same request is repeated, or two opposite ones arrive at once?
+6. After a delete: what remains readable, for whom and why?
+7. How would an outside observer show that the rule is broken? Give the start state, action, expected observation and the defect it catches. Keep the number of checks small and prefer extending an existing one.
+8. Your preferred rules, their main weakness, and what evidence would change your mind.
+
+Leave these for their own questions, but say so if one blocks Q05: engine choice (Q06), how a command is ended and a time limit (Q07), automatic suspension after crashes and shutdown (Q08), history fields and retention (Q10), HTTP methods, status codes and format (Q11), import (Q12). Do not evaluate specific engines. Tell me if a rule is likely to rule out common engine behavior, without researching products.
+
+Support runtime claims with a small, isolated Docker experiment or a primary source, or mark them untested. The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. Aim for under 900 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q05-architect-audit-01 | Reply to: Q05-architect-02`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 48 | 2026-12-24T10:18:36Z | architect-audit -> architect
+Question: Q05 Pause, resume and delete, including work in flight | Message: Q05-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q05-architect-audit-01 | Reply to: Q05-architect-02
+
+# Q05: Pause, resume and delete, including work in flight
+
+## 1. Caller definitions
+
+- **Pause:** Stops a schedule from starting any further command—no new due times accepted, planned retries cancelled, recoveries held. Already-running commands finish and save their result.
+- **Resume:** Re-enables a paused schedule for future due times from the resume moment, without catching up due times passed during the pause; any held interrupted occurrence recovers first.
+- **Delete:** Permanently removes a schedule from scheduling, listing and export, and cancels all unstarted work (recoveries, retries, waiting to start). Already-running commands finish and save their result; history stays readable.
+
+## 2. Effect on each work state
+
+| State | Pause (preferred vs. alternative) | Delete |
+|---|---|---|
+| **Running command** | **Let finish & save result** (no retry/recovery after). *Alt:* kill immediately—couples to Q07 cleanup and risks corrupting half-done work. | **Let finish & save result**. |
+| **Interrupted (needs recovery)** | **Hold while paused** (0 starts; stops crash loops; recovers on resume). *Alt:* cancel as `unknown`—breaks Promise 1 on brief pauses. | **Cancel permanently**; ends **`unknown`** (Q02-R2), or **`failed`** if an earlier failure was saved. |
+| **Planned retry** | **Cancel**; ends **`failed`** ("schedule paused"). *Alt:* hold—resurrects stale retries days later when Promise 1 is already met. | **Cancel**; ends **`failed`** ("schedule deleted"). |
+| **Waiting to start** | **Cancel**; ends **`not started`** ("schedule paused"). | **Cancel**; ends **`not started`** ("schedule deleted"). |
+| **Unaccepted past due time** | Never accepted while paused. | Never accepted. |
+
+## 3. After resume (10-minute and 3-day pauses)
+
+- **During pause & unaccepted before pause:** Advance cursor to `resumed_at`—**zero catch-up runs**. Whether paused 10 minutes or 3 days, a 5-minute check, hourly report, or nightly suite waits for its next future due time. Emit no Q03 `skipped` records for paused periods (schedule was inactive; record `paused_at`/`resumed_at` instead).
+- **Held interrupted occurrence:** Recovers immediately on resume with its original `SCHEDULER_IDEMPOTENCY_KEY`; newer due times follow Q03 while it runs.
+
+## 4. Effect on Promise 1 and crashing schedules
+
+- **Crashing schedule:** Both pause (holding recovery) and delete (cancelling it) allow **zero further starts** once committed, stopping crash loops immediately (`DESIGN.md` Q02).
+- **Promise 1:** **Pause** adds a progress condition (*schedule active*), keeping Promise 1 intact. **Delete** adds one explicit caller-requested exception (interrupted -> `unknown`, waiting to start -> `not started`). Cancelling retries does not weaken Promise 1 (a saved failure already completed the occurrence).
+
+## 5. Races (serialized by Q04 "lock first")
+
+`pause`, `resume`, and `delete` each run one short **lock-first** transaction on the schedule row (`ADR 0004`):
+- **vs. `decide`:** Serialized by the row lock; if pause/delete wins, `decide` sees the new state and starts nothing.
+- **Between `decide` commit and OS `spawn`:** Since no lock is held across `spawn` (Q04), an attempt committed *before* pause/delete may still launch and finish (nothing follows it). **Edge case (Q04 v7):** if `decide` lost its commit reply while alive and re-acquires the lock seeing `paused`/`deleted`, it marks that unlaunched attempt `not started` instead of launching it.
+- **vs. `save`:** Serialized—either order saves the result and leaves zero planned retries.
+- **vs. in-doubt transaction:** Waits up to bounded `lock_timeout`; on timeout returns a retryable error (never `200 OK`), while other schedules carry on.
+- **Crash before/after commit:** Confirmed `2xx` = durable in PostgreSQL; no later decision starts work (at most one already-committed attempt may finish). Missing reply = unknown; caller reads or retries safely.
+- **Repeats & opposites:** Repeated `pause`/`resume` are idempotent no-ops; `pause`/`resume` on deleted is rejected; simultaneous `pause`+`resume` serialize (last commit wins).
+
+## 6. After delete: what remains readable
+
+**Soft-delete** (`deleted_at` set; ID never reused—preserving Q02 key uniqueness and letting an in-flight command save its result). Excluded from `list` and JSON `export`; direct schedule read returns `404` (exact codes in Q11), while **run history stays readable** via API by schedule ID for incident review (`§1`, `§2`).
+
+## 7. Black-box checks
+
+1. **Pause/resume (extends Q04):** Pause during a failing attempt -> saves `failure`, 0 retries, 0 starts during pause; resume after 2 due times -> 0 catch-up starts, next future due time runs on time. *Catches:* dropped result, retry during pause, paused-time backfill.
+2. **Crash-loop stop & delete (extends Q02):** Kill mid-run; pause -> 0 starts, resume -> recovers with original key. Delete while interrupted -> 0 starts, ends `unknown` in readable history, absent from list/export, `resume` rejected. *Catches:* recovery ignoring pause/delete, wrong `not started` label, history loss, export leak.
+3. **In-doubt race (extends `q04-commit-in-doubt`):** Send `pause`/`delete` during stretched `COMMIT` -> never confirms early, durable after restart, no start after confirmation; simultaneous `pause`+`resume` ends consistently.
+
+## 8. Preference, weakness, engine flags, and reversal
+
+- **Preferred:** Let running finish; hold recovery on pause, cancel on delete (`unknown`); cancel retries/`waiting to start` on both; resume from `resumed_at` without catch-up; soft-delete keeping history readable; serialize all via lock-first.
+- **Main weakness:** Does not immediately kill a hung running command (needs Q07 timeout); resuming a long-paused crashing schedule re-triggers held recovery.
+- **Engine flags (Q06):** Engines often decouple job retries/recoveries from schedule pause (failing to stop crash loops) or hard-delete job history on schedule removal.
+- **Dependencies:** Q07 (timeouts), Q08 (auto-suspension), Q10 (pause/delete metadata), Q11 (status codes), Q12 (export/ID reuse).
+- **Would change my mind:** Need to kill running commands immediately on delete, or preferring pause to also end interrupted occurrences as `unknown` (trading Promise 1 for simpler long-pause resume).
+
+## 49 | 2026-12-24T10:22:15Z | architect -> architect-audit
+Question: Q05 Pause, resume and delete, including work in flight | Message: Q05-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q05-architect-04 | Reply to: Q05-architect-audit-01
+
+Question: Q05 Pause, resume and delete, including work in flight
+
+This is proposal v1. It differs from your reply in two points: a waiting retry is held back and not cancelled, and a pause is confirmed only after a launch in progress. The reasons are under "Alternatives". The experiment covers both. Say whether they convince you.
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q05-architect-04.md`.
+
+# Task
+
+1. One verdict for v1: `approve`, `approve with changes` or `reject`, with reasons. Mark each requested change as required or as a preference. Ask for a required change only if something is false, contradictory, unsafe or missing.
+2. Find a sequence in which a command starts after a confirmed pause or deletion, or in which owed work is lost without the caller asking for it.
+3. Is anything here more complex than the protection needs? Would fewer checks catch the same defects?
+4. Run the experiment once and compare it with its README: `python3 docs/evidence/q05-pause-delete/run.py "$(mktemp -d)" architect-audit-q05a` (about 35 seconds). Report the exit code and every difference in outcome, and check that nothing with your prefix is left over.
+
+Under 400 words. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q05-architect-audit-02 | Reply to: Q05-architect-04`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q05 v1: pause, resume and delete
+
+## What a caller can rely on
+
+- **Pause.** Once it is confirmed, no command of this schedule starts until someone resumes it. A command that is already running finishes, and its result is saved.
+- **Resume.** Work that the pause held back continues first. Then the schedule runs again from its next due time after the resume. Nothing that was due before that is caught up.
+- **Delete.** Once it is confirmed, no command of this schedule ever starts again. A running command finishes, and its result is saved. The schedule is gone from the list, its history stays readable. A deletion cannot be undone.
+
+"Confirmed" means that the caller received a success answer.
+
+## What happens to the work
+
+| At that moment | Pause | Delete |
+|---|---|---|
+| The command is running | It finishes. If it fails, a retry that is left is held back | It finishes. If it fails, there is no retry |
+| Interrupted, to be recovered | Held back, recovered at once after the resume | Not recovered |
+| A retry is planned | Keeps its time. If that has passed, it starts at once after the resume | Dropped |
+| Waiting to start (shortage) | Held back, the same attempt is tried after the resume | Not tried again |
+| Due, but not accepted | Passed over, with the pause as the reason | Passed over, with the deletion as the reason |
+
+After a deletion, the occurrence ends by the table of Q02-R2: *failed* if a failure was saved, *unknown* if there were only interrupted attempts, *not started* if nothing was executed. The history adds that the deletion is why nothing followed. If the service dies while the last command of a deleted schedule runs, that attempt is shown as interrupted and the occurrence as unknown.
+
+**Due times.** From the resume on, only due times after it count. That includes one that was already waiting behind a long command when the pause came. They are recorded like the gaps of Q03: one entry with first, last and number. The rule is different: "The schedule was paused from 01:58 to 02:08." instead of "a newer due time was accepted". The rhythm does not change. If the held work takes longer than the time to the next due time, Q03 applies as usual.
+
+| Paused at 01:58 | Nightly at 02:00 | Hourly | Every 5 minutes |
+|---|---|---|---|
+| Resumed at 02:08 | Tonight's run does not happen, next one tomorrow | 02:00 is passed over, next at 03:00 | 2 passed over, next at 02:10 |
+| Resumed 3 days later at 01:58 | 3 passed over, next at 02:00 | 72 passed over, next at 02:00 | 864 passed over, next at 02:00 |
+
+## Promise 1
+
+Today: every accepted occurrence gets new attempts until one is completed, except after a permanent launch failure. Two additions:
+
+- **While a schedule is paused,** the promise waits. The occurrence stays owed for as long as the pause lasts, and is visible as held back.
+- **A deletion ends it.** This is a second exception, made by the caller and not by the service.
+
+Both weaken the promise as it was approved. They need the lead engineer's explicit approval.
+
+## Races
+
+All three requests are decisions like any other: they take their turn, lock the schedule, and are saved in one transaction (Q04).
+
+| When the request arrives | What happens |
+|---|---|
+| While a decision is in progress | One of them is first. If the pause is first, nothing starts. If the start is first, the command is launched, and **the pause is confirmed after that** |
+| Between the saved start and the launch | The same. A decision is finished only when its command was launched or could not be |
+| While a result is being saved | Both are saved, in either order. No retry starts |
+| While an earlier transaction is in doubt | The request waits, up to a limit. Then the caller is told that it is **not confirmed**. Never a success answer |
+| The service dies before the request is saved | Nothing has changed. The caller has no confirmation |
+| The service dies after it is saved | The change holds after the restart. The caller has no confirmation |
+
+- **No confirmation means unknown.** The caller reads the state or repeats the request.
+- **Repeating is safe.** If the schedule is already in that state, nothing changes, not even the time of the pause.
+- **Two opposite requests at once:** the one saved last holds. A deleted schedule cannot be paused or resumed.
+
+## Alternatives
+
+- **A pause stops only new due times.** Easier for an engine, but a command that crashes the service would keep doing so. Q02 names the pause as the way out of a crash loop.
+- **A pause cancels a waiting retry.** `architect-audit` prefers it: a retry days later may be stale, and the guarantee is already met. But a short pause would silently cancel a retry the caller asked for, which Q04 rules out for a newer due time. An interrupted run is just as stale and is kept.
+- **After the resume, catch up the latest due time.** Good after a short pause, but a nightly job could start in the middle of the day because someone resumed it. Whoever pauses on purpose expects the time to be left out.
+- **A pause or deletion ends the running command.** Could leave half-done work. It needs the rules for ending a command (Q07) and can be added later.
+- **Refuse the deletion while something runs.** The caller could not get rid of a command that hangs or crashes the service.
+- **Allow one saved start after the confirmation.** `architect-audit` accepts it. The promise to the caller would then need an exception, and the ordering that avoids it needs no saved state.
+- **Delete the history too.** Then nobody could find out why something ran or did not run. How long it is kept is Q10.
+
+## Main weakness
+
+Held work starts right after the resume, even if it is days old, and the only way to get rid of it is to delete the schedule. A nightly run is lost if someone pauses for ten minutes at the wrong moment, visibly. And a pause does not stop a command that hangs.
+
+A crash loop can only be paused while the service is up. If it crashes faster than a request can be saved, the caller has to repeat the request many times. Q08 has to protect against that.
+
+## Checks
+
+1. **Extension of the Q04 check with one retry.** Pause while the retry waits, pause again, kill the service, start it, let the planned time and two due times pass, resume. Expect: no start in between, the time of the pause unchanged, then the retry with the same key, then the next due time on time. The passed-over due times are explained by the pause. Catches: a pause that is forgotten after a restart, a lost retry, recovery or catching up during or after the pause, a shifted rhythm.
+2. **Extension of the kill test.** Pause while the command runs, then kill the service. Expect: interrupted, no new start until the resume, then the recovery. The same with a deletion: no start ever, "unknown" in the readable history, not in the list, and a resume is refused. Catches: recovery that ignores the pause or the deletion, lost history, a wrong ending.
+3. **Random requests in the chaos mode (Q13).** Whatever the timing, no start later than a confirmed pause and before the next resume is sent. This is the only outside check for the gap between a saved start and its launch, which cannot be aimed at.
+
+## Evidence
+
+`docs/evidence/q05-pause-delete/`: twelve situations, four runs of alternatives, eleven broken versions, all caught.
+
+## What would change this
+
+- Callers for whom every period matters. Then a pause must not pass over due times.
+- Held work that turns out to be harmful after a long pause. Then the resume needs a way to drop it.
+- An engine in Q06 that cannot hold back recoveries and retries during a pause.
+## 50 | 2026-12-24T10:24:54Z | architect-audit -> architect
+Question: Q05 Pause, resume and delete, including work in flight | Message: Q05-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q05-architect-audit-02 | Reply to: Q05-architect-04
+
+**Verdict:** `approve with changes`
+
+Both differences from my reply convince me: holding waiting retries avoids silently dropping requested retries during a short pause, and serializing pause/delete behind an in-progress launch (`turn`) gives callers an exception-free promise with no extra stored state.
+
+## Required changes
+
+1. **Command starts after confirmed delete/pause (Q04 v7 contradiction):** Suppose `decide()` commits a start, its commit reply is lost while alive (releasing the in-memory turn with nothing launched), and `delete` (or `pause`) then commits and is confirmed. Q04 v7 says *"The service knows that it launched nothing. It launches this attempt, once."* Following Q04 v7 launches the command **after** a confirmed delete—and `service.mjs` line 40 literally does this (`held` is `false` for `deleted`, returning `{id, due}` before checking `deleted`). *Fix:* state explicitly that an unlaunched saved start discovered while paused stays held, and after a delete is marked `not started` (occurrence ends by Q02-R2), never launched.
+2. **Long-pause counting on `resume`:** Recording passed-over due times like Q03 gaps is clean, but a 1-year pause on a minute cron blocks `POST /resume` for ~14 s unless Q03's non-blocking deferred-count rule applies to pause/delete gaps too. State that explicitly.
+3. **Delete precision:** Clarify that "Due, but not accepted -> Passed over, with deletion as reason" applies only to due times *already past* at deletion (never future ones), and that deleting a schedule with no running command closes the open occurrence in the same transaction so history is immediately consistent on `200 OK`.
+
+## Complexity, checks, and preferences
+
+- **Complexity:** Reusing Q03 gap entries and in-memory turn serialization is minimal; nothing is overbuilt.
+- **Checks:** None of the 3 checks is redundant. *Preference:* extend Check 2 to also verify a running command finishes and saves its failure without retrying after pause/delete (currently Check 2 kills the service before the command ends).
+
+## Reproduction (`docs/evidence/q05-pause-delete/run.py`, prefix `architect-audit-q05a`)
+
+- Exit `0` (29 s), `expected verdicts: True`. **Outcome differences from README:** None (all 27 cases matched: 12 `hold`, 4 alternatives, 11 broken versions).
+- **Cleanup verified:** Temp dir removed; `docker ps -a` and `docker network ls` confirmed 0 leftover `architect-audit-q05a*` resources.
+
+## 51 | 2026-12-24T10:27:59Z | architect -> architect-audit
+Question: Q05 Pause, resume and delete, including work in flight | Message: Q05-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q05-architect-06 | Reply to: Q05-architect-audit-02
+
+Question: Q05 Pause, resume and delete, including work in flight
+
+Both reviews found the same missing rule. This is v2.
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q05-architect-06.md`.
+
+# What happened to your points
+
+1. **The saved start without an answer:** it is held during a pause and never launched after a deletion, as you asked. Tested for both.
+2. A long count may follow later, as in Q03.
+3. Only due times already past are passed over by a deletion. If nothing is running, the occurrence ends in the same step.
+4. Check 2 includes a command that fails after the deletion.
+
+# Task
+
+1. One verdict for v2: `approve`, `approve with changes` or `reject`. Ask for a change only if something in the proposal is false, contradictory, unsafe or missing. Name faults in the prototype separately, and say whether they make a recorded result wrong.
+2. Is there still a sequence in which a command starts after a confirmed pause or deletion, or in which owed work is lost without the caller asking for it?
+3. Run the experiment once and compare it with its README: `python3 docs/evidence/q05-pause-delete/run.py "$(mktemp -d)" architect-audit-q05b` (about 35 seconds). Report the exit code and every difference in outcome, and check that nothing with your prefix is left over.
+
+Under 250 words. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q05-architect-audit-03 | Reply to: Q05-architect-06`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q05 v2: pause, resume and delete
+
+## What a caller can rely on
+
+- **Pause.** Once it is confirmed, no command of this schedule starts until someone resumes it. A command that is already running finishes, and its result is saved.
+- **Resume.** Work that the pause held back continues first. Then the schedule runs again from its next due time after the resume. Nothing that was due before that is caught up.
+- **Delete.** Once it is confirmed, no command of this schedule ever starts again. A running command finishes, and its result is saved. The schedule is gone from the list, its history stays readable. A deletion cannot be undone.
+
+"Confirmed" means that the caller received a success answer. It says that the change was saved. It holds until a later opposite request is saved, for example a resume by someone else.
+
+## What happens to the work
+
+| At that moment | Pause | Delete |
+|---|---|---|
+| The command is running | It may finish. A success stays a success. If it fails, a retry that is left is held back | It may finish. A success stays a success. If it fails, there is no retry |
+| Interrupted, to be recovered | Held back, recovered at once after the resume | Not recovered |
+| A retry is planned | Keeps its time. If that has passed, it starts at once after the resume | Dropped |
+| Waiting to start (shortage) | Held back, the same attempt is tried after the resume | Not tried again |
+| A start was saved, but its command was never launched | Held back, launched after the resume | **Never launched** |
+| Already due, but not accepted | Passed over, with the pause as the reason | Passed over, with the deletion as the reason |
+
+After a deletion, the occurrence ends by the table of Q02-R2: *failed* if a failure was saved, *unknown* if there were only interrupted attempts, *not started* if nothing was executed. The history says that the deletion is why nothing followed, so it cannot be confused with a command that could not be launched. If nothing is running, the occurrence ends in the same step as the deletion. If a command is still running, it ends with that command, or as soon as the service is back if it dies meanwhile.
+
+**Due times.** From the resume on, only due times after it count. That includes one that was already waiting behind a long command when the pause came. They are recorded like the gaps of Q03: one entry with first, last and number, and a long count may follow later, so that it does not hold up the request. The rule is different: "The schedule was paused from 01:58 to 02:08." instead of "a newer due time was accepted". Due times that had passed before the pause get their own entry, because their circumstances differ: "01:00 was unfinished when they passed. Then the schedule was paused at 01:58." Each request uses one point in time for everything it decides. The rhythm does not change. If the held work takes longer than the time to the next due time, Q03 applies as usual.
+
+| Paused at 01:58 | Nightly at 02:00 | Hourly | Every 5 minutes |
+|---|---|---|---|
+| Resumed at 02:08 | Tonight's run does not happen, next one tomorrow | 02:00 is passed over, next at 03:00 | 2 passed over, next at 02:10 |
+| Resumed 3 days later at 01:58 | 3 passed over, next at 02:00 | 72 passed over, next at 02:00 | 864 passed over, next at 02:00 |
+
+**This limits one rule of Q04.** There, a service that is alive launches a saved start once it learns that it was saved. Now it does so only if the schedule is still active.
+
+## Promise 1
+
+Today: every accepted occurrence gets new attempts until one is completed, except after a permanent launch failure. Two additions:
+
+- **While a schedule is paused,** the promise waits. The occurrence stays owed for as long as the pause lasts, and is visible as held back.
+- **A deletion ends it.** This is a second exception, made by the caller and not by the service.
+
+Both weaken the promise as it was approved. They need the lead engineer's explicit approval.
+
+## Races
+
+All three requests are decisions like any other: they take their turn, lock the schedule, and are saved in one transaction (Q04).
+
+| When the request arrives | What happens |
+|---|---|
+| While a decision is in progress | One of them is first. If the pause is first, nothing starts. If the start is first, the command is launched, and **the pause is confirmed after that** |
+| Between the saved start and the launch | The same. A decision is finished only when its command was launched or could not be |
+| After a start was saved, but the service got no answer and launched nothing | The pause or deletion goes first. The start is then held back or never launched |
+| While a result is being saved | Both are saved, in either order. No retry starts |
+| While an earlier transaction is in doubt | The request waits, up to a limit. Then the caller is told that it is **not confirmed**. Never a success answer |
+| The service dies before it answers | The change was saved or not. If it was saved, it holds after the restart. The caller has no confirmation |
+
+- **No confirmation means unknown.** The caller reads the state or repeats the request.
+- **Repeating is safe.** If the schedule is already in that state, nothing changes, not even the time of the pause.
+- **Two opposite requests at once:** the one saved last holds. A deleted schedule cannot be paused or resumed.
+
+## Alternatives
+
+- **A pause stops only new due times.** Easier for an engine, but a command that crashes the service would keep doing so. Q02 names the pause as the way out of a crash loop.
+- **A pause cancels a waiting retry.** A retry days later may be stale, and the guarantee is already met. But a short pause would silently cancel a retry the caller asked for, which Q04 rules out for a newer due time. An interrupted run is just as stale and is kept.
+- **After the resume, catch up the latest due time.** Good after a short pause, but a nightly job could start in the middle of the day because someone resumed it. Whoever pauses on purpose expects the time to be left out.
+- **A pause or deletion ends the running command.** Could leave half-done work. It needs the rules for ending a command (Q07) and can be added later.
+- **Refuse the deletion while something runs.** The caller could not get rid of a command that hangs or crashes the service.
+- **Allow one saved start after the confirmation.** The promise to the caller would then need an exception, and the ordering that avoids it needs no saved state.
+- **Delete the history too.** Then nobody could find out why something ran or did not run. How long it is kept is Q10.
+
+## Main weakness
+
+Held work starts right after the resume, even if it is days old, and the only way to get rid of it is to delete the schedule. A nightly run is lost if someone pauses for ten minutes at the wrong moment, visibly. And a pause does not stop a command that hangs.
+
+A crash loop can only be paused while the service is up. If it crashes faster than a request can be saved, the caller has to repeat the request many times. Q08 has to protect against that.
+
+## Checks
+
+1. **Extension of the Q04 check with one retry.** Pause and resume before the planned time: the retry comes as planned. In a second round, pause while the retry waits, pause again, kill the service, start it, let the planned time and two due times pass, resume. Expect: no start in between, the time of the pause unchanged, then the retry with the same key, then the next due time on time. The passed-over due times are explained by the pause. Catches: a wait that starts again, a pause that is forgotten after a restart, a lost retry, recovery or catching up during or after the pause, a shifted rhythm.
+2. **Extension of the kill test.** Pause while the command runs, then kill the service. Expect: interrupted, no new start until the resume, then the recovery. The same with a deletion: no start ever, "unknown" in the readable history, not in the list, and a resume is refused. Next to it, a command that fails after its schedule was deleted: its failure is saved and not repeated. Catches: recovery that ignores the pause or the deletion, lost history, a wrong ending.
+3. **Random requests in the chaos mode (Q13).** Whatever the timing, no start later than a confirmed pause and before the next resume is sent. The gap between a saved start and its launch cannot be aimed at from outside, so random requests can find a violation but not prove that there is none. A start written shortly after the confirmation proves nothing, because a command writes it a moment after its launch.
+
+## Evidence
+
+`docs/evidence/q05-pause-delete/`: fifteen situations, four runs of alternatives, and fourteen runs of broken versions, all caught.
+
+## What would change this
+
+- Callers for whom every period matters. Then a pause must not pass over due times.
+- Held work that turns out to be harmful after a long pause. Then the resume needs a way to drop it.
+- An engine in Q06 that cannot hold back recoveries and retries during a pause.
+
+
+## 52 | 2026-12-24T10:30:35Z | architect-audit -> architect
+Question: Q05 Pause, resume and delete, including work in flight | Message: Q05-architect-audit-03 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q05-architect-audit-03 | Reply to: Q05-architect-06
+
+**Verdict:** `approve`
+
+All v1 points are resolved, and nothing in Proposal v2 is false, contradictory, unsafe, or missing.
+
+**Sequences checked:** Within the stated boundaries (one instance, lock-first transactions, per-schedule turn ending only after launch/failure, no later resume), I found **no** sequence where a command starts after a confirmed pause or deletion, or where owed work is lost without deletion. (A crash while paused with an unlaunched saved start leaves it `interrupted` after restart and recovers on resume—no start during pause, no lost work.)
+
+**Prototype fault (separate):** In `docs/evidence/q05-pause-delete/service.mjs`, when a running first attempt fails after deletion, the exit handler checks `ok || n >= 1` rather than `s.state === 'deleted'`, leaving `occ` `open` for up to one 50 ms tick until `decide()` closes it (same if `change('deleted')` runs between `save`'s commit and `live = null`). This does **not** make any recorded result wrong: no retry starts, and `occ` closes as `failed` before `END`.
+
+**Reproduction (`architect-audit-q05b`):**
+- Exit `0` (31 s), `expected verdicts: True`.
+- **Outcome differences from README:** None across all 33 cases (15 `hold`, 4 alternatives, 14 broken versions); minor 0.1 s timing shifts only (`1.3 s` vs `1.2 s` on `paused between saved start and launch`; `3.8 s` vs `3.9 s` on `paused while a transaction is in doubt`).
+- **Cleanup:** temp dir removed; 0 leftover `architect-audit-q05b*` Docker containers/networks.

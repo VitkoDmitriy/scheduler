@@ -249,13 +249,53 @@ It was discussed together with Q04, so its messages are in the table of [Q04](#q
 - **Evidence:** the situation "interrupted, and the recovery cannot be launched" in [retries](../docs/evidence/q04-retries/README.md), with a broken version that is caught. Reproduced by `architect-audit`.
 - **Recorded in:** [DESIGN.md, Execution guarantee](../DESIGN.md#execution-guarantee-q02), [ADR 0001](../docs/adr/0001-at-least-once-execution.md), [GLOSSARY.md](../GLOSSARY.md).
 
+## Q05
+
+**Pause, resume and delete, including work in flight.** Decision ID: Q05. Approved version: v3. Status: approved.
+
+The same messages carry two revisions with their own decision IDs and commits: Q02-R3 (promise 1) and Q04-R1 (a saved start that was never launched).
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Q02-R2 commit receipt | [architect.md](architect.md) 143 | Administrative |
+| Architect's initial position, written before the reviewers were asked | [architect.md](architect.md) 144 | Input to v1 |
+| Q05-architect-01, neutral question | [architect.md](architect.md) 145, [architect-review.md](architect-review.md) 51 | Answered by Q05-architect-review-01 |
+| Q05-architect-02, neutral question | [architect.md](architect.md) 146, [architect-audit.md](architect-audit.md) 47 | Answered by Q05-architect-audit-01 |
+| First preferences of both reviewers | [architect.md](architect.md) 147, 148, [architect-review.md](architect-review.md) 52, [architect-audit.md](architect-audit.md) 48 | Input to v1 |
+| Q05-architect-03, review of v1 | [architect.md](architect.md) 149, [architect-review.md](architect-review.md) 53 | Q05-architect-review-02: approve with changes |
+| Q05-architect-04, review of v1 | [architect.md](architect.md) 150, [architect-audit.md](architect-audit.md) 49 | Q05-architect-audit-02: approve with changes |
+| Verdicts on v1 | [architect.md](architect.md) 151, 152, [architect-review.md](architect-review.md) 54, [architect-audit.md](architect-audit.md) 50 | Both found a launch after a confirmed deletion. Led to v2 |
+| Q05-architect-05, review of v2 | [architect.md](architect.md) 153, [architect-review.md](architect-review.md) 55 | Q05-architect-review-03: approve with changes to the wording |
+| Q05-architect-06, review of v2 | [architect.md](architect.md) 154, [architect-audit.md](architect-audit.md) 51 | Q05-architect-audit-03: approve |
+| Verdicts on v2 | [architect.md](architect.md) 155, 156, [architect-review.md](architect-review.md) 56, [architect-audit.md](architect-audit.md) 52 | Led to v3 |
+| Proposal v3, full text | [architect.md](architect.md) 157 | Approved |
+| Question on v3 | [architect.md](architect.md) 158 | Answered in entry 159 |
+| Lead engineer's decision | [architect.md](architect.md) 159 | Approved, with seven points to check |
+| Check of the seven points | [architect.md](architect.md) 160 | No missing rule, one correction to the advice for callers |
+
+- **Decision:** a confirmed pause stops every launch and keeps the owed work. A resume continues it, then follows the original rhythm without catching up. A deletion ends the obligation and keeps the history.
+- **The lead engineer's reasons:** a confirmed pause must prevent further launches, including recovery, or a problematic command could go on crashing the service. Keeping accepted work and retries preserves the caller's intent. A deletion explicitly ends the responsibility, while the history explains what happened.
+- **Accepted by the lead engineer:** held work may start right after a resume, even after a long pause, and due times during a pause are skipped. Both are in the README.
+- **Checked before recording:**
+  1. The order of saved start, launch and confirmation is described in DESIGN.md, with the reason why a last look at the state is not enough. A broken version for this was added, and is caught.
+  2. Requests at the same moment and missing resources were tested in a new experiment.
+  3. v3 advised callers to read the state after a lost answer. A read can be outdated while a transaction is still running, so only a repeated request settles it. The advice was corrected. The service behaves as approved.
+  4. Results that arrive after a pause or deletion are kept. Tested.
+  5. The original rhythm is kept: 10:30 and not 10:36 in the example. A resume at the exact moment of a due time skips it.
+  6. Pausing during a crash loop is carried to Q08.
+  7. The changes to earlier decisions are recorded as Q02-R3 and Q04-R1.
+- **Changes from v2 to v3:** clarifications only, so there was no further review round.
+- **Not reviewed or reproduced:** the experiment for point 2 (`races.py`) was run by `architect` only.
+- **Positions changed in the reviews:** `architect-audit` first preferred that a pause cancels retries, and accepted one launch after a confirmation.
+- **Evidence:** [pause, resume and delete](../docs/evidence/q05-pause-delete/README.md).
+- **Recorded in:** [DESIGN.md, Pause, resume and delete](../DESIGN.md#pause-resume-and-delete-q05), [README.md](../README.md#pause-resume-and-delete), [ADR 0005](../docs/adr/0005-pause-holds-owed-work-delete-ends-it.md), [GLOSSARY.md](../GLOSSARY.md).
+
 ## Pending questions
 
 Provisional titles in dependency order. None is assigned or investigated before its turn.
 
 | ID | Title |
 |---|---|
-| Q05 | Pause, resume and delete, including work in flight |
 | Q06 | Build or reuse the scheduling engine |
 | Q07 | Command execution, timeouts and surviving child processes |
 | Q08 | Crash recovery, shutdown and database outage, for both restart scopes |
@@ -266,20 +306,22 @@ Provisional titles in dependency order. None is assigned or investigated before 
 | Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
 | Q14 | Final review |
 
-Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q05, Q07, Q08 and Q13 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
+Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q07, Q08 and Q13 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
-- **Q05** (from Q04): pending retries, interrupted executions and uncertain transaction outcomes. The full requirement is in DESIGN.md.
 - **Q06** (from Q04, `architect`): engines that count interruptions and failures together, free a schedule while a retry waits, or hold a transaction while a command runs. The rule for a COMMIT in doubt applies to an engine too.
 - **Q06** (from Q03, `architect`): engines that report the restart time instead of the missed due time, or that do not hold a schedule while an interrupted occurrence is recovered.
 - **Q07** (from Q02, `architect`): removing helpers that an ended command left behind before a retry, a time limit for commands that hang, and process 1 not cleaning up after commands without Docker's init. Also: raising the OOM score of commands, running them as another user, and how many commands may run at the same time after a restart.
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
+- **Q06** (from Q05, `architect`): engines whose pause stops only new due times, that cannot hold back recoveries and retries, that delete the history together with the schedule, or that confirm a pause while a launch is still on its way.
 - **Q07** (from Q04, `architect`): whether a time limit counts as a failure that can be retried.
 - **Q08:** whether to guard against a second service container started by accident on the same database (first raised by `architect` in Q02). Lock first relies on a single instance. What it does and does not protect is in [DESIGN.md](../DESIGN.md#when-a-commit-is-in-doubt).
+- **Q08:** pausing or deleting a problematic schedule during a crash loop, if recovery crashes the service before the request can be saved. The mechanism is open.
 - **Q08:** the final limits for transactions and checks, with their justification. The 5 s in the Q04 experiment are only a parameter.
 - **Q08** (from Q04, `architect`): a command that the service itself ends at shutdown is not a failure of the command.
 - **Q09** (from Q03, `architect`): `cron-parser` and `croner` count differently when summer time ends. The count of skipped due times must come from the library that decides when a schedule is due. An update of the library or its time zone data can change how an old gap is read.
 - **Q10** (from Q03, `architect`): how the history shows skipped gaps, an unfinished count, and possibly when the service last started.
 - **Q10** (from Q04, `architect`): failures and their times must be kept as long as an occurrence is unfinished. How the history shows a planned retry and a schedule that waits for the outcome of a transaction.
+- **Q09** (from Q05, `architect`): where the rhythm of an interval schedule begins. Q05 only says that a pause does not move it.
 - **Q12** (from Q02, `architect`): importing schedules with their old IDs would produce equal idempotency keys in two environments.
 - **Q11:** safe repetition of schedule creation over HTTP after a lost response. Compare the available approaches and their complexity before proposing an API change.
 - **Q13** (from Q04, `architect`): how a COMMIT in doubt can be checked through the public interface, without touching the database's internals. Suggested by `architect-audit`: a failure by a signal, and a retry that can never be launched.

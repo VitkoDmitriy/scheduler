@@ -8,6 +8,18 @@ Runs registered commands when they are due and keeps a record of every run.
 A registered command together with the rule that says when it is due.
 _Avoid_: Job, task
 
+**Paused**:
+Said of a **Schedule** that launches nothing until someone resumes it. **Accepted** work stays owed.
+_Avoid_: Stopped, disabled, suspended
+
+**Deleted**:
+Said of a **Schedule** that never launches anything again. Its history remains.
+_Avoid_: Removed, archived
+
+**Confirmed**:
+Said of a request whose caller received a success answer. Its change is saved.
+_Avoid_: Sent, received
+
 **Due time**:
 A moment at which a **Schedule** should run.
 _Avoid_: Slot, tick
@@ -21,7 +33,7 @@ An **Accepted** due time of a **Schedule**. The execution guarantee is about occ
 _Avoid_: Slot, run
 
 **Skipped**:
-Said of a **Due time** that was never accepted, because a newer one was accepted instead. Its command never starts.
+Said of a **Due time** that was never accepted, because a newer one was accepted instead or the **Schedule** was **Paused** or **Deleted**. Its command never starts.
 _Avoid_: Missed, dropped, failed
 
 **Awaiting**:
