@@ -290,6 +290,25 @@ The same messages carry two revisions with their own decision IDs and commits: Q
 - **Evidence:** [pause, resume and delete](../docs/evidence/q05-pause-delete/README.md).
 - **Recorded in:** [DESIGN.md, Pause, resume and delete](../DESIGN.md#pause-resume-and-delete-q05), [README.md](../README.md#pause-resume-and-delete), [ADR 0005](../docs/adr/0005-pause-holds-owed-work-delete-ends-it.md), [GLOSSARY.md](../GLOSSARY.md).
 
+## Q02-R3
+
+**A pause suspends promise 1, a deletion ends it.** Decision ID: Q02-R3. Reopens part of [Q02](#q02), commit `8705d3ed1a2804b305fe48c5b0c819e06890abf2`. Approved version: as in Q05 v3. Status: approved.
+
+It was discussed together with Q05, so its messages are in the table of [Q05](#q05). The ones that matter here:
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Both reviewers name the effect on promise 1 | [architect.md](architect.md) 147, 148 | A pause adds a condition, a deletion a new exception that needs approval |
+| Question, naming the change as a weakening | [architect.md](architect.md) 158 | Answered in entry 159 |
+| Lead engineer's decision | [architect.md](architect.md) 159 | Approved, to be recorded as Q02-R3 |
+| Q05 commit receipt | [architect.md](architect.md) 161 | Administrative |
+
+- **Decision:** an accepted occurrence stays owed during a pause, but nothing starts until the resume. A deletion ends the obligation. Both weaken promise 1, with explicit approval.
+- **The lead engineer's reasons:** a confirmed pause must prevent recovery too, or a problematic command could go on crashing the service. A deletion explicitly ends the responsibility.
+- **Previous decision:** promise 1 had one exception, a permanent launch failure. Its commit and log entries are unchanged, and DESIGN.md says what changed. Q02-R2 stays in force.
+- **Evidence:** [pause, resume and delete](../docs/evidence/q05-pause-delete/README.md), in particular the command that crashes the service.
+- **Recorded in:** [DESIGN.md, Execution guarantee](../DESIGN.md#execution-guarantee-q02), [ADR 0001](../docs/adr/0001-at-least-once-execution.md).
+
 ## Pending questions
 
 Provisional titles in dependency order. None is assigned or investigated before its turn.

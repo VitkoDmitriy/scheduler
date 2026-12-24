@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next.
 
-**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries), Q05 (pause, resume and delete). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"). Next: Q06 (build or reuse the engine). The decision index is [llm-log/commits.md](llm-log/commits.md).
+**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries), Q05 (pause, resume and delete). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"), Q02-R3 (pause and deletion limit promise 1). Next: Q06 (build or reuse the engine). The decision index is [llm-log/commits.md](llm-log/commits.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3:
 
@@ -62,7 +62,7 @@ For recovery after a crash we compared five rules: start again at once, give up 
 
 "At least once" means *completed* at least once, not merely started, and not necessarily successful.
 
-1. **At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt may start immediately. The one exception is a permanent launch failure.
+1. **At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt may start immediately. A permanent launch failure ends this promise, and so does the deletion of the schedule. While the schedule is paused, the promise waits (Q02-R3).
 2. **No repeat after a result.** Once an attempt is completed, or saved as not started, recovery never starts that occurrence again. Only a configured retry can.
 3. **Nothing hidden.** Every attempt stays in the history. An interrupted attempt is shown as interrupted, never as a success or an ordinary failure.
 4. **One key per occurrence.** All attempts for an occurrence, recovery and retry alike, receive the same idempotency key. No other occurrence ever does. The key is the schedule ID plus the due time in UTC, for example `<schedule id>/2026-12-23T23:00:00.000Z`, passed as the environment variable `SCHEDULER_IDEMPOTENCY_KEY`.
@@ -72,10 +72,22 @@ We do not promise a single execution, a single side effect or a successful resul
 
 **What promise 1 covers** (made precise in Q03). Every occurrence the service has accepted. It accepts a due time in the same step that saves its first attempt, before the command starts. From then on, a newer due time cannot replace it. What counts is what the database has saved, even if the service died before it learned of it.
 
-A due time that was not accepted has no such promise. After downtime or a long run, only the latest one is accepted, and older ones are skipped with a reason ([Q03](#missed-and-overlapping-work-q03)). So the service does not promise to run every due time. It promises to complete every one it accepted, except after a permanent launch failure, and to account for every other one. What a pause or deletion changes is in [Q05](#pause-resume-and-delete-q05).
+A due time that was not accepted has no such promise. After downtime or a long run, only the latest one is accepted, and older ones are skipped with a reason ([Q03](#missed-and-overlapping-work-q03)). So the service does not promise to run every due time. It promises to complete every one it accepted, within the limits below, and to account for every other one.
+
+**Where promise 1 ends or waits** (Q02-R3)
+
+| | What happens to an accepted occurrence | Who causes it |
+|---|---|---|
+| Interruption by a crash | Still owed. A new attempt starts after the restart | The service |
+| Pause | **Still owed, but no attempt starts until the resume,** however long that takes. It is visible as held back | The caller |
+| Deletion | **No longer owed.** No attempt starts any more. A known result is kept, otherwise the occurrence ends as unknown, failed or not started, with the deletion as the reason | The caller |
+| Permanent launch failure | No longer owed | The command or its environment |
+
+As first approved, promise 1 had only the last exception. It was silent about pause and deletion, and left them to Q05. Both make the promise weaker, and the lead engineer approved that explicitly: a command must not go on crashing the service after someone asked to stop it. Nothing else ends or delays the obligation on purpose. The other promises stay the same: the same key, no overlap and a complete history also apply to work that continues after a pause. Details are in [Q05](#pause-resume-and-delete-q05).
 
 Progress needs all of the following. If one does not hold, the occurrence stays open and visibly unfinished; it is never reported as done.
 
+- The schedule is active, so neither paused nor deleted (Q05).
 - Stored data survives (Q01).
 - The service and database come back, and stay up long enough to finish the command and save its result.
 - There are enough resources to start the command.
@@ -101,7 +113,7 @@ Progress needs all of the following. If one does not hold, the occurrence stays 
 | At least one saved failure | **Failed** ([Q04](#retries-and-backoff-q04)) |
 | Only interrupted ones | **Unknown.** It may have run, and it could not be started again |
 
-Example: a nightly job is interrupted, and its working directory is gone after the restart. The history shows attempt 1 as interrupted, attempt 2 as not started, and the occurrence as unknown. The promises stay the same. A permanent launch failure is still the one exception to promise 1, only its name in the history is now honest.
+Example: a nightly job is interrupted, and its working directory is gone after the restart. The history shows attempt 1 as interrupted, attempt 2 as not started, and the occurrence as unknown. The promises stay the same. A permanent launch failure ends promise 1 as before, only its name in the history is now honest.
 
 **Where "no overlap" holds.** The service must be process 1 of its container, or be started directly by Docker's init. Linux then ends every command when the service dies. Under a wrapper that restarts the service, the old command keeps running next to the new attempt. The service therefore checks its position at startup, and that no other process exists in the container. Otherwise it refuses to run commands. This assumes one service container per database and commands that do their work inside the container.
 

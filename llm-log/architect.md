@@ -11244,3 +11244,9 @@ The two changes from v2 to v3 are clarifications: a running command "may continu
 
 Result: no missing rule and no change of approved behavior, so no further review round. `races.py` was run by `architect` only. Its first three runs had mistakes in the test, which are described in the evidence. The final form ran twice: 25 cases as expected, 7 broken versions caught.
 
+
+## 161 | 2026-12-24T11:01:42Z | architect -> architect
+Question: Q05 Pause, resume and delete, including work in flight | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Q05 is committed: `ca30e7c`, "docs: record Q05 pause, resume and delete with work in flight". The lookup by decision ID returns it. 12 files, no unrelated ones. Q02-R3 and Q04-R1 follow as their own commits.
+
