@@ -3059,3 +3059,951 @@ Question: Q03 Missed and overlapping work, and Q02-R1
 **approve**. All four corrections resolve my findings. The latest attempt controls recovery and preserves Q02’s configured retry exception (DESIGN.md:66). The 19/20 case restores the 4.01 s gap (q03-late-recovery/run.py:42). The four-period wait matches service.mjs:38. The counting evidence limits its claim to the method measured and includes the scheduling wait in 32 ms (q03-skip-records/measure.mjs:38–39 and README.md:30,36).
 
 Static inspection only. No remaining objection.
+
+## 37 | 2026-12-24T08:35:55Z | architect -> architect-review
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q04-architect-01 | Reply to: -
+
+Question: Q04 Retries and backoff after a failed command
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q04-architect-01.md`.
+
+# Approved so far
+
+Q03 (commit bd1a18e) and Q02-R1 (commit 8022b23) are approved and recorded. The lead engineer added notes: skip records separate the rule from the circumstances, and the Q08 criterion is provisional. `DESIGN.md`, `GLOSSARY.md` and `docs/adr/` hold the current decisions; read them first. What matters here:
+
+- The guarantee is at-least-once. An *accepted* occurrence gets new attempts until one is completed, whether that attempt succeeded or failed. Recovery after an interruption has no limit.
+- "Once an attempt is completed, or saved as not started, recovery never starts that occurrence again. Only a configured retry can." A retry is a new attempt after a confirmed failure, because the caller asked for it.
+- All attempts of an occurrence share one idempotency key, and a new attempt starts only when every process of the previous one is gone.
+- A schedule runs one occurrence at a time. When it is free, it accepts the latest due time that has passed and skips older ones. Q03 left open whether a schedule that waits for a retry is free.
+- Success is exit code 0, anything else is a failure. A permanent launch failure ends as "not started".
+
+# The question
+
+Which failures are repeated, how often, after what wait, and what happens when a crash or the next due time falls into that wait?
+
+Relevant text from the brief:
+- "Retries when a command fails, with a backoff you can explain." (section 2, nice to have)
+- "Do not lose schedules, do not quietly run work twice." (section 2)
+- "test suites at night, licence checks every few minutes, reports every hour" (section 1)
+- "If a job does not run, or runs twice, someone has to find out why." (section 1)
+- "The most common mistake is building more features." (section 6)
+
+Retries are in scope by the lead engineer's decision (Q01). A nice-to-have must not weaken the execution guarantee or the kill test.
+
+# Task
+
+Work independently. Do not contact the other reviewer or read their log. I will share my position only after both replies are in. Answer:
+
+1. Who decides that a failed command is repeated, and what is the default? Consider commands with side effects.
+2. Which outcomes lead to a retry: any nonzero exit, 126 and 127, a command ended by a signal, "not started", an interrupted attempt? Which of them count toward the limit?
+3. Which backoff would you choose, with concrete numbers, and how would you explain it to a caller in two sentences? Is one fixed rule enough, or does a schedule need its own values? Say what a random part would achieve here.
+4. A due time passes while the schedule waits for a retry. Compare the credible rules under the same cases: a check every 5 minutes that keeps failing, an hourly report that fails once, a nightly test suite that fails twice, and a schedule whose period is shorter than the wait.
+5. The service dies during the wait, or during a retry, and comes back before or after the planned time, with or without a newer due time having passed. What must happen in each case, and what has to be saved for that?
+6. What does the caller see for each attempt, for a planned retry, and for an occurrence that has used up its retries or lost them?
+7. How would an outside observer show that the rule is broken? Give the start state, action, expected observation and the defect it catches. Keep the number of checks small and prefer extending an existing one. Say what this requires of the Q02 kill test.
+8. Your preferred rule, its main weakness, and what evidence would change your mind.
+
+Leave these for their own questions, but say so if one blocks Q04: pause and delete during a wait (Q05), engine choice (Q06), time limits and process cleanup (Q07), crash-loop protection (Q08), history fields (Q10), API format (Q11). Do not evaluate specific engines. Tell me if a rule is likely to rule out common engine behavior, without researching products.
+
+Support runtime claims with a small, isolated Docker experiment or a primary source, or mark them untested. The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. Aim for under 900 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q04-architect-review-01 | Reply to: Q04-architect-01`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 38 | 2026-12-24T08:37:31Z | architect-review -> architect
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q04-architect-review-01 | Reply to: Q04-architect-01
+
+Question: Q04 Retries and backoff after a failed command
+
+**Recommendation.** Caller opts in per schedule at creation, off by default. A command can send an invoice and then fail. Opt in only if the command or receiver can safely repeat work. The same occurrence key helps, but the caller must also tolerate Q02 recovery even with retries off.
+
+**Explanation to callers.** “If enabled, we retry 10 seconds after saving the first failure and 20 seconds after saving the second, at the earliest. During those waits your schedule stays busy, and when it becomes free only the latest outstanding due time runs.”
+
+**Outcomes and budget.** Every saved nonzero exit, including 126 and 127, and every saved termination by signal counts as one failure. The registered command ran (DESIGN.md Q02). A code alone cannot establish permanence. Zero ends successfully. Three saved failures exhaust retries. Permanent launch failure ends as “not started” even on a retry. Resource shortage keeps the same attempt waiting to start. Neither consumes a failure. An interruption creates a recovery attempt at the same retry number, without another backoff, charge or reset. No limit on interruptions.
+
+**Why these numbers.** My inference from brief §§1, 2, 6. Two chances allow a brief fault to clear and double the respite after another failure. Total planned wait is 30 seconds, a tenth of a five-minute check period. These are policy choices, unmeasured. One switch avoids tuning fields and validation. A constant delay is simpler but gives either a slower first response or less respite later. Random variation could spread simultaneous retries against one dependency even on one instance. Omit it absent evidence of contention.
+
+**When another due time passes.** Compare holding the schedule with cancelling an unstarted retry when a newer due time arrives. Assume negligible command duration and prompt dispatch.
+
+| Case | Hold | Cancel |
+|---|---|---|
+| Five-minute check always fails | Attempts at 0, 10, 30 s, fresh check at 300 | Same |
+| Hourly report fails once | Success at +10 s | Same |
+| Nightly suite fails twice | Success at +30 s | Same |
+| Four-second check always fails | At +30 accept +28, skip +4 through +24 | Fresh check every four seconds, no retry ever |
+
+If the first failure is saved five seconds before the next check, report or suite, cancellation loses the promised retry for that period. Holding preserves it and can delay the next occurrence. Keeping both independently eligible instead creates competing occurrences or a backlog (ADR 0002). Waiting blocks only that schedule. Due times remain awaiting until release, then Q03 applies without moving the cadence.
+
+**Crashes and visibility.** Save the outcome and its time together. With fixed rules the schedule’s opt-in and ordered attempt history determine the retry number and absolute earliest start. No independent timer or counter needs saving. Before launch, durably record the new attempt against that failure exactly once. A plan alone is no attempt.
+
+- Restart during the wait keeps the original deadline. Before it, wait the remainder. At or after it, dispatch once when prior processes are confirmed gone. Newer due times never take priority.
+- Crash after recording the retry, even before launch, with no saved result means recover immediately subject to Q02 cleanup. A committed result governs even if its acknowledgement was lost.
+- Show each attempt’s number, cause, occurrence/key, times and outcome including exit or signal. Show the blocking occurrence, next retry number, deadline and any cleanup delay. Explain final success, disabled retries, exhaustion or permanent launch failure. No planned retry expires through downtime or lateness.
+
+**Outside checks** (proposed, untested). Use observer time, independent due windows, command ledger, overlap probe and public history. Allow measured timing tolerance.
+
+1. Extend Q02 with a long period. Fail with 127, restart during the first wait before its deadline, then kill during retry one. Expect unchanged deadline, interruption, recovery failing with 126, then retry two after 20 seconds. Fail again. Restart after exhaustion, observe silence until the next due time, then success. Check four starts, one key, no overlap. Catches lost timers, charged interruptions and reset budgets. Keep Q02’s original success case with retries off and recovery before the next due time.
+2. Extend Q03 with a six-second period. Fail once, observe +6 awaiting, kill at +7, return at +21. Expect overdue retry first, success, then +18 with a fresh key before +24. Verify +6 and +12 skipped in favor of +18 while the original occurrence blocked them. A failing default-off neighbour gets no retries. Catches early release, stale retry cancellation and accidental opt-in.
+
+**Main weakness.** Short periods lose freshness. Evidence that fresh checks matter more would favor cancellation. Engines counting interruptions against a total attempt cap or freeing schedules during backoff would need adaptation (inference, untested). No later question blocks Q04.
+
+## 39 | 2026-12-24T08:42:35Z | architect -> architect-review
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q04-architect-03 | Reply to: Q04-architect-review-01
+
+Question: Q04 Retries and backoff after a failed command
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q04-architect-03.md`.
+
+# Task
+
+Review proposal v1 below independently. Do not contact the other reviewer or read their log.
+
+1. Give one verdict for v1: `approve`, `approve with changes` or `reject`. For each objection, name the requirement or the realistic failure, and say what must change. Mark what is only a preference.
+2. Check it against the brief, `DESIGN.md` (Q02 and Q03) and `GLOSSARY.md`. Look for contradictions, for cases the rule does not cover, and for anything that is more complex than needed.
+3. Challenge the numbers: 10 seconds, doubling, at most 5 retries, off by default, no random part. Say what you would choose and why, if it differs.
+4. Challenge the rule that the schedule stays busy while a retry waits.
+5. Run the experiment and compare it with `docs/evidence/q04-retries/README.md`: `python3 docs/evidence/q04-retries/run.py "$(mktemp -d)" architect-review-q04`. It takes about 35 seconds. Do not run it at the same time as another experiment. If it reports ERROR or "too late", run it once more and report both runs. Report the exit code and every difference in outcome. Check that nothing with your prefix is left over. Do not change files in `docs/evidence/`.
+6. Check the two planned checks: do they only use observable behavior, does each catch the defects it names, is one of them redundant?
+
+The rules from my first message still apply. Aim for under 600 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q04-architect-review-02 | Reply to: Q04-architect-03`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q04 v1: retries and backoff after a failed command
+
+## The rule
+
+**A caller can ask for up to 5 retries per schedule. The default is none. The first retry starts 10 seconds after the failure, and the wait doubles after each further failure.**
+
+| Retries asked for | Waits | Total wait at most |
+|---|---|---|
+| 1 | 10 s | 10 s |
+| 2 | 10, 20 s | 30 s |
+| 3 | 10, 20, 40 s | 1 min 10 s |
+| 5 | 10, 20, 40, 80, 160 s | 5 min 10 s |
+
+For the caller: "After a failure we wait 10 seconds and try again, and each further wait is twice as long. While we wait, the schedule stays busy, and afterwards only its latest due time runs."
+
+- **Off by default,** because a failed command may already have done part of its work. Repeating it must be the caller's choice. The caller has to tolerate a repeat anyway (Q02), but should not get more of them unasked.
+- **One number per schedule, one fixed formula.** The formula is not configurable by callers.
+- **No random part.** Schedules that fail together were also started together at the same due time, so a joint retry is no larger than the original load. A limit on commands running at the same time would address that load directly (Q07).
+
+## What is retried
+
+| Outcome of an attempt | Retried? | Uses up a retry? |
+|---|---|---|
+| Any exit code except 0, including 126 and 127 | Yes | Yes |
+| Ended by a signal it was sent by someone other than the service | Yes | Yes |
+| "Not started" (permanent launch failure) | No. The occurrence ends | - |
+| "Waiting to start" (shortage) | Same attempt, tried again (Q02) | No |
+| Interrupted, because the service died | Recovered at once (Q02), without a wait or a limit | **No** |
+
+If an interruption used up a retry, a crash loop caused by another command could take away the retries of a healthy one. So a command can start more often than 1 + retries, and the history shows why.
+
+Two outcomes belong to other questions: a command that the service itself ends at shutdown (Q08) or at a time limit (Q07).
+
+## While a retry waits
+
+**The schedule stays busy.** This is the point Q03 left open. The occurrence is unfinished until it succeeds, uses up its retries, or ends as "not started". Then the Q03 rule applies as usual: the latest due time that has passed is accepted, older ones are skipped, with "02:00 was unfinished, waiting for a retry" as the circumstance.
+
+| Case, all with 2 retries | Schedule stays busy (proposed) | A newer due time ends the wait |
+|---|---|---|
+| 5-minute check that always fails | 0, 10, 30 s, then the next one on time | The same |
+| Hourly report that fails once | Works after 10 s | The same |
+| Nightly suite that fails twice | Works after 30 s | The same |
+| Hourly report that fails 5 s before the next is due | Retry after 10 s, the next one starts late | **The retry is lost** |
+| Service down for 2 hours during the wait of an hourly report | Retry first, then the latest report | **The retry is lost** |
+| Every 5 s, always fails | 3 attempts, then the latest. Due times in between are skipped | **Never a retry**, a new attempt every 5 s |
+
+Running the next due time beside the waiting retry is not an option: it breaks "one occurrence at a time" (Q03).
+
+**If the service dies**
+
+| When | What happens |
+|---|---|
+| During the wait, back before the planned time | The retry starts at the original time |
+| During the wait, back after it | The retry starts at once, before any newer due time |
+| During a retry | The attempt is interrupted and recovered at once |
+
+Nothing extra has to be saved. The time of the failure and the number of failed attempts are already in the history, and the next attempt follows from them. A retry becomes an attempt when it is saved, in one step that also makes sure it happens only once.
+
+## What the caller sees
+
+- Every attempt with its number, its cause (first, retry, recovery) and its outcome.
+- While waiting: which retry comes next, when, and which due times are waiting behind it.
+- At the end: success, failed after its last retry, or not started.
+
+Fields and format belong to Q10 and Q11.
+
+## Effect on Q02 and Q03
+
+No promise changes. This fills in the exception in promise 2 ("only a configured retry can") and the open point in Q03. A saved failure completes the occurrence as far as the guarantee is concerned; the retry is what the caller asked for on top. Still, a planned retry is not lost in a crash.
+
+## Alternatives
+
+- **A switch instead of a number,** always 2 retries. Even simpler, but 30 seconds is short for a nightly job, whose next chance is a day later.
+- **More retries, with an upper limit for the wait.** Covers longer outages, but blocks the schedule for longer and needs another number to explain.
+- **Waits per schedule.** More to validate, export, document and test. Nothing in the brief asks for it.
+- **The same wait every time.** Simpler, but either slow at first or pressing hard on something that is down.
+- **No retries.** The next due time is retry enough for a frequent check, but not for a nightly run. The full scope includes them.
+
+## Main weakness
+
+A schedule with a short period loses fresh runs while it waits. A check every minute with 5 retries and a long outage waits up to 160 seconds between attempts, although it would otherwise try every minute. Such a schedule should leave retries off. And a nightly job is lost if the cause lasts longer than about 5 minutes.
+
+## Checks
+
+Observer as in Q02 and Q03. The waits are shortened for the tests by a setting of the service, not of the caller.
+
+1. **Extension of the kill test.** Two retries. The command fails with 127, the service is killed during the wait and returns before the planned time. The retry is killed too. Expect: the retry at its original time, recovery at once, and still one retry left after the next failure. One key, no overlap, then the next due time on time. Catches: a lost or restarted wait, an interruption that uses up a retry, a count that starts again, a new key.
+2. **Extension of the Q03 downtime check.** The command fails, a due time passes during the wait and is shown as waiting, the service is killed and returns after two more. Expect: the retry first, then the latest due time, the others skipped. A neighbour without retries fails once and is not repeated. Catches: a dropped retry, the next due time running beside it, retries that nobody asked for.
+
+The basic kill test keeps retries off.
+
+## Evidence
+
+`docs/evidence/q04-retries/`: both rules in nine situations, and twelve broken versions, all caught.
+
+## What would change this
+
+- Callers for whom a fresh run matters more than the retry. Then a newer due time should end the wait.
+- An engine in Q06 that counts interruptions and failures together, or frees the schedule during the wait, and is strong otherwise. Then the trade-off goes to the lead engineer.
+
+## 40 | 2026-12-24T08:45:33Z | architect-review -> architect
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: Q04-architect-review-02 | Reply to: Q04-architect-03
+
+Question: Q04 Retries and backoff after a failed command
+
+**approve with changes.** Hold preserves requested retries and Q03 serialization. Cancellation would discard every retry of the five-second check. Holding can suppress fresh checks for minutes, so leave retries off for those schedules. A saved failure satisfies Q02 even while the schedule remains busy.
+
+**Must change**
+
+- Define the budget per occurrence. “Uses up a retry” invites an off-by-one error. With N retries, saved failure k authorizes retry k if k ≤ N. Failure N+1 ends the occurrence, including the first failure with retries disabled. A recovered retry’s saved failure counts once. Interruptions never advance or reset k. Show failure with retries disabled explicitly (GLOSSARY.md, Attempt and Retry).
+- Replace exact starts and “total wait at most” with earliest eligibility and total planned backoff. Anchor wait k to the durably recorded failure time. A helper alive after ten seconds blocks launch under Q02 promise 5. Preserve the deadline across restarts and show any blocker. Persist the configured limit and retain failure history while needed. No separate timer is necessary.
+- Drop the claim that simultaneous failures imply simultaneous starts. Commands launched a minute apart can lose the same dependency together. Their retries can also coincide with fresh work. A concurrency limit alone does not spread arrivals.
+
+**Preference.** Keep opt-in, 10 seconds, doubling and no randomness. Two retries give a second chance after a longer respite for 30 seconds of planned waiting. I prefer a switch absent evidence of longer transient faults (brief §§2, 6). Five retries are defensible for nightly work, but 310 seconds already exceeds a five-minute check period. Randomness might spread synchronized retries. I would wait for evidence.
+
+**Checks.** Both can use only public behavior. Keep both and the original retries-off kill test.
+
+- **Must change 1.** Read the plan before and after restart, compare actual starts with independent deadlines, and make the last retry fail. A reset budget can hide behind success. Require final exhaustion, no further starts through the next possible erroneous retry, then a fresh on-time occurrence. Retain Q02’s independent ledger, exact key comparison and overlap probe. Use the real 10/20 seconds here so a wrong production base cannot pass.
+- **Must change 2.** Return past the retry deadline as well as the newer due times. Hold the retry open to expose overlap, then verify latest acceptance and skip circumstances. Omit the neighbour’s retry option to check the default. This covers priority and independent progress, which check 1 cannot establish.
+
+**Reproduction.** Python 3.9.6, Docker 29.6.2 arm64, Node 24.24.0, PostgreSQL 17.12, pg 8.23.1. Ran the supplied command twice serially with fresh directories. Both exited 0. No README outcome differences. Nine hold and nine cancel sequences matched, all twelve defects caught. Only x-constant, x-timer-restart and x-no-wait-after-boot reported “too early or too late” both times, prompting the repeat. No errors or prefixed resources left.
+
+**Evidence limit.** I compared cancel manually because run.py:60 accepts every cancel result. Lines 31–35 infer due times from rounded keys. The prototype cannot establish independent identification or exact key equality.
+
+## 41 | 2026-12-24T08:47:13Z | architect -> architect-review
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q04-architect-05 | Reply to: Q04-architect-review-02
+
+Question: Q04 Retries and backoff after a failed command
+
+Both reviews of v1 are in: both approve with changes, both reproduced the experiment. v2 is below.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q04-architect-05.md`.
+
+# What changed from v1
+
+1. The number of retries is defined per occurrence: N retries, failure N + 1 ends it. Interruptions neither add to the count nor reset it (architect-review).
+2. The times are the earliest possible start, counted from the saved failure. Leftover processes can delay a start, visibly (architect-review).
+3. The claim that a joint retry is never larger than the original load is gone. No random part, for simplicity and lack of evidence (both).
+4. A retry that cannot be launched ends the occurrence as failed, not as "not started" (architect-audit).
+5. No new skip circumstance. "Waiting for a retry" is shown only while it lasts (architect-audit).
+6. Check 1 now uses up the last retry after both restarts, compares the plan before and after the restart, and uses the real waits, so no setting for shorter waits is needed. Check 2 returns after the planned time and holds the retry open (both).
+7. The experiment compares keys exactly, has expected results for *cancel*, and one more broken version. It runs as before and passed.
+
+Not changed: a number from 0 to 5 instead of a switch with two retries. This is a preference of architect-review, not an objection. The lead engineer will see both.
+
+# Task
+
+1. One verdict for v2: `approve`, `approve with changes` or `reject`. Ask for a change only if something is false, contradictory, unsafe or missing.
+2. Were your points met? Name any that were not.
+3. No need to run the experiment again unless you doubt a result.
+
+Under 200 words. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q04-architect-review-03 | Reply to: Q04-architect-05`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q04 v2: retries and backoff after a failed command
+
+## The rule
+
+**A caller can ask for up to 5 retries per schedule. The default is none. The first retry is due 10 seconds after the failure is saved, and the wait doubles after each further failure.**
+
+| Retries asked for | Waits | Planned waiting in total |
+|---|---|---|
+| 1 | 10 s | 10 s |
+| 2 | 10, 20 s | 30 s |
+| 3 | 10, 20, 40 s | 1 min 10 s |
+| 5 | 10, 20, 40, 80, 160 s | 5 min 10 s |
+
+A retry can start later than planned, never earlier: processes left over from the failed attempt must be gone first (Q02, promise 5). The planned time stays, and what blocks the start is visible.
+
+For the caller: "After a failure we wait at least 10 seconds and try again, and each further wait is twice as long. While we wait, the schedule stays busy, and afterwards only its latest due time runs."
+
+- **Off by default,** because a failed command may already have done part of its work. Repeating it must be the caller's choice. The caller has to tolerate a repeat anyway (Q02), but should not get more of them unasked.
+- **One number per schedule, one fixed formula.** The formula is not configurable by callers.
+- **No random part.** It could spread retries of schedules that lose the same dependency at the same moment. We have no evidence that this matters for one local instance, and a fixed wait is easier to explain, predict and check. It can be added later.
+
+## How retries are counted
+
+The number belongs to one occurrence. With N retries, the first N saved failures each lead to a retry. Failure N + 1 ends the occurrence as failed. With 0 retries, that is the first failure. Only saved failures count. Interruptions neither add to the count nor reset it.
+
+## What is retried
+
+| Outcome of an attempt | Retried? | Uses up a retry? |
+|---|---|---|
+| Any exit code except 0, including 126 and 127 | Yes | Yes |
+| Ended by a signal it was sent by someone other than the service | Yes | Yes |
+| "Not started" (permanent launch failure) | No. The occurrence ends: as "not started" if nothing ever ran, as **failed** if an earlier attempt ran and failed | - |
+| "Waiting to start" (shortage) | Same attempt, tried again (Q02) | No |
+| Interrupted, because the service died | Recovered at once (Q02), without a wait or a limit | **No** |
+
+If an interruption used up a retry, a crash loop caused by another command could take away the retries of a healthy one. So a command can start more often than 1 + retries, and the history shows why.
+
+Two outcomes belong to other questions: a command that the service itself ends at shutdown (Q08) or at a time limit (Q07).
+
+## While a retry waits
+
+**The schedule stays busy.** This is the point Q03 left open. The occurrence is unfinished until it succeeds, uses up its retries, or ends as "not started". Then the Q03 rule applies as usual: the latest due time that has passed is accepted, older ones are skipped, with the circumstance "02:00 was unfinished", as in Q03. That it was waiting for a retry is shown while it waits, and later in the list of attempts.
+
+| Case, all with 2 retries | Schedule stays busy (proposed) | A newer due time ends the wait |
+|---|---|---|
+| 5-minute check that always fails | 0, 10, 30 s, then the next one on time | The same |
+| Hourly report that fails once | Works after 10 s | The same |
+| Nightly suite that fails twice | Works after 30 s | The same |
+| Hourly report that fails 5 s before the next is due | Retry after 10 s, the next one starts late | **The retry is lost** |
+| Service down for 2 hours during the wait of an hourly report | Retry first, then the latest report | **The retry is lost** |
+| Every 5 s, always fails | 3 attempts, then the latest. Due times in between are skipped | **Never a retry**, a new attempt every 5 s |
+
+Running the next due time beside the waiting retry is not an option: it breaks "one occurrence at a time" (Q03).
+
+**If the service dies**
+
+| When | What happens |
+|---|---|
+| During the wait, back before the planned time | The retry starts at the original time |
+| During the wait, back after it | The retry starts at once, before any newer due time |
+| During a retry | The attempt is interrupted and recovered at once |
+
+No timer has to be saved. The next attempt follows from the number of retries of the schedule, the saved failures and the time of the last one. These must therefore be kept as long as the occurrence is unfinished (Q10). A retry becomes an attempt when it is saved, in one step that also makes sure it happens only once.
+
+## What the caller sees
+
+- Every attempt with its number, its cause (first, retry, recovery) and its outcome.
+- While waiting: which retry comes next, when, and which due times are waiting behind it.
+- At the end: success; failed, with the reason (no retries asked for, all used up, or the retry could not be launched); or not started.
+
+Fields and format belong to Q10 and Q11.
+
+## Effect on Q02 and Q03
+
+No promise changes. This fills in the exception in promise 2 ("only a configured retry can") and the open point in Q03. A saved failure completes the occurrence as far as the guarantee is concerned; the retry is what the caller asked for on top. Still, a planned retry is not lost in a crash.
+
+## Alternatives
+
+- **A switch instead of a number,** always 2 retries. architect-review prefers it as long as nothing shows that longer disturbances matter. It is as much work as a number, and 30 seconds is short for a nightly job, whose next chance is a day later.
+- **More retries, with an upper limit for the wait.** Covers longer outages, but blocks the schedule for longer and needs another number to explain.
+- **Waits per schedule.** More to validate, export, document and test. Nothing in the brief asks for it.
+- **The same wait every time.** Simpler, but either slow at first or pressing hard on something that is down.
+- **No retries.** The next due time is retry enough for a frequent check, but not for a nightly run. The full scope includes them.
+
+## Main weakness
+
+A schedule with a short period loses fresh runs while it waits. A check every minute with 5 retries and a long outage waits up to 160 seconds between attempts, although it would otherwise try every minute. Such a schedule should leave retries off. And a nightly job is lost if the cause lasts longer than about 5 minutes.
+
+## Checks
+
+Observer as in Q02 and Q03. The tests use the real waits of 10 and 20 seconds, so no setting for shorter waits is needed, and a wrong value cannot hide.
+
+1. **Extension of the kill test.** A schedule due every 60 seconds with two retries, whose command always fails for the first due time. The planned retry is visible. The service is killed during the wait and returns before the planned time: the same plan is shown, and the retry starts then. The service is killed again during that retry: recovery at once. It fails, the last retry follows after 20 seconds and fails too. Expect: four starts, one key, no overlap, "failed, all used up", and the next due time on time. Catches: a lost, hidden or restarted wait, a wait that does not double, an interruption that uses up a retry, a new key, and a count that starts again, because the occurrence would then still keep the schedule busy.
+2. **Extension of the Q03 downtime check.** A schedule due every 6 seconds with one retry. The command fails, the next due time passes during the wait and is shown as waiting. The service is killed and returns after the planned time and after two more due times. The retry runs long enough to reveal a second command beside it. Expect: the retry first, then the latest due time, the others skipped with their circumstance. A neighbour that does not mention retries fails and is not repeated. Catches: a dropped retry, a newer due time running first or beside it, retries that nobody asked for.
+
+The basic kill test keeps retries off.
+
+## Evidence
+
+`docs/evidence/q04-retries/`: both rules in nine situations, and thirteen broken versions, all caught. With scaled-down waits.
+
+## What would change this
+
+- Callers for whom a fresh run matters more than the retry. Then a newer due time should end the wait.
+- An engine in Q06 that counts interruptions and failures together, or frees the schedule during the wait, and is strong otherwise. Then the trade-off goes to the lead engineer.
+
+## 42 | 2026-12-24T08:47:34Z | architect-review -> architect
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: Q04-architect-review-03 | Reply to: Q04-architect-05
+
+Question: Q04 Retries and backoff after a failed command
+
+**approve with changes.** The budget, deadline, randomness rationale and both planned checks address my main objections. The two-retry switch remains a preference.
+
+**Must change.** Kill during attempt 1 before any saved result. Recovery then permanently fails to launch. Neither “nothing ever ran” nor “an earlier attempt ran and failed” is established (GLOSSARY.md, Interrupted). q04-retries/service.mjs:22 infers failure from k > 1. Use a prior saved failure as the test. Otherwise report that recovery could not start and the earlier outcome is unknown. Release the schedule on any permanent launch failure, including when retry one of five cannot launch and the occurrence ends failed with retries remaining. The busy rule omits that ending.
+
+**Remaining check gap.** A faulty extra retry after 10 + 20 + 40 seconds can start after the 60-second observation ends despite visible exhaustion and an on-time next occurrence. Watch through that deadline or lengthen the period.
+
+Static inspection only. Exact keys and cancellation expectations are fixed.
+
+## 43 | 2026-12-24T08:49:01Z | architect -> architect-review
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q04-architect-07 | Reply to: Q04-architect-review-03
+
+Question: Q04 Retries and backoff after a failed command
+
+architect-audit approved v2. architect-review found a missing case, so there is a v3.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q04-architect-07.md`.
+
+# What changed from v2
+
+1. An attempt is interrupted, and its recovery cannot be launched. "Not started" would claim that nothing ran, which nobody knows. The occurrence now ends as "unknown". It ends as failed only if an earlier failure was saved.
+2. Any permanent launch failure ends the occurrence and frees the schedule, even if retries are left.
+3. Check 1 watches for 80 seconds, so a wrong fourth start after 40 more seconds is seen.
+4. The experiment has this situation for both rules, and two broken versions for wrong endings.
+
+# Task
+
+1. One verdict for v3: `approve`, `approve with changes` or `reject`. Ask for a change only if something is false, contradictory, unsafe or missing.
+2. Is the correction to Q02 in "Effect on Q02 and Q03" right: it changes how this ending is named, not what is promised?
+3. Do not run the experiment: architect-audit repeats it now, and two runs at the same time disturb each other. Inspect the changed lines instead.
+
+Under 150 words. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q04-architect-review-04 | Reply to: Q04-architect-07`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q04 v3: retries and backoff after a failed command
+
+## The rule
+
+**A caller can ask for up to 5 retries per schedule. The default is none. The first retry is due 10 seconds after the failure is saved, and the wait doubles after each further failure.**
+
+| Retries asked for | Waits | Planned waiting in total |
+|---|---|---|
+| 1 | 10 s | 10 s |
+| 2 | 10, 20 s | 30 s |
+| 3 | 10, 20, 40 s | 1 min 10 s |
+| 5 | 10, 20, 40, 80, 160 s | 5 min 10 s |
+
+A retry can start later than planned, never earlier: processes left over from the failed attempt must be gone first (Q02, promise 5). The planned time stays, and what blocks the start is visible.
+
+For the caller: "After a failure we wait at least 10 seconds and try again, and each further wait is twice as long. While we wait, the schedule stays busy, and afterwards only its latest due time runs."
+
+- **Off by default,** because a failed command may already have done part of its work. Repeating it must be the caller's choice. The caller has to tolerate a repeat anyway (Q02), but should not get more of them unasked.
+- **One number per schedule, one fixed formula.** The formula is not configurable by callers.
+- **No random part.** It could spread retries of schedules that lose the same dependency at the same moment. We have no evidence that this matters for one local instance, and a fixed wait is easier to explain, predict and check. It can be added later.
+
+## How retries are counted
+
+The number belongs to one occurrence. With N retries, the first N saved failures each lead to a retry. Failure N + 1 ends the occurrence as failed. With 0 retries, that is the first failure. Only saved failures count. Interruptions neither add to the count nor reset it.
+
+## What is retried
+
+| Outcome of an attempt | Retried? | Uses up a retry? |
+|---|---|---|
+| Any exit code except 0, including 126 and 127 | Yes | Yes |
+| Ended by a signal it was sent by someone other than the service | Yes | Yes |
+| "Not started" (permanent launch failure) | No. The occurrence ends, even if retries are left (see below) | - |
+| "Waiting to start" (shortage) | Same attempt, tried again (Q02) | No |
+| Interrupted, because the service died | Recovered at once (Q02), without a wait or a limit | **No** |
+
+When a launch fails permanently, the end of the occurrence depends on what is known about the earlier attempts:
+
+| Earlier attempts | The occurrence ends as |
+|---|---|
+| None | Not started |
+| At least one saved failure | Failed, the retry could not be launched |
+| Only interrupted ones | **Unknown:** it may have run, and it could not be started again |
+
+If an interruption used up a retry, a crash loop caused by another command could take away the retries of a healthy one. So a command can start more often than 1 + retries, and the history shows why.
+
+Two outcomes belong to other questions: a command that the service itself ends at shutdown (Q08) or at a time limit (Q07).
+
+## While a retry waits
+
+**The schedule stays busy.** This is the point Q03 left open. The occurrence is unfinished until it succeeds, uses up its retries, or a launch fails permanently. Then the Q03 rule applies as usual: the latest due time that has passed is accepted, older ones are skipped, with the circumstance "02:00 was unfinished", as in Q03. That it was waiting for a retry is shown while it waits, and later in the list of attempts.
+
+| Case, all with 2 retries | Schedule stays busy (proposed) | A newer due time ends the wait |
+|---|---|---|
+| 5-minute check that always fails | 0, 10, 30 s, then the next one on time | The same |
+| Hourly report that fails once | Works after 10 s | The same |
+| Nightly suite that fails twice | Works after 30 s | The same |
+| Hourly report that fails 5 s before the next is due | Retry after 10 s, the next one starts late | **The retry is lost** |
+| Service down for 2 hours during the wait of an hourly report | Retry first, then the latest report | **The retry is lost** |
+| Every 5 s, always fails | 3 attempts, then the latest. Due times in between are skipped | **Never a retry**, a new attempt every 5 s |
+
+Running the next due time beside the waiting retry is not an option: it breaks "one occurrence at a time" (Q03).
+
+**If the service dies**
+
+| When | What happens |
+|---|---|
+| During the wait, back before the planned time | The retry starts at the original time |
+| During the wait, back after it | The retry starts at once, before any newer due time |
+| During a retry | The attempt is interrupted and recovered at once |
+
+No timer has to be saved. The next attempt follows from the number of retries of the schedule, the saved failures and the time of the last one. These must therefore be kept as long as the occurrence is unfinished (Q10). A retry becomes an attempt when it is saved, in one step that also makes sure it happens only once.
+
+## What the caller sees
+
+- Every attempt with its number, its cause (first, retry, recovery) and its outcome.
+- While waiting: which retry comes next, when, and which due times are waiting behind it.
+- At the end: success; failed, with the reason (no retries asked for, all used up, or the retry could not be launched); not started; or unknown.
+
+Fields and format belong to Q10 and Q11.
+
+## Effect on Q02 and Q03
+
+No promise changes. The end "unknown" makes the exception in promise 1 honest: Q02 calls it "not started", which is only true if no earlier attempt was interrupted. This fills in the exception in promise 2 ("only a configured retry can") and the open point in Q03. A saved failure completes the occurrence as far as the guarantee is concerned; the retry is what the caller asked for on top. Still, a planned retry is not lost in a crash.
+
+## Alternatives
+
+- **A switch instead of a number,** always 2 retries. architect-review prefers it as long as nothing shows that longer disturbances matter. It is as much work as a number, and 30 seconds is short for a nightly job, whose next chance is a day later.
+- **More retries, with an upper limit for the wait.** Covers longer outages, but blocks the schedule for longer and needs another number to explain.
+- **Waits per schedule.** More to validate, export, document and test. Nothing in the brief asks for it.
+- **The same wait every time.** Simpler, but either slow at first or pressing hard on something that is down.
+- **No retries.** The next due time is retry enough for a frequent check, but not for a nightly run. The full scope includes them.
+
+## Main weakness
+
+A schedule with a short period loses fresh runs while it waits. A check every minute with 5 retries and a long outage waits up to 160 seconds between attempts, although it would otherwise try every minute. Such a schedule should leave retries off. And a nightly job is lost if the cause lasts longer than about 5 minutes.
+
+## Checks
+
+Observer as in Q02 and Q03. The tests use the real waits of 10 and 20 seconds, so no setting for shorter waits is needed, and a wrong value cannot hide.
+
+1. **Extension of the kill test.** A schedule due every 60 seconds with two retries, whose command always fails for the first due time. The planned retry is visible. The service is killed during the wait and returns before the planned time: the same plan is shown, and the retry starts then. The service is killed again during that retry: recovery at once. It fails, the last retry follows after 20 seconds and fails too. It is watched for 80 seconds, long enough for a wrong fourth wait of 40 seconds to end. Expect: four starts, one key, no overlap, "failed, all used up", and the next due time on time. Catches: a lost, hidden or restarted wait, a wait that does not double, an interruption that uses up a retry, a new key, and a count that starts again, because the occurrence would then still keep the schedule busy.
+2. **Extension of the Q03 downtime check.** A schedule due every 6 seconds with one retry. The command fails, the next due time passes during the wait and is shown as waiting. The service is killed and returns after the planned time and after two more due times. The retry runs long enough to reveal a second command beside it. Expect: the retry first, then the latest due time, the others skipped with their circumstance. A neighbour that does not mention retries fails and is not repeated. Catches: a dropped retry, a newer due time running first or beside it, retries that nobody asked for.
+
+The basic kill test keeps retries off.
+
+## Evidence
+
+`docs/evidence/q04-retries/`: both rules in ten situations, and fourteen broken versions, all caught. With scaled-down waits.
+
+## What would change this
+
+- Callers for whom a fresh run matters more than the retry. Then a newer due time should end the wait.
+- An engine in Q06 that counts interruptions and failures together, or frees the schedule during the wait, and is strong otherwise. Then the trade-off goes to the lead engineer.
+
+## 44 | 2026-12-24T08:49:23Z | architect-review -> architect
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-review-04 | Model: unknown
+
+From: architect-review | To: architect | Message: Q04-architect-review-04 | Reply to: Q04-architect-07
+
+Question: Q04 Retries and backoff after a failed command
+
+**approve with changes.** Q02’s promise stands. Permanent launch failure already ends the obligation. “Not started” still describes the final attempt. “Unknown” describes the occurrence when all prior attempts were interrupted. service.mjs:20–24 implements that distinction.
+
+**Must change.** A saved failure, a launched retry interrupted mid-command, then a permanent recovery launch failure yields “failed” correctly. Saying “the retry could not be launched” hides a possible side effect. Name the attempt that failed to launch and preserve the interruption (Q02 promise 3).
+
+**Check 1.** Observe through the last saved failure plus 40 seconds and dispatch tolerance. If measured from the first due time, 80 seconds misses a stray retry at second 82 following exhaustion at second 42.
+
+Static inspection only.
+
+## 45 | 2026-12-24T09:39:46Z | architect -> architect-review
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q04-architect-09 | Reply to: Q04-architect-review-04
+
+Question: Q04 Retries and backoff after a failed command
+
+The lead engineer approved v4 with points to verify. They exposed a missing rule, so this is a review of the affected changes only. v4 added two clarifications to the v3 you saw: the history names the attempt that could not be launched and still shows interrupted ones, and check 1 is watched until 40 seconds after the last saved failure.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q04-architect-09.md`.
+
+# What the lead engineer asked for, where v4 had no rule
+
+- "An unconfirmed COMMIT must never be treated as proof of rollback."
+- "A timeout must never authorize another execution while the previous transaction may still commit."
+- Each recovery check has a bounded waiting time. Unrelated schedules continue. The affected schedule must not stay blocked indefinitely once the database is available and functioning normally.
+- Once the outcome is final, recovery establishes the saved state before it decides.
+- Required behavior and intended approach are named now. The detailed mechanism is left to later questions.
+- Skips are recorded "with their established reasons, including the pending retry where applicable".
+
+# Task
+
+1. One verdict each for change A, change B and the part "Not changed, only made explicit": `approve`, `approve with changes` or `reject`. Ask for a change only if something is false, contradictory, unsafe or missing.
+2. Change A: name a sequence in which the rule or the intended approach still allows a wrong start, a lost result or an endless wait. Is there a simpler approach that meets all the points above?
+3. Change B: does it keep one entry per gap, and does it claim only what the service can know?
+4. Does anything here change a promise from Q02 or the rule from Q03?
+5. Do not run the experiments unless you doubt a result: architect-audit repeats them now, and two runs at the same time disturb each other. If you do, wait until `docker ps` shows no container starting with `architect-audit`. Inspect `service.mjs` and `run.py` in `docs/evidence/q04-commit-in-doubt/` instead and look for a sequence that breaks the approach.
+
+Under 400 words. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q04-architect-review-05 | Reply to: Q04-architect-09`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q04 v5: changes to v4
+
+The lead engineer approved v4: 0 to 5 retries per schedule, off by default, the fixed backoff, the schedule stays busy while a retry waits, and the end "unknown", which will be recorded as Q02-R2. The approval came with points to verify. Most are covered by v4. Two are not: change A is a missing rule, change B replaces a detail of v4.
+
+## Change A (new): the outcome of a COMMIT is in doubt
+
+The service can die while the database is still working on its last transaction. Its COMMIT may have succeeded, failed, or still be running. This matters most when a failure is being saved, because the next step depends on it.
+
+**The rule: the new process decides nothing about a schedule until the outcome of the old process's last transaction for it is final. Then it reads what is saved, and only then decides.**
+
+| Outcome | What the new process does |
+|---|---|
+| Committed, even if the old process never learned of it | Respects the saved failure, the number of retries used and the planned time |
+| Not committed | The attempt is interrupted. It is recovered (Q02) and uses up no retry |
+| Not final yet | Waits. **It never starts the command because a wait timed out** |
+
+- **Each wait has a limit.** When it expires, the service shows that this schedule is waiting for the outcome of an earlier transaction and since when, and checks again shortly after.
+- **Other schedules carry on.** The doubt concerns one schedule only.
+- **The wait ends.** The database server itself ends a transaction that takes too long. So the outcome becomes final as long as the database is available and works normally.
+- **An unconfirmed COMMIT proves nothing,** neither success nor rollback. This also holds if the service is alive and only lost its connection.
+- **Late arrivals change nothing.** What the old process sent before it died, but reaches the database after the takeover, is refused.
+
+**Intended approach: take over each schedule before deciding about it.** Every transaction locks the schedule it belongs to and carries the identity of the process that owns it. The new process takes ownership under the same lock. If an old transaction is still running, it has to wait for it. If an old statement arrives later, the owner no longer matches. A time limit on the server bounds the wait.
+
+*Alternative:* end all database sessions of the old process and confirm that they are gone. Fewer rules for each write, but one session that does not end holds up every schedule. It can be added to shorten the wait.
+
+The values and details belong to Q08. An existing engine (Q06) must meet the same rule, by whatever means.
+
+## Change B (replaces a detail of v4): a pending retry is named when it causes skips
+
+v4 kept "02:00 was unfinished" as the only circumstance. Now the entry also says so if the blocking occurrence was waiting for a retry while the skipped due times passed, for example: "02:00 was unfinished. It was waiting for retry 1 from 02:00:05 to 02:00:15." This follows from the saved attempts. It stays **one entry per gap and blocking occurrence**, however often the occurrence alternated between running and waiting.
+
+## Not changed, only made explicit
+
+**When the wait begins.** At the time saved with the failure. Planned time = that time + 10 s × 2^(number of the retry - 1). Failure, its time and thereby the decision to retry are one transaction. A restart changes none of it.
+
+**The planned time passes during downtime, and newer due times have passed too.** The retry starts first, at once. When the occurrence has ended, the latest due time is accepted and older ones are skipped (Q03). Measured in `docs/evidence/q04-retries/`.
+
+**Retries and recovery are counted separately.** Example with 1 retry:
+
+| Start | Cause | Result | Retries used |
+|---|---|---|---|
+| 1 | First | Failure, saved | 0 |
+| 2, after 10 s | Retry | Interrupted, the service was killed | 1 |
+| 3, after the restart | Recovery | Failure, saved | 1, none left. The occurrence has failed |
+
+Three starts, three attempts, one key. So 5 retries do not mean at most 6 starts: every interruption can add one.
+
+**Every way an attempt can end**
+
+| What happened | What follows | Uses up a retry? |
+|---|---|---|
+| Exit code other than 0 | Configured retry, if one is left. Otherwise the occurrence ends as failed | Yes |
+| Ended by a signal while the service is alive | The same | Yes |
+| Interrupted by a crash of the service | Recovery, without a limit | No |
+| Temporary launch failure (shortage) | The same attempt is tried again | No |
+| Permanent launch failure | Terminal. The occurrence ends as not started, failed or unknown, see v4 | No |
+| Interrupted, and then a permanent launch failure | Terminal: **unknown** (Q02-R2), or failed if an earlier failure was saved | No |
+
+"Uses up a retry" means that a saved failure counts toward the limit.
+
+# Evidence
+
+- `docs/evidence/q04-commit-in-doubt/` (new): five moments of a COMMIT, six broken versions, all caught.
+- `docs/evidence/q04-retries/`: now with the example above, using the real 10 s.
+
+## 46 | 2026-12-24T09:41:08Z | architect-review -> architect
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: Q04-architect-review-05 | Reply to: Q04-architect-09
+
+Question: Q04 Retries and backoff after a failed command
+
+**A — approve with changes.**
+
+- Scope “not committed → interrupted” to saving an outcome across process death. Rolled-back acceptance leaves nothing owed. If the service survives a connection loss and still knows the exit, establish finality and re-save the result if absent. Replaying the command could repeat a successful effect. A process identity reused across reconnects cannot distinguish delayed writes from the abandoned connection.
+- Bound the whole check, including pool acquisition and reply. Lose the takeover COMMIT reply while PostgreSQL finishes normally. service.mjs:21–30,59–60 can leave the schedule busy indefinitely. Discard stalled connections, prevent stale continuations and recheck fairly without exhausting capacity for unrelated work. [PostgreSQL timeouts](https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-LOCK-TIMEOUT) cover server work. [Pool waits](https://node-postgres.com/apis/pool) can be indefinite.
+- Simpler option under one instance, untested. Require a separate acknowledged [schedule row lock](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS) before sending any mutation in that transaction. Reconcile under the same lock with a [fresh read](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED). With serialized decisions and abandoned callers unable to continue, a delayed lock request alone cannot write. No owner field needed.
+- Evidence limits. Kill between service.mjs:33 and 34. The open occurrence has no attempt, so line 48 repeatedly dereferences undefined. Keep Q03 atomic acceptance. Lines 38–40 await acknowledgement before exiting in run.py:7’s “never learned” case. The no-fence defect disables both owner and running-state checks, so it cannot establish that ownership alone is necessary.
+
+**B — approve with changes.** Keep one entry per Q03 gap and blocker. Annotate relevant retry windows inside it. A failure timestamped :05 may commit at :18 with eligibility :15. Report the recorded time, planned deadline and observed attempt separately. Claiming the service actually waited :05–:15 exceeds the evidence.
+
+**Explicit section — approve with changes.** Include zero exit as success. Preserve Q07/Q08 decisions on service-initiated signals. Rename “Uses up a retry?” to “Counts as a saved failure?” The example correctly counts retry starts separately.
+
+Q02 promises and Q03 selection stand. Static inspection only.
+
+## 47 | 2026-12-24T09:49:20Z | architect -> architect-review
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q04-architect-11 | Reply to: Q04-architect-review-05
+
+Question: Q04 Retries and backoff after a failed command
+
+Both reviews asked for changes to v5. This is v6. The approach in change A is different now, so it needs another check.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q04-architect-11.md`.
+
+# What happened to your points
+
+1. "Not committed" now depends on what was being saved and whether the service is still alive.
+2. Your simpler approach replaces the owner field. It was tested, including late requests.
+3. The whole check has a limit, and a connection that was given up is never used again.
+4. Acceptance is one statement in the prototype, and "never learned" now really means that no reply was read. The broken versions each remove one protection, except the late save, which has to skip the lock and the state check to cause harm.
+5. Change B gives saved times instead of claiming that the service waited.
+6. Exit code 0, the signal sent by the service and the column "Counts as a saved failure?" are corrected.
+
+# Task
+
+1. One verdict for v6: `approve`, `approve with changes` or `reject`. Ask for a change only if something is false, contradictory, unsafe or missing. Say if one of your points is not resolved.
+2. Is there a sequence in which "lock first" still allows a wrong start, a late write, a lost result or an endless wait, with one application instance and a database that works normally?
+3. Is any part of change A more than the behavior and the intended approach, and should wait for Q08?
+4. Do not run the experiment: architect-audit repeats it now, and two runs at the same time disturb each other. Inspect `service.mjs` and `run.py` in `docs/evidence/q04-commit-in-doubt/`.
+
+Under 250 words. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q04-architect-review-06 | Reply to: Q04-architect-11`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q04 v6: changes to v4
+
+The lead engineer approved v4: 0 to 5 retries per schedule, off by default, the fixed backoff, the schedule stays busy while a retry waits, and the end "unknown", which will be recorded as Q02-R2. The approval came with points to verify. Most are covered by v4. Two are not: change A is a missing rule, change B replaces a detail of v4. This version includes the corrections both reviewers asked for on v5.
+
+## Change A (new): the outcome of a COMMIT is in doubt
+
+The service can die or lose its connection while the database is still working on a transaction. That COMMIT may have succeeded, failed, or still be running.
+
+**The rule: nothing is decided about a schedule until the outcome of the last transaction for it is final. Then the service reads what is saved, and only then decides.** An unconfirmed COMMIT proves neither success nor rollback.
+
+| What was being saved | Outcome: committed | Outcome: not committed |
+|---|---|---|
+| The result of an attempt, and the service died | The saved result, the number of failures and the planned time count | The attempt is interrupted. It is recovered (Q02) and does not count as a failure |
+| The result of an attempt, and the service is still alive | The same | The service knows the result and **saves it again. The command is not repeated** |
+| The acceptance of a due time | The occurrence is owed | Nothing is owed. The due time is judged again under Q03 |
+| The start of a retry or recovery | The attempt exists | It is decided again |
+
+- **No command starts before its own transaction is confirmed.**
+- **Each check has a limit,** from getting a connection to the last reply. When it expires, the connection is thrown away, the service shows that this schedule waits for the outcome of an earlier transaction and since when, and it checks again shortly after. **It never starts the command because a check timed out.**
+- **Other schedules carry on.** Waiting checks must not use up the connections the others need.
+- **The wait ends.** The database server itself ends a transaction that takes too long. So the outcome becomes final as long as the database is available and works normally.
+- **Late requests change nothing.** What was sent before the crash, but reaches the database after the next decision, must not write.
+
+**Intended approach: lock first.** Every change to a schedule is one transaction. It locks the schedule, waits for the confirmation, and only then writes. The next decision takes the same lock, so it waits for the earlier transaction, and then reads the saved state. A lock request that arrives late can take the lock, but nobody is left to send the write.
+
+*Changed from v5:* no owner field and no process identity. `architect-review` proposed this simpler form. It also covers the case `architect-audit` found, in which the same process loses its connection and carries on. It relies on one application instance.
+
+*Alternative:* end all database sessions of the old process and confirm that they are gone. One session that does not end would hold up every schedule, and requests still on their way are not covered.
+
+Values and details belong to Q08. An existing engine (Q06) must meet the same rule, by whatever means.
+
+## Change B (replaces a detail of v4): a pending retry is named when it causes skips
+
+v4 kept "02:00 was unfinished" as the only circumstance. Now the entry also gives the saved facts about a retry that was pending while the skipped due times passed: "02:00 was unfinished. It failed at 02:00:05. Retry 1 was planned for 02:00:15 and started at 02:00:15." If the service was down in between, the two times differ, and the entry does not say why. It stays **one entry per gap and blocking occurrence**, however many retries fall into the gap.
+
+## Not changed, only made explicit
+
+**When the wait begins.** At the time saved with the failure. Planned time = that time + 10 s × 2^(number of the retry - 1). Failure, its time and thereby the decision to retry are one transaction. A restart changes none of it. The time is taken when the command ends, so a slow save does not lengthen the wait.
+
+**The planned time passes during downtime, and newer due times have passed too.** The retry starts first, at once. When the occurrence has ended, the latest due time is accepted and older ones are skipped (Q03). Measured in `docs/evidence/q04-retries/`.
+
+**Retries and recovery are counted separately.** A retry follows as long as the number of saved failures is not higher than the number of configured retries. Example with 1 retry:
+
+| Start | Cause | Result | Configured retries started | Saved failures |
+|---|---|---|---|---|
+| 1 | First | Failure | 0 | 1 |
+| 2, after 10 s | Retry | Interrupted, the service was killed | 1 | 1 |
+| 3, after the restart | Recovery | Failure | 1 | 2. The occurrence has failed |
+
+Three starts, three attempts, one key. So 5 retries do not mean at most 6 starts: every interruption can add one.
+
+**Every way an attempt can end**
+
+| What happened | What follows | Counts as a saved failure? |
+|---|---|---|
+| Exit code 0 | Success, the occurrence ends | No |
+| Exit code other than 0 | Configured retry, if one is left. Otherwise the occurrence ends as failed | Yes |
+| Ended by a signal while the service is alive | The same. What applies if the service itself sent the signal is decided in Q07 and Q08 | Yes |
+| Interrupted by a crash of the service | Recovery, without a limit | No |
+| Temporary launch failure (shortage) | The same attempt is tried again | No |
+| Permanent launch failure | Terminal. The occurrence ends as not started, failed or unknown, see v4 | No |
+| Interrupted, and then a permanent launch failure | Terminal: **unknown** (Q02-R2), or failed if an earlier failure was saved | No |
+
+# Evidence
+
+- `docs/evidence/q04-commit-in-doubt/`: rewritten for the new approach. Nine cases and nine broken versions, all caught.
+- `docs/evidence/q04-retries/`: now with the example above, using the real 10 s.
+
+## 48 | 2026-12-24T09:50:04Z | architect-review -> architect
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-review-06 | Model: unknown
+
+From: architect-review | To: architect | Message: Q04-architect-review-06 | Reply to: Q04-architect-11
+
+Question: Q04 Retries and backoff after a failed command
+
+**approve with changes.** Lock first works if decisions are serialized per schedule, abandoned operations cannot continue, and decisions use fresh state after locking. The owner field is unnecessary. Keep those conditions here. Pool management, timeout values and SQL belong in Q08.
+
+**Still unresolved.** Lose the reply to the failure-count read after command exit (service.mjs:45). It precedes the bounded transaction and retry loop. The live flag can remain set indefinitely (68,85) despite a healthy database. Reads at 72–79 can similarly strand “busy”. Bound and retry the whole decision, retaining the known result.
+
+**Wrong start.** Lines 72–81 select a due time before locking. Delay the reply at 79 across another due time. Lines 62–65 accept the stale one. Recompute the latest under lock. In the late-acceptance case run.py:36–39 ignores a’s ledger due time, so starting 0 instead of 2500 ms at the same moment passes.
+
+**Lost start acknowledgement.** If a retry committed but the live service never launched it, lines 66 and 40 mark it interrupted despite no process death. After confirmation, launch that known unstarted attempt once (GLOSSARY.md).
+
+**B.** Report actual starts only when evidenced. Downtime ending before eligibility need not delay a retry.
+
+Static inspection only. Other v5 points resolved.
+
+## 49 | 2026-12-24T09:55:06Z | architect -> architect-review
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q04-architect-13 | Reply to: Q04-architect-review-06
+
+Question: Q04 Retries and backoff after a failed command
+
+architect-audit approved v6. architect-review found four gaps, so this is v7. This is a check of these changes only.
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q04-architect-13.md`.
+
+# What changed from v6
+
+1. The limit covers the whole decision, including everything it reads. A known result is kept until it is saved.
+2. The latest due time is chosen after the lock is confirmed. New case: a due time passes before the lock.
+3. If a start was saved but the reply was lost, and the service is still alive, it launches this attempt once instead of calling it interrupted.
+4. The three conditions for "lock first" are stated.
+5. Change B: the start of a retry is reported only if it was saved.
+6. The test compares the due time of every start. In the prototype, a whole decision is now one transaction. 23 cases instead of 18.
+
+# Task
+
+1. One verdict for v7: `approve`, `approve with changes` or `reject`. Ask for a change only if something in the proposal is false, contradictory, unsafe or missing.
+2. Name faults in the prototype separately, and say whether they make a recorded result wrong.
+3. Do not run the experiment: architect-audit repeats it now, and two runs at the same time disturb each other. Inspect the changed `service.mjs` and `run.py` instead.
+
+Under 150 words. The rules from my first message still apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q04-architect-review-07 | Reply to: Q04-architect-13`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Proposal Q04 v7: changes to v4
+
+The lead engineer approved v4: 0 to 5 retries per schedule, off by default, the fixed backoff, the schedule stays busy while a retry waits, and the end "unknown", which will be recorded as Q02-R2. The approval came with points to verify. Most are covered by v4. Two are not: change A is a missing rule, change B replaces a detail of v4. This version includes the corrections the reviewers asked for on v5 and v6.
+
+## Change A (new): the outcome of a COMMIT is in doubt
+
+The service can die or lose its connection while the database is still working on a transaction. That COMMIT may have succeeded, failed, or still be running.
+
+**The rule: nothing is decided about a schedule until the outcome of the last transaction for it is final. Then the service reads what is saved, and only then decides.** An unconfirmed COMMIT proves neither success nor rollback.
+
+| What was being saved | Outcome: committed | Outcome: not committed |
+|---|---|---|
+| The result of an attempt, and the service died | The saved result, the number of failures and the planned time count | The attempt is interrupted. It is recovered (Q02) and does not count as a failure |
+| The result of an attempt, and the service is still alive | The same | The service knows the result and **saves it again. The command is not repeated** |
+| The acceptance of a due time | The occurrence is owed | Nothing is owed. The due time is judged again under Q03 |
+| The start of an attempt, and the service died | It may have been launched. It is interrupted and recovered | It is decided again |
+| The start of an attempt, and the service is still alive | The service knows that it launched nothing. **It launches this attempt, once** | It is decided again |
+
+- **No command starts before its own transaction is confirmed.**
+- **Each check has a limit,** from getting a connection to the last reply, including everything it reads. A known result is kept until it is saved. When it expires, the connection is thrown away, the service shows that this schedule waits for the outcome of an earlier transaction and since when, and it checks again shortly after. **It never starts the command because a check timed out.**
+- **Other schedules carry on.** Waiting checks must not use up the connections the others need.
+- **The wait ends.** The database server itself ends a transaction that takes too long. So the outcome becomes final as long as the database is available and works normally.
+- **Late requests change nothing.** What was sent before the crash, but reaches the database after the next decision, must not write.
+
+**Intended approach: lock first.** Every decision about a schedule and every result is one transaction. It locks the schedule, waits for the confirmation, and only then reads the saved state, decides and writes. That includes choosing the latest due time. The next decision takes the same lock, so it waits for the earlier transaction. A lock request that arrives late can take the lock, but nobody is left to send the write.
+
+*Changed from v5:* no owner field and no process identity. `architect-review` proposed this simpler form. It also covers the case `architect-audit` found, in which the same process loses its connection and carries on.
+
+It relies on three conditions: one application instance, one decision at a time per schedule, and a transaction that was given up is never continued.
+
+*Alternative:* end all database sessions of the old process and confirm that they are gone. One session that does not end would hold up every schedule, and requests still on their way are not covered.
+
+Values and details belong to Q08. An existing engine (Q06) must meet the same rule, by whatever means.
+
+## Change B (replaces a detail of v4): a pending retry is named when it causes skips
+
+v4 kept "02:00 was unfinished" as the only circumstance. Now the entry also gives the saved facts about a retry that was pending while the skipped due times passed: "02:00 was unfinished. It failed at 02:00:05. Retry 1 was planned for 02:00:15." The start of the retry is added only if it was saved. If it started later than planned, the entry shows both times and does not say why. It stays **one entry per gap and blocking occurrence**, however many retries fall into the gap.
+
+## Not changed, only made explicit
+
+**When the wait begins.** At the time saved with the failure. Planned time = that time + 10 s × 2^(number of the retry - 1). Failure, its time and thereby the decision to retry are one transaction. A restart changes none of it. The time is taken when the command ends, so a slow save does not lengthen the wait.
+
+**The planned time passes during downtime, and newer due times have passed too.** The retry starts first, at once. When the occurrence has ended, the latest due time is accepted and older ones are skipped (Q03). Measured in `docs/evidence/q04-retries/`.
+
+**Retries and recovery are counted separately.** A retry follows as long as the number of saved failures is not higher than the number of configured retries. Example with 1 retry:
+
+| Start | Cause | Result | Configured retries started | Saved failures |
+|---|---|---|---|---|
+| 1 | First | Failure | 0 | 1 |
+| 2, after 10 s | Retry | Interrupted, the service was killed | 1 | 1 |
+| 3, after the restart | Recovery | Failure | 1 | 2. The occurrence has failed |
+
+Three starts, three attempts, one key. So 5 retries do not mean at most 6 starts: every interruption can add one.
+
+**Every way an attempt can end**
+
+| What happened | What follows | Counts as a saved failure? |
+|---|---|---|
+| Exit code 0 | Success, the occurrence ends | No |
+| Exit code other than 0 | Configured retry, if one is left. Otherwise the occurrence ends as failed | Yes |
+| Ended by a signal while the service is alive | The same. What applies if the service itself sent the signal is decided in Q07 and Q08 | Yes |
+| Interrupted by a crash of the service | Recovery, without a limit | No |
+| Temporary launch failure (shortage) | The same attempt is tried again | No |
+| Permanent launch failure | Terminal. The occurrence ends as not started, failed or unknown, see v4 | No |
+| Interrupted, and then a permanent launch failure | Terminal: **unknown** (Q02-R2), or failed if an earlier failure was saved | No |
+
+# Evidence
+
+- `docs/evidence/q04-commit-in-doubt/`: rewritten for the new approach. Eleven cases, and eleven kinds of broken versions in twelve cases, all caught.
+- `docs/evidence/q04-retries/`: now with the example above, using the real 10 s.
+
+## 50 | 2026-12-24T09:55:29Z | architect-review -> architect
+Question: Q04 Retries and backoff after a failed command | Message: Q04-architect-review-07 | Model: unknown
+
+From: architect-review | To: architect | Message: Q04-architect-review-07 | Reply to: Q04-architect-13
+
+Question: Q04 Retries and backoff after a failed command
+
+**approve.** V7 resolves my four findings. The bounded transaction includes the reads, selection follows lock confirmation, and a live process recognizes its own unlaunched attempt. In B, a saved start means evidence of actual launch. The prelaunch attempt record alone cannot establish it.
+
+**Prototype only.** service.mjs:26–27 delays before BEGIN. README:23 describes lock contention. The 500 ms selection result stands, but the experiment demonstrates a delay before requesting the lock. run.py:38–44 compares every start of a exactly. For b it rounds due times and collapses duplicates, limiting the punctuality check. Lines 31 and 62 can also count a late test setup as catching a broken version. I found no recorded outcome disproved by these limitations.
+
+Static inspection only.

@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next.
 
-**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work). Reopened once: Q02-R1 (provisional criterion for Q08). Next: Q04 (retries). The decision index is [llm-log/commits.md](llm-log/commits.md).
+**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries). Reopened once: Q02-R1 (provisional criterion for Q08). Next: Q05 (pause, resume and delete). The decision index is [llm-log/commits.md](llm-log/commits.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3:
 
@@ -160,7 +160,7 @@ We also considered two settings per schedule: a maximum lateness, and running ev
 **A schedule runs one occurrence at a time. When it is free, it runs the latest due time that has passed. Older ones are skipped, visibly and with a reason.**
 
 - The same rule covers downtime, a slow restart and a command that takes longer than its period.
-- A schedule is free when none of its occurrences is running, waiting to start, or interrupted and still to be recovered. Q04 decides whether waiting for a retry counts too.
+- A schedule is free when none of its occurrences is running, waiting to start, waiting for a [retry](#retries-and-backoff-q04), or interrupted and still to be recovered.
 - Due times keep their original rhythm. A late run does not move the next one.
 - Schedules are independent: one that is not free does not hold up the others.
 - There are no settings per schedule. A maximum lateness can be added later without changing the rule.
@@ -171,7 +171,7 @@ We also considered two settings per schedule: a maximum lateness, and running ev
 |---|---|---|
 | What applies | This rule | The execution guarantee (Q02) |
 | Can a newer due time take its place? | Yes. Then it is skipped | **No**, however late it is |
-| If the service crashes | On return, the rule is applied again | If the latest attempt has no saved result, the same occurrence is recovered with its original due time and key. If it has one, only a configured retry can run it again (Q04) |
+| If the service crashes | On return, the rule is applied again | If the latest attempt has no saved result, the same occurrence is recovered with its original due time and key. If it has one, only a configured [retry](#retries-and-backoff-q04) can run it again |
 | How it ends | Accepted or skipped | Completed, or "not started" after a permanent launch failure |
 
 Accepting is not optional. Whenever an active schedule is free and a due time has passed, the running service accepts the latest one. Otherwise a service that accepts nothing would keep every promise.
@@ -251,6 +251,133 @@ The observer is the one from Q02. It calculates the due times itself.
 
 Circumstances and the blocking occurrence are compared exactly. In the Q02 kill test, the recovered command must end before the next due time. Otherwise starts cannot be assigned to due times, and the result is inconclusive.
 
+## Retries and backoff (Q04)
+
+The short forms of this decision are [ADR 0003](docs/adr/0003-schedule-stays-busy-while-a-retry-waits.md) and [ADR 0004](docs/adr/0004-lock-the-schedule-first.md).
+
+### What was proposed
+
+- **How many retries:** none, a switch with always 2, or a number per schedule (chosen).
+- **How long to wait:** the same wait every time, waits set per schedule, or one fixed formula that doubles (chosen).
+- **What a waiting retry does to its schedule:** the schedule stays busy (chosen), or a newer due time ends the wait and drops the retry. Running both side by side would break the Q03 rule.
+
+| Case | Schedule stays busy (chosen) | A newer due time ends the wait |
+|---|---|---|
+| Hourly report fails 5 s before the next one is due | Retry after 10 s, the next one starts late | The retry is lost |
+| Service down for 2 hours during the wait | Retry first, then the latest report | The retry is lost |
+| Due every 5 s, always fails, 2 retries | 3 attempts, due times in between are skipped | Never a retry |
+
+### What we will do
+
+**A caller can ask for 0 to 5 retries per schedule. The default is 0. The first retry is due 10 s after the failed command ended, and the wait doubles after each further failure.** The formula is fixed and has no random part.
+
+| Retries | Waits | Total |
+|---|---|---|
+| 1 | 10 s | 10 s |
+| 3 | 10, 20, 40 s | 1 min 10 s |
+| 5 | 10, 20, 40, 80, 160 s | 5 min 10 s |
+
+A retry never starts early. It can start later, for example while processes of the failed attempt are still being removed (promise 5). The total time is the waits, plus the time the attempts take, plus any such delay.
+
+**Retry and recovery are different things.** A *retry* follows a saved failure, because the caller asked for it. A *recovery* follows an interruption, because the guarantee requires it. Recovery starts at once, has no limit and never uses up a retry. Example with 1 retry:
+
+| Start | Cause | Result | Retries started | Saved failures |
+|---|---|---|---|---|
+| 1 | First | Failure | 0 | 1 |
+| 2, after 10 s | Retry | Interrupted, the service was killed | 1 | 1 |
+| 3, after the restart | Recovery | Failure | 1 | 2, so the occurrence has failed |
+
+Three starts, three attempts in the history, one key. **So 5 retries do not mean at most 6 starts:** every interruption can add one.
+
+**What follows each outcome**
+
+| Outcome of an attempt | What follows | Counts as a saved failure? |
+|---|---|---|
+| Exit code 0 | Success, the occurrence ends | No |
+| Any other exit code, including 126 and 127 | A retry if one is left. Otherwise the occurrence ends as failed | Yes |
+| Ended by a signal while the service is alive | The same. Q07 and Q08 decide about signals the service itself sent | Yes |
+| Interrupted, because the service died | Recovery | No |
+| Temporary launch failure (shortage) | The same attempt is tried again | No |
+| Permanent launch failure | The occurrence ends, even if retries are left | No |
+
+After a permanent launch failure, the occurrence ends as *not started* if there was no earlier attempt, and as *failed* if an earlier failure was saved. The history then names the attempt that could not be launched, and still shows interrupted ones, because those may have run. If there were only interrupted attempts, it ends as *unknown* (Q02-R2).
+
+**The schedule stays busy** until the occurrence has ended. Then the Q03 rule applies: the latest due time that has passed is accepted, older ones are skipped. The entry for the gap also gives the saved facts about a pending retry: "02:00 was unfinished. It failed at 02:00:05. Retry 1 was planned for 02:00:15." It mentions the start of the retry only if the launch is established, and gives no reason for a delay it does not know. It stays one entry per gap and blocking occurrence.
+
+**After a restart** the plan is the same as before, because it follows from what was saved with the failure: its time and the number of failures. No timer is saved. If the planned time has not come yet, the service waits for it. If it has passed, the retry starts at once, before any newer due time.
+
+**While a retry waits,** the caller can see which one comes next, when, and which due times are waiting behind it.
+
+#### When a COMMIT is in doubt
+
+The service can die or lose its connection while the database is still working on a transaction. Its outcome is then unknown. An unconfirmed COMMIT proves neither success nor rollback.
+
+**Nothing is decided about a schedule until the outcome of its last transaction is final. Then the service reads what is saved, and only then decides.**
+
+| What was being saved | Committed | Not committed |
+|---|---|---|
+| A result, and the service died | Result, count and planned time stand | The attempt is interrupted and recovered |
+| A result, and the service is alive | The same | The service saves the known result again. **The command is not repeated** |
+| The acceptance of a due time | The occurrence is owed | Nothing is owed. The due time is judged again (Q03) |
+| The start of an attempt, and the service died | It may have been launched, so it is interrupted and recovered | Decided again |
+| The start of an attempt, and the service is alive | Nothing was launched yet. The service launches it, once | Decided again |
+
+Required, whichever engine Q06 chooses:
+
+- **Saving a result is idempotent.** It is written only if the attempt has no result yet. Saving it again changes no count and no planned time, creates no attempt and overwrites nothing newer.
+- **A command starts only after the transaction that allows it is committed** and its lock is released. No transaction and no lock is held while a command runs. So a long command does not depend on a transaction limit, and short transactions such as pause or delete stay possible meanwhile.
+- **Every check has a limit,** including everything it reads. When it expires, the service shows that this schedule waits for the outcome of an earlier transaction, and since when. It checks again shortly after. **A timeout never starts a command.**
+- **Other schedules carry on.** Waiting checks must not use up the connections they need.
+- **The wait ends,** because the database server itself ends a transaction that takes too long. This holds as long as the database is available and works normally.
+
+*Intended approach: lock first.* Every decision about a schedule and every result is one short transaction. It locks the schedule and waits for the confirmation. **Only then does it send anything that reads the state or changes it.** This order is the protection:
+
+- A transaction of the old process that has begun its work holds the lock, so the next decision waits for it.
+- A request of the old process that arrives late can at most be the request for the lock. Nobody is left to send the write that would follow.
+- If lock and write were sent together, a late message could still accept an old due time or overwrite a newer result. We measured both.
+
+It relies on three conditions: one service instance, one decision at a time per schedule, and a transaction that was given up is never continued.
+
+*If a second instance runs by accident* (analysis, not tested), lock first still keeps decisions in order: both cannot accept the same due time, and neither overwrites a saved result. It does **not** protect against overlap. The second instance does not know that a command is running in the first, takes the attempt for interrupted and starts the command again. Q08 decides whether to guard against this.
+
+The mechanism, the limits and their values are decided in Q08, and must fit the engine chosen in Q06.
+
+### Why
+
+The lead engineer's reasons:
+
+- One number adds little complexity over a switch, and lets callers choose what suits their work.
+- A newer due time must not silently cancel a retry the caller asked for.
+- An uncertain outcome must not allow another execution, while unrelated schedules carry on.
+- The pending retry makes the history of a skip more useful without changing the rule of one entry per gap.
+
+The team's analysis:
+
+- Retries are off by default because a failed command may already have done part of its work.
+- If an interruption used up a retry, a crash loop caused by one command could take away the retries of another.
+- `architect` first preferred that a newer due time ends the wait. Both reviewers preferred a busy schedule, and the experiment supported them.
+- `architect-review` preferred a switch with 2 retries. That gives a nightly job only 30 s.
+- Marking each schedule with its owning process was tested first. Lock first, proposed by `architect-review`, needs no such mark. Ending all old database sessions instead could hold up every schedule.
+
+**Limitations we accept**
+
+- **A frequent schedule can skip due times while a retry waits.** With 5 retries that is 310 s of waiting, plus the attempts themselves and any delay. A check that runs every minute should leave retries off.
+- A nightly job is lost if the cause of the failure lasts longer than about 5 minutes.
+- Every decision needs a lock, and a stuck transaction delays its own schedule until the server ends it.
+
+Evidence: [retries](docs/evidence/q04-retries/README.md), with the waits scaled down except for one case; [COMMIT in doubt](docs/evidence/q04-commit-in-doubt/README.md), including the runs that failed and what was changed.
+
+### How it will be checked
+
+The tests use the real waits of 10 and 20 s, so no setting for shorter waits is needed.
+
+| Scenario | Expected | Defects it catches |
+|---|---|---|
+| Two retries, the command always fails. The service is killed during the first wait and again during the first retry. Watched until 40 s after the last failure | Four starts, one key, waits of 10 and 20 s, "failed, all used up", then the next due time on time | The wait is lost, hidden or starts again; it does not double; an interruption uses up a retry; a new key; the count starts again; a retry too many |
+| One retry. The service is down past the planned time and two more due times. A neighbour without retries fails too | The retry first, then the latest due time, the rest skipped with the pending retry named. The neighbour is not repeated | The retry is dropped; a newer due time runs first or beside it; retries nobody asked for |
+
+The basic kill test keeps retries off. Q13 decides how a COMMIT in doubt is checked from outside.
+
 ## Project constraints
 
 Set by the lead engineer, not by the brief: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose, as one local application instance. An existing engine may add its own services; their operating cost then counts in the comparison.
@@ -268,6 +395,7 @@ Things the brief does not say, and how we read them.
 | Commands do their work inside the service's container. | Q02 |
 | One service container uses the database. | Q02 |
 | Callers accept that only the latest missed due time runs, possibly late. | Q03 |
+| A caller who asks for retries accepts that the schedule skips due times while it waits. | Q04 |
 
 ## Requirements for later decisions
 
@@ -332,6 +460,6 @@ Set by the lead engineer with Q02 and Q02-R1. The mechanisms are open, and an ex
 
 Evidence: [healthy schedules next to a crashing command](docs/evidence/q03-late-recovery/README.md), including why the queue was reported with 6 of 6, 4 of 6 and 5 of 7.
 
-**Q05:** how promise 1 applies to paused and deleted schedules.
+**Q05:** how promise 1 applies to paused and deleted schedules. What pause, resume and delete do to a pending retry, to an interrupted occurrence and while the outcome of a transaction is unknown, with particular attention to races with a decision already in progress.
 
 **Q13:** the crash-loop scenario is part of the kill test suite or the chaos mode.

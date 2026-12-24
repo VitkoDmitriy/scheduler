@@ -1,0 +1,16 @@
+# Lock the schedule and wait for the confirmation before reading or writing
+
+After a crash or a lost connection, the last transaction may still be running in the database. So every decision about a schedule, and every saved result, is one short transaction that first locks the schedule. It sends nothing else until the lock is confirmed. The next decision then waits for earlier transactions, and a late request of the old process can at most ask for the lock, but never write. The required behavior does not depend on the engine. This mechanism does, and is detailed in Q08.
+
+## Considered options
+
+- **Read the saved state without waiting, or go on after a timeout:** starts a command again although its result is saved a moment later.
+- **Send lock and write together:** saves a round trip, but a late message can still write.
+- **Mark each schedule with its owning process:** works, but needs an extra field, which must also change when the same process reconnects.
+- **End all old database sessions first:** one session that does not end holds up every schedule.
+
+## Consequences
+
+- Every decision costs a lock and a round trip, and a stuck transaction delays its own schedule until the server ends it.
+- No lock or transaction is held while a command runs.
+- It relies on a single service instance. A second one would not corrupt the history, but could run a command twice at the same time.

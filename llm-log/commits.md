@@ -172,13 +172,68 @@ It was discussed together with Q03, so its messages are in the table of [Q03](#q
 - **Evidence:** [healthy schedules next to a crashing command](../docs/evidence/q03-late-recovery/README.md).
 - **Recorded in:** [DESIGN.md, Requirements for later decisions](../DESIGN.md#requirements-for-later-decisions).
 
+## Q04
+
+**Retries and backoff after a failed command.** Decision ID: Q04. Approved version: v7, which consists of v4 and two changes. Status: approved.
+
+The same messages carry the correction to Q02. It has its own decision ID, Q02-R2, and its own commit.
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Q02-R1 commit receipt | [architect.md](architect.md) 103 | Administrative |
+| Architect's initial position, written before the reviewers were asked | [architect.md](architect.md) 104 | Input to v1 |
+| Q04-architect-01, neutral question | [architect.md](architect.md) 105, [architect-review.md](architect-review.md) 37 | Answered by Q04-architect-review-01 |
+| Q04-architect-02, neutral question | [architect.md](architect.md) 106, [architect-audit.md](architect-audit.md) 31 | Answered by Q04-architect-audit-01 |
+| First preferences of both reviewers | [architect.md](architect.md) 107, 108, [architect-review.md](architect-review.md) 38, [architect-audit.md](architect-audit.md) 32 | Input to v1 |
+| Q04-architect-03, review of v1 | [architect.md](architect.md) 109, [architect-review.md](architect-review.md) 39 | Q04-architect-review-02: approve with changes |
+| Q04-architect-04, review of v1 | [architect.md](architect.md) 110, [architect-audit.md](architect-audit.md) 33 | Q04-architect-audit-02: approve with changes |
+| Verdicts on v1 | [architect.md](architect.md) 111, 112, [architect-review.md](architect-review.md) 40, [architect-audit.md](architect-audit.md) 34 | Led to v2 |
+| Q04-architect-05, review of v2 | [architect.md](architect.md) 113, [architect-review.md](architect-review.md) 41 | Q04-architect-review-03: approve with changes |
+| Q04-architect-06, review of v2 | [architect.md](architect.md) 114, [architect-audit.md](architect-audit.md) 35 | Q04-architect-audit-03: approve |
+| Verdicts on v2 | [architect.md](architect.md) 115, 116, [architect-review.md](architect-review.md) 42, [architect-audit.md](architect-audit.md) 36 | Led to v3 |
+| Q04-architect-07, review of v3 | [architect.md](architect.md) 117, [architect-review.md](architect-review.md) 43 | Q04-architect-review-04: approve with changes |
+| Q04-architect-08, review of v3 | [architect.md](architect.md) 118, [architect-audit.md](architect-audit.md) 37 | Q04-architect-audit-04: approve |
+| Verdicts on v3 | [architect.md](architect.md) 119, 120, [architect-review.md](architect-review.md) 44, [architect-audit.md](architect-audit.md) 38 | Led to v4 |
+| Proposal v4, full text | [architect.md](architect.md) 121 | Approved in direction |
+| Question on v4 | [architect.md](architect.md) 122 | Answered in entry 123 |
+| Lead engineer's reply to v4 | [architect.md](architect.md) 123 | Approves the rule and Q02-R2; five points to verify. One exposed a missing rule |
+| Q04-architect-09, review of v5, changes to v4 only | [architect.md](architect.md) 124, [architect-review.md](architect-review.md) 45 | Q04-architect-review-05: approve with changes |
+| Q04-architect-10, review of v5, changes to v4 only | [architect.md](architect.md) 125, [architect-audit.md](architect-audit.md) 39 | Q04-architect-audit-05: approve with changes |
+| Verdicts on v5, changes to v4 only | [architect.md](architect.md) 126, 127, [architect-review.md](architect-review.md) 46, [architect-audit.md](architect-audit.md) 40 | Led to v6 |
+| Q04-architect-11, review of v6 | [architect.md](architect.md) 128, [architect-review.md](architect-review.md) 47 | Q04-architect-review-06: approve with changes |
+| Q04-architect-12, review of v6 | [architect.md](architect.md) 129, [architect-audit.md](architect-audit.md) 41 | Q04-architect-audit-06: approve |
+| Verdicts on v6 | [architect.md](architect.md) 130, 131, [architect-review.md](architect-review.md) 48, [architect-audit.md](architect-audit.md) 42 | Led to v7 |
+| Q04-architect-13, review of v7, full text | [architect.md](architect.md) 132, [architect-review.md](architect-review.md) 49 | Q04-architect-review-07: approve |
+| Q04-architect-14, review of v7, full text | [architect.md](architect.md) 133, [architect-audit.md](architect-audit.md) 43 | Q04-architect-audit-07: approve, but the experiment ended with exit 1 |
+| Verdicts on v7, full text | [architect.md](architect.md) 134, 135, [architect-review.md](architect-review.md) 50, [architect-audit.md](architect-audit.md) 44 | No open objection. The test was corrected |
+| Q04-architect-15, repeat the experiment | [architect.md](architect.md) 136, [architect-audit.md](architect-audit.md) 45 | Q04-architect-audit-08: two runs, no difference |
+| Result of the repetition | [architect.md](architect.md) 137, [architect-audit.md](architect-audit.md) 46 | Reproduced |
+| Question on v7 | [architect.md](architect.md) 138 | Answered in entry 139 |
+| Lead engineer's decision | [architect.md](architect.md) 139 | Approved, with five notes |
+| Automatic context summary | [architect.md](architect.md) 140 | Logged late, text omitted |
+| Check of the five notes | [architect.md](architect.md) 141 | No gap in the approved behavior |
+
+- **Decision:** 0 to 5 retries per schedule, off by default, waits of 10 s that double. The schedule stays busy while a retry waits. Nothing is decided while a COMMIT is in doubt. Skip records name a pending retry.
+- **The lead engineer's reasons:** a number adds little complexity over a switch and lets callers choose. A newer due time must not silently cancel a requested retry. An uncertain outcome must not authorize another execution, while unrelated schedules carry on. The retry information makes the history more useful without changing the one-entry rule.
+- **Accepted by the lead engineer:** skipped due times of frequent schedules, the cost of the lock, and the single-instance assumption.
+- **Changed from v4 to v7:** the rule for a COMMIT in doubt is new, and skip records name the pending retry. Both came from the points to verify with v4, and went to both reviewers and back to the lead engineer.
+- **Notes with the final approval, checked before recording:**
+  1. Saving a known result again is idempotent. The existing case "the service stays alive, COMMIT succeeds late" covers it. A broken version that counts a failure twice was added, and is caught.
+  2. Nothing is sent before the lock is confirmed, and no transaction or lock is held while a command runs. A case with a command longer than the server's limit was added, with a broken version that is caught.
+  3. The failed runs, the changes to the test and the reproductions are kept in the evidence. The slow start of containers is marked as a hypothesis, and the 5 s limit as a parameter of the experiment.
+  4. and 5. Carried to Q05 and Q08.
+- **Not reviewed or reproduced:** the cases added for notes 1 and 2 were run by `architect` only. The lead engineer asked for no further review round.
+- **Disagreement, decided by the lead engineer:** `architect-review` preferred a switch with always 2 retries.
+- **Position changed in the reviews:** `architect` first preferred that a newer due time ends the wait.
+- **Evidence:** [retries](../docs/evidence/q04-retries/README.md), [COMMIT in doubt](../docs/evidence/q04-commit-in-doubt/README.md).
+- **Recorded in:** [DESIGN.md, Retries and backoff](../DESIGN.md#retries-and-backoff-q04), [README.md](../README.md#retries), [ADR 0003](../docs/adr/0003-schedule-stays-busy-while-a-retry-waits.md), [ADR 0004](../docs/adr/0004-lock-the-schedule-first.md), [GLOSSARY.md](../GLOSSARY.md).
+
 ## Pending questions
 
 Provisional titles in dependency order. None is assigned or investigated before its turn.
 
 | ID | Title |
 |---|---|
-| Q04 | Retries and backoff after a failed command |
 | Q05 | Pause, resume and delete, including work in flight |
 | Q06 | Build or reuse the scheduling engine |
 | Q07 | Command execution, timeouts and surviving child processes |
@@ -192,12 +247,18 @@ Provisional titles in dependency order. None is assigned or investigated before 
 
 Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q05, Q07, Q08 and Q13 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
-- **Q04** (from Q03, `architect`): whether a schedule that waits for a configured retry is free for its next due time.
+- **Q05** (from Q04): pending retries, interrupted executions and uncertain transaction outcomes. The full requirement is in DESIGN.md.
+- **Q06** (from Q04, `architect`): engines that count interruptions and failures together, free a schedule while a retry waits, or hold a transaction while a command runs. The rule for a COMMIT in doubt applies to an engine too.
 - **Q06** (from Q03, `architect`): engines that report the restart time instead of the missed due time, or that do not hold a schedule while an interrupted occurrence is recovered.
 - **Q07** (from Q02, `architect`): removing helpers that an ended command left behind before a retry, a time limit for commands that hang, and process 1 not cleaning up after commands without Docker's init. Also: raising the OOM score of commands, running them as another user, and how many commands may run at the same time after a restart.
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
-- **Q08** (from Q02, `architect`): whether to guard against a second service container started by accident on the same database.
+- **Q07** (from Q04, `architect`): whether a time limit counts as a failure that can be retried.
+- **Q08:** whether to guard against a second service container started by accident on the same database (first raised by `architect` in Q02). Lock first relies on a single instance. What it does and does not protect is in [DESIGN.md](../DESIGN.md#when-a-commit-is-in-doubt).
+- **Q08:** the final limits for transactions and checks, with their justification. The 5 s in the Q04 experiment are only a parameter.
+- **Q08** (from Q04, `architect`): a command that the service itself ends at shutdown is not a failure of the command.
 - **Q09** (from Q03, `architect`): `cron-parser` and `croner` count differently when summer time ends. The count of skipped due times must come from the library that decides when a schedule is due. An update of the library or its time zone data can change how an old gap is read.
 - **Q10** (from Q03, `architect`): how the history shows skipped gaps, an unfinished count, and possibly when the service last started.
+- **Q10** (from Q04, `architect`): failures and their times must be kept as long as an occurrence is unfinished. How the history shows a planned retry and a schedule that waits for the outcome of a transaction.
 - **Q12** (from Q02, `architect`): importing schedules with their old IDs would produce equal idempotency keys in two environments.
 - **Q11:** safe repetition of schedule creation over HTTP after a lost response. Compare the available approaches and their complexity before proposing an API change.
+- **Q13** (from Q04, `architect`): how a COMMIT in doubt can be checked through the public interface, without touching the database's internals. Suggested by `architect-audit`: a failure by a signal, and a retry that can never be launched.

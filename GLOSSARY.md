@@ -53,8 +53,16 @@ A new **Attempt** after an **Interrupted** one. The guarantee requires it, and i
 _Avoid_: Retry
 
 **Retry**:
-A new **Attempt** after a confirmed failure, because the caller asked for it.
+A new **Attempt** after a saved failure, because the caller asked for it. Each **Schedule** has its own limit.
 _Avoid_: Recovery, rerun
+
+**Planned retry**:
+A **Retry** whose time is fixed but has not come yet. Its **Schedule** stays busy.
+_Avoid_: Pending attempt, queued retry
+
+**Failed**:
+Said of an **Occurrence** that ended after at least one saved failure and gets no further **Attempt**.
+_Avoid_: Interrupted, not started
 
 **Idempotency key**:
 A value that is the same for every **Attempt** of one **Occurrence** and different for every other occurrence, so that a repeat can be recognized.
