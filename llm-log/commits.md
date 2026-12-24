@@ -329,32 +329,92 @@ It was discussed together with Q05, so its messages are in the table of [Q05](#q
 - **Evidence:** the cases "start saved, reply lost" in [pause, resume and delete](../docs/evidence/q05-pause-delete/README.md), with a broken version for each that is caught. Reproduced by `architect-audit`.
 - **Recorded in:** [DESIGN.md, When a COMMIT is in doubt](../DESIGN.md#when-a-commit-is-in-doubt), [ADR 0004](../docs/adr/0004-lock-the-schedule-first.md).
 
+## Q06
+
+**Build or reuse the scheduling engine.** Decision ID: Q06. Approved version: v3, with the corrections shown in entry 193. Status: approved.
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Q04-R1 commit receipt | [architect.md](architect.md) 163 | Administrative |
+| Architect's initial position, written before the reviewers were asked | [architect.md](architect.md) 164 | Input to v1 |
+| Q06-architect-01, neutral question | [architect.md](architect.md) 165, [architect-review.md](architect-review.md) 57 | Answered by Q06-architect-review-01 |
+| Q06-architect-02, neutral question | [architect.md](architect.md) 166, [architect-audit.md](architect-audit.md) 53 | Answered by Q06-architect-audit-01 |
+| First preferences of both reviewers | [architect.md](architect.md) 167, 168, [architect-review.md](architect-review.md) 58, [architect-audit.md](architect-audit.md) 54 | Input to v1 |
+| Plan of the comparison, logged before the first run | [architect.md](architect.md) 169 | Scenarios and proof fixed |
+| Q06-architect-03 and 04, review of v1 | [architect.md](architect.md) 170, 171, [architect-review.md](architect-review.md) 59, [architect-audit.md](architect-audit.md) 55 | Both: approve with changes |
+| Verdicts on v1 | [architect.md](architect.md) 172, 173, [architect-review.md](architect-review.md) 60, [architect-audit.md](architect-audit.md) 56 | Led to v2 |
+| Q06-architect-05 and 06, review of v2 | [architect.md](architect.md) 174, 175, [architect-review.md](architect-review.md) 61, [architect-audit.md](architect-audit.md) 57 | Review: approve with changes. Audit: approve |
+| Verdicts on v2 | [architect.md](architect.md) 176, 177, [architect-review.md](architect-review.md) 62, [architect-audit.md](architect-audit.md) 58 | Led to v3 |
+| Proposal v3, full text | [architect.md](architect.md) 178 | Approved |
+| Question on v3 | [architect.md](architect.md) 179, 180, 181 | 179 was too long and not sent. Answered in entry 182 |
+| Lead engineer's conditional approval | [architect.md](architect.md) 182 | Seven points before recording |
+| Q06-architect-07 and 08, focused review of the final comparison | [architect.md](architect.md) 183, 184, [architect-review.md](architect-review.md) 63, [architect-audit.md](architect-audit.md) 59 | Review: five material findings. Audit: approve |
+| Replies | [architect.md](architect.md) 185, 186, [architect-review.md](architect-review.md) 64, [architect-audit.md](architect-audit.md) 60 | Three mistakes in our adapters reproduced and corrected |
+| Q06-architect-09 and 10, check of the corrections | [architect.md](architect.md) 187, 188, [architect-review.md](architect-review.md) 65, [architect-audit.md](architect-audit.md) 61 | No material finding left |
+| Replies | [architect.md](architect.md) 189, 190, [architect-review.md](architect-review.md) 66, [architect-audit.md](architect-audit.md) 62 | Three checks made stricter |
+| Automatic context summaries | [architect.md](architect.md) 191, 192, 194 | Logged late, text omitted |
+| Findings brought back to the lead engineer | [architect.md](architect.md) 193 | Answered in entry 195 |
+| Lead engineer's confirmation | [architect.md](architect.md) 195 | Approved, with seven points before recording |
+| Q06-architect-11, final verification | [architect.md](architect.md) 196, [architect-audit.md](architect-audit.md) 63 | Answered by Q06-architect-audit-06 |
+| Q06-architect-audit-06 | [architect.md](architect.md) 197, [architect-audit.md](architect-audit.md) 64 | No material difference. Two statements about Temporal corrected |
+
+- **Decision:** a small scheduler of our own on PostgreSQL, with a library for cron and without a separate engine.
+- **The lead engineer's reasons:** one instance, simple operation, ownership of the scheduling state, and the amount of behavior that is specific to this application either way. Temporal is a credible alternative. The responsibility for correct recovery is accepted.
+- **What the experiments say:** they do not name a winner. Four candidates pass the same twelve scenarios. None protects healthy schedules from a crash loop.
+- **Checked before recording:**
+  1. The held-back COMMIT applies to Temporal. Only our development setup could not produce it. With PostgreSQL under Temporal it was tested for a result, and stays untested for a start.
+  2. The three mistakes of the adapters were planted in our own engine, and the checks catch them. A wrong planned time is told apart from a late retry.
+  3. The crash loop is carried to Q08 and Q13 as an unsolved problem.
+  4. CPU was measured again, with a baseline. Finding due work is the new question Q15.
+  5. The conditions for reopening are in DESIGN.md, and the running list is [below](#cumulative-complexity).
+  6. `architect-audit` reproduced the final code. Two of all verdicts differed, both with Temporal and neither relevant for the decision: the check for the repeated command missed its broken version once, and a frozen server stood still for 12.5 s. The evidence says so, and the code was not changed.
+  7. The cron library is left to Q09.
+- **Corrections of earlier statements:** "DBOS fails one scenario", "the COMMIT in doubt cannot be tested with Temporal", and the cost measured with another Temporal configuration than the scenarios.
+- **Evidence:** [existing engines and our own under the same failures](../docs/evidence/q06-engines/README.md).
+- **Recorded in:** [DESIGN.md, Build or reuse the engine](../DESIGN.md#build-or-reuse-the-engine-q06), [ADR 0006](../docs/adr/0006-small-engine-on-postgresql.md).
+
+## Cumulative complexity
+
+What we have to build, and which engine could take it over. Looked at again after every decision that adds to it. The findings that reopen Q06 are in [DESIGN.md](../DESIGN.md#when-we-would-decide-again).
+
+| What we build | Needed since | Could take it over |
+|---|---|---|
+| Finding due work, waiting for a retry | Q03, Q04 | pg-boss, DBOS, Temporal |
+| One decision at a time for each schedule: lock and turns | Q04, Q05 | Temporal |
+| Noticing and recovering interrupted runs | Q02 | DBOS, Temporal |
+| Saving a known result again, launching a saved start once | Q04, Q04-R1 | Temporal, DBOS for its own steps |
+| Latest due time, reasons for skips, what a failure is, pause and delete | Q03 to Q05 | None |
+| No launch after a confirmed pause | Q05 | None |
+| Starting commands | Q02 | None |
+
+| After | Added | Measured cost | Result |
+|---|---|---|---|
+| Q06 | The list above | Prototype: PostgreSQL 47 % of a CPU core, 78 to 136 MB. Temporal: 11 % with its server, 416 to 473 MB | Building stands. The CPU has to come down (Q15) |
+
 ## Pending questions
 
 Provisional titles in dependency order. None is assigned or investigated before its turn.
 
 | ID | Title |
 |---|---|
-| Q06 | Build or reuse the scheduling engine |
 | Q07 | Command execution, timeouts and surviving child processes |
 | Q08 | Crash recovery, shutdown and database outage, for both restart scopes |
 | Q09 | Cron dialect, intervals, timezones and daylight saving |
 | Q10 | Run evidence: recorded fields, captured output, retention |
 | Q11 | HTTP contract, exposure, health and metrics |
 | Q12 | Export and import |
+| Q15 | Finding due work: polling, notifications or timers. Added with Q06, to be decided after Q09 and before Q13 |
 | Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
-| Q14 | Final review |
+| Q14 | Final review, always the last one |
 
-Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q07, Q08 and Q13 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
+Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q07, Q08, Q09, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
-- **Q06** (from Q04, `architect`): engines that count interruptions and failures together, free a schedule while a retry waits, or hold a transaction while a command runs. The rule for a COMMIT in doubt applies to an engine too.
-- **Q06** (from Q03, `architect`): engines that report the restart time instead of the missed due time, or that do not hold a schedule while an interrupted occurrence is recovered.
 - **Q07** (from Q02, `architect`): removing helpers that an ended command left behind before a retry, a time limit for commands that hang, and process 1 not cleaning up after commands without Docker's init. Also: raising the OOM score of commands, running them as another user, and how many commands may run at the same time after a restart.
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
-- **Q06** (from Q05, `architect`): engines whose pause stops only new due times, that cannot hold back recoveries and retries, that delete the history together with the schedule, or that confirm a pause while a launch is still on its way.
 - **Q07** (from Q04, `architect`): whether a time limit counts as a failure that can be retried.
 - **Q08:** whether to guard against a second service container started by accident on the same database (first raised by `architect` in Q02). Lock first relies on a single instance. What it does and does not protect is in [DESIGN.md](../DESIGN.md#when-a-commit-is-in-doubt).
 - **Q08:** pausing or deleting a problematic schedule during a crash loop, if recovery crashes the service before the request can be saved. The mechanism is open.
+- **Q08** (from Q06, `architect`): the prototype of Q06 read which start was not launched before its turn, and let decisions queue up in front of a pause. Both were mistakes.
 - **Q08:** the final limits for transactions and checks, with their justification. The 5 s in the Q04 experiment are only a parameter.
 - **Q08** (from Q04, `architect`): a command that the service itself ends at shutdown is not a failure of the command.
 - **Q09** (from Q03, `architect`): `cron-parser` and `croner` count differently when summer time ends. The count of skipped due times must come from the library that decides when a schedule is due. An update of the library or its time zone data can change how an old gap is read.

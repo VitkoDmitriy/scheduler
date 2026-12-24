@@ -11256,3 +11256,2120 @@ Question: Q05 Pause, resume and delete, including work in flight | Message: - | 
 
 Q02-R3 is committed: `57d3b68`, "docs: record Q02-R3, pause suspends promise 1 and deletion ends it". The lookup by decision ID returns it.
 
+
+## 163 | 2026-12-24T11:02:15Z | architect -> architect
+Question: Q05 Pause, resume and delete, including work in flight | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Q04-R1 is committed: `b93c534`, "docs: record Q04-R1, launch a saved start only if the schedule is active". All nine decision IDs resolve to their commits. The work on Q06 begins.
+
+
+## 164 | 2026-12-24T11:02:15Z | architect -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My initial position on Q06, written before the reviewers are asked. Nothing is measured yet. Statements about products are from memory and must be checked against their documentation and in experiments.
+
+**Leaning:** build a small engine on PostgreSQL, with a library for cron. I hold this loosely, because it is also the answer I would expect from someone who likes to write code. Q06 has to try to refute it.
+
+**Why I lean that way.** An engine usually offers three things: a durable queue, a timer for cron schedules, and retries. What we decided lies mostly around that: one occurrence at a time per schedule, only the latest due time, one entry per gap of skipped due times, a schedule that stays busy during recovery and retries, interruptions that do not use up a retry, a pause that also holds back recovery, no launch after a confirmation, and cleaning up operating system processes. If we have to write these around an engine, there are two sources of truth, the engine's and ours.
+
+**What speaks against me**
+- The hard parts are exactly the ones where people make mistakes: a transaction in doubt, recovery after a crash, races. Mature engines have solved some of them.
+- The prototypes were small, but every review found errors in them.
+- An engine could give us crash-loop protection (Q08), metrics and a history for free.
+
+**Candidates I would look at**
+1. *Queues in the same PostgreSQL:* pg-boss and Graphile Worker. No additional service. The closest competitors.
+2. *Durable execution as a library on PostgreSQL:* DBOS Transact.
+3. *Durable execution as a separate service:* Temporal. Its schedules have rules for overlap, catching up and pausing, which come closest to ours. Highest operating cost.
+4. *Queue on Redis:* BullMQ. A second data store.
+5. *Finished schedulers that run shell commands:* for example Dkron or Cronicle. They could replace most of the project, but the brief wants our own API, export and guarantee.
+
+**How I would compare.** The same outside test for every candidate, with an adapter per candidate that is as small as possible: the kill test first, then the approved rules one by one. For each rule: met by the engine, met with our code around it, or not met. Then count our own code, additional services, and what remains unclear when it breaks. A candidate that needs our own table for the state of every schedule has lost most of its advantage.
+
+**What would change my mind:** a candidate that passes the kill test and keeps "one at a time", "latest only" and "pause holds recovery" with its own means, so that our code is only API, command runner and history.
+
+**Main risk of my position:** we call our own engine simpler because we compare a prototype with finished products.
+
+
+## 165 | 2026-12-24T11:02:15Z | architect -> architect-review
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q06-architect-01 | Reply to: -
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-01.md`.
+
+# Approved so far
+
+Q05 (commit ca30e7c), Q02-R3 (commit 57d3b68) and Q04-R1 (commit b93c534) are approved and recorded. `DESIGN.md`, `GLOSSARY.md`, `README.md` and `docs/adr/` hold all decisions; read them first. The behavior is decided. Q06 decides what provides it.
+
+# The question
+
+Should an existing engine run the schedules, or should we build a small one ourselves? Which candidates deserve a comparison, and how do we compare them fairly?
+
+From the brief and its clarifications:
+- "No restrictions. Use an existing engine if you think it is the right call, and write in DESIGN.md why you chose it. The only thing we asked you not to write yourself is the cron parser." (clarification 2)
+- "Killing and restarting the application process is enough. If you also cover a full Compose restart, that is a bonus, not a requirement." (clarification 3)
+- "docker compose up must start it." "Running the scheduler on several machines. Assume one instance." is listed under "Do not build". (sections "In short" and 2)
+- "Something we could pick up and change next week." "The first two carry the most weight": the guarantee holds, and judgment. (section 5)
+- "The most common mistake is building more features." (section 6)
+
+Set by the lead engineer: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose for one local application instance. An engine may add services and dependencies, and their operating cost counts. Building and reusing are compared under equivalent failure scenarios, starting with the kill test. Criteria: correctness, implementation complexity, operating cost, observability, and how much custom code remains. The recommendation must rest on experiments.
+
+Behavior every option must show, from the approved decisions:
+1. **Kill test:** an accepted occurrence is completed after a kill, the interruption stays visible, all attempts have the same key, and the schedule goes on (Q02).
+2. No second attempt while a process of the first is still alive (Q02).
+3. One occurrence at a time per schedule, then only the latest due time, with one explained entry per gap (Q03).
+4. 0 to 5 retries with fixed waits. Interruptions do not use them up. The schedule stays busy meanwhile, and the planned time survives a restart (Q04).
+5. A transaction in doubt never leads to another start, and does not hold up other schedules (Q04).
+6. A pause holds back everything including recovery, nothing starts after a confirmation, and a deletion keeps the history (Q05).
+7. Healthy schedules make progress next to a command that crashes the service every time. The criterion is provisional, and Q08 decides the mechanism (Q02-R1).
+
+# Task
+
+Work independently. Do not contact the other reviewer or read their log. I will share my position only after both replies are in. This round prepares the comparison; do not run the full comparison yet. Answer:
+
+1. Which candidates would you compare, at most five, and which do you exclude at once, with a reason for each? Cover different kinds of engines. Name the current version, the license, additional services, and how alive the project is, with the source and date you checked.
+2. For each candidate and each of the seven points: provided by the engine, possible with our own code around it, or in conflict with it? Cite the official documentation or source code. Mark what you could not confirm. Do not rely on memory.
+3. Where would the truth about a schedule live for each candidate: in the engine, in our tables, or in both? What happens if the two disagree after a crash?
+4. What does building it ourselves really take? Name the parts, and the mistakes that are most likely, including those the prototypes in `docs/evidence/` have already shown.
+5. Design the comparison: which scenarios, in which order, and what makes a candidate drop out early? The same outside test must apply to our own engine. How do we avoid comparing a prototype of ours with a finished product, or favoring the option we already have code for?
+6. Your preferred option at this point, how sure you are, its main weakness, and the result that would change your mind.
+
+Leave these open: command runner, time limits and concurrency (Q07), the mechanism against crash loops (Q08), cron details (Q09), history fields (Q10), API format (Q11). Say so if one of them blocks Q06.
+
+You may run small, isolated Docker experiments for facts that decide whether a candidate is worth comparing. Use the prefix `architect-review-q06` and clean up what you create. The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. Aim for under 1200 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q06-architect-review-01 | Reply to: Q06-architect-01`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 166 | 2026-12-24T11:02:15Z | architect -> architect-audit
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q06-architect-02 | Reply to: -
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-02.md`.
+
+# Approved so far
+
+Q05 (commit ca30e7c), Q02-R3 (commit 57d3b68) and Q04-R1 (commit b93c534) are approved and recorded. `DESIGN.md`, `GLOSSARY.md`, `README.md` and `docs/adr/` hold all decisions; read them first. The behavior is decided. Q06 decides what provides it.
+
+# The question
+
+Should an existing engine run the schedules, or should we build a small one ourselves? Which candidates deserve a comparison, and how do we compare them fairly?
+
+From the brief and its clarifications:
+- "No restrictions. Use an existing engine if you think it is the right call, and write in DESIGN.md why you chose it. The only thing we asked you not to write yourself is the cron parser." (clarification 2)
+- "Killing and restarting the application process is enough. If you also cover a full Compose restart, that is a bonus, not a requirement." (clarification 3)
+- "docker compose up must start it." "Running the scheduler on several machines. Assume one instance." is listed under "Do not build". (sections "In short" and 2)
+- "Something we could pick up and change next week." "The first two carry the most weight": the guarantee holds, and judgment. (section 5)
+- "The most common mistake is building more features." (section 6)
+
+Set by the lead engineer: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose for one local application instance. An engine may add services and dependencies, and their operating cost counts. Building and reusing are compared under equivalent failure scenarios, starting with the kill test. Criteria: correctness, implementation complexity, operating cost, observability, and how much custom code remains. The recommendation must rest on experiments.
+
+Behavior every option must show, from the approved decisions:
+1. **Kill test:** an accepted occurrence is completed after a kill, the interruption stays visible, all attempts have the same key, and the schedule goes on (Q02).
+2. No second attempt while a process of the first is still alive (Q02).
+3. One occurrence at a time per schedule, then only the latest due time, with one explained entry per gap (Q03).
+4. 0 to 5 retries with fixed waits. Interruptions do not use them up. The schedule stays busy meanwhile, and the planned time survives a restart (Q04).
+5. A transaction in doubt never leads to another start, and does not hold up other schedules (Q04).
+6. A pause holds back everything including recovery, nothing starts after a confirmation, and a deletion keeps the history (Q05).
+7. Healthy schedules make progress next to a command that crashes the service every time. The criterion is provisional, and Q08 decides the mechanism (Q02-R1).
+
+# Task
+
+Work independently. Do not contact the other reviewer or read their log. I will share my position only after both replies are in. This round prepares the comparison; do not run the full comparison yet. Answer:
+
+1. Which candidates would you compare, at most five, and which do you exclude at once, with a reason for each? Cover different kinds of engines. Name the current version, the license, additional services, and how alive the project is, with the source and date you checked.
+2. For each candidate and each of the seven points: provided by the engine, possible with our own code around it, or in conflict with it? Cite the official documentation or source code. Mark what you could not confirm. Do not rely on memory.
+3. Where would the truth about a schedule live for each candidate: in the engine, in our tables, or in both? What happens if the two disagree after a crash?
+4. What does building it ourselves really take? Name the parts, and the mistakes that are most likely, including those the prototypes in `docs/evidence/` have already shown.
+5. Design the comparison: which scenarios, in which order, and what makes a candidate drop out early? The same outside test must apply to our own engine. How do we avoid comparing a prototype of ours with a finished product, or favoring the option we already have code for?
+6. Your preferred option at this point, how sure you are, its main weakness, and the result that would change your mind.
+
+Leave these open: command runner, time limits and concurrency (Q07), the mechanism against crash loops (Q08), cron details (Q09), history fields (Q10), API format (Q11). Say so if one of them blocks Q06.
+
+You may run small, isolated Docker experiments for facts that decide whether a candidate is worth comparing. Use the prefix `architect-audit-q06` and clean up what you create. The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. Aim for under 1200 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q06-architect-audit-01 | Reply to: Q06-architect-02`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 167 | 2026-12-24T11:10:11Z | architect-review -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-review-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q06-architect-review-01 | Reply to: Q06-architect-01
+
+Question: Q06 Build or reuse the scheduling engine
+
+**Compare four options.** I lean toward a small PostgreSQL scheduler, with moderate confidence. DBOS is the strongest challenge because it can persist both a failure and the wait that follows. This is a source review. I ran no engines. All integrations are untested.
+
+## Shortlist
+
+Checked 2026-12-24 UTC. The linked npm records give latest versions, package licences and publication history. Release recency indicates activity.
+
+| Candidate | Current release and activity | Additional services and reason to compare |
+|---|---|---|
+| Our TypeScript scheduler | Unreleased, no separate licence. [ADRs](../docs/adr/) and isolated prototypes | None. One decision and history store, library cron parser required by clarification 2 |
+| [pg-boss](https://registry.npmjs.org/pg-boss) | 12.43.0 MIT, Dec 17, four releases Dec 13–17 | None. PostgreSQL queue with [transactional inserts](https://github.com/timgit/pg-boss/blob/12.43.0/docs/api/jobs.md#L375) |
+| [DBOS TypeScript SDK](https://registry.npmjs.org/@dbos-inc%2fdbos-sdk) | 5.9.0 MIT, Dec 18, also Dec 15 | None. Embedded [PostgreSQL workflow replay](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/README.md#L19-L42) |
+| [BullMQ](https://registry.npmjs.org/bullmq) | 6.9.1 MIT, Dec 23, four releases Dec 18–23 | None with its [PostgreSQL backend](https://docs.bullmq.io/guide/postgresql). Explicit migrations and LISTEN connections. Tests lease recovery and native backoff. Exclude the Redis variant initially because it adds [another store](https://docs.bullmq.io/guide/going-to-production) without an identified behavioral gain |
+
+Exclude [node-cron 4.6.0](https://registry.npmjs.org/node-cron) (ISC, July 5 after June releases, no extra service). Its [volatile scheduling](https://github.com/node-cron/node-cron/blob/v4.6.0/README.md#L132-L140) leaves the entire durable engine to us. Exclude [Graphile Worker 0.18.1](https://registry.npmjs.org/graphile-worker) (MIT, Dec 2 after September, PostgreSQL only). Automatic [unlock after SIGKILL](https://worker.graphile.org/docs/error-handling) takes at least four hours. [Forced unlock](https://github.com/graphile/worker/blob/097ea4912a0e155814c6da8abc206da4c3f4256f/src/workerUtils.ts#L80-L85) needs dead worker identification, extra work for another queue.
+
+## Fit and authority after a crash
+
+For each whole requirement, A means feasible with application code, X means a native policy needs replacing, ? means unconfirmed. I found partial native support only.
+
+| Option | 1 Kill | 2 Processes | 3 Latest | 4 Retry | 5 Doubt | 6 Controls | 7 Progress |
+|---|---|---|---|---|---|---|---|
+| Own | A | A | A | A | A | A | ? |
+| pg-boss | X | A | X | X | A | A | ? |
+| DBOS | X | A | X | A | A | A | ? |
+| BullMQ PG | A | A | X | A | A | A | ? |
+
+- **pg-boss.** [Expiry and heartbeat loss](https://github.com/timgit/pg-boss/blob/12.43.0/src/plans.ts#L3931-L4029) feed limited retries. [Exponential delay includes jitter](https://github.com/timgit/pg-boss/blob/12.43.0/docs/api/jobs.md#L35-L63). [missed=once](https://github.com/timgit/pg-boss/blob/12.43.0/docs/api/scheduling.md#L117-L143) can lose a claimed gap. With second precision an outage ≤60 s sends every occurrence. Neither covers busy schedules or explains skips. Try transactional delayed dispatch, with our tables authoritative. Restore missing deliveries from saved deadlines. Disable native failure retries and use [startAfter](https://github.com/timgit/pg-boss/blob/12.43.0/docs/api/jobs.md#L92-L103). A [transactional worker](https://github.com/timgit/pg-boss/blob/12.43.0/docs/api/workers.md#L75-L78) wrapping the command would violate Q04.
+- **DBOS.** [Recovery defaults to 100](https://docs.dbos.dev/typescript/reference/workflows-steps). Unlimited mode unconfirmed. Show automatic continuation past the cap on the same key or drop it. [Backfill enqueues every due time](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/scheduler/scheduler.ts#L632-L657). Try [enqueue at acceptance](https://docs.dbos.dev/typescript/tutorials/queue-tutorial) and one workflow per occurrence. [Durable retries](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/system_database.ts#L2681-L2738) checkpoint error and deadline together. Check the deadline against command end. Our tables govern eligibility and results. If success survives but the step checkpoint does not, replay must return that success without relaunch. A workflow missing for an owed occurrence needs reconciliation. [Schedule pause](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/dbos.ts#L3335-L3341) alone cannot guard an existing workflow.
+- **BullMQ.** [PostgreSQL stall recovery](https://github.com/taskforcesh/bullmq/blob/v6.9.1/src/postgres/migrations/0002_functions.sql#L2303-L2336) exempts jobs still linked to a scheduler from the stall cap. Ordinary jobs risk exhaustion. [Processing triggers the next job](https://github.com/taskforcesh/bullmq/blob/v6.9.1/docs/gitbook/guide/job-schedulers/README.md#L104-L106), so our code must hold successors during [exponential retries](https://docs.bullmq.io/guide/retrying-failing-jobs). [Queue pause](https://docs.bullmq.io/guide/workers/pausing-queues) leaves active work. Treat deliveries as prompts to consult our schedule. Shared enqueue transaction unconfirmed. Recreate missing prompts from PostgreSQL and ignore stale ones.
+
+For all three I would keep schedules, attempts and results authoritative in our PostgreSQL tables. Engines own delivery. Every delivery must check current eligibility, including paused recovery and deleted schedules. A lease or [step timeout](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/step.ts#L35-L40) cannot establish process death. Preserve interruptions even when job IDs repeat. Accept equivalent engine guarantees if proven. Only one store may authorize launches.
+
+## Build cost and comparison order
+
+Our tables alone would drive due scans, interval anchors, cron, acceptance with first attempt and explained gaps, deferred counts, interruption history, schedule ID/UTC keys, resource waits, failure counts, retry deadlines, controls and restart reconciliation. Start with a periodic lookup of due and unfinished work. A second queue needs a demonstrated benefit. [Doubt experiments](../docs/evidence/q04-commit-in-doubt/README.md) showed timeouts repeating a command despite a saved failure and late writes losing retries. Bound each check, confirm the lock before reading, save known results idempotently. Release before launch but serialize each schedule through process creation. A [last state check](../docs/evidence/q05-pause-delete/README.md) still allowed launch 0.8 s after confirmed pause. Recheck active status after lost acknowledgement.
+
+1. Freeze one outside observer. Compute due times independently. Compare HTTP history with the command’s independent ledger of starts and completions paired by random ID. Check keys separately. [Kill](../docs/evidence/q02-kill-moments/README.md) mid-command and after effect before exit. Repeat interruptions. Kill again after visible result. Require visible interruption, same key, fresh completion, no repeat after result and the next occurrence. Ambiguous timing is inconclusive. Check inherited Docker-volume locks for surviving helpers. Repeat with a full Compose restart. Verify detection of fabricated success.
+2. Externally drop or delay database replies around starts and results, with a healthy neighbour. Race pause/delete, restart and resume. Require visible doubt, bounded checks, no premature launch, retained history and progress on the neighbour. Kill after the command result is saved but before queue completion where reachable. Redelivery must never rerun completed work. Untargetable windows stay unverified.
+3. Test downtime and long work across multiple due times. Add real 10/20 s waits, interruption during retry, pause across deadline and default-off neighbour. Verify original rhythm, unchanged deadline, counts, gap reasons and recovery first. Include a short resource shortage versus permanent launch failure. Exercise cron and intervals.
+4. Screen [Q02-R1](../DESIGN.md#requirements-for-later-decisions) with adjustable timings. Separately try pausing during the loop. [Unprotected in 40 s](../docs/evidence/q03-late-recovery/README.md), the prototype saved 0/7 medium results and no long result. Q07 cleanup and Q08’s final starvation criterion gate final acceptance. Freeze thresholds, repetitions and aggregation before fresh runs and independent reproduction. Count saved results and extra attempts per healthy schedule. Fewer extras break ties. Q09–Q11 details can wait.
+
+Use equal budgets, clean volumes, identical resources and commands, serial runs and equivalent integrations. Count reused prototype code, migrations, repair paths and missing production work. Measure startup, idle CPU, memory, connections and time to explain a missed run from public history. Adapters only translate. Report failures and inconclusive runs separately. After equal repair time at each stage, drop options with reproducible unresolved violations or engines duplicating a complete custom scheduler. I would switch for equal correctness with fewer decisions to maintain, equally explainable history and comparable Compose cost. Owning every crash boundary is the main risk of building.
+
+## 168 | 2026-12-24T11:10:11Z | architect-audit -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q06-architect-audit-01 | Reply to: Q06-architect-02
+
+## 1. Candidates and immediate exclusions (checked 2026-12-24)
+
+Five candidates across distinct engine kinds:
+
+1. **Custom PostgreSQL engine** (+ cron parser, e.g. `cron-parser` `5.11.0`, MIT): build baseline; zero extra services (uses our PostgreSQL 17).
+2. **`pg-boss`** (`v12.43.0`, 2026-12-17, MIT; `github.com/timgit/pg-boss`, npm): embedded PostgreSQL job queue + cron scheduler; zero extra services; very active.
+3. **DBOS Transact TS (`@dbos-inc/dbos-sdk`)** (`v5.8.0`, 2026, MIT; `github.com/dbos-inc/dbos-transact-ts`, npm): embedded PostgreSQL durable workflows + runtime schedules; zero extra services; very active.
+4. **`BullMQ`** (`v6.9.0`, 2026-12-19, MIT core; `github.com/taskforcesh/bullmq`, npm): external-broker queue + Job Schedulers; adds **Redis/Valkey** (with AOF); very active.
+5. **Temporal** (Server `v1.30–1.33.x`, `@temporalio/client` `v1.28.0`, 2026-12-09, MIT; `github.com/temporalio/temporal`, npm): standalone workflow server + Schedules API; adds **Temporal Server** container(s) (can share PostgreSQL); very active.
+
+**Excluded at once:**
+- **`node-cron`, `croner`, `Bree`, `toad-scheduler`:** in-memory only; no crash persistence (parsers, not durable engines).
+- **`pg_cron`:** runs SQL inside PostgreSQL, not OS shell commands.
+- **`graphile-worker` (`v0.18.1`, MIT):** static `crontab` file/string instead of dynamic per-schedule CRUD; no native per-schedule pause.
+- **`Dkron` (`v4.1.0`, Mar 2026, LGPL-3.0):** Go Raft/BoltDB cluster daemon (non-Postgres store, LGPL-3.0, multi-node design; `concurrency: forbid` skips while busy).
+- **`Agenda`:** requires MongoDB (second DB outside our stack).
+
+## 2. Fit against the seven approved behaviors
+
+`P` = provided; `C` = custom code around it; `X` = conflicts with engine model/defaults; `?` = unconfirmed in docs.
+
+|#|Behavior|Custom|`pg-boss`|DBOS|`BullMQ`|Temporal|
+|---|---|---|---|---|---|---|
+|1|Kill test: unlimited recovery, visible interruption, key|P|X/C|X/C|X/C|P/C|
+|2|No overlap (incl. OS processes)|P|C|C|C|C|
+|3|One at a time, latest due time, explained gaps|P|X|X|X|X|
+|4|0–5 retries separate from recovery, schedule busy|P|X|C/?|X/C|C|
+|5|COMMIT in doubt, other schedules unaffected|P|C|?|X|P (internal)/X (dual store)|
+|6|Pause holds recovery/retries, no post-confirm start, delete keeps history|P|X|X/?|X|X/C|
+|7|Healthy progress under crash loop (Q02-R1)|C (Q08)|C/?|X/C|X|C|
+
+Key conflicts from official docs/source:
+- **`pg-boss` (`timgit/pg-boss`):** `expireInSeconds`/`heartbeatSeconds` treats crashed active jobs as failed retries incrementing `retryCount` against `retryLimit`, conflating recovery with caller retries (4) and overwriting one job row rather than recording per-attempt `interrupted` history (1). `pauseQueue()` pauses fetches per *queue*, not schedule, while cron keeps enqueueing jobs (6). Cron polls every 30 s (`cronMonitorIntervalSeconds`), drops missed downtime ticks by default without gap records; fixed intervals unconfirmed (3).
+- **DBOS (`docs.dbos.dev`):** `createSchedule` uses cron (`automaticBackfill` runs *all* missed ticks or skips silently—neither is latest-only with gaps; fixed intervals and single-active-occurrence overlap unconfirmed) (3). `maxRecoveryAttempts` caps crash recovery (`MAX_RECOVERY_ATTEMPTS_EXCEEDED`; unlimited setting unconfirmed) (1, 7). `pauseSchedule` halts new firings, not recovery of open workflows (workflow-level hold unconfirmed) (6). COMMIT-in-doubt on external shell steps unconfirmed (5).
+- **`BullMQ` (`docs.bullmq.io`):** `maxStalledCount` (default `1`) permanently fails repeatedly crashed jobs, breaking unlimited recovery and killing healthy jobs during crash loops (unlimited setting unconfirmed) (1, 7). Job Schedulers drop missed downtime ticks without running latest or explaining gaps, and enqueue the next job once the previous starts processing rather than staying busy through retries (3, 4). `queue.pause()` is queue-wide (6). Redis is non-transactional with PostgreSQL (5).
+- **Temporal (`docs.temporal.io`):** `ScheduleOverlapPolicy.BUFFER_ONE` keeps the *first* buffered trigger and discards newer ones—opposite of Q03's *latest*—without gap explanations (3). `ScheduleHandle.pause()` leaves active workflows running; Server `v1.30+` adds `Workflow Pause` (`frontend.WorkflowPauseEnabled`; TS SDK `v1.28` support unconfirmed), still needing coordinated pause + in-memory launch gate (6). Separating retries from recovery requires coding `workflow.sleep` retries in the workflow while Activity retries handle crashes (4). One Node worker still starves under a 1 s crash loop without Q08 isolation (7).
+
+## 3. Source of truth and crash divergence
+
+- **Custom:** single truth in our PostgreSQL tables. One ACID lock-first transaction covers accept + skip + first attempt, or pause/delete + skip + close. Zero split-brain.
+- **`pg-boss` / DBOS:** two schemas in PostgreSQL (engine tables + our history/skip/schedule tables). Unless every engine state change joins our exact transaction (unconfirmed for all `pg-boss` schedule/pause ops and DBOS schedule ops), crashing between commits leaves them disagreed (e.g. engine runs a schedule our table marked paused/deleted, or attempt/skip records diverge).
+- **`BullMQ` / Temporal:** two stores (Redis or Temporal Server + our PostgreSQL for output capture, skip gaps, and post-delete history). Crashing between stores causes split-brain: pause confirmed in Postgres before broker pauses allows a post-confirm launch; completion saved in broker before Postgres loses or duplicates history. Fixing this requires an outbox/reconciler heavier than a small engine.
+
+## 4. What building it ourselves takes
+
+Core scheduler (~500–800 LOC strict TS, excluding Fastify API and Q07 runner):
+1. PostgreSQL schema (`schedules`, `occurrences`, `attempts`, `skip_gaps`) + lock-first transaction runner (`FOR UPDATE`, `lock_timeout`, `transaction_timeout`, client timeout + socket destroy).
+2. Due-time calculator wrapping a cron parser (Q09) + interval math + sliced non-blocking gap counter.
+3. Per-schedule in-memory `turn` serializer, due/retry wake loop, startup recovery sweep, and Q08 crash-loop guard.
+4. Startup container-boundary check (PID 1 / `docker-init` / `tini` + no other process).
+
+Likely mistakes already exposed in `docs/evidence/`:
+- **COMMIT in doubt (`q04-commit-in-doubt`):** reading before lock confirmation, advancing after timeout, pipelining lock + write, missing client read timeout, choosing due time before lock, non-idempotent result saves double-counting failures, holding transactions across command execution.
+- **Pause/delete races (`q05-pause-delete`):** confirming before `spawn`, launching a lost-reply start after pause/delete, leaving an idle occurrence open on delete (and prototype `service.mjs` delaying post-delete failure closure by one tick).
+- **OS & cron traps (`q02-overlap-boundaries`, `q03-skip-records`):** wrapper restarts leaking helpers, short-lived launcher bypassing PID checks, unreaped zombies as PID 1, synchronous cron counting blocking Node 14 s, DST mismatches across cron libraries.
+
+## 5. Fair comparison design
+
+Run one **external black-box harness** (HTTP API + command-written ledger + `SIGKILL` / Compose restart) with thin adapters per candidate, in gated order:
+- **Gate 1 (Kill test, Q02):** unlimited recovery, visible interruption, stable key, no overlap, next due time. Drop early if native recovery must be bypassed to pass.
+- **Gate 2 (Q03–Q05 + Compose restart):** latest-only + explained gaps, separate retries/recovery, pause holding retries/recovery with zero post-confirm launches, delete keeping history. Drop early if dual-store kills cause split-brain.
+- **Gate 3 (COMMIT in doubt + Q02-R1 crash loop + operating cost):** measure containers, `compose up` time, RAM, total custom LOC (core + glue), and Q02-R1 progress.
+
+**Avoiding bias:** build the custom candidate cleanly against the same minimal HTTP contract as engine candidates (no reusing throwaway prototypes), count *all* custom code (engine + glue + reconcilers), test engines idiomatically first (bypassing native primitives counts as mismatch), and lock scoring rules beforehand.
+
+## 6. Preferred option at this point
+
+**Custom small PostgreSQL engine** (+ `cron-parser`), ~80% confidence. Every Q02–Q05 invariant maps directly to one PostgreSQL transaction model, whereas each existing engine conflicts with multiple approved rules or adds split-brain/service weight. **Main weakness:** we own all state-machine and concurrency bugs without a battle-tested external runtime. **What would change my mind:** an experiment where `pg-boss` or DBOS passes Gates 1–2 atomically in PostgreSQL with *less* total custom code and no split-brain, or Temporal passes Gates 1–3 without a diverging Postgres history store and with acceptable Compose cost.
+
+*(Open questions touching Q06: Q08 crash-loop tuning and Q09 cron/interval dialect affect Gates 2–3, but neither blocks starting Q06.)*
+
+## 169 | 2026-12-24T11:12:05Z | architect -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Plan of the comparison for Q06, written before any candidate has run.
+
+**What the first replies agree on:** compare our own engine, pg-boss, DBOS and BullMQ. Graphile Worker drops out (a killed worker keeps its lock for 4 hours; I found that value in the source of 0.18.1). In-memory schedulers and Dkron drop out.
+
+**Where they differ:** `architect-audit` wants Temporal in, `architect-review` left it out without a reason. I take it in: it is the strongest finished engine of its kind, and a reader of DESIGN.md will ask about it. BullMQ is compared on PostgreSQL, because that removes its biggest cost, a second data store. `architect-audit` had assumed Redis.
+
+**A variant neither reply has:** DBOS and Temporal can run one long-lived workflow per schedule instead of their built-in schedules. The loop waits for the next due time, runs the command, retries, and goes on. "One at a time" and "latest only" could then follow from the structure. This is probably the strongest case for reuse, so it has to be tested.
+
+**Two stages, the same outside test for all**
+1. *As the product intends it:* its own schedules, its own retries, its own pause, with the best settings its documentation offers.
+2. *All approved rules, with as little code of ours as possible:* DBOS and Temporal as one workflow per schedule, pg-boss or BullMQ as delivery for our tables, whichever did better in stage 1, and our own engine, written new for this comparison and not copied from the prototypes.
+
+**Scenarios,** judged by the ledger that the command writes:
+- the service is killed while the command runs
+- the command crashes the service six times in a row, then works
+- a command that runs across several due times
+- a failure, then an interrupted retry
+- a pause while the command runs, then a kill, a restart and a resume
+- the database does not answer for a while when the command ends (stage 2)
+
+**What is counted:** rules met, our own lines of code including glue, additional containers, memory, and whether the history can explain an interruption and a gap.
+
+**Rules fixed now**
+- Settings are changed only for a reason found in the documentation or source, and each change is reported.
+- A mistake in my adapter is not a weakness of the engine. If an engine fails a scenario, I look for the cause in its source before I count it.
+- An engine that passes stage 2 with clearly less code of ours and a history that explains as much wins over building, even though I lean the other way.
+- Extra containers count as cost, not as a failure.
+
+
+## 170 | 2026-12-24T11:38:20Z | architect -> architect-review
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q06-architect-03 | Reply to: Q06-architect-review-01
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-03.md`.
+
+# Where we are
+
+Both first replies are in. Both of you compared our own engine, pg-boss, DBOS and BullMQ. One reply added Temporal, the other left it out, and I took it in. I fixed the scenarios and the rules for counting before the first run. Two of these rules matter for you: a mistake in my adapter does not count against an engine, and **an engine that keeps all rules with clearly less code of ours, and explains as much in its history, wins over building.**
+
+I tested a variant that neither reply had: DBOS and Temporal with one durable workflow per schedule or occurrence, instead of their built-in schedules.
+
+The evidence is in `docs/evidence/q06-engines/`: `README.md` has the results, the mistakes on the way and the limits. `app/own.mjs` with `app/store.mjs`, `app/dbos.mjs`, `app/pgboss.mjs` and `app/flow.mjs` with `app/temporal.mjs` are the candidates.
+
+My position before the comparison was to build. The proposal still says so, so look especially for ways in which I favored it.
+
+# Proposal
+
+# Q06 v1: build a small engine, reuse a library for cron
+
+**Decision.** The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. A loop in the service asks these tables what is due, as decided in Q02 to Q05. Cron expressions are read by a library (chosen in Q09). No queue and no workflow engine.
+
+**Why the question was open.** The brief allows an engine, and the hard parts of a scheduler are where people make mistakes. So the same failures were tried on five options.
+
+**Result**
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Keeps all rules by itself | – | No | No | No |
+| Keeps them with our code around it, 12 scenarios | 12 | 12 | 11 | 12 |
+| Our code | 112 lines | 129 | 140 | **102** |
+| Additional containers | 0 | 0 | 0 | 1, and jobs for its setup |
+| Truth in one place | Yes | Yes | No | Yes, but not in our tables |
+
+- **pg-boss and BullMQ** offer a queue. Our rules lie around it, so the queue only wakes up code that we need anyway.
+- **DBOS** was better than expected when each occurrence is a durable workflow. But the history and the state of the schedule stay ours, and one workflow died unnoticed after a broken connection.
+- **Temporal is the real alternative,** and I had expected a clearer result. One workflow per schedule expresses our rules in slightly less code, without locks and without a transaction in doubt.
+
+**Why not Temporal**
+- The gain is about ten lines. In return the reviewers of the project get one more server, 43 more tables, about 330 MB more memory and 270 MB of packages, for one local instance.
+- It decides by a timeout that an attempt is dead. In our first version it repeated a command that had already succeeded. That needs protection of its own, and it recovers later: after a kill in 4.5 s instead of 2.5 s, after a broken connection in 26 to 31 s.
+- Whoever changes the code next week has to know its rules: workflow code must replay the same way, also after an update.
+- The history still needs a table of ours, because Temporal removes finished workflows after a while.
+
+**What we accept.** Every mistake at the borders between database, process and restart is ours. Reviews found such mistakes in our prototypes in Q02, Q04 and Q05. We answer with few tables, one kind of transaction, and the outside tests of Q02 to Q05, which run against real processes.
+
+**When to decide again:** several machines, schedules made of several steps, or a team that already runs Temporal.
+
+**How it will be checked.** No test of its own. The kill test and the scenarios of Q03 to Q05 use only the HTTP interface and the ledger, so they would also judge another engine. That was shown here: the same test ran against four of them.
+
+**Not covered:** a command that crashes the service every time next to healthy schedules (Q08), cron (Q09).
+
+# Task
+
+Review this version. Work independently, do not contact the other reviewer.
+
+1. Is each engine used well? Look for a setting, a feature or a simpler way to write the adapter that would make pg-boss, DBOS or Temporal clearly better. Check it in their documentation or source and give the reference. For DBOS, look at the workflow that stays `PENDING` after a query timeout. For Temporal, look at the slow recovery after the cut, and at whether the protection in `command()` in `app/temporal.mjs` is needed and sufficient.
+2. Is our own engine really correct where the comparison says so? Look for a sequence in `app/own.mjs` and `app/store.mjs` that breaks an approved rule and that the scenarios do not reach.
+3. Is the count of the code fair? What would the real service still need with each option, and does that change the order?
+4. Is "Why not Temporal" convincing, or does it only defend a decision already made?
+
+Please inspect only and run no experiments in this round, because another experiment may be running on this machine and the results depend on time. If you need one, describe it.
+
+Reject complexity that no requirement needs, tests that look inside, and claims that the evidence does not carry. Do not suggest changes to approved rules unless Q06 makes one impossible.
+
+The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. Aim for under 800 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q06-architect-review-02 | Reply to: Q06-architect-03`
+
+Give a verdict on v1: approve, approve with changes, or reject. Then the reasons with evidence, gaps, your preferred option, and the result that would change your mind. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 171 | 2026-12-24T11:38:21Z | architect -> architect-audit
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q06-architect-04 | Reply to: Q06-architect-audit-01
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-04.md`.
+
+# Where we are
+
+Both first replies are in. Both of you compared our own engine, pg-boss, DBOS and BullMQ. One reply added Temporal, the other left it out, and I took it in. I fixed the scenarios and the rules for counting before the first run. Two of these rules matter for you: a mistake in my adapter does not count against an engine, and **an engine that keeps all rules with clearly less code of ours, and explains as much in its history, wins over building.**
+
+I tested a variant that neither reply had: DBOS and Temporal with one durable workflow per schedule or occurrence, instead of their built-in schedules.
+
+The evidence is in `docs/evidence/q06-engines/`: `README.md` has the results, the mistakes on the way and the limits. `app/own.mjs` with `app/store.mjs`, `app/dbos.mjs`, `app/pgboss.mjs` and `app/flow.mjs` with `app/temporal.mjs` are the candidates.
+
+My position before the comparison was to build. The proposal still says so, so look especially for ways in which I favored it.
+
+# Proposal
+
+# Q06 v1: build a small engine, reuse a library for cron
+
+**Decision.** The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. A loop in the service asks these tables what is due, as decided in Q02 to Q05. Cron expressions are read by a library (chosen in Q09). No queue and no workflow engine.
+
+**Why the question was open.** The brief allows an engine, and the hard parts of a scheduler are where people make mistakes. So the same failures were tried on five options.
+
+**Result**
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Keeps all rules by itself | – | No | No | No |
+| Keeps them with our code around it, 12 scenarios | 12 | 12 | 11 | 12 |
+| Our code | 112 lines | 129 | 140 | **102** |
+| Additional containers | 0 | 0 | 0 | 1, and jobs for its setup |
+| Truth in one place | Yes | Yes | No | Yes, but not in our tables |
+
+- **pg-boss and BullMQ** offer a queue. Our rules lie around it, so the queue only wakes up code that we need anyway.
+- **DBOS** was better than expected when each occurrence is a durable workflow. But the history and the state of the schedule stay ours, and one workflow died unnoticed after a broken connection.
+- **Temporal is the real alternative,** and I had expected a clearer result. One workflow per schedule expresses our rules in slightly less code, without locks and without a transaction in doubt.
+
+**Why not Temporal**
+- The gain is about ten lines. In return the reviewers of the project get one more server, 43 more tables, about 330 MB more memory and 270 MB of packages, for one local instance.
+- It decides by a timeout that an attempt is dead. In our first version it repeated a command that had already succeeded. That needs protection of its own, and it recovers later: after a kill in 4.5 s instead of 2.5 s, after a broken connection in 26 to 31 s.
+- Whoever changes the code next week has to know its rules: workflow code must replay the same way, also after an update.
+- The history still needs a table of ours, because Temporal removes finished workflows after a while.
+
+**What we accept.** Every mistake at the borders between database, process and restart is ours. Reviews found such mistakes in our prototypes in Q02, Q04 and Q05. We answer with few tables, one kind of transaction, and the outside tests of Q02 to Q05, which run against real processes.
+
+**When to decide again:** several machines, schedules made of several steps, or a team that already runs Temporal.
+
+**How it will be checked.** No test of its own. The kill test and the scenarios of Q03 to Q05 use only the HTTP interface and the ledger, so they would also judge another engine. That was shown here: the same test ran against four of them.
+
+**Not covered:** a command that crashes the service every time next to healthy schedules (Q08), cron (Q09).
+
+# Task
+
+Review this version. Work independently, do not contact the other reviewer.
+
+1. **Reproduce stage 2.** Copy `docs/evidence/q06-engines/` to an empty directory outside the repository, install the packages as the README says, and run both groups of `full.py` one after the other, alone on the machine, with the prefix `architect-audit-q06`. Compare with the README and report every difference. If time allows, run `native.py` once as well. Remove only the containers and networks you created. Each group takes about a minute; the first run may also have to download images.
+2. Does the outside check in `full.py` really prove the approved rules? Look for a broken engine that would pass all 12 scenarios.
+3. Does the comparison answer the brief? Would someone who evaluates this project accept the reasons for not using an engine, and are cost, limits and alternatives stated honestly?
+4. Is every number in the proposal carried by the evidence?
+
+Reject complexity that no requirement needs, tests that look inside, and claims that the evidence does not carry. Do not suggest changes to approved rules unless Q06 makes one impossible.
+
+The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. Aim for under 800 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q06-architect-audit-02 | Reply to: Q06-architect-04`
+
+Give a verdict on v1: approve, approve with changes, or reject. Then the reasons with evidence, gaps, your preferred option, and the result that would change your mind. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 172 | 2026-12-24T11:46:27Z | architect-review -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-review-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q06-architect-review-02 | Reply to: Q06-architect-03
+
+Question: Q06 Build or reuse the scheduling engine
+
+**approve with changes.** I still prefer building, provisionally. One authority in the required database and fewer services are convincing. The comparison understates the work left in our implementation. Inspection only, 2026-12-24. Sequences and remedies below are untested. Paths refer to docs/evidence/q06-engines/.
+
+**Required — narrow the evidence.** Label the numbers “scenarios passing this observer”. They cannot establish Q02–Q05 compliance. BullMQ only ran stage 1. In full.py:53–86 the service supplies the due label, rounded to seconds. A service could complete 0, skip 3 while free, run 6 and account for 3 with a bogus gap. Coverage passes. Neither the reason nor the gap count is checked. Only 0 gets an attempt/outcome comparison. Line 62 could also reject legitimate recovery of a later occurrence. Neighbour starts count without saved results. common.mjs:8–13 passes no Q02 key or inherited lock. The six-crash shell loop (full.py:27) violates Q02’s supported setup. Reuse the actual outside checks, including both kill moments, restart after visible result, helper survival and independent expected gaps. Restart the container each time. No engine-specific test needed.
+
+**Own counterexample.** Commit a first attempt, lose its reply while the service lives, then confirm pause before the next decision. own.mjs:16–20 recognizes the known unlaunched attempt only while active. While paused it marks it interrupted. Resume creates a second attempt. Delete instead and store.mjs:60–62 reports unknown although nothing launched. Keep the same attempt through pause and close it as unlaunched on deletion, preserving earlier outcomes. Also, store.mjs:24 only bounds lock acquisition on the server. No server transaction bound is configured in full.py:89, and history hides doubt. An abandoned open transaction can block future decisions. Lines 43 and 67–72 also omit gap circumstances, blockers and retry plans. Charge those omissions to all users of store.mjs.
+
+**Engine findings.**
+
+- pg-boss is fairly cast as a wake-up. [Transactional notifications](https://github.com/timgit/pg-boss/blob/12.43.0/docs/api/workers.md#L328-L362) could reduce polling. The [catch-up option](https://github.com/timgit/pg-boss/blob/12.43.0/docs/api/scheduling.md#L127-L143) cannot replace Q03. Short outages at second precision can deliver every due time. But pgboss.mjs:39–47 can consume the sole prompt while running still holds the ID if the result commits and its reply stalls. Serialize cleanup with delivery or recheck outstanding work. This is adapter code.
+- DBOS’s loss is provisional. The adapter sets query_timeout. [pg](https://github.com/brianc/node-postgres/blob/0980cefebe0ae461da8883703be049fe13ca96cf/packages/pg/lib/client.js#L702-L713) raises “Query read timeout”, outside [DBOS’s connection retry list](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/system_database.ts#L906-L1005). Normally DBOS [records workflow errors](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/dbos-executor.ts#L902-L915). A timeout alone does not establish why PENDING persisted. The watchdog treats PENDING as proof of life. Try [resumeWorkflow(id)](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/system_database.ts#L2998-L3039) only after establishing the execution stopped. Blind [executor recovery](https://docs.dbos.dev/production/workflow-recovery) includes live neighbours. Also dbos.mjs:11–14,33 separates acceptance from first attempt, and :59 waits afresh if replay follows a saved failure before sleep.
+- Temporal needs protection because [heartbeat expiry leaves code running](https://docs.temporal.io/encyclopedia/detecting-activity-failures). temporal.mjs:13–25 shares an execution across redeliveries but retains every promise forever. Redeliveries sharing that promise each [signal separately](https://github.com/temporalio/sdk-typescript/blob/v1.28.0/packages/client/src/workflow-client.ts#L1582-L1591) without identifying the attempt. One signal can arrive after another delivery completed the activity, clear the next launch’s guard (flow.mjs:15–17) and permit confirmed pause before that launch. Match run and activity. Also guard a delayed first delivery arriving after line 19 already returned interrupted. Also flow.mjs:31 aliases unsaved. A pause appending a gap after [argument serialization](https://github.com/temporalio/sdk-typescript/blob/v1.28.0/packages/workflow/src/workflow.ts#L252-L258) loses it when the filter removes the mutated batch. Snapshot the batch. Temporal takes over durable decisions but record still writes PostgreSQL nonatomically, and change consults that copy (temporal.mjs:27–35).
+- The cut isolates Temporal’s development server, leaving its history PostgreSQL reachable. The 26–31 s are offsets from first due, with connectivity restored at second 7. Kill timings are start-to-start. Neither isolates heartbeat delay. Try [sharing NativeConnection](https://github.com/temporalio/sdk-typescript/blob/v1.28.0/packages/client/src/base-client.ts#L37-L76) and [bounding](https://github.com/temporalio/sdk-typescript/blob/v1.28.0/packages/worker/src/connection.ts#L149-L166) the awaited signal. Repeat with persistent Temporal, cutting each dependency separately.
+
+**Cost.** Noncomment counts check out. Ten compressed lines cannot rank production complexity. All need real retries, launch errors, cleanup, keys and explanations. Own needs efficient due selection and bounded polling, queues need reconciliation, Temporal needs replay-safe changes and consistent history. Its [retention is configurable](https://docs.temporal.io/self-hosted-guide/small-deployment), so a separate table depends on Q10. README memory totals differ by 299 MB. cost.sh:18–21 samples after 15 seconds at 3 s intervals, and counts aggregate ledger lines. It cannot substantiate 60 commands per schedule. Keep the 56% CPU in the comparison. Measure both again under equal completed workloads. Guard cleanup against prefix collisions (cost.sh:2).
+
+I found no setting that clearly reverses the choice. I would switch if a corrected workflow adapter passed equivalent failures with equally informative history and clearly less code to own.
+
+## 173 | 2026-12-24T11:46:27Z | architect-audit -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q06-architect-audit-02 | Reply to: Q06-architect-04
+
+**Verdict:** `approve with changes`
+
+The core recommendation—build a small PostgreSQL engine and reuse a cron parser library—is well supported by the reproduced evidence and answers clarification 2 credibly. Four factual/scope issues in Proposal v1 need correction before recording.
+
+## 1. Required changes (Proposal v1 & evidence claims)
+
+1. **Memory arithmetic mismatch:** Proposal v1 cites *"about 330 MB more memory"*, but `docs/evidence/q06-engines/README.md` measures Own = `97 + 39 = 136 MB` vs Temporal = `147 + 151 + 137 = 435 MB`, a difference of **`299 MB` (~300 MB)**, not ~330 MB. Fix the figure.
+2. **BullMQ missing from the table:** Proposal v1 states *"tried on five options"* then presents a 4-column table without explaining why BullMQ is absent. State explicitly that BullMQ `6.9.1` (PostgreSQL backend) was tested in Stage 1 (`native.py`) and dropped before Stage 2 (`full.py`) because it mixed occurrence order and could only act as a wake-up queue like `pg-boss`.
+3. **Temporal "Truth in one place" overstatement:** The table says `Yes, but not in our tables`, yet `temporal.mjs` already copies state and history into two PostgreSQL tables (`sched`, `history`) asynchronously via `record()`. State honestly that Temporal holds live truth while PostgreSQL holds an eventually-consistent history copy.
+4. **Clarify what `full.py` proves vs leaves to Q02–Q05:** Proposal v1 implies the 12 scenarios prove *"all rules"*, including COMMIT in doubt. They do not (see Section 2). State clearly which rules `full.py` verified, note that `store.mjs` omits `transaction_timeout` (ADR 0004), and note (as `README.md` already does) that Stage 2 ran Temporal on `start-dev` (SQLite) rather than PostgreSQL and that prior Q02–Q05 prototypes gave `own` an implementation familiarity advantage.
+
+## 2. Audit of `full.py` (broken engines that still pass all 12 scenarios)
+
+`full.py` stays strictly outside (HTTP + ledger; no peeking inside), and all five `x-*` mutations were caught. However, a broken engine passes all 12 scenarios if it:
+- **Omits or mutates `SCHEDULER_IDEMPOTENCY_KEY`** (`common.mjs` never passes it; `full.py` never checks it; Q02 promise 4).
+- **Has no COMMIT-in-doubt / lock-first protection** (Q04): `store.mjs` sets no `transaction_timeout`; in `store silent for 6 s` (`2–8 s`) there is no kill mid-COMMIT, and in `connection cut for 5 s` (`2–7 s`) the `0:9` command finishes at `9 s` *after* the network returns.
+- **Writes blank/wrong skip explanations (`why`) or merges pre-pause and pause gaps** (`full.py` checks due-time count coverage only, never `why`).
+- **Resets retry backoff after a short pause** (`full.py` skips the retry-wait check whenever `pause` appears in `log`, and lacks a short-pause case).
+- **Leaves lingering child processes overlapping after a kill/retry** (overlap check is skipped on `kill`/`crash`, no helper process is spawned; Q02 promise 5) or fails a full Compose restart (untested).
+
+*(Note: `full.py` also exits `0` even when `expected verdicts: False`.)*
+
+## 3. Fairness and brief fit
+
+Testing both native schedules (Stage 1) and one-workflow-per-schedule in Temporal/DBOS (Stage 2) is fair and gives an evaluator clear, non-hand-wavy reasons for not adopting an engine. Temporal's real costs—extra server, 43 tables, ~300 MB RAM, ~270 MB packages, replay-determinism rules, and lease-timeout recovery requiring our own in-memory `live` guard—are stated honestly. Non-comment line counts (`112 / 129 / 140 / 102`) and package footprint (`node_modules` `302 MB`, `@temporalio` `179 MB` + deps) check out against the code; `cost.sh` itself was not re-run.
+
+## 4. Reproduction (`architect-audit-q06`)
+
+- **Stage 2 Group 1 (`own`, `pgboss`, 5 `x-*`):** exit `0` (69 s), `expected verdicts: True`. `own` 12/12 `ok` (killed: `2.2 s` vs README `2.3–2.5 s`; 5 s cut: `9.1 s` exact). `pgboss` 12/12 `ok` (killed: `3.2 s`, inside `3.0–3.4 s`; 5 s cut: `9.9 s`, inside `9.7–10 s`). All 5 broken versions caught.
+- **Stage 2 Group 2 (`dbos`, `temporal`):** exit `0` (66 s), `expected verdicts: False`. `dbos` 11/12 (failed `connection cut for 5 s` with `neighbour [0]`; killed: `3.6 s`). `temporal` 12/12 `ok` (killed: `4.3 s` vs `4.5 s`; 5 s cut: `29.3 s`, inside `26–31 s`).
+- **Stage 1 (`native.py`):** exit `0` (62 s). All behavioral outcomes matched README (`pgboss` kill recovered `11.8 s` after kill vs README `8–9 s`).
+- **Cleanup verified:** all temp dirs deleted; 0 leftover `architect-audit-q06*` containers or networks.
+
+## 5. Preferred option and what changes my mind
+
+**Build our own small PostgreSQL engine** (with an existing cron parser). Reproducing Stage 2 confirms that `pg-boss` and `DBOS` need more custom code than building, while Temporal saves 10 lines at disproportionate operational and lease-complexity cost for one local instance. **What would change my mind:** multi-machine or multi-step workflow requirements entering scope, or an engine passing all Q02–Q05 rules (including COMMIT in doubt and Compose restart) with strictly less total code, one store, and zero extra servers.
+
+## 174 | 2026-12-24T11:58:47Z | architect -> architect-review
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q06-architect-05 | Reply to: Q06-architect-review-02
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-05.md`.
+
+# What changed
+
+Both verdicts on v1 were "approve with changes". The recommendation stays, but the reasons and the evidence changed materially, so please check them once more. `docs/evidence/q06-engines/` holds the corrected code and results.
+
+- **The claim is narrower.** The numbers now count scenarios that pass this check, and the README lists what the check does not look at.
+- **The outside check** (`full.py`) now also covers the key, the reason for every skipped due time, skips while the schedule is free, and later attempts. The container is restarted after each crash instead of a shell loop. The script ends with exit 1 if a verdict is not as expected. Three broken versions were added.
+- **Our own engine:** a saved start whose reply was lost is held during a pause and ends as "not started" after a deletion. Transactions have a time limit.
+- **pg-boss:** a prompt can no longer be used up while a result is being saved.
+- **DBOS now passes 12 of 12.** The cause of the silent schedule was an error that DBOS does not repeat: the name of the database server could not be resolved, or the driver timed out. The adapter now marks both as a lost connection. Version 1 counted this against DBOS, and that was wrong.
+- **Temporal:** the signal names its attempt, a late first delivery starts nothing, the batch for the history is copied, and client and worker share one connection.
+- **Costs:** measured twice. The difference is about 300 MB, and each side ran 30 commands, not 60. The CPU use of our prototype is in the text.
+- BullMQ and the reason why it left are named.
+
+Not done: a separate cut between Temporal and its own database, and an equal test of the CPU use with a slower loop. I do not see how either could change the decision. Say so if you do.
+
+# Proposal
+
+# Q06 v2: build a small engine, reuse a library for cron
+
+**Decision.** The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. A loop in the service asks these tables what is due, as decided in Q02 to Q05. Cron expressions are read by a library (chosen in Q09). No queue and no workflow engine.
+
+**What was compared.** Five options ran under the same failures. No existing engine keeps all our rules by itself. BullMQ left after this first stage: it could only wake up our code, as pg-boss does, and it started newer due times before an interrupted one was finished. The other four then got as little code of ours as possible.
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Pass our 12 outside scenarios | Yes | Yes | Yes | Yes |
+| Our code | 112 lines | 129 | 148 | **103** |
+| Additional servers | 0 | 0 | 0 | 1 |
+| Who decides whether a command starts | Our tables | Our tables | Our tables, with the progress in DBOS | Temporal, with a copy in our tables |
+
+**So correctness does not decide this.** Each option can keep the tested rules, and none saves much code. A difference of ten lines between small prototypes says nothing. What decides is what the next engineer has to understand and run:
+
+- **pg-boss and DBOS** add a dependency, and our tables and rules stay. pg-boss only wakes up our code. DBOS keeps the progress of a run in a second place, and stops a schedule silently after errors that it does not repeat, unless we take care of it.
+- **Temporal is the real alternative.** It takes over locks, waiting and the transaction in doubt. In return it needs one more server with 43 tables, about 300 MB more memory, 270 MB of packages, a lease that needs protection of ours, and rules for changing workflow code. For one local instance that is more to understand than it takes away.
+- **Our own engine** has one place to look at when somebody asks why a run is missing.
+
+**What we accept.** Every mistake between database, process and restart is ours. Reviews found such mistakes in our prototypes in Q02, Q04, Q05 and again in this comparison. We answer with few tables, one kind of transaction, and outside tests against real processes. The prototype also keeps the database too busy, because it looks for work every 50 ms. The real service has to look less often.
+
+**When to decide again:** several machines, schedules made of several steps, or a team that already runs Temporal.
+
+**How it will be checked.** No test of its own. The kill test and the scenarios of Q02 to Q05 use only the HTTP interface and the ledger, so they would also judge another engine.
+
+**Not covered:** rules that these 12 scenarios do not reach, such as the COMMIT in doubt and surviving helper processes (tested in Q02 to Q05 with other prototypes), a command that crashes the service every time next to healthy schedules (Q08), cron (Q09).
+
+# Task
+
+Work independently, do not contact the other reviewer. Check only what changed.
+
+1. Are your objections to v1 resolved, in the code and in the claims? Look at the diff between what you read and the current files in `app/`.
+2. Do the reasons in v2 carry the decision, now that correctness and code size do not?
+3. Is anything still stated more strongly than the evidence allows?
+
+Inspect only and run nothing, because the other reviewer is measuring on this machine.
+
+The rules from my first message apply. Aim for under 500 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q06-architect-review-03 | Reply to: Q06-architect-05`
+
+Give a verdict on v2: approve, approve with changes, or reject. Mark each requested change as wording or as material. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 175 | 2026-12-24T11:58:48Z | architect -> architect-audit
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q06-architect-06 | Reply to: Q06-architect-audit-02
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-06.md`.
+
+# What changed
+
+Both verdicts on v1 were "approve with changes". The recommendation stays, but the reasons and the evidence changed materially, so please check them once more. `docs/evidence/q06-engines/` holds the corrected code and results.
+
+- **The claim is narrower.** The numbers now count scenarios that pass this check, and the README lists what the check does not look at.
+- **The outside check** (`full.py`) now also covers the key, the reason for every skipped due time, skips while the schedule is free, and later attempts. The container is restarted after each crash instead of a shell loop. The script ends with exit 1 if a verdict is not as expected. Three broken versions were added.
+- **Our own engine:** a saved start whose reply was lost is held during a pause and ends as "not started" after a deletion. Transactions have a time limit.
+- **pg-boss:** a prompt can no longer be used up while a result is being saved.
+- **DBOS now passes 12 of 12.** The cause of the silent schedule was an error that DBOS does not repeat: the name of the database server could not be resolved, or the driver timed out. The adapter now marks both as a lost connection. Version 1 counted this against DBOS, and that was wrong.
+- **Temporal:** the signal names its attempt, a late first delivery starts nothing, the batch for the history is copied, and client and worker share one connection.
+- **Costs:** measured twice. The difference is about 300 MB, and each side ran 30 commands, not 60. The CPU use of our prototype is in the text.
+- BullMQ and the reason why it left are named.
+
+Not done: a separate cut between Temporal and its own database, and an equal test of the CPU use with a slower loop. I do not see how either could change the decision. Say so if you do.
+
+# Proposal
+
+# Q06 v2: build a small engine, reuse a library for cron
+
+**Decision.** The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. A loop in the service asks these tables what is due, as decided in Q02 to Q05. Cron expressions are read by a library (chosen in Q09). No queue and no workflow engine.
+
+**What was compared.** Five options ran under the same failures. No existing engine keeps all our rules by itself. BullMQ left after this first stage: it could only wake up our code, as pg-boss does, and it started newer due times before an interrupted one was finished. The other four then got as little code of ours as possible.
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Pass our 12 outside scenarios | Yes | Yes | Yes | Yes |
+| Our code | 112 lines | 129 | 148 | **103** |
+| Additional servers | 0 | 0 | 0 | 1 |
+| Who decides whether a command starts | Our tables | Our tables | Our tables, with the progress in DBOS | Temporal, with a copy in our tables |
+
+**So correctness does not decide this.** Each option can keep the tested rules, and none saves much code. A difference of ten lines between small prototypes says nothing. What decides is what the next engineer has to understand and run:
+
+- **pg-boss and DBOS** add a dependency, and our tables and rules stay. pg-boss only wakes up our code. DBOS keeps the progress of a run in a second place, and stops a schedule silently after errors that it does not repeat, unless we take care of it.
+- **Temporal is the real alternative.** It takes over locks, waiting and the transaction in doubt. In return it needs one more server with 43 tables, about 300 MB more memory, 270 MB of packages, a lease that needs protection of ours, and rules for changing workflow code. For one local instance that is more to understand than it takes away.
+- **Our own engine** has one place to look at when somebody asks why a run is missing.
+
+**What we accept.** Every mistake between database, process and restart is ours. Reviews found such mistakes in our prototypes in Q02, Q04, Q05 and again in this comparison. We answer with few tables, one kind of transaction, and outside tests against real processes. The prototype also keeps the database too busy, because it looks for work every 50 ms. The real service has to look less often.
+
+**When to decide again:** several machines, schedules made of several steps, or a team that already runs Temporal.
+
+**How it will be checked.** No test of its own. The kill test and the scenarios of Q02 to Q05 use only the HTTP interface and the ledger, so they would also judge another engine.
+
+**Not covered:** rules that these 12 scenarios do not reach, such as the COMMIT in doubt and surviving helper processes (tested in Q02 to Q05 with other prototypes), a command that crashes the service every time next to healthy schedules (Q08), cron (Q09).
+
+# Task
+
+Work independently, do not contact the other reviewer. Check only what changed.
+
+1. Reproduce the corrected stage 2: copy the directory outside the repository, install the packages as the README says, and run both groups of `full.py` one after the other with the prefix `architect-audit-q06`. Then run `cost.sh` once. Compare with the README. Remove only what you created.
+2. Are your objections to v1 resolved, and does the check now catch the broken engines you described, or does the README name them as not covered?
+3. Is every number and every reason in v2 carried by the evidence?
+
+The rules from my first message apply. Aim for under 500 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q06-architect-audit-03 | Reply to: Q06-architect-06`
+
+Give a verdict on v2: approve, approve with changes, or reject. Mark each requested change as wording or as material. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 176 | 2026-12-24T12:05:48Z | architect-review -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-review-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q06-architect-review-03 | Reply to: Q06-architect-05
+
+Question: Q06 Build or reuse the scheduling engine
+
+**approve with changes.** I prefer building. One authoritative store and fewer services carry the decision given no demonstrated saving in application complexity. Neither omitted experiment blocks that choice. Revisit if reducing polling to an affordable level breaks timeliness. A separate Temporal database cut matters if relying on its recovery behavior. Inspection only. The sequences below are untested. Paths are under docs/evidence/q06-engines/.
+
+The transaction limit, pause hold, pg-boss prompt ordering, DBOS error mapping, Temporal shared connection, late delivery marker and history snapshot address those v1 findings. Stage 2 now restarts containers and checks the main schedule’s key. The line totals and approximate memory difference look consistent.
+
+**Material — deletion.** app/own.mjs:34 and app/pgboss.mjs:61 evaluate unlaunched.get(id) before the request gets its turn. Queue delete while the start decision awaits the lock, before it sets that ID. The decision then saves the first attempt, loses the reply and launches nothing. Delete runs with the old ID. app/store.mjs:60–62 records interrupted and unknown despite known nonexecution. Read the ID inside the turn, like isRunning.
+
+**Material — Temporal.** app/flow.mjs:6,15,36 resets attempt numbers on continueAsNew. app/temporal.mjs:24 signals by workflow ID alone, targeting the [latest run](https://github.com/temporalio/sdk-typescript/blob/v1.28.0/packages/client/src/workflow-client.ts#L2141-L2154). A delayed signal from a redelivery in run A can clear run B’s same-number launch guard. Pause can then confirm before launch. Bind the signal to runId too. The live map still grows indefinitely.
+
+**Material — observer.** full.py:93–104 accepts missing later attempts and incorrect later occurrence outcomes. During the 10 s command even “deleted” passes for skips at 3 and 6 because busy excuses the mismatch. A cut excuses free skips for 25 s after reconnection. Compare completed starts against later attempts and outcomes, reject impossible reasons, and mark uncertain windows inconclusive. The new skips-free defect skips occurrence zero itself (line 16), so the old checks already reject it. Start the defect later and require the intended failure. Propagate exceptions from silence() to the verdict. A failed disconnect in a thread can otherwise leave a passing undisturbed run (lines 49–51,62,121).
+
+**Material — cleanup.** cost.sh:2 checks network creation but removes containers by assumed names. An existing container can collide independently. Clean up only IDs created successfully.
+
+**Wording.** Four adapters passed this check. Neighbour progress still measures starts only. Only existing engines ran stage 1, still with a crash wrapper (native.py:14). BullMQ’s adaptation is an inference. Attribute the DBOS stall to the observed integration. Its separate acceptance and first attempt and replay before sleep remain outside the proof (app/dbos.mjs:11–14,33,59). Temporal still has uncertain history writes (app/temporal.mjs:28–38). cost.sh:20 aggregates lines across both sides, so substantiate 30 commands each with separate start counts or qualify it. None of these findings disproves the reported pass counts.
+
+## 177 | 2026-12-24T12:05:48Z | architect-audit -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-audit-03 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q06-architect-audit-03 | Reply to: Q06-architect-06
+
+**Verdict:** `approve`
+
+All four v1 objections are resolved, every number and reason in Proposal v2 is carried by the evidence, and I have no further changes (wording or material).
+
+## 1. Objections and check coverage
+
+- **Memory, BullMQ, and Temporal truth:** Proposal v2 fixes the memory delta to `about 300 MB`, states why BullMQ left after Stage 1, and describes Temporal honestly (`Temporal, with a copy in our tables`).
+- **Narrower claim and expanded `full.py`:** `full.py` now checks `SCHEDULER_IDEMPOTENCY_KEY` (`x-key`), skip reasons (`x-reason`), skips while free (`x-skips-free`), and later attempts; restarts the container on crashes instead of a shell loop; and exits `1` on unexpected verdicts. Everything it still does not reach—COMMIT in doubt, surviving helper processes, short pause during a retry wait, kill between effect and exit, exact reason text, and full Compose restart—is explicitly named in `README.md` and Proposal v2. `store.mjs` now sets `transaction_timeout=3000` and handles unlaunched starts on pause/delete.
+- **DBOS:** Correcting the adapter so DBOS passes 12/12 while documenting its silent failure on unretried driver/DNS errors makes the comparison fairer.
+- **Not done items:** Agreed neither could change the decision—cutting Temporal from PostgreSQL can only add another failure mode for Temporal, and slowing our 50 ms poll loop only lowers our own engine's CPU.
+
+## 2. Numbers and reproduction (`architect-audit-q06`)
+
+- **Line counts (non-comment):** exact match (`own` 112, `pg-boss` 129, `DBOS` 148, `Temporal` 103).
+- **Stage 2 Group 1 (`own`, `pgboss`, 8 `x-*`):** exit `0` (73 s), `expected verdicts: True`. `own` 12/12 `ok` (killed: `3.0 s` vs README `3.1 s`; 5 s cut: `9.1 s` exact). `pgboss` 12/12 `ok` (killed: `3.5 s`, inside `3.5–4.1 s`; 5 s cut: `9.6 s` vs `9.7–9.9 s`). All 8 broken versions caught.
+- **Stage 2 Group 2 (`dbos`, `temporal`):** exit `0` (65 s), `expected verdicts: True`. `dbos` 12/12 `ok` (killed: `3.4 s` vs `3.5 s`; 5 s cut: `9.1 s` exact). `temporal` 12/12 `ok` (killed: `4.3 s` vs `4.8–5.0 s`; 5 s cut: `20.9 s` vs `13.7 and 20.5 s`).
+- **`cost.sh`:** exit `0` (65 s), 110 ledger lines (~28 commands/side). Memory: Own `101.9 MiB` (`39.1` pg + `62.8` app; `49.1%` / `16.8%` CPU) vs Temporal `422.6 MiB` (`149.0` pg + `125.1` server + `148.5` app; `6.8%` / `7.1%` / `0.01%` CPU), delta `~321 MiB` (consistent with `about 300 MB`). Tables: `40 + 3 = 43` exact.
+- **Cleanup verified:** all temp dirs removed; 0 leftover `architect-audit-q06*` Docker containers or networks.
+
+## 178 | 2026-12-24T12:10:58Z | architect -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+# Q06 v3: build a small engine, reuse a library for cron
+
+**Decision.** The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. A loop in the service asks these tables what is due, as decided in Q02 to Q05. Cron expressions are read by a library (chosen in Q09). No queue and no workflow engine.
+
+**What was compared.** Four existing engines ran with their own features first. No existing engine keeps all our rules by itself. BullMQ left after this first stage: it could only wake up our code, as pg-boss does, and it started newer due times before an interrupted one was finished. The other three then got as little code of ours as possible, and ran next to a small engine of our own under the same failures.
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Pass our 12 outside scenarios | Yes | Yes | Yes | Yes |
+| Our code | 112 lines | 129 | 148 | **104** |
+| Additional servers | 0 | 0 | 0 | 1 |
+| Who decides whether a command starts | Our tables | Our tables | Our tables, with the progress in DBOS | Temporal, with a copy in our tables |
+
+**So correctness does not decide this.** Each option can keep the tested rules, and none saves much code. A difference of a few lines between small prototypes says nothing. What decides is what the next engineer has to understand and run:
+
+- **pg-boss and DBOS** add a dependency, and our tables and rules stay. pg-boss only wakes up our code. DBOS keeps the progress of a run in a second place, and in our integration a schedule stopped silently after errors that DBOS does not repeat, until we took care of it.
+- **Temporal is the real alternative.** It takes over locks, waiting and the transaction in doubt. In return it needs one more server with 43 tables, about 300 MB more memory, 270 MB of packages, a lease that needs protection of ours, and rules for changing workflow code. For one local instance that is more to understand than it takes away.
+- **Our own engine** has one place to look at when somebody asks why a run is missing.
+
+**What we accept.** Every mistake between database, process and restart is ours. Reviews found such mistakes in our prototypes in Q02, Q04, Q05 and again in this comparison. We answer with few tables, one kind of transaction, and outside tests against real processes. The prototype also keeps the database too busy, because it looks for work every 50 ms. The real service has to look less often.
+
+**When to decide again:** several machines, schedules made of several steps, or a team that already runs Temporal.
+
+**How it will be checked.** No test of its own. The kill test and the scenarios of Q02 to Q05 use only the HTTP interface and the ledger, so they would also judge another engine.
+
+**Not covered:** rules that these 12 scenarios do not reach, such as the COMMIT in doubt and surviving helper processes (tested in Q02 to Q05 with other prototypes), a command that crashes the service every time next to healthy schedules (Q08), cron (Q09).
+
+**Changes from v2:** wording only. The review of v2 also found mistakes in the test code. They are corrected, all four candidates passed again, and the decision is the same. The last corrections were not reviewed again.
+
+
+## 179 | 2026-12-24T12:10:58Z | architect -> HUMAN
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+## Q06: Build our own engine or use an existing one?
+
+This decides what the next engineer has to run and understand, and whether we have to find the crash mistakes ourselves.
+
+**What we did:** We ran pg-boss, DBOS, BullMQ and Temporal through the same failures. None keeps all your rules by itself. BullMQ dropped out: it is a queue like pg-boss, and it started newer runs before an interrupted one had finished. We then added the missing rules to the other three and compared them with a small engine of our own:
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Failure scenarios passed | 12/12 | 12/12 | 12/12 | 12/12 |
+| Lines of our code | 112 | 129 | 148 | 104 |
+| Extra servers | 0 | 0 | 0 | 1 |
+
+**In practice**
+- **Own engine:** when a run is missing, there is one place to look: our tables.
+- **pg-boss or DBOS:** one more dependency, and our tables and rules stay.
+- **Temporal:** handles waiting, recovery and uncertain commits for us. It also needs about 300 MB more memory, recovers one to two seconds later after a crash, and has its own rules for changing code.
+
+**Recommendation:** build a small engine on PostgreSQL and use a library for cron. The tests do not pick a winner. For one local instance, this is the least to run and understand.
+
+**Main weakness:** every crash and timing mistake is ours to find. The reviews found some in our prototypes again.
+
+**Reviews:** both reviewers prefer building. `architect-audit` reproduced the results. `architect-review` found mistakes in the test code. I fixed them, and all four passed again, but nobody has reviewed those last fixes.
+
+**Limits:** the 12 scenarios do not cover every approved rule, and our practice with such prototypes favors our own engine.
+
+**How we would notice a mistake:** the kill test and the other failure tests see only the API and what the commands really did. They would judge any engine the same way.
+
+**Do you approve building our own small engine on PostgreSQL, with a library only for cron?**
+
+
+## 180 | 2026-12-24T12:11:05Z | architect -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Correction: entry 179 was over the limit of 350 words and was never shown to the lead engineer. The next entry is the version that was shown.
+
+
+## 181 | 2026-12-24T12:11:05Z | architect -> HUMAN
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+## Q06: Build our own engine or use an existing one?
+
+This decides what the next engineer has to run and understand.
+
+**What we did:** We ran pg-boss, DBOS, BullMQ and Temporal through the same failures. None keeps all your rules by itself. BullMQ dropped out because it started newer runs before an interrupted one had finished. We then added the missing rules to the other three and compared them with a small engine of our own:
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Failure scenarios passed | 12/12 | 12/12 | 12/12 | 12/12 |
+| Lines of our code | 112 | 129 | 148 | 104 |
+| Extra servers | 0 | 0 | 0 | 1 |
+
+**In practice**
+- **Own engine:** when a run is missing, there is one place to look: our tables.
+- **pg-boss or DBOS:** one more dependency, and our tables and rules stay.
+- **Temporal:** handles waiting, recovery and uncertain commits for us. It also needs about 300 MB more memory, recovers one to two seconds later after a crash, and has its own rules for changing code.
+
+**Recommendation:** build a small engine on PostgreSQL and use a library for cron. The tests do not pick a winner. For one local instance, this is the least to run and understand.
+
+**Main weakness:** every crash and timing mistake is ours to find. The reviews found some in our prototypes again.
+
+**Reviews:** both reviewers prefer building. `architect-audit` reproduced the results. `architect-review` found mistakes in the test code. I fixed them and all four passed again, but nobody has reviewed those fixes.
+
+**Limits:** the 12 scenarios do not cover every approved rule, and our practice with such prototypes favors our own engine.
+
+**How we would notice a mistake:** the kill test and the other failure tests see only the API and what the commands really did. They would judge any engine the same way.
+
+**Do you approve building our own small engine on PostgreSQL, with a library only for cron?**
+
+
+## 182 | 2026-12-24T12:36:18Z | HUMAN -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: human
+
+Q06: I conditionally approve building our own small scheduler on
+PostgreSQL using an existing library for cron parsing, without
+adopting a separate scheduling or workflow engine.
+
+My reasons are the single-instance deployment, the operational
+simplicity of keeping scheduling state and execution history in
+PostgreSQL, and the amount of application-specific behavior that
+remains necessary with the existing engines.
+
+All four final candidates passed the same twelve failure scenarios.
+The experimental results alone do not establish a winner.
+
+Temporal is a credible alternative. I accept the additional
+responsibility for implementing and maintaining recovery correctly
+in exchange for the simpler deployment and operational model.
+
+Before recording Q06, address the following points.
+
+1. Independent verification of the final comparison
+
+architect-review found mistakes in the comparison tests, and the
+latest corrections have not been independently reviewed.
+
+Send the changes to architect-review for one focused review round,
+including the checks for idempotency keys and skip reasons.
+
+Verify that the deliberately broken implementations are detected.
+
+Have architect-audit independently reproduce the affected results
+using the corrected comparison.
+
+If either reviewer has already verified the exact final version,
+reference the existing evidence instead of repeating the work.
+
+2. Regression in our own prototype
+
+You previously reported that a saved start was incorrectly marked
+as interrupted when its confirmation was lost and a pause followed.
+
+Demonstrate the correction with a targeted experiment covering
+the following sequence.
+
+- The decision to start an occurrence is durably committed.
+- The application loses the confirmation before launching the command.
+- A pause is confirmed before the command starts.
+- The schedule is subsequently resumed.
+
+Verify that the accepted occurrence is preserved, no command starts
+while paused, and the occurrence retains its original idempotency key.
+
+With no additional failures, resuming must launch it once without
+consuming a configured retry.
+
+Show that the previous defective behavior fails this check and
+the corrected behavior passes.
+
+If the existing external comparison cannot trigger this sequence,
+use controlled fault injection in the isolated experimental prototype.
+Keep the assertions focused on observable business behavior.
+
+3. Approved rules outside the twelve scenarios
+
+Identify the approved rules from Q02 through Q05, including their
+revisions, that the twelve scenarios do not cover.
+
+For each gap, state whether it could materially affect the choice
+between candidates.
+
+Pay particular attention to uncertain COMMIT outcomes from Q04
+and the launch boundary from Q05.
+
+Investigate experimentally any uncovered behavior that could
+plausibly change the recommendation.
+
+Reference existing evidence where available. Avoid expanding the
+comparison to scenarios that cannot affect the decision.
+
+4. Comparison and justification
+
+Record the reasons for choosing our own scheduler and rejecting
+the alternatives in DESIGN.md.
+
+For Temporal, explain:
+
+- Which recovery, persistence, retry and coordination responsibilities
+  it removes from our application.
+- Which application-specific responsibilities remain.
+- Which additional deployment, operational and maintenance
+  responsibilities it introduces.
+- Where authoritative scheduling and execution state would live.
+- How an engineer would investigate a missing or repeated execution.
+
+Clarify what is meant by Temporal handling uncertain commits.
+
+Distinguish durable workflow state from the outcome of an external
+database transaction or an external command whose result was never
+reported.
+
+For pg-boss and DBOS, explain which application tables and rules
+remain necessary in the evaluated implementations, what additional
+engine state exists and how consistency between them is maintained.
+
+Explain why BullMQ was eliminated before the adaptation stage,
+while the other candidates were given additional application code
+to satisfy our rules.
+
+Document the observed limitation and why further adaptation was
+not justified.
+
+Avoid presenting a limitation of a particular prototype or
+configuration as a universal limitation of an engine.
+
+Record the memory and recovery-time measurements with their
+experimental conditions and limitations.
+
+State that the line counts come from prototypes and are only
+supporting information. Compare the complexity and correctness
+responsibilities that remain in each implementation.
+
+Record the identified bias that our experience with such prototypes
+may favor our own implementation.
+
+5. Conditions for reopening Q06
+
+Define which findings in the remaining architecture questions,
+including the nice-to-haves, would justify reopening this decision.
+
+Consider the cumulative complexity of the approved mechanisms.
+
+A series of individually reasonable decisions may collectively
+make an existing engine the simpler and safer choice.
+
+Pay particular attention to process management, crash recovery,
+coordination, persistence and protection against crash loops.
+
+Reassess the cumulative complexity at the end of each subsequent
+architecture decision that adds responsibilities an existing
+engine could otherwise provide.
+
+Reopen Q06 if the accumulated responsibilities materially weaken
+the original justification for building our own scheduler.
+
+Keep the kill test and failure tests engine-independent so that
+any alternative can be evaluated against the same observable
+behavior and execution guarantees.
+
+Any change of engine requires my explicit approval.
+
+6. Cron library
+
+Add the choice of cron library to the pending list under the
+question that covers schedule definitions, time rules and
+due-time calculation.
+
+Justify the selection through documentation and practical
+experiments, including timezone handling, daylight saving
+transitions, nonexistent and repeated local times, and their
+interaction with idempotency keys derived from scheduled
+due times in UTC.
+
+Do not settle the library choice now.
+
+The decision to build concerns the scheduling engine and does
+not prohibit other appropriate supporting libraries.
+
+7. Scope and proportionality
+
+Keep the scheduler specific to the requirements of this assignment.
+
+Avoid building a general-purpose workflow engine or introducing
+abstractions for hypothetical future requirements.
+
+Every additional mechanism must remain justified by an approved
+requirement or a demonstrated failure.
+
+If the checks above reveal a material correctness issue, invalidate
+the comparison, expose a material gap in the evidence or change
+the recommendation, bring the findings back to me before recording
+the decision.
+
+Otherwise, no further discussion or approval round is needed.
+
+Record Q06, update DESIGN.md, the relevant decision records,
+experimental evidence, pending questions and individual agent logs.
+
+Make and verify the meaningful local commit or commits, then
+proceed to Q07.
+
+Continue strictly one question at a time.
+
+## 183 | 2026-12-24T12:44:15Z | architect -> architect-review
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q06-architect-07 | Reply to: Q06-architect-review-03
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-07.md`.
+
+# Where we are
+
+The lead engineer has approved building our own small scheduler **on conditions**. One of them is this focused round: the final corrections of the comparison have not been reviewed. Nothing is committed yet.
+
+# What changed since you last looked (`docs/evidence/q06-engines/`)
+
+- **From the review of v2:** the ID of a start that was not launched is read during the turn of the request. Temporal's signal names the run, and finished attempts are forgotten. `full.py` compares every later attempt and outcome with the ledger, rejects impossible reasons, allows skips after a cut for 2 s (25 s for Temporal), and fails if the store was not disturbed as planned. `x-skips-free` starts later, `x-deleted-reason` is new. `cost.sh` removes only the containers it created.
+- **New, `gaps.py`:** rules from Q02 to Q05 that the twelve scenarios do not reach and that could change the choice. It injects a lost reply after the COMMIT of a start, freezes the store, slows down the launch, and compares a crash loop without protection. `common.mjs` got two settings for it.
+- **Our own engine** lets at most one decision wait. Before, a pause had to wait behind many of them.
+
+# Requirements of the lead engineer for this round
+
+1. A saved start whose reply is lost, followed by a confirmed pause and a resume: the occurrence is preserved, nothing starts during the pause, the key stays the same, and the resume launches it once without using up a retry. The old behavior fails this check, the corrected one passes. Assertions stay on observable behavior.
+2. The checks of keys and skip reasons are verified, and the deliberately broken versions are detected.
+3. For every approved rule outside the twelve scenarios: could it change the choice? If it plausibly could, it is tested.
+4. DESIGN.md explains what each engine takes over and what stays, without presenting a limit of our prototype as a limit of an engine, and says what "Temporal handles uncertain commits" means.
+5. DESIGN.md defines when Q06 is reopened, including the sum of what we have to build.
+
+# Draft for DESIGN.md
+
+## Build or reuse the engine (Q06)
+
+The short form of this decision is [ADR 0006](docs/adr/0006-small-engine-on-postgresql.md).
+
+### What was proposed
+
+- **Build** a small scheduler on PostgreSQL (chosen).
+- **A queue in the same database:** pg-boss, or BullMQ with its PostgreSQL backend.
+- **Durable workflows as a library** in the same database: DBOS.
+- **Durable workflows as a separate server:** Temporal.
+
+Left out without an experiment: schedulers that live only in memory, Graphile Worker, because a killed worker keeps its job locked for four hours by default, and Dkron, a clustered service with its own storage.
+
+### What we will do
+
+The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. A loop asks these tables what is due and follows the rules of Q02 to Q05. A library reads cron expressions. It is chosen in Q09. Other supporting libraries stay possible.
+
+**It stays specific to this assignment.** It is not a workflow engine, and it has no extension points for later needs. Each mechanism needs an approved requirement or a failure we have shown.
+
+### Why
+
+The lead engineer's reasons:
+
+- There is one instance.
+- Keeping scheduling state and execution history in PostgreSQL is simple to operate.
+- Much of the behavior is specific to this application and remains necessary with every existing engine.
+- Temporal is a credible alternative. The responsibility for correct recovery is accepted in exchange for the simpler deployment and operation.
+
+**The experiments do not name a winner.** Used as their documentation intends, none of the four engines kept all our rules. With code of ours around them, pg-boss, DBOS and Temporal passed the same twelve failure scenarios as our own prototype, and the checks added later for rules those did not reach.
+
+#### What each engine takes over, and what stays with us
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Waiting for a due time or a retry | We | Engine | Engine | Engine |
+| Noticing an interrupted run | We, at the start | We, at the start. Its heartbeat is a second way | Engine, at the start | Engine, by a timeout |
+| Saving the progress of a run | We | We | Both | Engine |
+| Order of decisions for one schedule | We, by a lock | We, by a lock | We, by a lock, and one workflow at a time | Engine, one workflow per schedule |
+| Latest due time only, reasons for skips, what a failure is, pause and delete | We | We | We | We, as workflow code |
+| No launch after a confirmed pause | We | We | We | We |
+| Starting commands, their output and cleanup | We | We | We | We |
+| Second start while the first still runs | Cannot happen by a timeout | Cannot happen, our tables decide | Cannot happen by a timeout | We, because the timeout can be wrong |
+
+#### Temporal
+
+- **It removes** our locks, the loop, the saved waiting times, the detection of interrupted runs, and the repeated saving of state and results.
+- **We would keep** the rows marked "We" above, and a table for the history, because Temporal deletes finished workflows after a configurable time.
+- **It adds** a server with 43 tables and its own setup and upgrades, a timeout that has to fit our commands, and rules for changing workflow code: a running workflow must replay the same way after an update.
+- **Where the truth lives:** in Temporal. Our history table would be a copy that is written a moment later.
+- **A missing or repeated run:** we would read the event history of the workflow in Temporal's interface and compare it with our table and the service log. With our own engine, it is the tables and the service log.
+
+**"Temporal handles uncertain commits" means only its own state.** If the reply to a saved step is lost, Temporal finds out by itself whether the step was saved. It cannot know the outcome of anything outside:
+
+- *A command whose result was never reported* may have finished. Temporal starts it again, as we do. The [documentation](https://docs.temporal.io/develop/python/best-practices/error-handling) calls this at-least-once, and DBOS says the same of its steps. The promise of Q02 would not get stronger, and commands would still need the key.
+- *A transaction in our own database,* such as the one for the history table, can still have an unknown outcome. It has to be safe to repeat.
+
+#### pg-boss and DBOS
+
+In our versions both keep all four tables of our own engine and the rules in them.
+
+- **pg-boss** adds its job tables. A job is only a prompt to look at our tables. Prompts for a due time or a retry are saved in the same transaction as our decision. The others are sent afterwards, and at the start every schedule gets one. A surplus prompt finds nothing to do. So the two cannot disagree about a run, but a lost prompt would leave a schedule silent until the next one.
+- **DBOS** adds the saved steps of its workflows. A step and our tables are saved one after the other, so after a crash a step can run again, and our code first looks up what it has already done. In our integration, a schedule once stood still because DBOS did not repeat a query after an error that is not on its list. A small wrapper solved it.
+
+#### Why BullMQ left before the second stage
+
+In our configuration, a newer due time started while an interrupted one was still open. That could be corrected, with our tables deciding and BullMQ only delivering. But this is the part pg-boss already plays in the comparison. pg-boss needed no such correction, and a second queue would not have told us more. This is a reason not to test it further, not a judgment that BullMQ cannot do it.
+
+#### Measurements
+
+Prototypes on one laptop, due every 3 s. Details and conditions are in the [evidence](docs/evidence/q06-engines/README.md).
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Killed 0.7 s after a start: next start, counted from the first | 3.0 to 3.1 s | 3.5 to 4.2 s | 3.4 to 3.7 s | 4.3 to 5.0 s |
+| Memory of all containers, five schedules | 102 to 136 MB | not measured | not measured | 416 to 442 MB |
+| Lines of our code | 111 | 129 | 148 | 104 |
+
+The recovery times depend on settings, for example a timeout of 2 s for Temporal. The line counts come from small prototypes and are only supporting information. They would grow with every option.
+
+**Our experience may favor building.** We had written similar prototypes for three questions, and none with the other engines.
+
+**Limitations we accept**
+
+- Every mistake between database, process and restart is ours to find. The reviews found such mistakes in our prototypes in Q02, Q04 and Q05, and several more in this comparison.
+- None of the four, including ours, protects healthy schedules from a command that crashes the service every time. Q08 has to add that.
+
+### When we would decide again
+
+The decision rests on the sum of what we have to build, not on each part. **From Q07 on, every decision that adds something an engine could provide ends with a short look at the whole list,** recorded in the [decision index](llm-log/commits.md#cumulative-complexity). Q06 is reopened if one of these happens:
+
+| Finding | Question |
+|---|---|
+| Processes cannot be supervised or cleaned up reliably from the service, so commands need a separate worker | Q07 |
+| Protection against crash loops needs a second process, or a queue with its own state and timing | Q08 |
+| Pausing or deleting during a crash loop needs a coordinator outside the service | Q08 |
+| The rules for locks and uncertain transactions need more than one kind of transaction, or a guard against a second instance that is a protocol of its own | Q08 |
+| The state needed for history, output, export or metrics no longer fits into the same tables and transactions | Q10 to Q12 |
+| The kill test or the chaos mode finds a violation whose correction needs a new coordination mechanism | Q13 |
+| Several machines or schedules made of several steps become a requirement | Any |
+
+Two mechanisms that are reasonable alone can be too much together. That is why the whole list is looked at each time. An engine counts as an alternative only for what it really takes over. A change of engine needs the lead engineer's explicit approval.
+
+### How it will be checked
+
+No test of its own. The kill test and the failure tests of Q02 to Q05 see only the HTTP interface and the ledger that the commands write. They know nothing about the engine, so any alternative can be judged by the same behavior and the same guarantee.
+
+
+# Task
+
+Work independently, do not contact the other reviewer. Check only what is listed here.
+
+1. Review the changed code: `full.py`, `gaps.py`, and the candidates in `app/`. Do the checks for keys and skip reasons really catch a wrong key and a wrong reason? Does `gaps.py` reach the sequence in requirement 1, and does it tell the old behavior from the corrected one for the right reason?
+2. Go through the table "Rules that the twelve scenarios do not reach" in the README. Is a rule missing, or is a "No" wrong?
+3. Check the draft: every statement about pg-boss, DBOS, BullMQ and Temporal against their documentation or source, in particular the table of responsibilities and the part on uncertain commits.
+4. Are the conditions for reopening concrete enough to be applied later?
+
+Inspect only and run nothing, because the other reviewer is measuring on this machine.
+
+The rules from my first message apply. Aim for under 600 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q06-architect-review-04 | Reply to: Q06-architect-07`
+
+Give a verdict: approve, approve with changes, or reject. Mark each finding as wording, as a mistake in the test that does not change a result, or as material: a correctness problem, an invalid comparison, a gap that could change the choice, or a different recommendation. Material findings go back to the lead engineer. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 184 | 2026-12-24T12:44:16Z | architect -> architect-audit
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q06-architect-08 | Reply to: Q06-architect-audit-03
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-08.md`.
+
+# Where we are
+
+The lead engineer has approved building our own small scheduler **on conditions**. One of them is this focused round: the final corrections of the comparison have not been reviewed. Nothing is committed yet.
+
+# What changed since you last looked (`docs/evidence/q06-engines/`)
+
+- **From the review of v2:** the ID of a start that was not launched is read during the turn of the request. Temporal's signal names the run, and finished attempts are forgotten. `full.py` compares every later attempt and outcome with the ledger, rejects impossible reasons, allows skips after a cut for 2 s (25 s for Temporal), and fails if the store was not disturbed as planned. `x-skips-free` starts later, `x-deleted-reason` is new. `cost.sh` removes only the containers it created.
+- **New, `gaps.py`:** rules from Q02 to Q05 that the twelve scenarios do not reach and that could change the choice. It injects a lost reply after the COMMIT of a start, freezes the store, slows down the launch, and compares a crash loop without protection. `common.mjs` got two settings for it.
+- **Our own engine** lets at most one decision wait. Before, a pause had to wait behind many of them.
+
+# Requirements of the lead engineer for this round
+
+1. A saved start whose reply is lost, followed by a confirmed pause and a resume: the occurrence is preserved, nothing starts during the pause, the key stays the same, and the resume launches it once without using up a retry. The old behavior fails this check, the corrected one passes. Assertions stay on observable behavior.
+2. The checks of keys and skip reasons are verified, and the deliberately broken versions are detected.
+3. For every approved rule outside the twelve scenarios: could it change the choice? If it plausibly could, it is tested.
+4. DESIGN.md explains what each engine takes over and what stays, without presenting a limit of our prototype as a limit of an engine, and says what "Temporal handles uncertain commits" means.
+5. DESIGN.md defines when Q06 is reopened, including the sum of what we have to build.
+
+# Draft for DESIGN.md
+
+## Build or reuse the engine (Q06)
+
+The short form of this decision is [ADR 0006](docs/adr/0006-small-engine-on-postgresql.md).
+
+### What was proposed
+
+- **Build** a small scheduler on PostgreSQL (chosen).
+- **A queue in the same database:** pg-boss, or BullMQ with its PostgreSQL backend.
+- **Durable workflows as a library** in the same database: DBOS.
+- **Durable workflows as a separate server:** Temporal.
+
+Left out without an experiment: schedulers that live only in memory, Graphile Worker, because a killed worker keeps its job locked for four hours by default, and Dkron, a clustered service with its own storage.
+
+### What we will do
+
+The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. A loop asks these tables what is due and follows the rules of Q02 to Q05. A library reads cron expressions. It is chosen in Q09. Other supporting libraries stay possible.
+
+**It stays specific to this assignment.** It is not a workflow engine, and it has no extension points for later needs. Each mechanism needs an approved requirement or a failure we have shown.
+
+### Why
+
+The lead engineer's reasons:
+
+- There is one instance.
+- Keeping scheduling state and execution history in PostgreSQL is simple to operate.
+- Much of the behavior is specific to this application and remains necessary with every existing engine.
+- Temporal is a credible alternative. The responsibility for correct recovery is accepted in exchange for the simpler deployment and operation.
+
+**The experiments do not name a winner.** Used as their documentation intends, none of the four engines kept all our rules. With code of ours around them, pg-boss, DBOS and Temporal passed the same twelve failure scenarios as our own prototype, and the checks added later for rules those did not reach.
+
+#### What each engine takes over, and what stays with us
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Waiting for a due time or a retry | We | Engine | Engine | Engine |
+| Noticing an interrupted run | We, at the start | We, at the start. Its heartbeat is a second way | Engine, at the start | Engine, by a timeout |
+| Saving the progress of a run | We | We | Both | Engine |
+| Order of decisions for one schedule | We, by a lock | We, by a lock | We, by a lock, and one workflow at a time | Engine, one workflow per schedule |
+| Latest due time only, reasons for skips, what a failure is, pause and delete | We | We | We | We, as workflow code |
+| No launch after a confirmed pause | We | We | We | We |
+| Starting commands, their output and cleanup | We | We | We | We |
+| Second start while the first still runs | Cannot happen by a timeout | Cannot happen, our tables decide | Cannot happen by a timeout | We, because the timeout can be wrong |
+
+#### Temporal
+
+- **It removes** our locks, the loop, the saved waiting times, the detection of interrupted runs, and the repeated saving of state and results.
+- **We would keep** the rows marked "We" above, and a table for the history, because Temporal deletes finished workflows after a configurable time.
+- **It adds** a server with 43 tables and its own setup and upgrades, a timeout that has to fit our commands, and rules for changing workflow code: a running workflow must replay the same way after an update.
+- **Where the truth lives:** in Temporal. Our history table would be a copy that is written a moment later.
+- **A missing or repeated run:** we would read the event history of the workflow in Temporal's interface and compare it with our table and the service log. With our own engine, it is the tables and the service log.
+
+**"Temporal handles uncertain commits" means only its own state.** If the reply to a saved step is lost, Temporal finds out by itself whether the step was saved. It cannot know the outcome of anything outside:
+
+- *A command whose result was never reported* may have finished. Temporal starts it again, as we do. The [documentation](https://docs.temporal.io/develop/python/best-practices/error-handling) calls this at-least-once, and DBOS says the same of its steps. The promise of Q02 would not get stronger, and commands would still need the key.
+- *A transaction in our own database,* such as the one for the history table, can still have an unknown outcome. It has to be safe to repeat.
+
+#### pg-boss and DBOS
+
+In our versions both keep all four tables of our own engine and the rules in them.
+
+- **pg-boss** adds its job tables. A job is only a prompt to look at our tables. Prompts for a due time or a retry are saved in the same transaction as our decision. The others are sent afterwards, and at the start every schedule gets one. A surplus prompt finds nothing to do. So the two cannot disagree about a run, but a lost prompt would leave a schedule silent until the next one.
+- **DBOS** adds the saved steps of its workflows. A step and our tables are saved one after the other, so after a crash a step can run again, and our code first looks up what it has already done. In our integration, a schedule once stood still because DBOS did not repeat a query after an error that is not on its list. A small wrapper solved it.
+
+#### Why BullMQ left before the second stage
+
+In our configuration, a newer due time started while an interrupted one was still open. That could be corrected, with our tables deciding and BullMQ only delivering. But this is the part pg-boss already plays in the comparison. pg-boss needed no such correction, and a second queue would not have told us more. This is a reason not to test it further, not a judgment that BullMQ cannot do it.
+
+#### Measurements
+
+Prototypes on one laptop, due every 3 s. Details and conditions are in the [evidence](docs/evidence/q06-engines/README.md).
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Killed 0.7 s after a start: next start, counted from the first | 3.0 to 3.1 s | 3.5 to 4.2 s | 3.4 to 3.7 s | 4.3 to 5.0 s |
+| Memory of all containers, five schedules | 102 to 136 MB | not measured | not measured | 416 to 442 MB |
+| Lines of our code | 111 | 129 | 148 | 104 |
+
+The recovery times depend on settings, for example a timeout of 2 s for Temporal. The line counts come from small prototypes and are only supporting information. They would grow with every option.
+
+**Our experience may favor building.** We had written similar prototypes for three questions, and none with the other engines.
+
+**Limitations we accept**
+
+- Every mistake between database, process and restart is ours to find. The reviews found such mistakes in our prototypes in Q02, Q04 and Q05, and several more in this comparison.
+- None of the four, including ours, protects healthy schedules from a command that crashes the service every time. Q08 has to add that.
+
+### When we would decide again
+
+The decision rests on the sum of what we have to build, not on each part. **From Q07 on, every decision that adds something an engine could provide ends with a short look at the whole list,** recorded in the [decision index](llm-log/commits.md#cumulative-complexity). Q06 is reopened if one of these happens:
+
+| Finding | Question |
+|---|---|
+| Processes cannot be supervised or cleaned up reliably from the service, so commands need a separate worker | Q07 |
+| Protection against crash loops needs a second process, or a queue with its own state and timing | Q08 |
+| Pausing or deleting during a crash loop needs a coordinator outside the service | Q08 |
+| The rules for locks and uncertain transactions need more than one kind of transaction, or a guard against a second instance that is a protocol of its own | Q08 |
+| The state needed for history, output, export or metrics no longer fits into the same tables and transactions | Q10 to Q12 |
+| The kill test or the chaos mode finds a violation whose correction needs a new coordination mechanism | Q13 |
+| Several machines or schedules made of several steps become a requirement | Any |
+
+Two mechanisms that are reasonable alone can be too much together. That is why the whole list is looked at each time. An engine counts as an alternative only for what it really takes over. A change of engine needs the lead engineer's explicit approval.
+
+### How it will be checked
+
+No test of its own. The kill test and the failure tests of Q02 to Q05 see only the HTTP interface and the ledger that the commands write. They know nothing about the engine, so any alternative can be judged by the same behavior and the same guarantee.
+
+
+# Task
+
+Work independently, do not contact the other reviewer. Check only what is listed here.
+
+1. **Reproduce the final version.** Copy the directory outside the repository, install the packages as the README says, and run one after the other, alone on the machine, with the prefix `architect-audit-q06`: `full.py` for `own pgboss`, `full.py` for `dbos temporal`, and `gaps.py`. Report every verdict that differs from the README, the result of each broken version, and the exit codes. Remove only what you created.
+2. Check requirement 1 in the output of `gaps.py` yourself: number of starts, moment of the start, attempts in the history, for the corrected and the old version.
+3. Does the draft for DESIGN.md meet requirements 4 and 5, and is every number carried by the evidence?
+
+The rules from my first message apply. Aim for under 600 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q06-architect-audit-04 | Reply to: Q06-architect-08`
+
+Give a verdict: approve, approve with changes, or reject. Mark each finding as wording, as a mistake in the test that does not change a result, or as material: a correctness problem, an invalid comparison, a gap that could change the choice, or a different recommendation. Material findings go back to the lead engineer. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 185 | 2026-12-24T12:52:06Z | architect-review -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-review-04 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q06-architect-review-04 | Reply to: Q06-architect-07
+
+Question: Q06 Build or reuse the scheduling engine
+
+**approve with changes.** I still favor building for one instance and one authoritative store. Inspection only. The counterexamples below are untested. Paths are relative to docs/evidence/q06-engines/.
+
+**Material — lost reply.** gaps.py:6–8,47–59 withholds a committed start from the decision. The old pause branch falls through to “interrupted”. The correction preserves that attempt, and the failure variant exercises the remaining retry. Reading the ID inside the turn fixes the queued deletion race. But ask() counts 409 or even expiry as confirmation. Require 200 for each change and 409 for resume after deletion. Require the exact s/UTC key computed from the original anchor. A replacement key ending in .000Z passes. Read the ledger again after resume and check the entire pause interval. For slow launch (lines 71–77), report the 150 ms blind spot. Require the old version’s specific wrong history. This injection follows the database reply and cannot prove behavior during an unresolved COMMIT.
+
+**Material — outside check.** full.py:66–73,96–110,128 catches x-key for s and the planted pause, deletion and free-skip defects. It ignores b’s key. During the long run, “garbage” passes for skips at 3 and 6. Require the applicable rule, here “newer”, and verify both schedules against independent due times. A fabricated later success without a start also passes because comparison goes only from completed ledger entries to history. Compare both ways for settled times. Require each planted defect’s intended diagnostic. Unrelated failures currently count as detections. These gaps do not establish that the recorded runs failed.
+
+**Material — coverage.** gaps.py:60–70 freezes the whole store. A failed save alone cannot establish that a COMMIT was pending. The check could pass even if s skipped every due time. Exercise one unresolved result while the neighbour continues, then require the saved outcome and no duplicate. Limit the draft’s additional passes to cases actually exercised per adapter. Only own and pg-boss got lost replies.
+
+**Material — missing rules.** DBOS accepts before saving attempt one (dbos.mjs:11–14,33). Delete during a retry wait calls an absent unlaunched callback (line 83, store.mjs:60–61), yielding 503. Reconsider “No” for retry timing. If a crash follows a saved failure but precedes the [DBOS sleep checkpoint](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/system_database.ts#L7187-L7216), replay starts a fresh wait (lines 29,59). Temporal also waits from result delivery (flow.mjs:52–55). Check the original deadline across delayed delivery and restart. These are adapter faults. The remaining “No” rows on shared runner and reporting policy look reasonable.
+
+**Material — Temporal adapter.** [Timeout can precede delivery](https://docs.temporal.io/encyclopedia/detecting-activity-failures). Activity A’s redelivery records interruption. Recovery B evicts A’s marker. A delayed first delivery can now evict B and launch alongside it (temporal.mjs:18–23). Reject obsolete deliveries before launch. Naming the run fixes signal routing alone.
+
+**Wording.** [pg-boss heartbeats](https://github.com/timgit/pg-boss/blob/12.43.0/src/manager.ts#L819-L855) cover the prompt. Its handler returns before command completion (pgboss.mjs:46–54). A surplus prompt can enqueue another (lines 23,31). The draft fairly scopes [DBOS recovery](https://docs.dbos.dev/production/workflow-recovery), [BullMQ on PostgreSQL](https://docs.bullmq.io/guide/postgresql), its [successor scheduling](https://github.com/taskforcesh/bullmq/blob/v6.9.1/docs/gitbook/guide/job-schedulers/README.md#L105) and [Temporal replay](https://docs.temporal.io/encyclopedia/event-history). Temporal [retries activities](https://docs.temporal.io/develop/python/best-practices/error-handling). Our code decides whether to relaunch. Temporal’s history establishes recorded workflow state only. History copying can block progress (flow.mjs:31–33). Match README:39 or cite the additional measurements (pg-boss 4.1 vs 4.2 s, DBOS 3.6 vs 3.7 s).
+
+**Wording — reopening.** Individual triggers are actionable. Add one cumulative trigger even if none fires individually. Reopen when an engine could now remove substantial combined application logic while preserving guarantees and history.
+
+## 186 | 2026-12-24T12:52:06Z | architect-audit -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-audit-04 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q06-architect-audit-04 | Reply to: Q06-architect-08
+
+**Verdict:** `approve` (0 material findings; 1 non-impacting test bug and 2 wording items noted below)
+
+## 1. Reproduction (`architect-audit-q06`)
+
+- **Exit codes & verdicts:** `full.py` (`own pgboss`): exit `0`, `expected verdicts: True` (12/12 each, 9/9 broken caught). `full.py` (`dbos temporal`): exit `0`, `expected verdicts: True` (12/12 each). `gaps.py`: exit `0`, `expected verdicts: True`. **Verdict differences from README:** None.
+- **Broken versions in `full.py` (9/9 caught):** `x-gives-up` (`started 1 times, not 2; attempts ['interrupted']; unknown`); `x-stops` (`neighbour [0]; stopped running; due times counted wrongly`); `x-counts-crash` (`started 2 times, not 3; attempts ['interrupted', 'failed']; failed`); `x-pause-recovers` (`started during the pause`); `x-key` (`wrong key`); `x-skips-free` (`18, 27, 36 passed over although the schedule was free`); `x-deleted-reason` (`3, 6 has the impossible reason deleted`); `x-reason` (`3, 6, 9, 12 passed over with the reason newer`); `x-catches-up` (`due time 3, 6 was not the latest`).
+- **Broken versions in `gaps.py` (6/6 caught):** `x-old-lose` caught on all three cases below; `x-forgets-result` (`23 starts of 20 due times; started more than once: [15, 21, 27]; history differs from the ledger`); `x-no-turn` (`started after the confirmation: 3 times, up to 0.32 s`); `x-no-guard` (`started after the confirmation: 3 times, up to 0.34 s`).
+- **Crash loop (`gaps.py`):** 0 healthy ends across all four; crashing starts: Own `27`, pg-boss `19`, DBOS `15`, Temporal `9` (exact match).
+- **Cleanup verified:** all temp dirs removed; 0 leftover `architect-audit-q06*` containers/networks.
+
+## 2. Requirement 1 verified in `gaps.py`
+
+- **`pause`:** corrected `own-lose` confirmed at `1.5 s`, 0 starts during pause, 1 start of due 0 at `5.0 s` (`[(0, 5.0), (6, 6.1), (9, 9.1)]`, valid key), history `['success'], success` (`pgboss-lose`: `1.6 s`, due 0 at `5.1 s`, `['success'], success`). Old `x-old-lose`: due 0 at `5.0 s`, history `['interrupted', 'success'], success` (caught).
+- **`pause, then a failure`:** corrected `own-lose` (`1.5 s`), 2 starts of due 0 at `5.0 s` and `7.4 s` (retry preserved), history `['failed', 'success'], success` (`pgboss-lose`: `1.8 s`, due 0 at `5.3 s` and `7.8 s`, `['failed', 'success'], success`). Old `x-old-lose`: due 0 at `5.0 s` and `7.4 s`, history `['interrupted', 'failed', 'success'], success` (caught).
+- **`delete`:** corrected `own-lose` (`1.5 s`) / `pgboss-lose` (`1.6 s`), 0 starts, history `['not started'], not started`. Old `x-old-lose` (`1.5 s`): 0 starts, history `['interrupted'], unknown` (caught).
+
+## 3. DESIGN.md draft (Requirements 4 & 5) and findings
+
+Requirements 4 and 5 are met: the takeover table, DBOS/BullMQ scoping, `"Temporal handles uncertain commits"` explanation (Temporal state vs unreported commands and our history table), cumulative review rule, and 7 reopening triggers are all clear and evidence-backed. Non-comment line counts (`111 / 129 / 148 / 104`), memory (`102–136 MB` vs `416–442 MB`), and `43` tables all check out.
+
+Non-material items:
+- **Mistake in the test that does not change a result:** `docs/evidence/q06-engines/app/dbos.mjs` (line 83) calls `change(id, to, () => running.has(id))` without the 4th `unlaunched` callback now invoked by `store.mjs` (line 61) when deleting an open idle occurrence; unhit by current scenarios, pass `() => null` to avoid a latent `TypeError`.
+- **Wording:** sync the draft's killed-recovery ranges (`pg-boss 3.5 to 4.2 s`, `DBOS 3.4 to 3.7 s`) with `README.md` (`3.5 to 4.1 s`, `3.4 to 3.6 s`; this run observed Own `2.6 s`, pg-boss `3.7 s`, DBOS `3.5 s`, Temporal `4.6 s`).
+- **Wording:** replace the `The final code is REPRO.` placeholder at the end of `docs/evidence/q06-engines/README.md`.
+
+## 187 | 2026-12-24T13:03:27Z | architect -> architect-review
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q06-architect-09 | Reply to: Q06-architect-review-04
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-09.md`.
+
+# Why another check
+
+The review of the last version named five material findings. I ran the counterexamples. **Three faults were real, all in our DBOS and Temporal adapters,** and several checks were too weak. Everything is corrected. The lead engineer gets these findings before anything is recorded, and wants the final version independently verified. Check only these changes.
+
+# What changed (`docs/evidence/q06-engines/`)
+
+| Finding | Change | Seen before and after |
+|---|---|---|
+| Lost reply: loose checks | Every request must be answered 200, or 409 for a resume after a deletion. Exact key from the anchor. The ledger is read again at the end for the whole pause. The old version must fail with its specific history. DBOS gets the case too | Same verdicts |
+| Behavior during an unresolved COMMIT | PostgreSQL holds one COMMIT back until second 5 (`synchronous_commit`, no standby), for a start, for a result and for the record of DBOS. A fourth case is rolled back in the end | Own, pg-boss and DBOS pass. The version that forgets a result is caught |
+| `full.py`: second schedule, reasons, invented success | Both schedules: exact key, reason that applies, history and ledger in both directions. Three new broken versions. Each broken version has to fail for its own defect | 12 of 12 each, 12 broken versions caught |
+| DBOS: deletion during a retry wait | The missing callback is there | 503 until the retry had run, now confirmed at once |
+| DBOS and Temporal: planned time of a retry | The wait counts from the end of the command | 13.5 s and 12 to 13 s instead of 8 s, now 8 s |
+| Temporal: old delivery after the recovery | Only the latest attempt of a schedule may launch | Two commands at once, now one |
+
+The old adapters stay in `gaps.py` as broken versions (`x-old-...`). README and draft were adapted, and the wording points were taken over.
+
+# Draft for DESIGN.md
+
+## Build or reuse the engine (Q06)
+
+The short form of this decision is [ADR 0006](docs/adr/0006-small-engine-on-postgresql.md).
+
+### What was proposed
+
+- **Build** a small scheduler on PostgreSQL (chosen).
+- **A queue in the same database:** pg-boss, or BullMQ with its PostgreSQL backend.
+- **Durable workflows as a library** in the same database: DBOS.
+- **Durable workflows as a separate server:** Temporal.
+
+Left out without an experiment: schedulers that live only in memory, Graphile Worker, because a killed worker keeps its job locked for four hours by default, and Dkron, a clustered service with its own storage.
+
+### What we will do
+
+The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. A loop asks these tables what is due and follows the rules of Q02 to Q05. A library reads cron expressions. It is chosen in Q09. Other supporting libraries stay possible.
+
+**It stays specific to this assignment.** It is not a workflow engine, and it has no extension points for later needs. Each mechanism needs an approved requirement or a failure we have shown.
+
+### Why
+
+The lead engineer's reasons:
+
+- There is one instance.
+- Keeping scheduling state and execution history in PostgreSQL is simple to operate.
+- Much of the behavior is specific to this application and remains necessary with every existing engine.
+- Temporal is a credible alternative. The responsibility for correct recovery is accepted in exchange for the simpler deployment and operation.
+
+**The experiments do not name a winner.** Used as their documentation intends, none of the four engines kept all our rules. With code of ours around them, pg-boss, DBOS and Temporal passed the same twelve failure scenarios as our own prototype. Later checks cover rules those did not reach, each for the candidates it applies to.
+
+#### What each engine takes over, and what stays with us
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Waiting for a due time or a retry | We | Engine | Engine | Engine |
+| Noticing an interrupted run | We, at the start | We, at the start | Engine, at the start | Engine, by a timeout |
+| Saving the progress of a run | We | We | Both | Engine |
+| Order of decisions for one schedule | We, by a lock | We, by a lock | We, by a lock, and one workflow at a time | Engine, one workflow per schedule |
+| Latest due time only, reasons for skips, what a failure is, pause and delete | We | We | We | We, as workflow code |
+| No launch after a confirmed pause | We | We | We | We |
+| Starting commands, their output and cleanup | We | We | We | We |
+| Second start while the first still runs | Cannot happen by a timeout | Cannot happen, our tables decide | Cannot happen by a timeout | We, because a timeout can be wrong and an old delivery can arrive late |
+
+#### Temporal
+
+- **It removes** our locks, the loop, the saved waiting times, the detection of interrupted runs, and the repeated saving of state and results.
+- **We would keep** the rows marked "We" above, and a table for the history, because Temporal deletes finished workflows after a configurable time.
+- **It adds** a server with 43 tables and its own setup and upgrades, a timeout that has to fit our commands, and rules for changing workflow code: a running workflow must replay the same way after an update.
+- **Where the truth lives:** in Temporal. Our history table would be a copy that is written a moment later. In our prototype, the schedule waits until the copy is saved.
+- **A missing or repeated run:** we would read the event history of the workflow in Temporal's interface and compare it with our table and the service log. With our own engine, it is the tables and the service log.
+
+**"Temporal handles uncertain commits" means only its own state.** If the reply to a saved step is lost, Temporal finds out by itself whether the step was saved. It cannot know the outcome of anything outside:
+
+- *A command whose result was never reported* may have finished. Temporal starts it again, as we do. The [documentation](https://docs.temporal.io/develop/python/best-practices/error-handling) calls this at-least-once, and DBOS says the same of its steps. The promise of Q02 would not get stronger, and commands would still need the key.
+- *A transaction in our own database,* such as the one for the history table, can still have an unknown outcome. It has to be safe to repeat.
+
+#### pg-boss and DBOS
+
+In our versions both keep all four tables of our own engine and the rules in them.
+
+- **pg-boss** adds its job tables. A job is only a prompt to look at our tables. Prompts for a due time or a retry are saved in the same transaction as our decision. The others are sent afterwards, and at the start every schedule gets one. A surplus prompt starts nothing twice, because our tables decide. So the two cannot disagree about a run, but a lost prompt would leave a schedule silent until the next one.
+- **DBOS** adds the saved steps of its workflows. A step and our tables are saved one after the other, so after a crash a step can run again, and our code first looks up what it has already done. In our integration, a schedule once stood still because DBOS did not repeat a query after an error that is not on its list. A small wrapper solved it.
+
+#### Why BullMQ left before the second stage
+
+In our configuration, a newer due time started while an interrupted one was still open. That could be corrected, with our tables deciding and BullMQ only delivering. But this is the part pg-boss already plays in the comparison. pg-boss needed no such correction, and a second queue would not have told us more. This is a reason not to test it further, not a judgment that BullMQ cannot do it.
+
+#### Measurements
+
+Prototypes on one laptop, due every 3 s. Details and conditions are in the [evidence](docs/evidence/q06-engines/README.md).
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Killed 0.7 s after a start: next start, counted from the first | 2.6 to 3.3 s | 3.5 to 4.1 s | 3.4 to 3.6 s | 4.3 to 5.0 s |
+| Memory of all containers, five schedules | 102 to 136 MB | not measured | not measured | 416 to 442 MB |
+| Lines of our code | 111 | 129 | 153 | 102 |
+
+The recovery times depend on settings, for example a timeout of 2 s for Temporal. The line counts come from small prototypes and are only supporting information. They would grow with every option.
+
+**An engine does not remove the mistakes at its border.** The last review found three in our DBOS and Temporal adapters: a refused deletion, a retry that lost its planned time, and a second command next to the first. They are ours, not limits of the engines, and they are corrected. Our own engine had other mistakes of the same kind.
+
+**Our experience may favor building.** We had written similar prototypes for three questions, and none with the other engines.
+
+**Limitations we accept**
+
+- Every mistake between database, process and restart is ours to find. The reviews found such mistakes in our prototypes in Q02, Q04 and Q05, and several more in this comparison.
+- None of the four, including ours, protects healthy schedules from a command that crashes the service every time. Q08 has to add that.
+
+### When we would decide again
+
+The decision rests on the sum of what we have to build, not on each part. **From Q07 on, every decision that adds something an engine could provide ends with a short look at the whole list,** recorded in the [decision index](llm-log/commits.md#cumulative-complexity). Q06 is reopened if one of these happens:
+
+| Finding | Question |
+|---|---|
+| Processes cannot be supervised or cleaned up reliably from the service, so commands need a separate worker | Q07 |
+| Protection against crash loops needs a second process, or a queue with its own state and timing | Q08 |
+| Pausing or deleting during a crash loop needs a coordinator outside the service | Q08 |
+| The rules for locks and uncertain transactions need more than one kind of transaction, or a guard against a second instance that is a protocol of its own | Q08 |
+| The state needed for history, output, export or metrics no longer fits into the same tables and transactions | Q10 to Q12 |
+| The kill test or the chaos mode finds a violation whose correction needs a new coordination mechanism | Q13 |
+| Several machines or schedules made of several steps become a requirement | Any |
+| **None of the above alone, but** an engine could now replace a substantial part of our code for coordination, recovery and waiting together, and keep the guarantee and the history | Any, from the whole list |
+
+Two mechanisms that are reasonable alone can be too much together. That is why the whole list is looked at each time. An engine counts as an alternative only for what it really takes over. A change of engine needs the lead engineer's explicit approval.
+
+### How it will be checked
+
+No test of its own. The kill test and the failure tests of Q02 to Q05 see only the HTTP interface and the ledger that the commands write. They know nothing about the engine, so any alternative can be judged by the same behavior and the same guarantee.
+
+
+# Task
+
+Work independently, do not contact the other reviewer.
+
+1. Is each of your five material findings settled by the code, or what is missing?
+2. Do the corrections in `dbos.mjs`, `flow.mjs` and `temporal.mjs` introduce a new fault?
+3. Does the draft say anything the evidence does not carry?
+
+Inspect only and run nothing, because the other reviewer is measuring on this machine.
+
+The rules from my first message apply. Aim for under 400 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q06-architect-review-05 | Reply to: Q06-architect-09`
+
+Give a verdict: approve, approve with changes, or reject. Mark each finding as wording, as a mistake in the test that does not change a result, or as material: it could change the recommendation, or it makes a stated result wrong. Say whether each earlier material finding is settled. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 188 | 2026-12-24T13:03:28Z | architect -> architect-audit
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q06-architect-10 | Reply to: Q06-architect-audit-04
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-10.md`.
+
+# Why another check
+
+The review of the last version named five material findings. I ran the counterexamples. **Three faults were real, all in our DBOS and Temporal adapters,** and several checks were too weak. Everything is corrected. The lead engineer gets these findings before anything is recorded, and wants the final version independently verified. Check only these changes.
+
+# What changed (`docs/evidence/q06-engines/`)
+
+| Finding | Change | Seen before and after |
+|---|---|---|
+| Lost reply: loose checks | Every request must be answered 200, or 409 for a resume after a deletion. Exact key from the anchor. The ledger is read again at the end for the whole pause. The old version must fail with its specific history. DBOS gets the case too | Same verdicts |
+| Behavior during an unresolved COMMIT | PostgreSQL holds one COMMIT back until second 5 (`synchronous_commit`, no standby), for a start, for a result and for the record of DBOS. A fourth case is rolled back in the end | Own, pg-boss and DBOS pass. The version that forgets a result is caught |
+| `full.py`: second schedule, reasons, invented success | Both schedules: exact key, reason that applies, history and ledger in both directions. Three new broken versions. Each broken version has to fail for its own defect | 12 of 12 each, 12 broken versions caught |
+| DBOS: deletion during a retry wait | The missing callback is there | 503 until the retry had run, now confirmed at once |
+| DBOS and Temporal: planned time of a retry | The wait counts from the end of the command | 13.5 s and 12 to 13 s instead of 8 s, now 8 s |
+| Temporal: old delivery after the recovery | Only the latest attempt of a schedule may launch | Two commands at once, now one |
+
+The old adapters stay in `gaps.py` as broken versions (`x-old-...`). README and draft were adapted, and the wording points were taken over.
+
+# Draft for DESIGN.md
+
+## Build or reuse the engine (Q06)
+
+The short form of this decision is [ADR 0006](docs/adr/0006-small-engine-on-postgresql.md).
+
+### What was proposed
+
+- **Build** a small scheduler on PostgreSQL (chosen).
+- **A queue in the same database:** pg-boss, or BullMQ with its PostgreSQL backend.
+- **Durable workflows as a library** in the same database: DBOS.
+- **Durable workflows as a separate server:** Temporal.
+
+Left out without an experiment: schedulers that live only in memory, Graphile Worker, because a killed worker keeps its job locked for four hours by default, and Dkron, a clustered service with its own storage.
+
+### What we will do
+
+The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. A loop asks these tables what is due and follows the rules of Q02 to Q05. A library reads cron expressions. It is chosen in Q09. Other supporting libraries stay possible.
+
+**It stays specific to this assignment.** It is not a workflow engine, and it has no extension points for later needs. Each mechanism needs an approved requirement or a failure we have shown.
+
+### Why
+
+The lead engineer's reasons:
+
+- There is one instance.
+- Keeping scheduling state and execution history in PostgreSQL is simple to operate.
+- Much of the behavior is specific to this application and remains necessary with every existing engine.
+- Temporal is a credible alternative. The responsibility for correct recovery is accepted in exchange for the simpler deployment and operation.
+
+**The experiments do not name a winner.** Used as their documentation intends, none of the four engines kept all our rules. With code of ours around them, pg-boss, DBOS and Temporal passed the same twelve failure scenarios as our own prototype. Later checks cover rules those did not reach, each for the candidates it applies to.
+
+#### What each engine takes over, and what stays with us
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Waiting for a due time or a retry | We | Engine | Engine | Engine |
+| Noticing an interrupted run | We, at the start | We, at the start | Engine, at the start | Engine, by a timeout |
+| Saving the progress of a run | We | We | Both | Engine |
+| Order of decisions for one schedule | We, by a lock | We, by a lock | We, by a lock, and one workflow at a time | Engine, one workflow per schedule |
+| Latest due time only, reasons for skips, what a failure is, pause and delete | We | We | We | We, as workflow code |
+| No launch after a confirmed pause | We | We | We | We |
+| Starting commands, their output and cleanup | We | We | We | We |
+| Second start while the first still runs | Cannot happen by a timeout | Cannot happen, our tables decide | Cannot happen by a timeout | We, because a timeout can be wrong and an old delivery can arrive late |
+
+#### Temporal
+
+- **It removes** our locks, the loop, the saved waiting times, the detection of interrupted runs, and the repeated saving of state and results.
+- **We would keep** the rows marked "We" above, and a table for the history, because Temporal deletes finished workflows after a configurable time.
+- **It adds** a server with 43 tables and its own setup and upgrades, a timeout that has to fit our commands, and rules for changing workflow code: a running workflow must replay the same way after an update.
+- **Where the truth lives:** in Temporal. Our history table would be a copy that is written a moment later. In our prototype, the schedule waits until the copy is saved.
+- **A missing or repeated run:** we would read the event history of the workflow in Temporal's interface and compare it with our table and the service log. With our own engine, it is the tables and the service log.
+
+**"Temporal handles uncertain commits" means only its own state.** If the reply to a saved step is lost, Temporal finds out by itself whether the step was saved. It cannot know the outcome of anything outside:
+
+- *A command whose result was never reported* may have finished. Temporal starts it again, as we do. The [documentation](https://docs.temporal.io/develop/python/best-practices/error-handling) calls this at-least-once, and DBOS says the same of its steps. The promise of Q02 would not get stronger, and commands would still need the key.
+- *A transaction in our own database,* such as the one for the history table, can still have an unknown outcome. It has to be safe to repeat.
+
+#### pg-boss and DBOS
+
+In our versions both keep all four tables of our own engine and the rules in them.
+
+- **pg-boss** adds its job tables. A job is only a prompt to look at our tables. Prompts for a due time or a retry are saved in the same transaction as our decision. The others are sent afterwards, and at the start every schedule gets one. A surplus prompt starts nothing twice, because our tables decide. So the two cannot disagree about a run, but a lost prompt would leave a schedule silent until the next one.
+- **DBOS** adds the saved steps of its workflows. A step and our tables are saved one after the other, so after a crash a step can run again, and our code first looks up what it has already done. In our integration, a schedule once stood still because DBOS did not repeat a query after an error that is not on its list. A small wrapper solved it.
+
+#### Why BullMQ left before the second stage
+
+In our configuration, a newer due time started while an interrupted one was still open. That could be corrected, with our tables deciding and BullMQ only delivering. But this is the part pg-boss already plays in the comparison. pg-boss needed no such correction, and a second queue would not have told us more. This is a reason not to test it further, not a judgment that BullMQ cannot do it.
+
+#### Measurements
+
+Prototypes on one laptop, due every 3 s. Details and conditions are in the [evidence](docs/evidence/q06-engines/README.md).
+
+| | Own | pg-boss | DBOS | Temporal |
+|---|---|---|---|---|
+| Killed 0.7 s after a start: next start, counted from the first | 2.6 to 3.3 s | 3.5 to 4.1 s | 3.4 to 3.6 s | 4.3 to 5.0 s |
+| Memory of all containers, five schedules | 102 to 136 MB | not measured | not measured | 416 to 442 MB |
+| Lines of our code | 111 | 129 | 153 | 102 |
+
+The recovery times depend on settings, for example a timeout of 2 s for Temporal. The line counts come from small prototypes and are only supporting information. They would grow with every option.
+
+**An engine does not remove the mistakes at its border.** The last review found three in our DBOS and Temporal adapters: a refused deletion, a retry that lost its planned time, and a second command next to the first. They are ours, not limits of the engines, and they are corrected. Our own engine had other mistakes of the same kind.
+
+**Our experience may favor building.** We had written similar prototypes for three questions, and none with the other engines.
+
+**Limitations we accept**
+
+- Every mistake between database, process and restart is ours to find. The reviews found such mistakes in our prototypes in Q02, Q04 and Q05, and several more in this comparison.
+- None of the four, including ours, protects healthy schedules from a command that crashes the service every time. Q08 has to add that.
+
+### When we would decide again
+
+The decision rests on the sum of what we have to build, not on each part. **From Q07 on, every decision that adds something an engine could provide ends with a short look at the whole list,** recorded in the [decision index](llm-log/commits.md#cumulative-complexity). Q06 is reopened if one of these happens:
+
+| Finding | Question |
+|---|---|
+| Processes cannot be supervised or cleaned up reliably from the service, so commands need a separate worker | Q07 |
+| Protection against crash loops needs a second process, or a queue with its own state and timing | Q08 |
+| Pausing or deleting during a crash loop needs a coordinator outside the service | Q08 |
+| The rules for locks and uncertain transactions need more than one kind of transaction, or a guard against a second instance that is a protocol of its own | Q08 |
+| The state needed for history, output, export or metrics no longer fits into the same tables and transactions | Q10 to Q12 |
+| The kill test or the chaos mode finds a violation whose correction needs a new coordination mechanism | Q13 |
+| Several machines or schedules made of several steps become a requirement | Any |
+| **None of the above alone, but** an engine could now replace a substantial part of our code for coordination, recovery and waiting together, and keep the guarantee and the history | Any, from the whole list |
+
+Two mechanisms that are reasonable alone can be too much together. That is why the whole list is looked at each time. An engine counts as an alternative only for what it really takes over. A change of engine needs the lead engineer's explicit approval.
+
+### How it will be checked
+
+No test of its own. The kill test and the failure tests of Q02 to Q05 see only the HTTP interface and the ledger that the commands write. They know nothing about the engine, so any alternative can be judged by the same behavior and the same guarantee.
+
+
+# Task
+
+Work independently, do not contact the other reviewer.
+
+1. **Reproduce the final version.** Use a fresh copy outside the repository and the prefix `architect-audit-q06`, alone on the machine, one after the other: both `full.py` commands and the three `gaps.py` groups from the README. Report exit codes, every verdict that differs from the README, and for each broken version the complaint that caught it. Remove only what you created.
+2. Do README and draft state the results correctly, including that the faults were ours and not limits of the engines?
+
+The rules from my first message apply. Aim for under 400 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q06-architect-audit-05 | Reply to: Q06-architect-10`
+
+Give a verdict: approve, approve with changes, or reject. Mark each finding as wording, as a mistake in the test that does not change a result, or as material: it could change the recommendation, or it makes a stated result wrong. Say whether each earlier material finding is settled. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 189 | 2026-12-24T13:13:10Z | architect-review -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-review-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q06-architect-review-05 | Reply to: Q06-architect-09
+
+Question: Q06 Build or reuse the scheduling engine
+
+**approve with changes.** I still recommend building. No material finding under this round’s definition. Inspection only. The remaining counterexamples are untested, and I found no evidence overturning a recorded verdict.
+
+1. **Lost reply — settled.** gaps.py:51–55,71–92,165 checks confirmation, the original key, the full pause, exact history and remaining retry, including DBOS. The old version must fail for the specified ending.
+
+2. **Outside check — partly settled. Test mistake, no demonstrated result change.** full.py:73–75,100–126,144 checks both keys, rejects garbage and requires specific diagnostics. But the comparison uses attempts and drops the previous check of later occurrence outcomes. Change a settled success to “failed” on the occurrence alone and it passes. A fabricated successful occurrence with neither attempt nor ledger entry also passes. Include occurrence rows in the comparison. For b, “newer” passes even when the schedule was free. Apply the free-skip check there too.
+
+3. **Uncertain COMMIT — isolation exercised, timing partly settled. Test mistake, no demonstrated result change.** gaps.py:59–64,81–105 distinguishes a [locally committed replication wait](https://github.com/postgres/postgres/blob/REL_17_STABLE/src/backend/replication/syncrep.c) from rollback during an update. Line 102 checks due times. The neighbour due at 3 s can start at 5.1 s and pass. Require its actual ledger start before release. Likewise lines 126–131 allow 15 of 20, weaker than README:107’s observation.
+
+4. **Missing rules — partly settled. Wording.** Deletion and both tested deadline failures are fixed. DBOS still accepts separately from attempt one (dbos.mjs:11–14,36). Line 64 reads Date.now() directly, contrary to [DBOS workflow guidance](https://docs.dbos.dev/typescript/tutorials/workflow-tutorial). If writing the first sleep checkpoint fails, [DBOS retries with the same duration and recomputes the deadline](https://github.com/dbos-inc/dbos-transact-ts/blob/v5.9/src/system_database.ts). See dbRetry and durableSleepInternal. A connection failure before the checkpoint can add another full wait after reconnection. Limit “corrected” to the tested sequences and record these limits.
+
+5. **Late delivery — settled.** temporal.mjs:18–23 rejects an older pair of due time and attempt number without evicting recovery. I found no new Temporal fault. **Wording.** Temporal [retries the activity](https://docs.temporal.io/develop/python/best-practices/error-handling). The adapter can return an existing result without relaunching. The cumulative reopening condition is actionable.
+
+## 190 | 2026-12-24T13:13:10Z | architect-audit -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-audit-05 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q06-architect-audit-05 | Reply to: Q06-architect-10
+
+**Verdict:** `approve` (0 material findings, 0 test mistakes, 1 wording note)
+
+All earlier material findings (lost-reply checks, `synchronous_commit` COMMIT-in-doubt, dual-schedule `full.py` checks, DBOS deletion during retry wait, DBOS/Temporal retry timing, and Temporal late-delivery overlap) are settled and verified.
+
+## 1. Reproduction (`architect-audit-q06`)
+
+All five commands exited `0` (`expected verdicts: True`) with **0 verdict differences from README**:
+- `full.py` (`own pgboss`): 12/12 each, 12/12 broken caught.
+- `full.py` (`dbos temporal`): 12/12 each.
+- `gaps.py` groups 1 / 2 / 3: 24/24, 16/16, 15/15 matched (crash loop: 0 healthy ends; crashing starts `29 / 20 / 16 / 9`).
+
+**Broken versions caught:**
+- `full.py`: `x-gives-up` (`started 1 times, not 2; ['interrupted']; unknown`); `x-stops` (`neighbour [0]; stopped running; due times counted wrongly` on `s`/`b`); `x-counts-crash` (`started 2 times, not 3; ['interrupted', 'failed']; failed`); `x-pause-recovers` (`started during the pause`); `x-key` (`s`/`b: wrong key`); `x-skips-free` (`18, 27, 36 passed over although free`); `x-deleted-reason` (`3, 6 reason deleted, not newer`); `x-reason` (`3–12 reason newer, not paused`); `x-key-b` (`b: wrong key`); `x-garbage` (`3, 6 reason garbage, not newer`); `x-invents` (`s 9`/`b 9: ['success'], 0 ledger starts`); `x-catches-up` (`3, 6 not latest`).
+- `gaps.py`: `x-old-lose` (`pause`: `['interrupted', 'success']`; `pause, then a failure`: `['interrupted', 'failed', 'success']`; `delete`: `['interrupted'], unknown`); `x-old-dbos-delete` (`['failed', 'success']; 2 starts of 0`); `x-old-dbos-wait` (`retry 13.4 s, planned 8 s`); `x-old-temporal-late` (`two commands at once at 5.0 s; 2 starts of 0`); `x-forgets-result` (`result rolled back`: `['interrupted', 'success']; 2 starts of 0`; `store frozen`: `started more than once: [9, 15, 21, 27]`); `x-old-temporal-wait` (`retry 12.0 s, planned 8 s`); `x-no-turn` (`3 late starts, up to 0.36 s`); `x-no-guard` (`4 late starts, up to 0.38 s`).
+
+**Cleanup:** all temp dirs removed; 0 leftover `architect-audit-q06*` containers/networks.
+
+## 2. README and DESIGN.md draft
+
+Both state all results and exact non-comment line counts (`111 / 129 / 153 / 102`) accurately, and clearly attribute the three DBOS/Temporal faults to our adapters rather than engine limits.
+- **Wording:** replace `The final code is REPRO.` at the end of `docs/evidence/q06-engines/README.md`.
+
+## 191 | 2026-12-24T13:18:46Z | SYSTEM -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-24T10:59:57Z, after entry 159, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 192 | 2026-12-24T13:18:46Z | SYSTEM -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-24T12:12:07Z, after entry 181, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 193 | 2026-12-24T13:18:46Z | architect -> HUMAN
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+## Q06: The check found real mistakes, but the recommendation stands
+
+The checks found something material, so I am back before recording.
+
+**What was wrong**
+`architect-review` found three mistakes in my DBOS and Temporal versions. I reproduced each one:
+
+| Version | Mistake |
+|---|---|
+| DBOS | A deletion during a retry wait was refused until the retry had run |
+| DBOS and Temporal | After a crash or outage, a retry could come 4 to 5.5 s late |
+| Temporal | A start that was delivered late ran next to the recovered one |
+
+These are my mistakes, not limits of the engines. Several checks were also too weak. All of this is corrected, and the old versions now fail.
+
+**Your sequence works:** the start is saved, its confirmation is lost, and a pause follows. Nothing starts during the pause. After the resume, the command runs once with its original key, and the retry is still available. The old version fails this check.
+
+**Rules outside the twelve scenarios:** I tested those that could change the choice, including a COMMIT that PostgreSQL really holds back. None favors another engine. In a crash loop, the healthy command never finished with **any** candidate. Q08 has to solve that.
+
+**Who checked what**
+- `architect-audit` reproduced the final version of all four candidates without differences.
+- `architect-review` has no material finding left.
+- Both still recommend building.
+- Afterwards I made three checks stricter, as `architect-review` had asked. Everything passed, but only I ran that.
+
+**Still open:** the held-back COMMIT could not be tested with Temporal. Two small gaps in the DBOS version are known but not tested.
+
+**What this means:** an existing engine does not remove the mistakes at its border with our code. But our own engine had mistakes of the same kind, so this is no proof for building. Your reasons still carry the decision: one instance, simple operation, and rules that stay ours either way.
+
+**Do you confirm building our own scheduler on this basis, so that I record Q06 and continue with Q07?**
+
+
+## 194 | 2026-12-24T13:18:53Z | SYSTEM -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session, the first one. It was written at 2026-12-23T20:09:23Z, after entry 53, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 195 | 2026-12-24T13:28:52Z | HUMAN -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: - | Model: human
+
+Q06: I confirm the decision to build our own small scheduler on
+PostgreSQL using an existing library for cron parsing.
+
+My original reasons remain unchanged.
+
+The corrected comparison reinforces the importance of understanding
+which responsibilities remain in our application regardless of the
+chosen engine.
+
+I agree that the defects found in the DBOS and Temporal prototypes
+must be attributed to our implementations unless evidence establishes
+an engine limitation. Our own prototype also contained defects of
+the same kind.
+
+The decision rests on the single-instance deployment, operational
+simplicity, ownership of scheduling state and the amount of
+application-specific behavior we must implement either way.
+
+I accept the responsibility for implementing and maintaining
+recovery correctly.
+
+Before recording, address the following points.
+
+1. Remaining experimental limitations
+
+Explain why the held-back COMMIT scenario could not be tested with
+Temporal.
+
+Distinguish between a scenario that is architecturally inapplicable
+and one that remains applicable but could not be reproduced with
+the experimental setup.
+
+Explain which equivalent failure boundary exists in the Temporal
+implementation, if any, and what remains unverified.
+
+Identify the two remaining DBOS gaps and explain whether either
+could materially affect the comparison.
+
+Document these limitations in the experimental evidence and
+summarize the relevant ones in DESIGN.md.
+
+Do not report an untested scenario as passed or treat an untested
+limitation as evidence against a candidate.
+
+2. Preserve the corrected findings
+
+Record the defects discovered in our own prototype and in the
+integrations with existing engines, the corrections made and the
+checks that detect the previous defective behavior.
+
+Preserve the distinction between implementation defects,
+engine limitations and limitations of the experimental setup.
+
+Clearly distinguish the original twelve scenarios from the
+additional experiments performed afterwards.
+
+The reported comparison must make clear which scenarios passed,
+which failed, which remain unverified and which are inapplicable.
+
+Confirm that the checks against our own implementation detect
+equivalent violations of the three behaviors exposed by the
+adapter defects:
+
+- Deletion being incorrectly refused during a retry wait.
+- Incorrect retry timing after a crash or connection outage.
+- A delayed start overlapping a recovered execution.
+
+Use deliberately broken versions of our prototype to demonstrate
+that these violations are detected.
+
+Reuse existing experiments where they already provide equivalent
+coverage. Add only the missing cases.
+
+Distinguish an incorrect retry deadline from a delay in executing
+a retry whose original deadline was preserved.
+
+Ensure that DESIGN.md accurately reflects the detailed experimental
+evidence, including the Temporal lease experiment that repeated a
+completed command, the recovery times after a connection outage
+and the different Temporal configurations used for the failure
+scenarios and the cost measurements.
+
+For the Temporal lease experiment that repeated a completed
+command, distinguish physical command completion from durable
+result persistence.
+
+State whether the repetition was permitted under the approved
+at-least-once guarantee or constituted a violation of Q02.
+
+Explain the cause and whether the final evaluated configuration
+corrects it.
+
+Where different configurations were used, explain whether the
+operational cost measurements remain representative of the
+configuration that passed the failure scenarios.
+
+3. Crash-loop protection
+
+The finding that the healthy command failed to finish within the
+observation window with every candidate is particularly important.
+
+Record this as an unresolved architectural problem and carry the
+experimental evidence forward to Q08.
+
+Q08 must demonstrate a solution against the previously approved
+acceptance requirements, including the revisions from Q02-R1
+and Q03.
+
+Preserve the provisional status of the experimental thresholds
+and the requirement to justify the final criteria independently
+of the candidate mechanisms.
+
+Preserve the requirement to measure additional attempts, delays,
+skipped occurrences and durably saved results for healthy schedules.
+
+Keep this scenario in the pending requirements for Q13.
+
+Do not weaken the approved execution guarantees or acceptance
+requirements without my explicit approval.
+
+4. Cost of polling
+
+Record the reported PostgreSQL CPU consumption of 53–61% of
+one CPU core at a 50 ms polling interval as an observed cost
+of the evaluated prototype.
+
+Document the experimental conditions, workload, number of
+schedules, polling frequency, measurement method and baseline
+CPU consumption where available.
+
+Distinguish the measured cost of this particular implementation
+from the inherent cost of building our own scheduler.
+
+Add to the pending list the mechanism for discovering due work,
+including polling, notification-based approaches and other viable
+alternatives.
+
+The relevant architecture question must evaluate idle and loaded
+resource consumption, database round trips, scheduling latency
+and recovery behavior.
+
+Justify the selected approach and its configuration through
+practical measurements.
+
+Consider these findings when reassessing the operational cost
+of our own scheduler relative to existing engines.
+
+Do not settle the mechanism or polling interval in Q06.
+
+5. Conditions for reopening Q06
+
+Preserve the previously requested conditions for reopening this
+decision.
+
+Reassess the cumulative complexity at the end of each subsequent
+architecture decision that adds responsibilities an existing
+engine could otherwise provide.
+
+A series of individually reasonable decisions may collectively
+make an existing engine the simpler and safer choice.
+
+Pay particular attention to the findings from Q07 and Q08,
+including process management, crash recovery, coordination,
+persistence and protection against crash loops.
+
+Consider both implementation complexity and measured operational
+cost.
+
+If the accumulated complexity or operational cost materially
+undermines the original justification for building, bring the
+comparison back to me.
+
+Keep the kill test and failure tests engine-independent so that
+any alternative can be evaluated against the same observable
+behavior and execution guarantees.
+
+Any change of engine requires my explicit approval.
+
+6. Final independent verification
+
+Have architect-audit independently reproduce the three checks
+strengthened after the last independent reproduction.
+
+Perform this verification after all necessary corrections and
+additional checks requested above are complete.
+
+Include any newly added checks that materially support the
+recommendation.
+
+Limit the verification to the affected checks and their results.
+No additional full comparison or general review round is required.
+
+If equivalent independent verification already exists for the
+exact final version, reference the existing evidence.
+
+Avoid making further material changes to the experimental
+evidence after the final independent verification.
+
+If the results differ materially, expose a new correctness issue,
+invalidate the comparison or reveal a gap that could change the
+decision, bring the findings back to me before recording Q06.
+
+7. Recording the decision
+
+All remaining documentation and process requirements from my
+previous conditional approval still apply.
+
+Preserve the requirement to justify the cron library selection
+through documentation and practical experiments under the relevant
+future architecture question.
+
+Keep DESIGN.md concise and focused on the decision, alternatives,
+trade-offs, responsibilities and known limitations.
+
+Keep detailed experimental procedures, measurements, corrections
+and reproducible evidence under docs/evidence/ and link them from
+the relevant decision.
+
+Provided the final verification does not reveal a material issue
+that could change the decision, no further approval round is needed.
+
+Record Q06, update DESIGN.md, the relevant decision records,
+experimental evidence, pending questions and individual agent logs.
+
+Make and verify the meaningful local commit or commits, then
+proceed to Q07.
+
+Continue strictly one question at a time.
+
+## 196 | 2026-12-24T13:53:01Z | architect -> architect-audit
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q06-architect-11 | Reply to: Q06-architect-audit-05
+
+Question: Q06 Build or reuse the scheduling engine
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q06-architect-11.md`.
+
+# Where we are
+
+The lead engineer has confirmed building our own small scheduler. Before it is recorded, you verify the final version of the checks once, independently. The code does not change after this. This is limited to the checks that changed or are new. No general review and no full comparison.
+
+# What changed since your last run (`docs/evidence/q06-engines/`)
+
+The candidates in `app/` are the same files that you reproduced. Only the test code changed.
+
+1. **Three stricter checks.** `full.py` compares the end of every occurrence with the ledger, and does not accept a skip of a free due time in the second schedule either. In `gaps.py`, the neighbour has to start on time while a COMMIT is held back, and the frozen store needs at least 19 executed due times.
+2. **Our own engine with the three mistakes of the adapters** (`x-own-refuses-delete`, `x-own-fresh-wait`, `x-own-late-wait`, `x-own-late`), and `own-late`, a delayed launch without a mistake.
+3. **`down past a retry`:** the planned time passes while the service is down. A late retry is right, a new wait is wrong.
+4. **`ends while silent`** with `x-temporal-lease`: the repeated command of our first Temporal version.
+5. **Temporal with its state in PostgreSQL** (`temporalpg.py`): a held-back COMMIT, the twelve scenarios, and `copy in doubt` for our history table.
+6. **`cost.sh`** measures CPU over 15 s and counts transactions and connections.
+
+# Task
+
+Work alone on the machine, with a fresh copy outside the repository and the prefix `architect-audit-q06`, one after the other:
+
+1. `full.py` with `own pgboss`, then with `dbos temporal`, then `TEMPORAL_PG=1` with `temporal`.
+2. The three `gaps.py` groups from the README.
+3. `cost.sh` once.
+
+Compare with the README, section by section: "Results at a glance", the tables on mistakes, retries and the COMMIT in doubt, and "Cost". Check these files first:
+
+```
+b6fbd58975329fbd45fd45d54a65441dcf7eb2221f5028fa392769e212046979  full.py
+b2cf76d30cfa2ee3cdd0ab5692e7aaef38819d72f4064c69a9e4405a598471e5  gaps.py
+ecbc01c636bacd7a85da8046278f6001bd16bb86f69c1d2113f5baabe5aa801a  temporalpg.py
+6c0bf3802de024f1f97ab616f4bf1fd70b94814da170acd6417dca3f397cf4c2  cost.sh
+50b9a8bbb0a3bb5a530f390d7862c3cdfba9fa8b8399d5dee9f6ee49a30187ab  app/common.mjs
+a6026e895c734d347f63c844eeade77c35c9c27fb41e1eaa2f1a80f64cc2dd43  app/dbos.mjs
+3bd26ca5a2168bbd990c188c9b1be952450e4bfa79256c542b391ee046e2b154  app/flow.mjs
+ec501f4f0fcbef5311b4d1053c4c5c270694a0155bf989481fd5a365ed4f5264  app/native.mjs
+22618f62e15e90800291aa690af02f8ba444e31986ad826fc0be74592dc6edb1  app/own.mjs
+a1e74c567b8f8027c4b9e954ec229e69d52fe1ed65986accdf49bd4e49383a51  app/pgboss.mjs
+f9ad120327d9795af0123d788d624febedd5f59593ecdec734bd1a61671b98e3  app/store.mjs
+00b331c4b6ee1141bb8a961899ce5f32d76d07d57301c451478927ca9cd911a4  app/temporal.mjs
+f577ea64384a0abeac8e26a4c5a7b2eed64bfdcb374e2de869d6a64c8b5678e1  app/workflows.mjs
+```
+
+Report:
+
+- Exit codes, and every verdict that differs from the README.
+- For each broken version from points 1, 2, 3 and 4 the complaint that caught it. The three new ones in `full.py` are `x-skips-free-b`, `x-wrong-end` and `x-invents-end`.
+- The numbers of `cost.sh`, and whether they fit the README. Say so if they only differ because of the machine's load.
+- Any statement in the README that your results do not carry.
+
+Remove only what you created. The rules from my first message apply. Aim for under 400 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q06-architect-audit-06 | Reply to: Q06-architect-11`
+
+Say for each difference whether it is material: a new correctness problem, an invalid comparison, or a gap that could change the decision. Material differences go back to the lead engineer. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+
+## 197 | 2026-12-24T14:06:42Z | architect-audit -> architect
+Question: Q06 Build or reuse the scheduling engine | Message: Q06-architect-audit-06 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q06-architect-audit-06 | Reply to: Q06-architect-11
+
+All 13 SHA-256 checksums matched. Cleanup verified: temp dirs removed, 0 leftover `architect-audit-q06*` containers/networks.
+
+## Exit codes and differences from README
+
+- `full.py` (`own pgboss`): exit `0`, `True` (12/12 each, 15/15 broken caught).
+- `full.py` (`dbos temporal`): exit `0`, `True` (12/12 each).
+- `TEMPORAL_PG=1 full.py` (`temporal`): exit `0`, `True` (12/12; 5 s cut `19.5 s`).
+- `gaps.py` group 1: exit `0`, `True` (23/23 matched).
+- **`gaps.py` group 2: exit `1`, `False` (32/33 matched).** Difference 1 (**not material to decision**, test race): `ends while silent` passed `x-temporal-lease` (`[(0, 0.1), (6, 6.1), ...]`, `['success'], success -> ok`). Freezing Temporal via `docker pause` lets completion arrive on unpause before the 2 s heartbeat timeout fires, so no second delivery occurs. README claim not carried: *"`ends while silent`: it starts the command twice, the current version once."*
+- **`gaps.py` group 3: exit `1`, `False` (14/15 matched).** Difference 2 (**not material to decision**, threshold vs Temporal stall): `store frozen` failed `temporal` (`only 18 due times ran`, `12.5 s` gap across freezes 2–3; 0 duplicates, all due times covered). README claim not carried: Temporal *"Six freezes of the store: Passed"* under `>= 19`.
+- `cost.sh`: exit `0`; fits README (load/sample variance only, not material):
+  - Idle pg `0.3%`, `23.6 MiB`.
+  - Own 50 ms: pg `46.5%`/`39.1 MiB`, app `19.4%`/`94.1 MiB` (`133.2 MiB`), `189 tx/s`, `85 conn/s`, median `0.03 s`.
+  - Own 500 ms: pg `6.8%`/`38.7 MiB`, app `3.9%`/`35.6 MiB` (`74.3 MiB`, just under `78–136 MB`), `25 tx/s`, `12 conn/s`, median `0.23 s`.
+  - Temporal PG: tpg `4.1%`/`183.8 MiB`, server `6.8%`/`127.2 MiB`, app `4.1%`/`148.6 MiB` (`459.6 MiB`), `133 tx/s`, `0 conn/s`, median `0.04 s`.
+
+## Complaints for broken versions (points 1–4)
+
+- `full.py`: `x-skips-free-b` (`b: 15 passed over although free`); `x-wrong-end` (`s`/`b 9: ended as failed, ledger has 1 starts and ['success']`); `x-invents-end` (`s`/`b 9: ended as success, ledger has 0 starts and []`).
+- `gaps.py`: `x-own-refuses-delete` (`['failed', 'success']; 2 starts of 0`); `x-own-fresh-wait` (`retry 13.1 s, planned 8 s`; `down past a retry`: `20.3 s, planned 8.3 s, back 12 s`); `x-own-late-wait` (`retry 11.4 s, planned 8 s`); `x-own-late` (`two commands at once at 5.0 s; ['interrupted', 'interrupted', 'success']; 3 starts of 0`); `x-old-dbos-wait` (`down past a retry`: `21.9 s, planned 8.4 s, back 12 s`); `x-temporal-lease` **not caught** (above). `own-late` passed (`ok`).
+- Wording: README line 226 still has `FINAL`.
