@@ -309,6 +309,26 @@ It was discussed together with Q05, so its messages are in the table of [Q05](#q
 - **Evidence:** [pause, resume and delete](../docs/evidence/q05-pause-delete/README.md), in particular the command that crashes the service.
 - **Recorded in:** [DESIGN.md, Execution guarantee](../DESIGN.md#execution-guarantee-q02), [ADR 0001](../docs/adr/0001-at-least-once-execution.md).
 
+## Q04-R1
+
+**A saved start is launched only if the schedule is still active.** Decision ID: Q04-R1. Reopens part of [Q04](#q04), commit `2bd0c98939c4a1e00de58a56c01832fdfd3a174a`. Approved version: as in Q05 v3. Status: approved.
+
+It was discussed together with Q05, so its messages are in the table of [Q05](#q05). The ones that matter here:
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Both reviewers find the sequence in Q05 v1 | [architect.md](architect.md) 151, 152 | A command could start after a confirmed deletion. Led to v2 |
+| Check of the correction in v2 | [architect.md](architect.md) 155, 156 | Neither finds a remaining sequence |
+| Question and approval | [architect.md](architect.md) 158, 159 | Approved, to be recorded as Q04-R1 |
+| Check of the order of start, launch and confirmation | [architect.md](architect.md) 160 | A last look at the state before the launch is not enough |
+| Q02-R3 commit receipt | [architect.md](architect.md) 162 | Administrative |
+
+- **Decision:** a start that was saved but never launched is held back during a pause, and never launched after a deletion. Otherwise it is launched once, as before.
+- **The lead engineer's reason:** once a pause or deletion is confirmed, the command must not start.
+- **Previous decision:** Q04 launched such a start in any case. Its commit and log entries are unchanged, and DESIGN.md says what changed.
+- **Evidence:** the cases "start saved, reply lost" in [pause, resume and delete](../docs/evidence/q05-pause-delete/README.md), with a broken version for each that is caught. Reproduced by `architect-audit`.
+- **Recorded in:** [DESIGN.md, When a COMMIT is in doubt](../DESIGN.md#when-a-commit-is-in-doubt), [ADR 0004](../docs/adr/0004-lock-the-schedule-first.md).
+
 ## Pending questions
 
 Provisional titles in dependency order. None is assigned or investigated before its turn.

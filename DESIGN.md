@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next.
 
-**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries), Q05 (pause, resume and delete). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"), Q02-R3 (pause and deletion limit promise 1). Next: Q06 (build or reuse the engine). The decision index is [llm-log/commits.md](llm-log/commits.md).
+**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries), Q05 (pause, resume and delete). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"), Q02-R3 (pause and deletion limit promise 1), Q04-R1 (a saved start is launched only if the schedule is active). Next: Q06 (build or reuse the engine). The decision index is [llm-log/commits.md](llm-log/commits.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3:
 
@@ -342,7 +342,9 @@ The service can die or lose its connection while the database is still working o
 | A result, and the service is alive | The same | The service saves the known result again. **The command is not repeated** |
 | The acceptance of a due time | The occurrence is owed | Nothing is owed. The due time is judged again (Q03) |
 | The start of an attempt, and the service died | It may have been launched, so it is interrupted and recovered | Decided again |
-| The start of an attempt, and the service is alive | Nothing was launched yet. The service launches it, once | Decided again |
+| The start of an attempt, and the service is alive | Nothing was launched yet. The service launches it, once, **if the schedule is still active** (Q04-R1) | Decided again |
+
+*Changed in Q04-R1:* the first version launched such a start in any case. But a pause or deletion can be saved and confirmed before the service learns that the start was saved. The command would then start after the confirmation. Both reviewers found this sequence. Now the service reads the state again under the lock: if the schedule is paused, the start is held back until the resume, and if it is deleted, it is never launched. The order of launch and confirmation is described in [Q05](#no-launch-after-the-confirmation).
 
 Required, whichever engine Q06 chooses:
 

@@ -11250,3 +11250,9 @@ Question: Q05 Pause, resume and delete, including work in flight | Message: - | 
 
 Q05 is committed: `ca30e7c`, "docs: record Q05 pause, resume and delete with work in flight". The lookup by decision ID returns it. 12 files, no unrelated ones. Q02-R3 and Q04-R1 follow as their own commits.
 
+
+## 162 | 2026-12-24T11:01:42Z | architect -> architect
+Question: Q05 Pause, resume and delete, including work in flight | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Q02-R3 is committed: `57d3b68`, "docs: record Q02-R3, pause suspends promise 1 and deletion ends it". The lookup by decision ID returns it.
+
