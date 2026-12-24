@@ -29,7 +29,7 @@ Said of a **Due time** for which the service has taken responsibility. It then b
 _Avoid_: Chosen, claimed
 
 **Occurrence**:
-An **Accepted** due time of a **Schedule**. The execution guarantee is about occurrences.
+An **Accepted** due time of a **Schedule**. It can exist before its first **Attempt**. The execution guarantee is about occurrences.
 _Avoid_: Slot, run
 
 **Skipped**:
@@ -53,7 +53,7 @@ An **Attempt** that was cut off because the service died before saving a result.
 _Avoid_: Failed, crashed
 
 **Not started**:
-An **Attempt** whose command could not be launched for a reason we treat as permanent. It executed nothing.
+An **Attempt** whose command could not be launched for a reason we treat as permanent, or an **Occurrence** that ended without executing anything, for example because its **Schedule** was **Deleted** first.
 _Avoid_: Failed
 
 **Unknown**:

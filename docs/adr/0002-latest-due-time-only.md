@@ -13,4 +13,5 @@ When a schedule was held up, by downtime or by its own long command, it runs the
 
 - A caller who needs every period must cover the missing ones in the newest run, or produce them by hand.
 - A run can start late, for example a nightly job at midday.
+- A due time is accepted even if its command cannot start yet (Q03-R2, see [ADR 0008](0008-accept-before-there-is-an-attempt.md)).
 - Skipped due times are recorded as one entry per gap, because an entry for each would bury the real runs after a long outage.

@@ -11,6 +11,7 @@ The service cannot save its record and cause a command's effect in one step, so 
 ## Consequences
 
 - Commands can run more than once and must use the key, or tolerate repetition.
+- A new attempt is allowed at once. It starts when it gets a place (made precise in Q03-R2, see [ADR 0008](0008-accept-before-there-is-an-attempt.md)).
 - A new attempt waits until every process of the previous one is gone, for recovery and for retries. Leftover processes can therefore block an occurrence, so cleanup is a requirement (Q07).
 - A command that crashes the service every time can starve longer healthy commands until Q08 adds protection.
 - Three things limit the promise. While a schedule is paused, the work stays owed, but nothing starts. A deletion ends the obligation (both added in Q02-R3, see [ADR 0005](0005-pause-holds-owed-work-delete-ends-it.md)). And a command that can never be launched ends it. In that case the occurrence ends as "not started" if nothing was attempted before. If an earlier attempt was interrupted, it ends as "unknown", because that one may have run (changed in Q02-R2; before, both were called "not started").

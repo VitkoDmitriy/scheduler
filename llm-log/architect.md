@@ -18056,3 +18056,8 @@ From: architect-audit | To: architect | Message: Q07-architect-audit-10 | Reply 
    - `refuse.sh`: exit `0` (5 s); `13/13` rows match README.
    - Cleanup verified: temp dirs removed; zero leftover `architect-audit-q07*` Docker containers, networks, volumes, or images.
 2. **New problems:** None in behavior or wording. Recording interruptions immediately without a place (`deciding` + `turn`), inspecting the prior attempt for unlaunched retries/recoveries, and the wording updates in `DESIGN.md`, `GLOSSARY.md`, `README.md`, and `docs/evidence/q07-places/README.md` (apart from filling in the expected final-reproduction placeholder) are consistent and clean.
+
+## 252 | 2026-12-24T18:33:02Z | architect -> architect
+Question: Q07 Command execution, timeouts and surviving child processes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Commit receipt for Q07: `b69a83e`, "docs: record Q07 run each schedule's commands as its own user". Recorded: the section "Running commands" in DESIGN.md with places, limits and user numbers, ADR 0007, five new terms in GLOSSARY.md, "What a command can rely on" in README.md, three evidence folders, the decision index with the cumulative complexity, and the requirements carried to Q08, Q11 and Q13. The lookup by decision ID returns this commit.

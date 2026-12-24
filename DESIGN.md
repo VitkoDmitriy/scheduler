@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next.
 
-**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries), Q05 (pause, resume and delete), Q06 (build a small engine on PostgreSQL), Q07 (running commands). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"), Q02-R3 (pause and deletion limit promise 1), Q04-R1 (a saved start is launched only if the schedule is active). Next: Q08 (crash recovery, shutdown and database outage). The decision index is [llm-log/commits.md](llm-log/commits.md).
+**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries), Q05 (pause, resume and delete), Q06 (build a small engine on PostgreSQL), Q07 (running commands). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"), Q02-R3 (pause and deletion limit promise 1), Q04-R1 (a saved start is launched only if the schedule is active), Q03-R2 (a due time is accepted before there is an attempt). Next: Q08 (crash recovery, shutdown and database outage). The decision index is [llm-log/commits.md](llm-log/commits.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3:
 
@@ -62,7 +62,7 @@ For recovery after a crash we compared five rules: start again at once, give up 
 
 "At least once" means *completed* at least once, not merely started, and not necessarily successful.
 
-1. **At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt may start immediately. A permanent launch failure ends this promise, and so does the deletion of the schedule. While the schedule is paused, the promise waits (Q02-R3).
+1. **At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt is allowed immediately. A permanent launch failure ends this promise, and so does the deletion of the schedule. While the schedule is paused, the promise waits (Q02-R3).
 2. **No repeat after a result.** Once an attempt is completed, or saved as not started, recovery never starts that occurrence again. Only a configured retry can.
 3. **Nothing hidden.** Every attempt stays in the history. An interrupted attempt is shown as interrupted, never as a success or an ordinary failure.
 4. **One key per occurrence.** All attempts for an occurrence, recovery and retry alike, receive the same idempotency key. No other occurrence ever does. The key is the schedule ID plus the due time in UTC, for example `<schedule id>/2026-12-23T23:00:00.000Z`, passed as the environment variable `SCHEDULER_IDEMPOTENCY_KEY`. The due time is also passed on its own (Q07).
@@ -70,7 +70,7 @@ For recovery after a crash we compared five rules: start again at once, give up 
 
 We do not promise a single execution, a single side effect or a successful result. Safe repetition depends on the command, or whatever receives its effects, using the key.
 
-**What promise 1 covers** (made precise in Q03). Every occurrence the service has accepted. It accepts a due time in the same step that saves its first attempt, before the command starts. From then on, a newer due time cannot replace it. What counts is what the database has saved, even if the service died before it learned of it.
+**What promise 1 covers** (made precise in Q03). Every occurrence the service has accepted. It accepts a due time in one step, before any attempt exists. *(Changed in [Q03-R2](#accepted-but-not-started-yet-q03-r2). Before, the same step saved the first attempt.)* From then on, a newer due time cannot replace it. What counts is what the database has saved, even if the service died before it learned of it.
 
 A due time that was not accepted has no such promise. After downtime or a long run, only the latest one is accepted, and older ones are skipped with a reason ([Q03](#missed-and-overlapping-work-q03)). So the service does not promise to run every due time. It promises to complete every one it accepted, within the limits below, and to account for every other one.
 
@@ -78,7 +78,7 @@ A due time that was not accepted has no such promise. After downtime or a long r
 
 | | What happens to an accepted occurrence | Who causes it |
 |---|---|---|
-| Interruption by a crash | Still owed. A new attempt starts after the restart | The service |
+| Interruption by a crash | Still owed. A new attempt is allowed after the restart | The service |
 | Pause | **Still owed, but no attempt starts until the resume,** however long that takes. It is visible as held back | The caller |
 | Deletion | **No longer owed.** No attempt starts any more. A known result is kept, otherwise the occurrence ends as unknown, failed or not started, with the deletion as the reason | The caller |
 | Permanent launch failure | No longer owed | The command or its environment |
@@ -93,6 +93,9 @@ Progress needs all of the following. If one does not hold, the occurrence stays 
 - There are enough resources to start the command.
 - The command ends. If it does not, its [time limit](#running-commands-q07) ends it.
 - The processes of the previous attempt are gone (promise 5).
+- The schedule gets a [place](#places) (Q07).
+
+**"At once" means eligible at once** (made precise in Q03-R2). Wherever Q02 to Q05 let a recovery, a retry or resumed work go on at once, no further delay is added. It becomes [eligible](#places) as soon as nothing else is missing, for example the clean-up of the last attempt, and it starts when it gets a place. If nothing is missing and a place is free, that is immediately.
 
 **When a command cannot be started**
 
@@ -109,7 +112,7 @@ Progress needs all of the following. If one does not hold, the occurrence stays 
 
 | Earlier attempts | The occurrence ends as |
 |---|---|
-| None | **Not started.** Nothing was executed |
+| None, or there was no attempt at all | **Not started.** Nothing was executed |
 | At least one saved failure | **Failed** ([Q04](#retries-and-backoff-q04)) |
 | Only interrupted ones | **Unknown.** It may have run, and it could not be started again |
 
@@ -182,23 +185,63 @@ We also considered two settings per schedule: a maximum lateness, and running ev
 **A schedule runs one occurrence at a time. When it is free, it runs the latest due time that has passed. Older ones are skipped, visibly and with a reason.**
 
 - The same rule covers downtime, a slow restart and a command that takes longer than its period.
-- A schedule is free when none of its occurrences is running, waiting to start, waiting for a [retry](#retries-and-backoff-q04), or interrupted and still to be recovered.
+- A schedule is free when none of its occurrences is unfinished: running, waiting for a place or to start, waiting for a [retry](#retries-and-backoff-q04), or interrupted and still to be recovered.
 - Due times keep their original rhythm. A late run does not move the next one.
 - Schedules are independent: one that is not free does not hold up the others, except by the [place](#places) it takes.
 - There are no settings per schedule. A maximum lateness can be added later without changing the rule.
 
-**Accepting a due time.** The service takes responsibility for a due time by accepting it. One database transaction saves the occurrence, its first attempt and the skipped due times before it. The command starts after that.
+**Accepting a due time.** The service takes responsibility for a due time by accepting it. One database transaction saves the occurrence and the skipped due times before it. The first attempt is saved later, directly before its command is launched ([Q03-R2](#accepted-but-not-started-yet-q03-r2)). If nothing stands in the way, both happen in the same transaction.
 
 | | Before acceptance | After acceptance |
 |---|---|---|
 | What applies | This rule | The execution guarantee (Q02) |
 | Can a newer due time take its place? | Yes. Then it is skipped | **No**, however late it is |
-| If the service crashes | On return, the rule is applied again | If the latest attempt has no saved result, the same occurrence is recovered with its original due time and key. If it has one, only a configured [retry](#retries-and-backoff-q04) can run it again |
+| If the service crashes | On return, the rule is applied again | Without an attempt, it goes on waiting for its first one. If the latest attempt has no saved result, the same occurrence is recovered with its original due time and key. If it has one, only a configured [retry](#retries-and-backoff-q04) can run it again |
 | How it ends | Accepted or skipped | Completed, or without a further attempt after a permanent launch failure |
 
 Accepting is not optional. Whenever an active schedule is free and a due time has passed, the running service accepts the latest one. Otherwise a service that accepts nothing would keep every promise.
 
-**Example.** An hourly report takes 10 minutes. The service accepts 02:00 and dies one second later.
+#### Accepted, but not started yet (Q03-R2)
+
+The first version saved the first attempt together with the acceptance. With a limit on [places](#places) that is wrong: a kill then marks attempts as interrupted that never started. **Now the acceptance saves the occurrence, and an attempt is saved only when its command is about to be launched.** An accepted occurrence can therefore exist without any attempt. No promise gets weaker.
+
+**A finished run counts, not its clean-up.** A schedule accepts its next due time as soon as the last occurrence has ended for good and that is saved, with no recovery and no retry left. This also holds while the clean-up of that run is [blocked](#running-commands-q07). The command starts only after the clean-up is confirmed and when there is a place.
+
+*Example:* an hourly schedule. The run for 10:00 ends, and its result is saved at 10:05. Its clean-up is blocked until 13:10.
+
+| Time | What happens |
+|---|---|
+| 11:00 | Accepted. It waits, without an attempt |
+| 12:00, 13:00 | Pass. The schedule already has an unfinished occurrence, so nothing is accepted |
+| 13:10 | The clean-up is confirmed. 11:00 starts as soon as there is a place, with its original key and `SCHEDULER_DUE_TIME` |
+| 11:00 has ended | 13:00 is accepted. 12:00 is skipped, because 13:00 was newer and 11:00 was still waiting to start |
+
+- **At most one accepted and unfinished occurrence per schedule.** So there is no backlog, however long the wait.
+- **While it waits:** a crash changes nothing, because nothing was interrupted. (Only an attempt that is already saved and waits for resources is recorded as interrupted, as in Q02.) A pause holds it. A deletion ends it as *not started*.
+
+**What the history shows** for an unfinished occurrence that is not running:
+
+| | Attempts so far | Shown as |
+|---|---|---|
+| Waits for the clean-up of the last run | None | First attempt, last run not cleaned up |
+| Waits for a place | None | First attempt, no place |
+| Interrupted | The last one is interrupted, also shown while all places are taken | Recovery, with what it waits for |
+| Planned retry | The last one has failed | Retry, planned time |
+
+What it waits for is worked out when someone asks. The moment of the acceptance is saved for the history only, and no decision uses it.
+
+| 12 schedules, 2 places | Attempt saved with the acceptance (Q03) | Accept only with a place (Q03-R1, rejected) | **Accept at once, attempt with a place (Q03-R2)** |
+|---|---|---|---|
+| Longest wait for a start | 10.3 s | 10.5 s | 10.5 s |
+| Longest age at the first start | 12.5 s | **3.0 s** | 13.1 s |
+| Recorded as interrupted after a kill, but never started | 10 | 0 | 0 |
+| A due time that waits survives a crash and a pause | Yes | **No** | Yes |
+
+**Why Q03-R1 was rejected:** its commands start with a newer due time, but not sooner. In return, a due time that waits for a place has no promise yet and can be lost in a crash or a pause.
+
+**The price is late work.** Under load or after a blocked clean-up, a command can run for a due time that is hours old. `architect-audit` therefore wanted to accept only after the clean-up. The lead engineer, `architect` and `architect-review` prefer to accept. The answer to the concern is the original due time, which every command receives: it decides itself whether late work is still useful. The service has no expiry of its own.
+
+**Example with a crash.** An hourly report takes 10 minutes. The service accepts 02:00 and dies one second later.
 
 | Time | What happens | Saved |
 |---|---|---|
@@ -255,11 +298,12 @@ Counting the due times of a cron schedule one by one took about half a second fo
 
 - Work for older periods is lost, visibly. If every hourly report covers its own hour, someone has to produce the missing ones by hand.
 - A heavy nightly job can start in the middle of the day.
+- Accepted work can start much later than its due time, if all places are taken or a clean-up is blocked (Q03-R2).
 - A command that always takes longer than its period runs without a pause.
 - A stuck occurrence stops its own schedule until its [time limit](#running-commands-q07).
 - The history does not list single skipped due times. Range and schedule identify them, as long as the cron library and its time zone data give the same answer later.
 
-Evidence: [which due times run](docs/evidence/q03-missed-work/README.md), [recording skips](docs/evidence/q03-skip-records/README.md).
+Evidence: [which due times run](docs/evidence/q03-missed-work/README.md), [recording skips](docs/evidence/q03-skip-records/README.md), [acceptance and attempts](docs/evidence/q07-places/README.md).
 
 ### How it will be checked
 
@@ -299,9 +343,9 @@ The short forms of this decision are [ADR 0003](docs/adr/0003-schedule-stays-bus
 | 3 | 10, 20, 40 s | 1 min 10 s |
 | 5 | 10, 20, 40, 80, 160 s | 5 min 10 s |
 
-A retry never starts early. It can start later, for example while processes of the failed attempt are still being removed (promise 5). The total time is the waits, plus the time the attempts take, plus any such delay.
+A retry never starts early. It can start later, for example while processes of the failed attempt are still being removed (promise 5) or while it waits for a [place](#places). The total time is the waits, plus the time the attempts take, plus any such delay.
 
-**Retry and recovery are different things.** A *retry* follows a saved failure, because the caller asked for it. A *recovery* follows an interruption, because the guarantee requires it. Recovery starts at once, has no limit and never uses up a retry. Example with 1 retry:
+**Retry and recovery are different things.** A *retry* follows a saved failure, because the caller asked for it. A *recovery* follows an interruption, because the guarantee requires it. Recovery is [eligible at once](#execution-guarantee-q02), has no limit and never uses up a retry. Example with 1 retry:
 
 | Start | Cause | Result | Retries started | Saved failures |
 |---|---|---|---|---|
@@ -326,7 +370,7 @@ After a permanent launch failure, the occurrence ends as *not started* if there 
 
 **The schedule stays busy** until the occurrence has ended. Then the Q03 rule applies: the latest due time that has passed is accepted, older ones are skipped. The entry for the gap also gives the saved facts about a pending retry: "02:00 was unfinished. It failed at 02:00:05. Retry 1 was planned for 02:00:15." It mentions the start of the retry only if the launch is established, and gives no reason for a delay it does not know. It stays one entry per gap and blocking occurrence.
 
-**After a restart** the plan is the same as before, because it follows from what was saved with the failure: its time and the number of failures. No timer is saved. If the planned time has not come yet, the service waits for it. If it has passed, the retry starts at once, before any newer due time.
+**After a restart** the plan is the same as before, because it follows from what was saved with the failure: its time and the number of failures. No timer is saved. If the planned time has not come yet, the service waits for it. If it has passed, the retry is eligible at once, before any newer due time of this schedule.
 
 **While a retry waits,** the caller can see which one comes next, when, and which due times are waiting behind it.
 
@@ -426,8 +470,9 @@ The short form of this decision is [ADR 0005](docs/adr/0005-pause-holds-owed-wor
 | The command runs and succeeds | Success is saved | Success is saved |
 | The command runs and fails | The failure is saved, with the time of the next retry if one is left. The retry is held back | The failure is saved. No retry |
 | The command runs and the service dies | Interrupted. Recovered after the resume | Interrupted. Not recovered |
-| Interrupted before | Recovered at once after the resume | Not recovered |
-| A retry is planned | Keeps its time. If that has passed, it starts at once after the resume | Dropped |
+| Accepted, no attempt yet (Q03-R2) | Held. Gets its first attempt after the resume, with its original due time | Never launched, ends as *not started* |
+| Interrupted before | Eligible for recovery at once after the resume | Not recovered |
+| A retry is planned | Keeps its time. If that has passed, it is eligible at once after the resume | Dropped |
 | Waiting for resources, or a start that was saved but never launched | The same attempt is launched after the resume | Never launched |
 | Due, but not accepted | Skipped, because of the pause | Skipped, because of the deletion |
 
@@ -497,7 +542,7 @@ The team's analysis:
 
 **Limitations we accept**
 
-- Held work starts right after the resume, even if it is days old. Only a deletion drops it.
+- Held work is eligible right after the resume, even if it is days old. Only a deletion drops it.
 - Due times during a pause are skipped, so a short pause at the wrong moment costs a nightly run, visibly.
 - A pause does not end a command that hangs. Its [time limit](#running-commands-q07) does.
 - During a crash loop, a request must be saved while the service is up. If it crashes too fast, nobody can pause or delete the schedule (Q08).

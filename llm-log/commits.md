@@ -377,7 +377,7 @@ It was discussed together with Q05, so its messages are in the table of [Q05](#q
 
 **Command execution, timeouts and surviving child processes.** Decision ID: Q07. Approved version: v8, with the confirmations of entry 241. Status: approved.
 
-The same messages carry a revision with its own decision ID and commit: Q03-R2 (a due time is accepted before there is an attempt).
+The same messages carry a revision with its own decision ID and commit: [Q03-R2](#q03-r2) (a due time is accepted before there is an attempt).
 
 | Prompt or message | Log entry | Outcome |
 |---|---|---|
@@ -427,6 +427,32 @@ The same messages carry a revision with its own decision ID and commit: Q03-R2 (
 - **Withdrawn on the way:** cgroups as an additional protection, a pool of numbers, a process prepared for the clean-up, 6 hours as the default.
 - **Evidence:** [cleaning up](../docs/evidence/q07-commands/README.md), [boundaries](../docs/evidence/q07-boundaries/README.md) with [v6](../docs/evidence/q07-boundaries/proposal-v6.md), [places, limits and causes](../docs/evidence/q07-places/README.md) with [v8](../docs/evidence/q07-places/proposal-v8.md).
 - **Recorded in:** [DESIGN.md, Running commands](../DESIGN.md#running-commands-q07), [ADR 0007](../docs/adr/0007-one-user-number-per-schedule.md), [README.md](../README.md#what-a-command-can-rely-on), [GLOSSARY.md](../GLOSSARY.md).
+
+## Q03-R2
+
+**A due time is accepted before there is an attempt.** Decision ID: Q03-R2. Reopens part of [Q03](#q03), commit `bd1a18ec893d0e47572ec2235d666b9dd03e946f`. Approved version: as in Q07 v8, with the confirmations of entry 241. Status: approved.
+
+It was discussed together with Q07, so its messages are in the table of [Q07](#q07). The ones that matter here:
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Q03-R1 proposed: accept only with a place | [architect.md](architect.md) 223, 230 | Not approved, twice |
+| Lead engineer asks for a third alternative | [architect.md](architect.md) 231 | Led to Q03-R2 in v7 |
+| Both reviewers choose Q03-R2 | [architect.md](architect.md) 234, 235 | Q03-R1 withdrawn |
+| Disagreement about a blocked clean-up | [architect.md](architect.md) 235, 238, 239, 240 | Presented to the lead engineer |
+| Lead engineer's decision | [architect.md](architect.md) 241 | Approved. A schedule also accepts while the clean-up of its last, finished run is blocked |
+| Final verification | [architect.md](architect.md) 244 to 251 | Both confirm. No sequence found that loses a due time, repeats it, starts it too early or changes its key |
+| Q07 commit receipt | [architect.md](architect.md) 252 | Administrative |
+
+- **Decision:** the acceptance saves the occurrence, and an attempt is saved only directly before its launch. "At once" in Q02, Q04 and Q05 means eligible at once.
+- **The lead engineer's reasons:** the comparison shows that the original acceptance guarantee stays, that false interruptions disappear, and that no further saved state is needed. That a command cannot start right now should not by itself keep the scheduler from taking responsibility.
+- **Accepted by the lead engineer:** under overload, accepted work can run much later than its due time.
+- **Rejected, Q03-R1:** its commands started with a newer due time (longest age 3.0 s instead of 13.1 s), but waited as long (10.5 s). A due time that waited could be lost in a crash or a pause.
+- **Concern of `architect-audit`:** after a long block, a command runs for a due time that is hours old. *Mitigation:* every command receives its original due time and can decide. There is no expiry in the service, and none was approved.
+- **Previous decision:** Q03 saved the first attempt with the acceptance. Its commit and log entries are unchanged, and DESIGN.md marks what changed.
+- **Added since the comparison:** the moment of the acceptance is saved, only to show it in the history.
+- **Evidence:** [who is accepted when](../docs/evidence/q07-places/README.md#when-is-a-due-time-accepted-and-who-gets-the-next-place-allocationpy), [the hourly example](../docs/evidence/q07-places/README.md#accepted-while-the-clean-up-is-blocked-the-example-of-the-lead-engineer-checkspy).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#accepted-but-not-started-yet-q03-r2), [ADR 0008](../docs/adr/0008-accept-before-there-is-an-attempt.md), and small changes in ADR 0001 and 0002, README and GLOSSARY.
 
 ## Cumulative complexity
 
