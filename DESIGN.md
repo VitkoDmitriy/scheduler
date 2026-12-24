@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next.
 
-**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries). Reopened once: Q02-R1 (provisional criterion for Q08). Next: Q05 (pause, resume and delete). The decision index is [llm-log/commits.md](llm-log/commits.md).
+**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"). Next: Q05 (pause, resume and delete). The decision index is [llm-log/commits.md](llm-log/commits.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3:
 
@@ -88,10 +88,20 @@ Progress needs all of the following. If one does not hold, the occurrence stays 
 |---|---|---|
 | The shell starts, the program is missing (exit 127) or not executable (126) | Yes, the shell ran | Completed, failure |
 | The shell starts but cannot create more processes (exit 2) | Yes, looks like any other failure | Completed, failure |
-| Permanent: working directory or shell missing, no permission, arguments too large | No | **Not started**, with the reason. Ends the obligation |
+| Permanent: working directory or shell missing, no permission, arguments too large | No | **Not started**, with the reason. Ends the obligation. How the occurrence ends depends on earlier attempts, see below |
 | Shortage of processes, memory or open files, or an unknown reason | No | **Waiting to start**, with the reason. The same attempt is tried again |
 
 "Permanent" is a policy: a missing directory could appear later, but waiting forever would hide a configuration error. "Not started" is a state of its own, so it cannot be confused with a command that ran and failed.
+
+**When earlier attempts were interrupted** (Q02-R2). "Not started" describes one attempt. The first version of this decision also used it for the whole occurrence. That is wrong if an earlier attempt was interrupted: its command may have run, fully or in part, and nobody saved the result. "Not started" would tell the caller that nothing happened, and that repeating the work by hand is safe. So the occurrence now ends according to what is known:
+
+| Earlier attempts | The occurrence ends as |
+|---|---|
+| None | **Not started.** Nothing was executed |
+| At least one saved failure | **Failed** ([Q04](#retries-and-backoff-q04)) |
+| Only interrupted ones | **Unknown.** It may have run, and it could not be started again |
+
+Example: a nightly job is interrupted, and its working directory is gone after the restart. The history shows attempt 1 as interrupted, attempt 2 as not started, and the occurrence as unknown. The promises stay the same. A permanent launch failure is still the one exception to promise 1, only its name in the history is now honest.
 
 **Where "no overlap" holds.** The service must be process 1 of its container, or be started directly by Docker's init. Linux then ends every command when the service dies. Under a wrapper that restarts the service, the old command keeps running next to the new attempt. The service therefore checks its position at startup, and that no other process exists in the container. Otherwise it refuses to run commands. This assumes one service container per database and commands that do their work inside the container.
 
@@ -172,7 +182,7 @@ We also considered two settings per schedule: a maximum lateness, and running ev
 | What applies | This rule | The execution guarantee (Q02) |
 | Can a newer due time take its place? | Yes. Then it is skipped | **No**, however late it is |
 | If the service crashes | On return, the rule is applied again | If the latest attempt has no saved result, the same occurrence is recovered with its original due time and key. If it has one, only a configured [retry](#retries-and-backoff-q04) can run it again |
-| How it ends | Accepted or skipped | Completed, or "not started" after a permanent launch failure |
+| How it ends | Accepted or skipped | Completed, or without a further attempt after a permanent launch failure |
 
 Accepting is not optional. Whenever an active schedule is free and a due time has passed, the running service accepts the latest one. Otherwise a service that accepts nothing would keep every promise.
 

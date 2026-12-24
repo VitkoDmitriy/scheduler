@@ -10084,3 +10084,9 @@ Runs of the final test: two with exit 1, because the retry in my new case also t
 
 No gap in the approved behavior. DESIGN.md states the idempotent save and the short transactions explicitly. I created a short README.md for the limits of retries, because the lead engineer asked for them there.
 
+
+## 142 | 2026-12-24T10:15:19Z | architect -> architect
+Question: Q04 Retries and backoff after a failed command | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Q04 is committed: `2bd0c98`, "docs: record Q04 retries, backoff and transactions in doubt". The lookup by decision ID returns it. 16 files, no unrelated ones. Q02-R2 follows as its own commit.
+

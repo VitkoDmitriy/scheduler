@@ -44,6 +44,10 @@ _Avoid_: Failed, crashed
 An **Attempt** whose command could not be launched for a reason we treat as permanent. It executed nothing.
 _Avoid_: Failed
 
+**Unknown**:
+Said of an **Occurrence** that can get no further **Attempt**, although only **Interrupted** ones came before. Its command may have run.
+_Avoid_: Not started, failed
+
 **Waiting to start**:
 An **Attempt** whose command could not be launched yet for lack of resources. It has executed nothing so far.
 _Avoid_: Pending, failed

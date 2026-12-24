@@ -228,6 +228,27 @@ The same messages carry the correction to Q02. It has its own decision ID, Q02-R
 - **Evidence:** [retries](../docs/evidence/q04-retries/README.md), [COMMIT in doubt](../docs/evidence/q04-commit-in-doubt/README.md).
 - **Recorded in:** [DESIGN.md, Retries and backoff](../DESIGN.md#retries-and-backoff-q04), [README.md](../README.md#retries), [ADR 0003](../docs/adr/0003-schedule-stays-busy-while-a-retry-waits.md), [ADR 0004](../docs/adr/0004-lock-the-schedule-first.md), [GLOSSARY.md](../GLOSSARY.md).
 
+## Q02-R2
+
+**An occurrence can end as "unknown".** Decision ID: Q02-R2. Reopens part of [Q02](#q02), commit `8705d3ed1a2804b305fe48c5b0c819e06890abf2`. Approved version: as in Q04 v4, unchanged in v7. Status: approved.
+
+It was discussed together with Q04, so its messages are in the table of [Q04](#q04). The ones that matter here:
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| `architect-review` finds the gap in Q04 v2 | [architect.md](architect.md) 115 | "Not started" claims something nobody can know. Led to v3 |
+| Check of the correction in v3 | [architect.md](architect.md) 119, 120 | Both: it changes the name, not the promise |
+| Question and approval | [architect.md](architect.md) 122, 123 | Approved, to be recorded as Q02-R2 |
+| Final approval | [architect.md](architect.md) 139 | Approved together with Q04 v7 |
+| Q04 commit receipt | [architect.md](architect.md) 142 | Administrative |
+
+- **Decision:** if an attempt was interrupted and a later one can never be launched, the occurrence ends as "unknown", unless an earlier failure was saved. "Not started" is kept for occurrences that executed nothing.
+- **Why:** the interrupted attempt may already have executed. The lead engineer approved the correction and asked for this explanation to be recorded. No separate reason was given.
+- **Previous decision:** Q02 called every permanent launch failure "not started". Its commit and its log entries are unchanged, and DESIGN.md says what changed.
+- **Effect on the guarantee:** none. The exception in promise 1 stays the same.
+- **Evidence:** the situation "interrupted, and the recovery cannot be launched" in [retries](../docs/evidence/q04-retries/README.md), with a broken version that is caught. Reproduced by `architect-audit`.
+- **Recorded in:** [DESIGN.md, Execution guarantee](../DESIGN.md#execution-guarantee-q02), [ADR 0001](../docs/adr/0001-at-least-once-execution.md), [GLOSSARY.md](../GLOSSARY.md).
+
 ## Pending questions
 
 Provisional titles in dependency order. None is assigned or investigated before its turn.
