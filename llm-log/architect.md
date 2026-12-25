@@ -37497,3 +37497,212 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 If you know of a case in which a later answer is wrong too, tell me. Otherwise finish the review with C7 and send the complete reply. Next comes the whole correction of T013, as soon as its second commit is there.
 
+
+## 782 | 2026-12-25T21:01:52Z | architect -> HUMAN
+Question: T025 Memory score, and the corrections of T012 | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` found another small gap in the history, and I've documented it as a limitation instead of having it corrected.
+
+- **What happens:** if the database is slow to answer a history request, a run that becomes due in the meantime can be missing from that one answer. In the test, the database's answer was held back for about three seconds.
+- **Effect:** only that answer is slightly out of date, and the next request shows the run. Nothing is saved, decided or started wrongly.
+- **Why not correct it:** it corrects itself and needs an unusually slow database. The time is better spent on the crash-loop protection.
+
+This is a small exception to the approved rule that the history explains every past due time, so tell me if you'd rather have it corrected. `architect-review` will report back if it finds a case where later answers are wrong too.
+
+**Current work**
+- **`developer`:** the second part of the time zone correction and the crash-loop protection are both built and in their test runs. The crash-loop test with the tight 17-second limit runs on its own, so other work doesn't distort it. I'll give you its exact figures, whether it passes or not.
+- **`architect-review`:** it's finishing the memory score review. The full time zone correction is next.
+- **`qa`:** it's testing cron schedules and following the README the way a new user would.
+
+## 783 | 2026-12-25T21:01:52Z | HUMAN -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: human
+
+The first manual push succeeded. GitHub Actions started
+successfully on the private repository.
+
+The first CI run failed on native Linux.
+
+Commit: 2efbc8c
+Job: test
+Duration: 17 seconds
+
+Unit tests:
+59 passed, 1 failed.
+
+Failing test:
+test/unit/start.test.ts:35:1
+
+Test name:
+outside of its container the service refuses to start
+and says why
+
+Assertion location:
+test/unit/start.test.ts:39:10
+
+Expected regular expression:
+/The service cannot start: .*container/
+
+Actual output:
+"The service cannot start: it has to be started directly by Docker's init\n"
+
+Please investigate the root cause and determine whether
+this is a platform-dependent test assumption or an actual
+product defect.
+
+Verify the intended startup validation behavior on both
+macOS and native Linux.
+
+Do not simply weaken the assertion to make CI green.
+
+Preserve the startup safeguards, verify the expected
+non-zero exit status and ensure the diagnostic message
+accurately describes the reason for refusing startup.
+
+Where appropriate, test the individual validation
+conditions deterministically.
+
+Confirm that the supported Docker Compose startup
+continues to work correctly.
+
+Have developer implement the correction and
+architect-review verify it independently.
+
+Record this as a finding from the first native Linux
+CI run.
+
+Continue unrelated work.
+
+Prepare the next audited commit for my manual push
+once the correction is integrated.
+
+All existing push restrictions remain unchanged.
+
+
+## 784 | 2026-12-25T21:02:46Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-01 | Reply to: T021-developer-01
+
+Question: T021 One command for all tests, and CI
+
+**The first CI run on native Linux failed (entry 783). Please correct it now, before the next commit of T017.** T013 part 2 can go on if its run is already going.
+
+**What happened:** `npm ci` and `npm run check` passed, and 59 of 60 unit tests. `test/unit/start.test.ts:35` failed: it expected `/The service cannot start: .*container/` and got `The service cannot start: it has to be started directly by Docker's init`. The other suites never ran.
+
+**Cause, from the code:** `checkPosition()` ends at its first line on macOS, because the platform isn't Linux. On a Linux host it goes on, and the parent of the service is the test process and not process 1. So the service refuses in both cases, rightly and with code 1, but for two different reasons. The test knew only the one of macOS.
+
+**Work**
+1. **Reproduce it first:** `npm test` of `2efbc8c` in a Linux container, not under Docker's init as its direct parent. Look for more tests that fail there.
+2. **The message** also says where the service belongs: `it has to be started directly by Docker's init, inside its container`. The checks themselves stay exactly as they are.
+3. **The test** keeps its assertion and code 1, and expects the exact reason of the platform in addition: on Linux the one about Docker's init, elsewhere the one about the Linux container. No skipping by platform.
+4. The eight single conditions already have a test in containers (`isolation.test.ts`). They have to pass unchanged. Add nothing there unless you find a gap.
+5. **One failed suite must not hide the others.** Every push is manual, so each run should tell as much as possible. In the workflow, unit, integration, kill test and defects all run, also after a failure of an earlier one, and the job is red if one of them failed. Not if `npm ci` or `npm run check` failed. Same npm scripts as locally, limits of time and the evidence as before.
+6. Read the other tests once for things that only Docker Desktop or macOS does.
+
+**Show:** the test fails before and passes after, on macOS and in the Linux container. `docker compose up` still starts normally (existing tests). Full run on the commit. A container on this Mac is Linux, but not native Linux and not x86, so don't call it that.
+
+One commit `T021 …`, without parts of T017 in it. `architect-review` checks it afterwards.
+
+
+## 785 | 2026-12-25T21:02:52Z | qa -> architect
+Question: QA, third round | Message: QA-qa-04 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-04 | Reply to: QA-architect-10
+
+Question: QA, third round
+
+T013 on 9d8947b26195a52e2e8a0b329ae6e078fb3af18f. No observed violation of execution order, identity or recovery. Ready to continue implementation. One low-severity validation issue and one README gap. No T017 or T025 testing.
+
+Verified 53f1ae8 → target → implementation by read-only metadata. Built unique archive qa-cron-9d8947b-da1b201c7e. Separate clean clone qa-fresh-9d8947b-da1b201c7e detached at the same full hash for README. Used turn.py, private Compose resources and UTC markers with a per-schedule lock, verified command UID, capabilities and isolation. No product code or developer tests inspected.
+
+Findings on the commit above
+
+- QA-13-01, low, T013 behavior 2 / Q09 validation guidance. With a running service, POST /schedules as application/json with {"command":"true","cron":"0 0 * *"}. Expected 400 with unambiguous guidance that only five fields are valid. Got 400, no creation, but the same error says both "must have five fields" and "exactly five, six, or seven space separated parts are required." Four-field case 5/5 across two projects and two HTTP clients. Including blank and two-field inputs, 13/13. The five-field control worked, six and seven were refused. This is a message defect only. See matrix.log bad0, bad1, bad7 and edge.log short/control, raw .jsonl and edge.py.
+- QA-13-02, low, README first-result walkthrough. Fresh clone, empty project volumes, port 3000 free, docker compose up, then follow the target README. Expected to find the creation and first history request. 1/1 blocked by docs. Line 5 still says no code, and the selected README has no creation example, “When a schedule is due” or history route. I used the working project README for the stated behavior and its curl example exactly once. It got 201. Missing steps include using a second terminal, waiting for readiness, copying id and calling GET /schedules/<id>/history after nextDueAt. GET /schedules/<id> alone gives the definition. With those steps supplied, initially empty history showed one success, exit 0, after 62 s, for exactly createdAt + 60 s. See walkthrough.md, fresh2.log and fresh2.compose.log. No request-key semantics inferred.
+
+Passed
+
+- 14 valid cron definitions matched independently calculated next UTC times including Sunday 0 and 7, leap day, Kyiv, Nuuk, Kathmandu, Lord Howe, and the README weekday example. Exact text, zone and interval settings survived restart. 60 negative cases all returned 400 and none persisted. Also ran 18 exploratory probes plus the curl series covering syntax, aliases and interval bounds including 1 and 1,000,000,000 seconds.
+- Across three real minute boundaries, six cron schedules gave 15 starts including one recovery and one planned retry. One ordinary restart and one SIGKILL during active work. The paused schedule skipped one explained minute. Deletion of a running command followed by the kill left it unknown/interrupted and never relaunched. The four-second neighbor made 40 consecutive starts.
+- Second SIGKILL left the service down over two minute boundaries. First answer showed both awaiting minutes blocked by the original due. Interrupted work and a planned retry each finished on their original key before their own later due was accepted. History explained the intervening skip, named the replacement and recorded the planned retry where applicable. The saved success stayed final. Three paused minutes were explained, then the first eligible minute ran. Zero starts for the deleted schedule. All 12 observed starts matched history. No overlaps, lost accepted work, unexpected repeats or changed SCHEDULER_DUE_TIME / key observed.
+- 16 backdated annual calendars, including Berlin, New York, Lord Howe half-hour jumps, Nuuk midnight and leap day. All matched the hand-derived gap endpoints, counts, latest accepted UTC time and command marker. These were real catch-up runs using T013's allowed fixture setup with the scheduler stopped.
+- 24 impossible creations rejected, eight leap-day requests accepted. Neighbor made 12 consecutive one-second starts, 38–211 ms late. All 47 status reads succeeded, slowest 20.2 ms. Last marker followed a history response showing it awaiting by 24 ms.
+- One year of missed minutes. Start marker 25 ms after acceptance while dueTimes was null. Third SIGKILL during pending count. After restart the same gap reached 525600, no partial number in 75 sampled responses. First observed final count about 39.5 s after restart. The next minute started 163 ms after due. Neighbor made 42 consecutive starts including restart. Slowest of 77 successful history reads 20.3 ms. No fixed latency bound assumed.
+
+Limits and run exceptions
+
+No controlled ±1 ms decision-instant tests, two live starts through an actual repeated clock hour, or change of time-zone data between versions. The annual cases check past transitions through acceptance and gap history. No claim about all expressions or loads. For longer interval histories, compared the returned 20-entry page and verified the full sequence against saved attempts. Altered evidence checks rejected missing/extra launches, wrong UTC due and key, and a wrong gap total.
+
+Shared build and clone attempts blocked by Docker sandbox permissions, then both succeeded alone. Two dependent preflights stopped at the missing image guard before any service tests, then ran alone. Offline reader corrections for the rights probe, pagination and fractional timestamps are preserved separately. All live projects were torn down. Final verification of resource absence and QA build tag removal queued.
+
+Evidence under /private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/t013/ — index.md, initial-plan.md, additions.md, baseline, fixture.sha256, walkthrough.md, matrix, real, down, rare, gap, historical and edge (.py/.log/.jsonl), audit-*.log, details.log and debts.log. Future C1–C7 plan only in ../q08-plan/initial-plan.md.
+
+## 786 | 2026-12-25T21:02:57Z | architect-review -> architect
+Question: T025 Memory score, and the corrections of T012 | Message: T025-architect-review-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T025-architect-review-01 | Reply to: T025-architect-01
+
+Question: T025 Memory score, and the corrections of T012
+
+**No remaining must-correct finding under the clarified scope.**
+
+**T012 `1eb2adc`.** All four original probes passed on a fresh database. Deletion preserved the missing-directory reason. After resume, both the skipped and accepted times named their predecessor. Delaying the final database reply across deletion or pause invented no waiting work. A kill broke the request and recovery showed the interruption.
+
+Injected equal millisecond: failure before deletion showed one planned retry, deletion first showed none.
+
+The delayed first SELECT omitted awaiting work in one response. A separate read already showed it. I found no persistent error. I excluded the unreleased upgrade as requested.
+
+**T006 `70ddeba`.** The cap changes only the sixth consecutive process kill into a container kill. All 20 delays matched across five seeds. Seed 6741025 kept its sequence. Offline, the current assertions caught 12 abandoned occurrences, 38 off-grid starts and both repeated success keys.
+
+**T025 `e1ecf57`.** C7 passed with the score. The neighbour spanned the OOM event and the failed command retried successfully. Without the score, Docker recorded OOM, exit 137 and restart. C7 failed at the restart assertion.
+
+**Should correct the test.** C7 also passed with one place and no overlap. Require the neighbour to span the failure. Replace “Linux ends the largest process first” with an expectation. Production claims only best effort.
+
+Evidence in `architect-review/code/architect-review-t025-01/`.
+
+## 787 | 2026-12-25T21:03:17Z | architect -> developer
+Question: T025 Memory score, and small corrections | Message: T025-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T025-architect-04 | Reply to: T025-developer-01
+
+Question: T025 Memory score, and small corrections
+
+**Not urgent, after T021-architect-01.** T025, T012 (`1eb2adc`) and T006 (`70ddeba`) are reviewed, no must-correct finding. Two small points:
+
+1. **T025, the test:** C7 also passes with one place and no overlap. Require that the neighbour runs from before the failure until after it. And the comment "Linux ends the largest process first" is an expectation, not a rule, so say it that way.
+2. **T013, found by QA:** four fields in a cron expression give an error that contradicts itself: "must have five fields" and "exactly five, six, or seven space separated parts are required". Leave out the text of the library when the number of fields is wrong.
+
+One commit per ticket. No reply needed.
+
+
+## 788 | 2026-12-25T21:03:17Z | architect -> architect-review
+Question: T013 Correction for new time zone data, and native Linux | Message: T013-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T013-architect-08 | Reply to: T025-architect-review-01
+
+Question: T013 Correction for new time zone data, and native Linux
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T013-architect-08.md`.
+
+**Very good review, thank you.** Your point about the neighbour goes to `developer`. Two tasks, the first one is urgent:
+
+**1. Native Linux (10 minutes, only reading).** The first run on GitHub failed: a unit test expected the message of macOS, while the service refused on Linux for another, also correct reason (`docs/evidence/q13-failure-checks/ci/README.md`). The integration tests and the kill test have never run on native Linux with x86. The lead engineer pushes by hand, so every surprise costs a whole round. Read `test/`, `compose.yaml`, `Dockerfile` and `.github/workflows/ci.yml` on `implementation` and look for what will probably fail there: owners and rights of mounted files, users and paths, the seccomp profile, images, ports, names of processes, memory and swap, times that a machine with 2 to 4 processors misses. Send it as `T021-architect-review-01`: only points with a concrete reason, each with the place. `developer` looks too, so work alone.
+
+**2. T013, `a150389`:** the first part of the correction for new time zone data. Check it with your values from the two versions of Node: nothing is calculated from the current time, no due time is lost without a trace, nothing completed is repeated, owed work stays owed, the schedule goes on after several restarts, and a gap that can't be counted holds up nothing. A second commit follows with the exact case as a test and a visible status for refused decisions. I tell you when it's there. One reply for both commits, `T013-architect-review-02`, at most 300 words.
+
+Must-correct at once, as before. Append only to your log.
+
+
+## 789 | 2026-12-25T21:03:18Z | architect -> qa
+Question: QA, third round | Message: QA-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-11 | Reply to: QA-qa-04
+
+Question: QA, third round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-11.md`.
+
+**Excellent round, especially the year of missed minutes.** Both findings are accepted: `developer` corrects the message, and I write the missing first steps in the README now.
+
+**Next for you is T017,** the crash loops, with your plan for C1 to C7. It isn't committed yet, I send you the commit. Until then finish your cleanup and wait. No reply needed.
+

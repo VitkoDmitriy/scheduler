@@ -732,3 +732,51 @@ Question: - | Message: - | Model: GPT-6
 
 After restart, the count went from `null` to exactly 525,600 skipped minutes. The neighboring schedule made 42 consecutive starts, and the slowest successful history read took 20.3 ms. All 16 historical cases matched their expected UTC times and gap counts.
 
+## 78 | Fri Dec 25 20:55:30 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+A second kill test is underway. This time the scheduler will stay down across two minute boundaries. I’ll check that interrupted work and an overdue retry finish before newer work, and that history accounts for every skipped minute.
+
+## 79 | Fri Dec 25 20:58:24 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The two-minute outage test passed. The scheduler finished the interrupted occurrence and overdue retry before accepting newer work. History accounted for the skipped minute, the pause covered three due times, and the deleted schedule never started.
+
+## 80 | Fri Dec 25 21:02:15 UTC 2026 | qa -> architect
+Question: QA, third round | Message: QA-qa-04 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-04 | Reply to: QA-architect-10
+
+Question: QA, third round
+
+T013 on 9d8947b26195a52e2e8a0b329ae6e078fb3af18f. No observed violation of execution order, identity or recovery. Ready to continue implementation. One low-severity validation issue and one README gap. No T017 or T025 testing.
+
+Verified 53f1ae8 → target → implementation by read-only metadata. Built unique archive qa-cron-9d8947b-da1b201c7e. Separate clean clone qa-fresh-9d8947b-da1b201c7e detached at the same full hash for README. Used turn.py, private Compose resources and UTC markers with a per-schedule lock, verified command UID, capabilities and isolation. No product code or developer tests inspected.
+
+Findings on the commit above
+
+- QA-13-01, low, T013 behavior 2 / Q09 validation guidance. With a running service, POST /schedules as application/json with {"command":"true","cron":"0 0 * *"}. Expected 400 with unambiguous guidance that only five fields are valid. Got 400, no creation, but the same error says both "must have five fields" and "exactly five, six, or seven space separated parts are required." Four-field case 5/5 across two projects and two HTTP clients. Including blank and two-field inputs, 13/13. The five-field control worked, six and seven were refused. This is a message defect only. See matrix.log bad0, bad1, bad7 and edge.log short/control, raw .jsonl and edge.py.
+- QA-13-02, low, README first-result walkthrough. Fresh clone, empty project volumes, port 3000 free, docker compose up, then follow the target README. Expected to find the creation and first history request. 1/1 blocked by docs. Line 5 still says no code, and the selected README has no creation example, “When a schedule is due” or history route. I used the working project README for the stated behavior and its curl example exactly once. It got 201. Missing steps include using a second terminal, waiting for readiness, copying id and calling GET /schedules/<id>/history after nextDueAt. GET /schedules/<id> alone gives the definition. With those steps supplied, initially empty history showed one success, exit 0, after 62 s, for exactly createdAt + 60 s. See walkthrough.md, fresh2.log and fresh2.compose.log. No request-key semantics inferred.
+
+Passed
+
+- 14 valid cron definitions matched independently calculated next UTC times including Sunday 0 and 7, leap day, Kyiv, Nuuk, Kathmandu, Lord Howe, and the README weekday example. Exact text, zone and interval settings survived restart. 60 negative cases all returned 400 and none persisted. Also ran 18 exploratory probes plus the curl series covering syntax, aliases and interval bounds including 1 and 1,000,000,000 seconds.
+- Across three real minute boundaries, six cron schedules gave 15 starts including one recovery and one planned retry. One ordinary restart and one SIGKILL during active work. The paused schedule skipped one explained minute. Deletion of a running command followed by the kill left it unknown/interrupted and never relaunched. The four-second neighbor made 40 consecutive starts.
+- Second SIGKILL left the service down over two minute boundaries. First answer showed both awaiting minutes blocked by the original due. Interrupted work and a planned retry each finished on their original key before their own later due was accepted. History explained the intervening skip, named the replacement and recorded the planned retry where applicable. The saved success stayed final. Three paused minutes were explained, then the first eligible minute ran. Zero starts for the deleted schedule. All 12 observed starts matched history. No overlaps, lost accepted work, unexpected repeats or changed SCHEDULER_DUE_TIME / key observed.
+- 16 backdated annual calendars, including Berlin, New York, Lord Howe half-hour jumps, Nuuk midnight and leap day. All matched the hand-derived gap endpoints, counts, latest accepted UTC time and command marker. These were real catch-up runs using T013's allowed fixture setup with the scheduler stopped.
+- 24 impossible creations rejected, eight leap-day requests accepted. Neighbor made 12 consecutive one-second starts, 38–211 ms late. All 47 status reads succeeded, slowest 20.2 ms. Last marker followed a history response showing it awaiting by 24 ms.
+- One year of missed minutes. Start marker 25 ms after acceptance while dueTimes was null. Third SIGKILL during pending count. After restart the same gap reached 525600, no partial number in 75 sampled responses. First observed final count about 39.5 s after restart. The next minute started 163 ms after due. Neighbor made 42 consecutive starts including restart. Slowest of 77 successful history reads 20.3 ms. No fixed latency bound assumed.
+
+Limits and run exceptions
+
+No controlled ±1 ms decision-instant tests, two live starts through an actual repeated clock hour, or change of time-zone data between versions. The annual cases check past transitions through acceptance and gap history. No claim about all expressions or loads. For longer interval histories, compared the returned 20-entry page and verified the full sequence against saved attempts. Altered evidence checks rejected missing/extra launches, wrong UTC due and key, and a wrong gap total.
+
+Shared build and clone attempts blocked by Docker sandbox permissions, then both succeeded alone. Two dependent preflights stopped at the missing image guard before any service tests, then ran alone. Offline reader corrections for the rights probe, pagination and fractional timestamps are preserved separately. All live projects were torn down. Final verification of resource absence and QA build tag removal queued.
+
+Evidence under /private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/t013/ — index.md, initial-plan.md, additions.md, baseline, fixture.sha256, walkthrough.md, matrix, real, down, rare, gap, historical and edge (.py/.log/.jsonl), audit-*.log, details.log and debts.log. Future C1–C7 plan only in ../q08-plan/initial-plan.md.
+
+## 81 | Fri Dec 25 21:02:21 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I sent QA-qa-04 to architect. The four-field error contradicted itself in all five attempts across two isolated projects. The report also covers the README gap and the limits of the clock-change tests. All test projects are down, with final cleanup verification queued.
+

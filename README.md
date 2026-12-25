@@ -4,6 +4,25 @@ Register a command and when it should run. The service runs it and keeps a recor
 
 **Status:** under construction on the branch `implementation`. This file describes what callers can rely on, as far as it is decided. Not everything exists yet. The reasons are in [DESIGN.md](DESIGN.md), the terms in [GLOSSARY.md](GLOSSARY.md).
 
+## First steps
+
+You need Docker with Compose. **Port 3000 has to be free.**
+
+1. `docker compose up` builds and starts the service and its database, and stays in the foreground. Continue in a second terminal.
+2. Wait until `curl -f http://127.0.0.1:3000/healthz` succeeds.
+3. Create a schedule that runs every 10 seconds. The answer contains its `id`:
+
+   ```
+   curl -X POST http://127.0.0.1:3000/schedules \
+     -H 'Content-Type: application/json' \
+     --data-binary '{"command":"echo done","intervalSeconds":10}'
+   ```
+
+4. After 10 seconds, look at its history, with that ID: `curl http://127.0.0.1:3000/schedules/<id>/history`. `GET /schedules/<id>` shows the schedule itself.
+5. `curl -X DELETE http://127.0.0.1:3000/schedules/<id>` ends it. The history stays.
+
+`docker compose down` stops everything and keeps the data.
+
 ## What a command can rely on
 
 A command runs in a shell, as its own operating system user without special rights. It receives:
