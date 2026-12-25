@@ -3767,3 +3767,120 @@ An earlier run of this ticket, on a busy machine, had 73 passed and 1 failed: `s
 Next: the T013 correction (T013-architect-03 and T013-architect-05). It is built, including the gap that can't be counted, and waits for its runs. T017 is built as well, its first run is in the queue.
 
 Open: none
+
+## 308 | 2026-12-25T20:43:10Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T025 is done. Next, T017's unit tests: readable examples, plus recorded cases from the measured version, so that later changes to the rules are noticed without the evidence folder.
+
+## 309 | 2026-12-25T20:43:32Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Random histories rarely reach the alignment of waits. So I'll also start from states that already have trouble, and record from those.
+
+## 310 | 2026-12-25T20:43:43Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T013-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-06 | Reply to: T025-developer-01
+
+Question: T013 Cron expressions and time zones
+
+**T025 is good, thank you.** The lead engineer has read both findings about T013 (entry 762) and wants the following in the correction, still before T017:
+
+1. **Never calculate from the current time.** The next due time is calculated from the saved boundary of what is decided. Everything that became due while the service was away is handled as always: the latest one is accepted, older ones are skipped with a reason.
+2. **A regression test with the case of Vancouver.** `0 8 * * *`, `America/Vancouver`, state in the database as an old version would have left it: saved next due time `2026-11-01T16:00:00.000Z` (data 2022g), correct with 2026b `2026-11-01T15:00:00.000Z`, as `architect-review` found with the two versions (`architect-review-t013-02/upgrade.txt`). Putting this state into the database is enough, no second Node version. **These days have passed for the test machine, or not yet, so choose the level where these exact values are possible,** and add the test on the running service with moments near now.
+3. **Show that the test fails without the correction** and passes with it.
+4. It also shows: no due time lost without a trace, no completed one repeated, history and keys unchanged, owed work still owed, and **the schedule goes on after a second and a third restart.**
+5. **If the database refuses a decision again and again, a caller must see that,** not only the log. Today `a due time could not be accepted yet` and `a schedule could not be advanced` are only logged. Show it as the reason why the schedule waits, with a fixed code and since when, as long as it lasts. An outage of the database isn't meant, that is visible already. No new metric, no new subsystem, `/healthz` and the meaning of `scheduler_blocked_schedules` stay as they are.
+
+If your runs of T013 are already going: let them finish, commit what is there, and put what is missing into a second commit. Afterwards `architect-review` checks it independently.
+
+## 311 | 2026-12-25T20:44:56Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The denser comparison passes too, as do 6 unit tests of the rules. Now the second part of the T013 correction.
+
+## 312 | 2026-12-25T20:46:01Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that waits, I'll bring this second part under T017.
+
+## 313 | 2026-12-25T20:47:17Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The deliberate defect "interrupted saved as a success" no longer fits, because its line has moved. It has to be adjusted, not dropped.
+
+## 314 | 2026-12-25T20:47:41Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'll carry both parts into the later versions, where the ownership (T018) and the stop in order (T024) meet the new code.
+
+## 315 | 2026-12-25T20:48:18Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll use the waiting time for the merge after all; later small changes can be carried over cheaply. First, the conflicts in the versions with ownership, stopping and metrics.
+
+## 316 | 2026-12-25T20:49:22Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both faults of the first part are caught. With the old value even a pause fails, with status 500, as predicted. On to the merge.
+
+## 317 | 2026-12-25T20:49:54Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything fits and type checks. I'll save these versions, running independent parts side by side, and look at the queue.
+
+## 318 | 2026-12-25T20:50:28Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All versions pass the quick checks. While the runs wait, T023 gets the two crash loop metrics that its ticket leaves to whoever comes second.
+
+## 319 | 2026-12-25T20:51:14Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T025 is committed (`e1ecf57`): 80 integration tests and both kill tests passed. That run also covers the T012 correction.
+
+**T013 correction:** both parts are built, neither is committed yet.
+- **First part:** the next due time is calculated from what is already decided, and a gap that can't be counted no longer holds up the others. Without the correction, both new tests fail as they should. The full run is still going.
+- **Second part:** a test with the exact Vancouver values, a second and a third restart, and a visible status when the database keeps refusing a decision. Its first run is queued.
+
+**T017 (crash loops):** built, but not yet tested on the real service.
+- My rules gave the same results as the measured version in 52,000 random histories, and 66 unit tests pass.
+- The tests for C1 to C6, the kill test and workload A are queued. Workload A has almost no margin (16.99 s measured against a limit of 17 s), so it runs alone.
+- **Open risk:** after 20 random kills, schedules now wait longer on purpose, so the kill test may miss its 60 s limit. If it does, I won't relax the limit, and `architect` gets the figures.
+
+T017 is also merged into all later versions, and T023 has its two crash loop metrics. Those versions have only passed the quick checks so far.
+
+Next, I read the T013 runs, commit both parts and report them. T017 follows.
+
+## 320 | 2026-12-25T20:51:26Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first part is clean: 82 integration tests and both kill tests passed. I'll commit and report it.
+
+## 321 | 2026-12-25T20:51:34Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-02 | Reply to: -
+
+Reply to: T013-architect-03, T013-architect-05, T013-architect-06
+
+**T013, first of two corrections, is committed.** Commit: a1503892bf67a1343f7e6e1646e84f40c0f538b9
+
+- **Boundary:** `decided_until` is the moment up to which every due time is accepted or skipped. At each start of the service, the next due time of cron schedules is calculated from it, never from the current time. Schedules in UTC are left out, because UTC has no such data. Whatever passed meanwhile is handled as always: the latest is accepted, older ones are skipped with a reason.
+- **Cost at the start:** about 0.05 ms per schedule.
+- **A gap that can't be counted** keeps the number null. The counter goes on with the next one and tries again after the next start.
+- **An existing database** gets the boundary from its latest accepted or skipped due time, or from the creation.
+
+Tests on exactly this state: integration tests -> 82 passed, 0 failed (246 s). Kill test -> 2 passed, seed 780298437. `npm test` -> 60 passed. Type check, format and the 5 deliberate defects are fine.
+
+| Without the correction, shown once each | What the test says |
+|---|---|
+| Next due time isn't calculated again | A pause answers 500 instead of 200, because the database refuses the gap |
+| The counter takes the same gap again | "gave up after 60000 ms: the number" |
+
+**The second commit is built and waits for its runs** (T013-architect-06): the case of Vancouver with the exact values, the second and third restart, and a visible status while the database refuses a decision. 1 November has already passed for this machine, so the running service is tested with exactly these values.
+
+For the status I chose `refusedDecision` with the code `decision_refused` and `since`, in the schedule and next to the due times that are waiting. A saved run that can't start gets the same code as its reason. `blocked`, `/healthz` and the metrics stay as they are.
+
+Open: none
