@@ -13,9 +13,9 @@ import {
   findCause,
   type Attempt,
   type Awaiting,
-  type PreviousOccurrence,
   type HistoryEntry,
   type RunStore,
+  type PreviousOccurrence,
 } from '../runs.ts';
 import { RequestError } from './errors.ts';
 
@@ -183,6 +183,11 @@ function presentCircumstances(previous: PreviousOccurrence | null) {
     previousOccurrence: previous && {
       dueAt: previous.dueAt.toISOString(),
       unfinishedUntilAtLeast: previous.unfinishedUntil?.toISOString() ?? null,
+      plannedRetries: previous.plannedRetries.map(({ number, failedAt, plannedAt }) => ({
+        number,
+        failedAt: failedAt.toISOString(),
+        plannedAt: plannedAt.toISOString(),
+      })),
     },
   };
 }
@@ -216,11 +221,8 @@ function presentEntry(entry: HistoryEntry, schedule: AttemptedSchedule, engine: 
   }
   const attempts = entry.attempts.map((attempt) => presentAttempt(attempt, schedule, engine));
   const last = attempts.at(-1)?.state;
-  const isWaiting =
-    entry.outcome === null &&
-    (last === undefined || last === 'interrupted' || last === 'waiting_to_start');
-  // An attempt that could not be launched yet does not change why it is there.
-  const wasInterrupted = attempts.some(({ state }) => state === 'interrupted');
+  const isInProgress = last === 'running' || last === 'ended_not_saved' || last === 'outdated';
+  const isWaiting = entry.outcome === null && !isInProgress;
   return {
     type: entry.type,
     dueAt: entry.dueAt.toISOString(),
@@ -228,14 +230,27 @@ function presentEntry(entry: HistoryEntry, schedule: AttemptedSchedule, engine: 
     circumstances: presentCircumstances(entry.previous),
     state: entry.outcome ?? (isWaiting ? 'waiting' : last),
     // What comes next and why it has not started.
-    waiting: isWaiting
-      ? {
-          for: wasInterrupted ? 'recovery' : 'first_attempt',
-          detail: null,
-          ...engine.explainWaiting(schedule.id, last === 'waiting_to_start'),
-        }
-      : null,
+    waiting: isWaiting ? presentWaiting(entry, schedule.id, engine) : null,
     attempts,
+  };
+}
+
+function presentWaiting(
+  { retry, attempts }: Extract<HistoryEntry, { type: 'occurrence' }>,
+  scheduleId: string,
+  engine: Engine,
+) {
+  // An attempt that could not be launched yet does not change why it is there.
+  const before = attempts.findLast(({ result }) => result !== null)?.result;
+  const isPlanned = retry !== null && retry.plannedAt > new Date();
+  const isStartSaved = attempts.at(-1)?.result === null;
+  return {
+    for: retry ? 'retry' : before === 'interrupted' ? 'recovery' : 'first_attempt',
+    retry: retry && { number: retry.number, plannedAt: retry.plannedAt.toISOString() },
+    detail: null,
+    ...(isPlanned
+      ? { reason: 'planned_time_not_reached' }
+      : engine.explainWaiting(scheduleId, isStartSaved)),
   };
 }
 

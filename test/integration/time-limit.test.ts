@@ -23,7 +23,7 @@ describe('time limit', () => {
     return first;
   };
 
-  test('a command that hangs ends at its limit, with everything it has started', async () => {
+  test('a command that hangs ends at its limit, with everything it has started, and is retried', async () => {
     const { id } = await project.createSchedule({
       // Command and hidden child ignore every signal that can be ignored. The child holds a lock.
       command: `
@@ -33,26 +33,28 @@ describe('time limit', () => {
         while true; do sleep 600; done`,
       intervalSeconds: 1,
       timeLimitSeconds: 2,
+      retries: 1,
     });
 
     const { state, attempts } = await firstEnd(id);
     assert.equal(state, 'failed');
-    const [{ startedAt, endedAt, durationMs, ...attempt }] = attempts;
-    assert.deepEqual(attempt, {
-      number: 1,
-      state: 'failed',
-      endedBy: 'time_limit',
-      exitCode: null,
-      signal: 'SIGKILL',
-      timeLimit: { seconds: 2, reached: true, killed: true },
-      reason: null,
-      detail: null,
-    });
-    assert.ok(durationMs >= 2_000 && durationMs < 3_000, `${durationMs} ms`);
-    assert.ok(Date.parse(endedAt) > Date.parse(startedAt));
-    await waitUntil('the third attempt', async () => {
-      return (await project.readLedger('hang')).length >= 3;
-    });
+    assert.equal(attempts.length, 2, 'one retry');
+    for (const [index, { startedAt, endedAt, durationMs, ...attempt }] of attempts.entries()) {
+      assert.deepEqual(attempt, {
+        number: index + 1,
+        state: 'failed',
+        endedBy: 'time_limit',
+        exitCode: null,
+        signal: 'SIGKILL',
+        timeLimit: { seconds: 2, reached: true, killed: true },
+        reason: null,
+        detail: null,
+      });
+      assert.ok(durationMs >= 2_000 && durationMs < 3_000, `${durationMs} ms`);
+      assert.ok(Date.parse(endedAt) > Date.parse(startedAt));
+    }
+    // Before the retry and before the next occurrence, nothing of the last attempt was alive.
+    await waitUntil('the third start', async () => (await project.readLedger('hang')).length >= 3);
     assert.deepEqual((await project.readLedger('hang')).slice(0, 3), [
       ['free'],
       ['free'],

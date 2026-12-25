@@ -1,6 +1,7 @@
 import type { Database, Queries } from './db/database.ts';
 import { countDueTimes, latestDueTime, nextDueTime } from './due-times.ts';
 import { findSkippedRange } from './gaps.ts';
+import { planRetry, type PlannedRetry } from './retries.ts';
 import { waitsSince, type OpenOccurrence } from './waiting-order.ts';
 import type { LaunchFailureReason } from './launch-failures.ts';
 import { dueRule, lockSchedule, readSchedule, type Schedule } from './schedules.ts';
@@ -66,6 +67,8 @@ export interface PreviousOccurrence {
    * still unfinished, or nothing is known.
    */
   readonly unfinishedUntil: Date | null;
+  /** What was planned after each of its failures. Whether a retry has started is not said here. */
+  readonly plannedRetries: PlannedRetry[];
 }
 
 export type HistoryEntry =
@@ -76,6 +79,8 @@ export type HistoryEntry =
       readonly outcome: Outcome | null;
       /** Null: nothing is known about an occurrence before it, not that there was none. */
       readonly previous: PreviousOccurrence | null;
+      /** The retry that is next, if the last attempt that is over has failed. */
+      readonly retry: PlannedRetry | null;
       readonly attempts: Attempt[];
     }
   | {
@@ -125,28 +130,12 @@ export class RunStore {
     return due.map(({ id }) => id);
   }
 
-  /** What active schedules owe, whoever has waited longest first. */
-  async findOwed(): Promise<string[]> {
-    const owed = await this.#database.query<OpenOccurrence & { scheduleId: string }>(
-      `select open.schedule_id as "scheduleId", open.due_at as "dueAt",
-         previous.unfinished_until as "previousEndedAt",
-         case when last.result = 'interrupted' then last.started_at end as "interruptedAt"
-       from occurrences open
-       join schedules on schedules.id = open.schedule_id and state = 'active'
-       left join lateral (
-         select unfinished_until from occurrences
-         where schedule_id = open.schedule_id and due_at < open.due_at
-         order by due_at desc limit 1
-       ) previous on true
-       left join lateral (
-         select result, started_at from attempts
-         where schedule_id = open.schedule_id and due_at = open.due_at and result is not null
-         order by number desc limit 1
-       ) last on true
-       where open.outcome is null`,
-    );
+  /** Active schedules that owe a start now, whoever has waited longest first. */
+  async findOwed(now: Date): Promise<string[]> {
+    const owed = await readOwed(this.#database, null);
     return owed
-      .map((row) => ({ id: row.scheduleId, since: waitsSince(row).getTime() }))
+      .filter(({ retryAt }) => !retryAt || retryAt <= now)
+      .map((work) => ({ id: work.scheduleId, since: waitsSince(work).getTime() }))
       .sort((one, other) => one.since - other.since)
       .map(({ id }) => id);
   }
@@ -170,10 +159,12 @@ export class RunStore {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
       if (schedule?.state !== 'active') return undefined;
-      const dueAt = await findOpen(queries, scheduleId);
-      if (!dueAt) return undefined;
-      const start = { scheduleId, dueAt, attemptId, now: new Date() };
-      return (await saveStart(queries, start)) ? { schedule, dueAt } : undefined;
+      const [owed] = await readOwed(queries, scheduleId);
+      const now = new Date();
+      if (!owed || (owed.retryAt && owed.retryAt > now)) return undefined;
+      const { dueAt } = owed;
+      const isSaved = await saveStart(queries, { scheduleId, dueAt, attemptId, now });
+      return isSaved ? { schedule, dueAt } : undefined;
     });
   }
 
@@ -202,7 +193,7 @@ export class RunStore {
     end: CommandEnd,
   ): Promise<void> {
     return this.#database.transaction(async (queries) => {
-      await lockSchedule(queries, scheduleId);
+      const schedule = await lockSchedule(queries, scheduleId);
       const now = new Date();
       const result = end.exitCode === 0 ? 'succeeded' : 'failed';
       const [saved] = await queries.query<{ dueAt: Date }>(
@@ -223,7 +214,12 @@ export class RunStore {
           end.killWorked,
         ],
       );
-      if (!saved) return;
+      if (!saved || !schedule) return;
+      if (result === 'failed') {
+        // Counted from what is saved, so an interruption in between changes nothing.
+        const failures = await countFailures(queries, scheduleId, saved.dueAt);
+        if (failures <= schedule.retries) return;
+      }
       await queries.query(
         `update occurrences set outcome = $3, unfinished_until = $4
          where schedule_id = $1 and due_at = $2`,
@@ -269,22 +265,73 @@ export class RunStore {
       // The first query has fixed the moment that all of them see. An earlier time would leave out
       // due times that passed before it, because waiting for a connection can take long.
       const now = new Date();
-      const entries = await readEntries(queries, scheduleId, page.limit, page.before);
+      const entries = await readEntries(queries, schedule, page.limit, page.before);
       const awaiting = await findAwaiting(queries, schedule, now);
       return { timeLimitSeconds: schedule.timeLimitSeconds, entries, awaiting };
     });
   }
 }
 
+interface OwedOccurrence extends OpenOccurrence {
+  readonly scheduleId: string;
+}
+
+/** What one active schedule owes, or all of them. A failure that is not the last one has a retry. */
+async function readOwed(queries: Queries, scheduleId: string | null): Promise<OwedOccurrence[]> {
+  const rows = await queries.query<{
+    scheduleId: string;
+    dueAt: Date;
+    previousEndedAt: Date | null;
+    lastResult: Result | null;
+    lastStartedAt: Date;
+    lastEndedAt: Date;
+    failures: number;
+  }>(
+    `select open.schedule_id as "scheduleId", open.due_at as "dueAt",
+       previous.unfinished_until as "previousEndedAt", last.result as "lastResult",
+       last.started_at as "lastStartedAt", last.ended_at as "lastEndedAt", last.failures
+     from occurrences open
+     join schedules on schedules.id = open.schedule_id and state = 'active'
+     left join lateral (
+       select unfinished_until from occurrences
+       where schedule_id = open.schedule_id and due_at < open.due_at
+       order by due_at desc limit 1
+     ) previous on true
+     left join lateral (
+       select result, started_at, ended_at,
+         (count(*) filter (where result = 'failed') over ())::integer as failures
+       from attempts
+       where schedule_id = open.schedule_id and due_at = open.due_at and result is not null
+       order by number desc limit 1
+     ) last on true
+     where open.outcome is null and ($1::uuid is null or open.schedule_id = $1)`,
+    [scheduleId],
+  );
+  return rows.map(({ lastResult, lastStartedAt, lastEndedAt, failures, ...occurrence }) => ({
+    ...occurrence,
+    interruptedAt: lastResult === 'interrupted' ? lastStartedAt : null,
+    retryAt: lastResult === 'failed' ? planRetry(lastEndedAt, failures).plannedAt : null,
+  }));
+}
+
+async function countFailures(queries: Queries, scheduleId: string, dueAt: Date): Promise<number> {
+  const [row] = await queries.query<{ failures: number }>(
+    `select count(*)::integer as failures from attempts
+     where schedule_id = $1 and due_at = $2 and result = 'failed'`,
+    [scheduleId, dueAt],
+  );
+  return row?.failures ?? 0;
+}
+
 async function readEntries(
   queries: Queries,
-  scheduleId: string,
+  schedule: Schedule,
   limit: number,
   before: Date | null,
 ): Promise<HistoryEntry[]> {
   const rows = await queries.query<HistoryRow>(
     `select entry.*, previous.unfinished_until as "previousUnfinishedUntil",
-       coalesce(attempts.list, '[]') as attempts
+       coalesce(failures.ends, '[]') as "previousFailures", coalesce(attempts.list, '[]') as attempts
      from (
        (select due_at as position, 'occurrence' as type, accepted_at as "acceptedAt", outcome,
           previous_due_at as "previousDueAt", null::timestamptz as "firstDueAt",
@@ -304,6 +351,10 @@ async function readEntries(
      left join occurrences previous
        on previous.schedule_id = $1 and previous.due_at = entry."previousDueAt"
      left join lateral (
+       select json_agg(ended_at order by number) as ends from attempts
+       where schedule_id = $1 and due_at = entry."previousDueAt" and result = 'failed'
+     ) failures on true
+     left join lateral (
        select json_agg(json_build_object(
            'id', id, 'number', number, 'reason', reason, 'detail', detail,
            'startedAt', started_at,
@@ -316,9 +367,9 @@ async function readEntries(
      ) attempts on true
      order by position desc
      limit $2`,
-    [scheduleId, limit, before],
+    [schedule.id, limit, before],
   );
-  return rows.map(toEntry);
+  return rows.map((row) => toEntry(row, schedule.retries));
 }
 
 /** Worked out when someone asks. Nothing about it is saved. */
@@ -444,6 +495,8 @@ type HistoryRow = {
   acceptedAt: Date;
   previousDueAt: Date | null;
   previousUnfinishedUntil: Date | null;
+  /** Times inside JSON arrive as text. */
+  previousFailures: string[];
   attempts: AttemptRow[];
 } & (
   | { type: 'occurrence'; outcome: Outcome | null }
@@ -466,20 +519,31 @@ interface AttemptRow {
   killWorked: boolean;
 }
 
-function toEntry(row: HistoryRow): HistoryEntry {
-  const { position, acceptedAt, previousDueAt, previousUnfinishedUntil } = row;
+function toEntry(row: HistoryRow, retries: number): HistoryEntry {
+  const { position, acceptedAt, previousDueAt, previousUnfinishedUntil, previousFailures } = row;
   const previous = previousDueAt && {
     dueAt: previousDueAt,
     unfinishedUntil: previousUnfinishedUntil,
+    plannedRetries: planRetries(previousFailures).slice(0, retries),
   };
   if (row.type === 'skipped') {
     const { type, firstDueAt, dueTimes, acceptedDueAt } = row;
     const range = { firstDueAt, lastDueAt: position, dueTimes };
     return { type, ...range, acceptedDueAt, acceptedAt, previous };
   }
-  const { type, outcome, attempts } = row;
-  const shown = { dueAt: position, acceptedAt, outcome, previous };
-  return { type, ...shown, attempts: attempts.map(toAttempt) };
+  const { type, outcome } = row;
+  const attempts = row.attempts.map(toAttempt);
+  const isRetryNext =
+    outcome === null && attempts.findLast(({ result }) => result !== null)?.result === 'failed';
+  const failures = attempts.flatMap(({ result, end }) =>
+    result === 'failed' && end ? [end.endedAt] : [],
+  );
+  const retry = (isRetryNext && planRetries(failures).at(-1)) || null;
+  return { type, dueAt: position, acceptedAt, outcome, previous, retry, attempts };
+}
+
+function planRetries(failedAt: readonly (string | Date)[]): PlannedRetry[] {
+  return failedAt.map((time, index) => planRetry(new Date(time), index + 1));
 }
 
 function toAttempt(row: AttemptRow): Attempt {

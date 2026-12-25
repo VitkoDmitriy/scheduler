@@ -92,10 +92,8 @@ export class Engine {
       // Before reading, so that no change in the meantime is missed.
       this.#change = Promise.withResolvers();
       try {
-        const [due, owed] = await Promise.all([
-          this.#runs.findDue(new Date()),
-          this.#runs.findOwed(),
-        ]);
+        const now = new Date();
+        const [due, owed] = await Promise.all([this.#runs.findDue(now), this.#runs.findOwed(now)]);
         // Needs no place, and also happens during the clean-up. Only the start has to wait.
         for (const id of due) if (!this.#busy.has(id)) void this.#accept(id);
         this.#fillPlaces(owed);

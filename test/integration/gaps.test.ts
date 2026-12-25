@@ -156,7 +156,9 @@ describe('due times that do not run', () => {
       dueTimes: (next.due - due(2)) / interval,
       decidedAt: accepted.acceptedAt,
       rule: { reason: 'newer_due_time_accepted', acceptedDueAt: iso(next.due) },
-      circumstances: { previousOccurrence: { dueAt: iso(due(1)), unfinishedUntilAtLeast } },
+      circumstances: {
+        previousOccurrence: { dueAt: iso(due(1)), unfinishedUntilAtLeast, plannedRetries: [] },
+      },
     });
     assert.deepEqual(accepted.circumstances, gap.circumstances);
   });
