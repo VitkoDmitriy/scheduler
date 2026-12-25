@@ -90,4 +90,4 @@ A test that says `inconclusive` has not found an error. The machine was too slow
 
 **One limit gives a warning instead of a failure.** While a schedule keeps crashing the service, the healthy one of 2 seconds should have each result within 17 seconds. A slow machine can miss that. The figures are always printed, on GitHub also in the summary of the job. The limit of 25 seconds, everything about correctness, and all other limits still fail the test.
 
-GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). There, all suites run even if one of them fails, so that one run shows everything.
+GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). There, the parts run at the same time on machines of their own, and all of them run even if one fails, so that one run shows everything.
