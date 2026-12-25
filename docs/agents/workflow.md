@@ -60,7 +60,7 @@ In force since entry 488. Development runs in parallel with the remaining questi
 | `architect-audit` | Focused checks of architecture questions, own experiments, failure tests |
 | QA, once the first complete path works | Black-box tests from the assignment and approved requirements, in a separate session. The lead engineer starts it |
 
-- **`developer` may** change product code, tests and related files, write its own log, and make local commits in its worktree. Otherwise only `architect` uses Git. Commits are never squashed or rewritten, and nothing is pushed.
+- **`developer` may** change product code, tests and related files, write its own log, and make local commits in its worktree. Otherwise only `architect` uses Git. Commits are never squashed or rewritten, and no agent pushes. The remote `origin` exists since 2026-12-25, but only the lead engineer pushes to it. Nobody changes it or the settings for signing in.
 - **Reviews** start with the first finished tickets. First come guarantees, transactions, locks, recovery, retries, processes and clean-up, and the keys. A finding names ticket and commit. A material one is corrected in its own commit and checked by someone other than `developer`. Unaffected tickets go on.
 - **The measuring lock** is explained in [developer.md](developer.md#the-measuring-lock). It applies to everyone.
 - **Q09 with Q10, and Q11 with Q12,** are presented together, with a separate recommendation each. Q08 protection and Q08 shutdown stay separate. Q14 can be combined with the final review of code and documents. Q15, and parts of Q10, are examined on the real service.

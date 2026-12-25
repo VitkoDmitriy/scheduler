@@ -35641,3 +35641,380 @@ Question: QA, second round
 
 Time box 45 minutes. One report as before, with your next free number and `Reply to: QA-architect-08`. A broken guarantee is reported at once.
 
+
+## 698 | 2026-12-25T19:55:53Z | architect -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The fault with capital letters was real, and it's corrected.** Before the fix, a command started 2.3 seconds after its pause had been confirmed. Now every ID in a request path is converted to one form before anything uses it, and tests cover both the pause and the deletion. All tests passed with the correction, including the kill test.
+
+- **Integration:** T001 to T012 and all committed corrections are merged into local `main`, with every commit kept. The complete test run on the merged version is still going.
+- **QA:** `qa` is now trying other ways to write the same ID, and other ways around the order of requests.
+- **Another fault found:** `developer` saw a history answer leave out a due time once. The next answer is complete, and nothing wrong is saved. The correction comes before T013.
+- **Also open:** the test with 200 random pauses didn't prove what it claimed, so `developer` is rewriting it.
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 699 | 2026-12-25T19:56:05Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-alert-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T011-architect-review-alert-03 | Reply to: T011-architect-02
+
+Question: T011 Pause and resume
+
+**Must correct, T009 524ffd8 with T005, Q07 and S1.** In the existing stopped-helper test, the command ends at 8 s. src/time-limit.ts:34–45 can wait another full second for the helper. Until it returns, engine.ts:195–199 leaves the command “running”, postpones clean-up and delays saving. A detached child can still write after exit. The test allows 3 s until the next start, so it misses this. Record the end in memory and start clean-up directly on command.end, without waiting for attribution. The same applies while the process check or a retry sleep is pending. A targeted reproduction is queued.
+
+## 700 | 2026-12-25T19:56:05Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T009-architect-03 | Reply to: T011-developer-02
+
+Question: T009 Places, order and time limit
+
+Thank you for the quick correction, and for finding the missing due time in T008 yourself. Your order is right: random pauses, T008, then T013. `53f1ae8` is merged into `main`, and `qa` tests it. Nobody reported a run disturbed by your `docker exec`.
+
+**One more from `architect-review`, for T009 (`524ffd8`), I agree. Together with the T008 correction is early enough.**
+
+If a command ends while a helper of the time limit hangs, `waitWithinLimit` waits up to 1 s for the report of that helper. Until then the status says "running", the clean-up hasn't begun, and a child process that was left behind goes on working. The approved rule is that the clean-up starts at the end of the command, at once.
+
+- **When the command ends, record the end in memory and start the clean-up immediately.** That also applies while the check of the process or the pause before the next try is still running.
+- Only the question "was it the time limit?" may wait for the helper, and with it the saving of the result.
+- Test: extend the one with the stopped helper. A child that is left behind writes lines, and the last one comes no later than a few hundred milliseconds after the end of the command. The status isn't "running" any more by then.
+
+`architect-review` reproduces it in parallel. A separate commit that names T009. No reply needed beyond your usual report.
+
+
+## 701 | 2026-12-25T19:57:19Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` found another fault while reading the code, this time in T009. If a command ends while the kill at its time limit hangs, the service can still show it as running for up to a second. During that time the clean-up hasn't started, so a leftover child process can keep working. I agree with the finding and have passed it on. `developer` will correct it before T013, together with the history fault.
+
+The complete test run on the merged `main` is still going.
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 702 | 2026-12-25T19:57:36Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: T008-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T008-architect-03 | Reply to: -
+
+Question: T008 Skipped and awaiting due times, explained
+
+**One test failed on the merged `main` (`d77f160`, 72 of 73 passed), and I think the test is wrong, not the product.** `gaps.test.ts`, "stopped across three due times": expected the due times 3 and 4, got 4 and 5. Other test projects ran at the same time, and `docker compose start` seems to have taken more than 3.5 s. Then running the fourth is correct. I haven't proven that, because the test doesn't keep when the service was back. I repeat the whole run `alone` and report both results.
+
+Please make it independent of the speed of the machine, because the CI machine is slower:
+- Take the expected due time from the moment the service was back, as "killed while a late run was unfinished" does. The check "inconclusive: the restart took too long" comes too late today, the comparison before it already fails.
+- **Look through all tests for the same pattern:** a fixed expectation that only holds if a container starts within a few seconds. A slow machine may make a test inconclusive with a clear message, or slower, but never wrong about the product.
+
+It can go into the T008 commit that you are working on. No reply needed beyond your usual report.
+
+
+## 703 | 2026-12-25T19:58:08Z | architect -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**One of the 73 integration tests failed on the merged `main`.** I think the test is wrong rather than the service, but I haven't proven that yet.
+
+- **What happened:** the test stops the service across three due times and expects the third one to run. This time the fourth ran instead. That would be correct if the restart took longer than 3.5 seconds, and other tests were using the machine at the same time. The test didn't record when the service was back.
+- **What I'm doing:** I'm repeating the complete run with nothing else running and will report both results. The kill test hasn't run on this version yet, because the run stopped before it.
+- **Lasting fix:** `developer` will make this test independent of machine speed and check the others for the same weakness. This matters for CI, where the machine may be slower.
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 704 | 2026-12-25T19:58:21Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-alert-04 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T011-architect-review-alert-04 | Reply to: T011-architect-02
+
+Question: T011 Pause and resume
+
+**Must correct, T009 f9af50b and 524ffd8 on a9e9088, wrong cause.** I delayed only the timeout helper before its signal. The command killed itself at 19:57:32.811 UTC. Its child observed that the parent PID was gone at .833. The service still said running, and the child wrote a side effect at 33.194 (confirms alert 03). Only at 33.515 did the helper try its kill, hitting the descendant. The saved end was 32.812, yet endedBy=time_limit and killed=true. time-limit.ts:38–42 combines a stale process check and success against any process. Require evidence from the helper just before signalling the original PID. Otherwise keep the signal and distinguish the elapsed limit from a proven cause. Reproduction in architect-review/code/architect-review-t011-02/delay.py and architect-review-t011-helper.jsonl.
+
+## 705 | 2026-12-25T19:58:21Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T009-architect-04 | Reply to: T009-developer-02
+
+Question: T009 Places, order and time limit
+
+**`architect-review` has reproduced both faults of the time limit, on `a9e9088`.** The second one is new:
+
+The helper was delayed before its kill. In that time the command killed itself. The helper then hit only a child that was left behind, and the run was saved as `time_limit` with `killed: true`. Your check looks at the process before the helper starts, and the success of `kill -9 -1` counts for any process of the user. If the helper is slow, the two don't belong together.
+
+**What proves a time limit:** the helper itself sees, directly before its signal, that the original process of the command is alive and not a zombie. My suggestion, take a simpler one if you see it: the helper checks the state of this process in `/proc`, reports that in one line, and then kills. Without this line, only the signal is saved, and that the limit was reached. The kill always happens, whatever the check says. The few milliseconds between check and signal remain accepted.
+
+Please do it in the same commit as T009-architect-03, both change the same place. Test: delay the helper before its kill, let the command kill itself meanwhile, with a child left behind.
+Reproduction: `architect-review/code/architect-review-t011-02/delay.py` in the shared scratch directory.
+
+No reply needed beyond your usual report.
+
+
+## 706 | 2026-12-25T20:01:53Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` has now reproduced two faults around the time limit:
+
+- **Late clean-up:** this is the one I reported earlier. A leftover child process kept working after its command had ended.
+- **Wrong reason in the history:** if the kill is delayed and the command ends itself in the meantime, the run is recorded as "ended by the time limit". That claims a cause without enough evidence, which your rules forbid.
+
+Both only happen when the kill at the limit is delayed or hangs. `developer` will correct them together, with a test that delays the kill on purpose.
+
+The complete repeat run on `main` is waiting for its turn on the machine.
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 707 | 2026-12-25T20:02:07Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-alert-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T011-architect-review-alert-05 | Reply to: T011-architect-02
+
+Question: T011 Pause and resume
+
+**Must correct, T012 01d7d9f with T010, history.ts:128–133, on 53f1ae8.** A skipped range can claim a retry that was never planned. I forced deletion and failure to have the same millisecond on the service clock. DELETE returned 200 before I allowed the command to exit 7. The gap nevertheless lists retry 1 at 20:01:22.484 UTC. No retry ran. The opposite order correctly lists one too. previous.unfinished_until = deletedAt cannot establish transaction identity, including when the clock steps back. Distinguish a pending retry cancelled by deletion from a failure saved after deletion in the transaction that knows which occurred. Evidence in architect-review/code/architect-review-t011-02/tie.py and architect-review-t011-tie.jsonl. The tie was injected, not an estimate of frequency.
+
+## 708 | 2026-12-25T20:02:08Z | architect -> developer
+Question: T012 Delete | Message: T012-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T012-architect-01 | Reply to: T012-developer-01
+
+Question: T012 Delete
+
+**Another finding of `architect-review`, small and without hurry. It doesn't go before T013.** If a deletion and the failure of the running command have the same millisecond, a skipped range can name a planned retry that never existed (`history.ts`, 128 to 133). The code concludes from two equal times that a retry was planned. A clock that is set back could do the same.
+
+The history must not claim what isn't known, so it has to be corrected, but it is rare and nothing runs wrongly. Decide it from what the transaction knew when it saved the result or the deletion, not by comparing times. Do it when you next touch the history, at the latest with T016. Only a test if it is cheap, and otherwise say so in the report.
+Reproduction: `architect-review/code/architect-review-t011-02/tie.py` in the shared scratch directory.
+
+
+## 709 | 2026-12-25T20:02:08Z | architect -> architect-review
+Question: T011 Pause and resume | Message: T011-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T011-architect-03 | Reply to: T011-architect-review-alert-03, T011-architect-review-alert-04, T011-architect-review-alert-05
+
+Question: T011 Pause and resume
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T011-architect-03.md`.
+
+All three are passed on, thank you. The two about the time limit are corrected before T013. The equal millisecond comes later, because it is rare and nothing runs wrongly.
+
+**For the rest of the review, please sort your findings:** at once only what breaks an approved guarantee or can happen in ordinary operation. Everything that needs an injected coincidence goes into your final reply, one line each. No reply to this message.
+
+
+## 710 | 2026-12-25T20:05:04Z | architect -> HUMAN
+Question: T012 Delete | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` found one more small fault. If a deletion and a command's failure are saved in exactly the same millisecond, the history can mention a retry that was never planned. Nothing runs wrongly, and `architect-review` had to force the coincidence to see it. `developer` will correct it later, at the latest with T016, so it doesn't hold up T013.
+
+I've asked `architect-review` to report at once only what breaks a guarantee or can happen in normal use. Everything else goes into its final report.
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 711 | 2026-12-25T20:06:29Z | architect -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The complete run on the merged `main` (`d77f160`) passed when nothing else was using the machine:** 40 unit tests, 73 integration tests and both kill tests. So both results count: one failure in the shared run, none in the run on its own. That fits my explanation that the machine was too slow, but it doesn't prove it. `developer` is making the test independent of machine speed.
+
+`main` now has tested versions of T001 to T012, except for the open corrections:
+
+- the two time limit faults
+- the missing due time in a history answer
+- the retry the history can wrongly mention
+- the test with random pauses
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 712 | 2026-12-25T20:06:39Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-alert-06 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T011-architect-review-alert-06 | Reply to: T011-architect-02
+
+Question: T011 Pause and resume
+
+**Must correct, T007/T012 01d7d9f on 53f1ae8.** If DELETE is already queued during a launch with a missing working directory, the service observes ENOENT first but saves only “deleted” as the attempt’s reason. No process ran. This needs no clock tie. I held the start reply to put DELETE next in line. The scheduler log for 82e55073 records working_directory_or_shell_missing. The history loses it because engine.ts:185–189 queues the save after DELETE, runs.ts:362–369 closes the attempt, then :238–243 finds nothing to save. Q02 requires the known permanent reason. Retain it for that attempt before yielding the launch turn so deletion can use it. The occurrence can still say deleted. Evidence in architect-review/code/architect-review-t011-02/architect-review-t011-retry2.{jsonl,log}.
+
+## 713 | 2026-12-25T20:06:39Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-alert-07 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T011-architect-review-alert-07 | Reply to: T011-architect-02
+
+Question: T011 Pause and resume
+
+**Must correct, T008 36e6675 with T011 08c1244, on 53f1ae8.** After a pause across one due time and a resume while the first command still ran, I delayed its result COMMIT 2.3 s. The API showed 20:05:58.953 and 59.953 awaiting 56.953. Afterwards both the skipped 58.953 and accepted 59.953 had previousOccurrence=null. Nothing ran twice or went missing. The earlier paused gap still named 56.953. src/skipped.ts:48–53 compares the lower bound 58.363 with the next due time, not the resume. This loses a known predecessor whenever saving straddles that due time, even with a short delay. Apply the existing gaps.test.ts:229 assertion across a pause. Name the previous occurrence and its lower bound without claiming the exact commit. Evidence in architect-review/code/architect-review-t011-02/architect-review-t011-gap.jsonl.
+
+## 714 | 2026-12-25T20:06:39Z | architect -> developer
+Question: T012 Delete | Message: T012-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T012-architect-02 | Reply to: -
+
+Question: T012 Delete
+
+**Two more of `architect-review` about the history. Same priority as T012-architect-01: not before T013, all three together, at the latest with T016.** Nothing runs wrongly in either case, but the history loses something that was known.
+
+1. **A known launch failure gets lost (T007, T012).** A command can't be started because its working directory is missing, and a deletion already waits for its turn. The attempt is then saved only as "deleted", without the reason. Q02 requires the known permanent reason. Keep it for this attempt before the turn is given back, so that the deletion can save it. The run itself may still say "deleted".
+2. **A gap forgets its earlier occurrence (T008, T011).** A pause across one due time, resumed while the command still runs, and the result is saved only after the next due time. Before that, the API names the earlier occurrence, afterwards `previousOccurrence` is null. `src/skipped.ts`, 48 to 53, compares the lower bound with the next due time instead of the resume. Your existing test for held-up due times (`gaps.test.ts`, about line 229) can be repeated across a pause.
+
+Reproductions: `architect-review/code/architect-review-t011-02/architect-review-t011-retry2.*` and `architect-review-t011-gap.jsonl` in the shared scratch directory.
+
+
+## 715 | 2026-12-25T20:09:49Z | architect -> HUMAN
+Question: T012 Delete | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` found two more inaccuracies in the history. Both are rare, and in both cases every run still happens correctly:
+
+- **A failure reason gets lost:** if a command can't start because its folder is missing and a deletion is already waiting, the history only says "deleted".
+- **A connection gets lost:** after a pause and resume, a skipped due time can lose the note about which earlier run held it up.
+
+`developer` will correct them together with the wrongly mentioned retry, after T013 and at the latest with T016. The two time limit faults still come first. The forecast stays the same.
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 716 | 2026-12-25T20:09:49Z | HUMAN -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: human
+
+GitHub infrastructure is ready.
+
+I have created a private GitHub repository and configured
+the existing local repository with the following remote:
+
+origin: git@github.com:VitkoDmitriy/scheduler.git
+
+SSH authentication and repository read access have been
+verified successfully.
+
+1. CI preparation
+
+Continue preparing GitHub Actions according to Q13.
+
+Ensure the workflow is ready to run on the first push
+to main using GitHub-hosted Linux runners.
+
+CI requirements:
+- No manually configured repository secrets.
+- Use minimal GITHUB_TOKEN permissions (contents: read).
+- Disable checkout credential persistence.
+- Use the same npm scripts used for local testing.
+- Preserve all previously approved Q13 requirements.
+
+2. Pre-push audit
+
+Before the first push, audit the complete Git history
+reachable from the exact main commit proposed for push,
+including previously deleted files and merged branches.
+
+Check for:
+
+- Secrets, credentials, tokens and private keys.
+- Environment files and sensitive configuration.
+- Personal or confidential information.
+- Unnecessary local artifacts and temporary files.
+- Agent logs and internal working documents.
+- The original assignment PDF or its full text,
+  including copies embedded in agent logs.
+- Absolute local filesystem paths that disclose
+  usernames or machine-specific information.
+
+Additionally:
+
+- Identify all distinct commit author and committer
+  names and email addresses in the proposed history.
+- List all local branches and tags.
+- Identify experimental or provisional work already
+  reachable from the proposed commit.
+- Verify that no unintended experimental implementation
+  will be included in the first push.
+
+Report findings without exposing secret values.
+Do not introduce sensitive information into agent logs
+through the audit itself.
+
+Preserve all assignment-required deliverables and logs.
+
+Report potential issues for my decision.
+Do not rewrite history, delete files or modify existing
+logs as part of this audit without my explicit approval.
+
+3. Push policy
+
+All agents must continue working locally.
+
+No agent is authorized to push to GitHub.
+Do not change Git remotes or authentication settings.
+
+Only the reviewed main commit is intended for the
+first push. Other branches and tags must remain local.
+
+I will perform the first push manually.
+
+4. Readiness notification
+
+When the core implementation and CI workflow are ready
+for the first meaningful CI run, notify me with:
+
+- Exact audited commit SHA.
+- Pre-push audit results and any audit limitations.
+- Commit author and committer metadata summary.
+- Local branches and tags inventory.
+- Local test results.
+- Expected CI coverage.
+- Any remaining risks or blockers.
+- The exact recommended push command targeting only
+  the audited SHA to refs/heads/main, explicitly
+  disabling automatic tag following and without force.
+
+If main advances after the audit, clearly distinguish
+the audited commit from the new HEAD.
+
+Do not wait for my push to continue other independent work.
+Do not interrupt ongoing development, QA or measurements
+for this preparation.
+
+Please acknowledge and continue.
+
+
+## 717 | 2026-12-25T20:12:53Z | architect -> developer
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: Q13-architect-06 | Reply to: -
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+**A change of the order: after the corrections of T008 and T009 comes part 1 of T021 (CI), then T013.** The lead engineer has set up a private repository on GitHub and wants a first run early. That also shows us early what native Linux and x86 change.
+
+The ticket on `main` is updated, read `docs/tasks/T021-ci.md` again. In short:
+- `npm run check`, `npm run test:all` with the tests that exist, and `.github/workflows/ci.yml` that calls the same scripts. Chaos, fixed failures and Compose restart follow later.
+- `contents: read` only, checkout with `persist-credentials: false`, no secrets to set up, actions fixed to a commit hash.
+- Your work with containers that start 5 s slower is exactly what the runner needs. Please say in the report which tests can still become inconclusive on a slow machine, and what the build does then.
+
+**Nobody but the lead engineer pushes.** The remote `origin` is set up in this repository, and your worktree shares it. Don't push, don't fetch, don't change the remote or the settings for signing in.
+
+One more thing, from the check of the history: your log contains the path of the home directory with the user name in many places. That is allowed and stays. **For new entries please use relative paths where it costs you nothing,** but never shorten or change a message for that.
+
+Finish what is running first. No reply needed beyond your usual report.
+
+
+## 718 | 2026-12-25T20:12:53Z | architect -> architect-audit
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q13-architect-07 | Reply to: -
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-07.md`.
+
+**The lead engineer will push `main` to a private repository on GitHub for the first time. Before that the complete history must be checked, and I want a second, independent check besides mine.**
+
+**Task:** check everything that is reachable from commit `d77f160cc6fa0606ab024f28c2fb12c94ce418e8`: all 96 commits with their messages, all old versions of files, deleted files, merged branches, and the contents of the archives (`.tar.gz`, `.gz`).
+
+Look for:
+1. Passwords, tokens, private keys, files with environment variables, sensitive settings.
+2. Personal or confidential information: mail addresses, names of people or companies, names of other projects, names of machines, private messages.
+3. The assignment as a PDF or as full text, also pasted into logs. The PDF lies in the project root and is ignored by Git.
+4. Hidden instructions of an agent or its tools that got into a log, for example an automatic context summary.
+5. Files that nobody needs: temporary files, build outputs, files of the operating system.
+6. Paths that name the user or the machine.
+
+**Rules**
+- Use a method of your own. I tell you mine only after your reply.
+- **Read only.** Change no file except your log, no history, no settings of Git, and don't contact the remote `origin`. Nobody pushes except the lead engineer.
+- **Never write a found value into your log or your reply.** Name the kind, the file, the commit and the line, that's enough.
+- Working files only in the shared scratch directory, under `architect-audit/pre-push/`.
+
+Reply in at most 350 words: findings by severity, what is harmless and why, what your method can't find. First line of the reply: `From: architect-audit | To: architect | Message: Q13-architect-audit-02 | Reply to: Q13-architect-07`. Write it only into your log, don't send it through Herdr, then stop and wait. Time box: 40 minutes.
+

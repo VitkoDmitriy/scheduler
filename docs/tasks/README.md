@@ -14,10 +14,11 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | DONE |
 | [T007](T007-launch-failures.md) | Commands that cannot be started | T006 | DONE |
 | [T008](T008-skipped-due-times.md) | Skipped and awaiting due times, explained | T006 | DONE |
-| [T009](T009-places-time-limit.md) | Places, order and time limit. Three corrections are open, see entry T009-architect-02 | T006 | IN_PROGRESS |
+| [T009](T009-places-time-limit.md) | Places, order and time limit. Two corrections are open, see entries T009-architect-03 and T009-architect-04 | T006 | IN_PROGRESS |
 | [T010](T010-retries.md) | Retries with backoff | T007, T009 | DONE |
 | [T011](T011-pause-resume.md) | Pause and resume | T010 | DONE |
 | [T012](T012-delete.md) | Delete | T011 | DONE |
+| [T021](T021-ci.md) | One command for all tests, and CI. **Part 1 comes first,** right after the corrections of T008 and T009 | part 2: T026, T020 | READY |
 | [T013](T013-cron.md) | Cron expressions and time zones | T008 | READY |
 | [T014](T014-output.md) | Output of commands | T010 | READY |
 | [T015](T015-export-import.md) | Export and import | T012, T013, T016 | READY |
@@ -28,7 +29,6 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T024](T024-shutdown.md) | Stopping in order | T014, T018 | READY |
 | [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | READY |
 | [T020](T020-chaos.md) | Chaos mode | T012, T014, T018, T026 | READY |
-| [T021](T021-ci.md) | One command for all tests, and CI | T026, later T020 | READY |
 
 **Provisional, only on the branch `crash-loop`.** Allowed before the decision on Q08 (entry 655). Nothing of it goes to `implementation` or `main` until the lead engineer has decided.
 
