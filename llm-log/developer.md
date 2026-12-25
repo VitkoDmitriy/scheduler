@@ -4450,3 +4450,149 @@ Reply to: T013-architect-10, T013-architect-11, T025-architect-04 (point 2), T01
 Next: T025, whose full run is going. Then T017 without its commit.
 
 Open: none
+
+## 373 | 2026-12-25T21:34:18Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T025 is running. Next in the queue: the rest of T017, without workload A.
+
+## 374 | 2026-12-25T21:34:27Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The small T013 correction is committed as `d8be9fe` and reported. The full run passed with 84 integration tests and both kill tests. The full run started before the last change to the refusal test, so I ran that test again on its own, and it passed. The old code now fails it for the right reason.
+
+One case isn't tested: an acceptance whose confirmation is lost after earlier refusals. The new rule covers it, but a test would need a proxy that recognizes this one commit. I told `architect`.
+
+| Ticket | State |
+|---|---|
+| T025 | Its full run is going, and it is committed next |
+| T017 | Two runs are queued: the kill test with the two hard seeds, then everything else on the final state. Workload A is left out, and there is no commit until the lead engineer has decided about it |
+| T016 | Built, and I've read the ticket again. Its container runs come after those of T017 |
+
+T016 and everything after it build on T017. I can test them now, but I can't commit them in order before that decision.
+
+## 375 | 2026-12-25T21:34:36Z | architect -> developer
+Question: T016 Request keys and the final form of answers | Message: T013-architect-13 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-13 | Reply to: T013-developer-04
+
+Question: T013 Cron expressions and time zones
+
+**Very good, especially that you checked the extended test against the old code.** The rare case needs no test of its own, `architect-review` repeats it with a simulated store.
+
+The calculation of T017 is confirmed: the limit of 17 s can be missed from about 0.25 s for each restart on. DESIGN.md is corrected. How the test treats this limit is with the lead engineer, so workload A stays as it is and T017 uncommitted until I write.
+
+**So that no time is lost:** if T025 and the open runs of T017 are done before the answer comes, go on with T016. No reply needed.
+
+## 376 | 2026-12-25T21:34:38Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood. The container runs of T016 go into the queue now. Meanwhile I'll check its other criteria.
+
+## 377 | 2026-12-25T21:34:47Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T016 covers all eight criteria. Two of the three "provisional" notes there go away with T014 and T019. I'll check whether the third is still in the final version, and read T015 meanwhile:
+
+## 378 | 2026-12-25T21:35:03Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T016 is ready to be tested. It covers all eight criteria of the ticket, and its full run, the deliberate fault and the kill test are in the queue. I have also read T015 again, which comes next.
+
+**Runs, in this order:**
+1. T025: full run, going now. It is committed right after it if clean.
+2. T017: the kill test with the two hard seeds, also going.
+3. T017: everything else except workload A.
+4. T016.
+
+T017 stays uncommitted until you write. T016 builds on it, so its commit also waits for that.
+
+One outdated comment is removed in T027: `src/db/database.ts` still called the time limits of the database "provisional, until Q08". The limits themselves are unchanged. If Q08 was meant to confirm or change them, please tell me.
+
+## 379 | 2026-12-25T21:36:11Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T025's own test passed, but I'm not committing it yet, because its full run had one failure in another test. In total, 83 integration tests passed and 1 failed, and both kill tests passed.
+
+**The failure is a mistake in my time zone test, not in the service.** The test read the clock twice to calculate the next full minute, and a millisecond passed between the two. So it expected 21:32:59.999 instead of 21:33:00.000. This has been in the test since `a150389` and can fail by chance on any run, also on GitHub.
+
+The test now takes the next full minute directly. I found no other place with this mistake, and the correction is in all later versions.
+
+**Next:** the time zone tests run once more, alone, as the rule for failed runs asks. If they pass, there will be two commits: a small one for T013 with this correction, then T025. I'll report the failed run along with the repetition.
+
+The runs of T017 are going, and T016 waits behind them. They started from versions without this correction, or were queued with them, so the same failure can show up there by chance.
+
+## 380 | 2026-12-25T21:36:47Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test of T017 passes with both hard seeds, 408440445 and 48481066. My worry was that the waits after 20 kills could miss its 60-second limit. They didn't, and no limit was changed.
+
+For T017, only the full run without workload A is still open, and it is going now. After that, the ticket needs only the decision about workload A. T013 and T025 still wait for the time zone tests to be repeated alone.
+
+## 381 | 2026-12-25T21:40:37Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 is clean on its final state: 87 integration tests, the kill test, and all five deliberate defects caught. Only workload A is left out, and that decision is still open. I'll queue T015 next.
+
+## 382 | 2026-12-25T21:40:43Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 is finished except for the decision about workload A. On its final state, 87 integration tests and the kill test passed, also with the two hard seeds, and all five deliberate defects were caught. I'm keeping it uncommitted until you write.
+
+| Ticket | State |
+|---|---|
+| T013, small correction, then T025 | Waiting for the repeated time zone tests, which need the machine alone. Both are committed right after that if they pass |
+| T016 | Its runs are going |
+| T015 | Built, with tests for all nine criteria. Its full run is queued |
+
+## 383 | 2026-12-25T21:41:33Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The deliberate fault of T016 was caught: without the claim in the transaction, 20 equal requests got 14 different answers. But the crash loop test failed once, so I'll look at that:
+
+## 384 | 2026-12-25T21:31:08Z | SYSTEM -> developer
+Question: T013 Cron expressions and time zones | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 385 | 2026-12-25T21:42:58Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop test is back to its original limit in all versions, and the changed one never ran. The change itself is only in my working files, not in a commit.
+
+**T016's full run had one failure:** 96 integration tests passed and 1 failed. The failing test belongs to T017 and checks the waits after interruptions.
+- **Figures:** the wait counted from the container's start was 6,717 ms, and the limit is 6,500 ms (5 s plus 1.5 s tolerance). The same test passed in both earlier full runs I compared.
+- **Probable cause, not proven:** the service counts the 5 s only once it is ready, and other containers were running at the time. So a slow start uses up the tolerance.
+- **What happens now:** the unchanged test is queued to run alone. I'll report both results to `architect`, and whether the limit is too tight for a slow machine isn't mine to decide.
+
+The rest of T016 is as it should be. The kill test passed, and the deliberate fault was caught: with the key only checked before the transaction, 20 equal requests got 14 different answers.
+
+| Run | State |
+|---|---|
+| Time zone tests alone, for T013 and T025 | Going. If they pass, I commit both |
+| T015, full run | Queued |
+| Crash loop tests alone | Queued |
+
+T017 and everything after it stay uncommitted until the decision about workload A.
+
+## 386 | 2026-12-25T21:44:13Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The time zone tests pass alone, 5 of 5. I'll commit the T013 correction and then T025, and report the failed run with both.
+
+## 387 | 2026-12-25T21:44:32Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-05 | Reply to: -
+
+Correction after T013-developer-04. **T013 has one more small commit, for a test only.** Commit: 4577d75f965b74073f8253fea3f6f03cd01cf105
+
+**A mistake in my time zone test could make it fail by chance, also on GitHub.** The test read the clock twice to find the next full minute. If a millisecond passed in between, it expected 21:32:59.999 instead of 21:33:00.000. The service was right. The test now calculates the full minute from one reading. No limit and no assertion changed.
+
+**Both results, as the rule for failed runs asks:**
+- **Full run with other load** (with the change of T025, before this correction): 83 integration tests passed, 1 failed, which is this one. Kill test 2 passed, seed 488579672.
+- **`cron.test.ts` alone, with the correction:** 5 passed, 0 failed (156 s). I did not repeat the full run, because only this test file changed.
+
+`npm test` -> 60 passed. Type check, format and the 5 deliberate defects fit.
+
+Open: none
