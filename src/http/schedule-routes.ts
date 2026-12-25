@@ -9,13 +9,14 @@ import {
   type ScheduleStore,
   upcomingDueTime,
 } from '../schedules.ts';
-import type {
-  Attempt,
-  Awaiting,
-  HistoryEntry,
-  HistoryStore,
-  OccurrenceEntry,
-  ShownPreviousOccurrence,
+import {
+  findAwaiting,
+  type Attempt,
+  type Awaiting,
+  type HistoryEntry,
+  type HistoryStore,
+  type OccurrenceEntry,
+  type ShownPreviousOccurrence,
 } from '../history.ts';
 import { findCause } from '../runs.ts';
 import type { SkipRule } from '../skipped.ts';
@@ -136,12 +137,13 @@ export function registerScheduleRoutes(
     const page = { limit: limit + 1, before };
     const found = await history.read(id, page);
     if (!found) throw unknownSchedule(id);
-    const { schedule, entries, awaiting } = found;
+    const { schedule, entries } = found;
+    const awaiting = before === null ? findAwaiting(found, new Date()) : null;
     const shown = entries.slice(0, limit);
     const last = entries.length > limit ? shown.at(-1) : undefined;
     return {
       // Newer than all entries, so it belongs to the first page only.
-      awaiting: awaiting && before === null ? presentAwaiting(awaiting, schedule) : null,
+      awaiting: awaiting && presentAwaiting(awaiting, schedule),
       entries: shown.map((entry) => presentEntry(entry, schedule, engine)),
       nextCursor: last
         ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()

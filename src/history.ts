@@ -65,8 +65,8 @@ export interface Awaiting {
 export interface History {
   readonly schedule: Schedule;
   readonly entries: HistoryEntry[];
-  /** While the schedule is paused, they wait for the resume, which skips them. */
-  readonly awaiting: Awaiting | null;
+  /** The occurrence that is not finished. New due times wait for it. */
+  readonly unfinished: Date | null;
 }
 
 /** Reads what the decisions have saved. Changes nothing. */
@@ -88,11 +88,12 @@ export class HistoryStore {
     return this.#database.snapshot(async (queries) => {
       const schedule = await readSchedule(queries, scheduleId);
       if (!schedule) return undefined;
-      // The first query has fixed the moment that all of them see. An earlier time would leave out
-      // due times that passed before it, because waiting for a connection can take long.
-      const now = new Date();
       const entries = await readEntries(queries, schedule, page.limit, page.before);
-      return { schedule, entries, awaiting: await findAwaiting(queries, schedule, now) };
+      return {
+        schedule,
+        entries,
+        unfinished: (await findOpenOccurrence(queries, scheduleId)) ?? null,
+      };
     });
   }
 }
@@ -149,12 +150,14 @@ async function readEntries(
   return rows.map((row) => toEntry(row, schedule.retries));
 }
 
-/** Worked out when someone asks. Nothing about it is saved. */
-async function findAwaiting(
-  queries: Queries,
-  schedule: Schedule,
-  now: Date,
-): Promise<Awaiting | null> {
+/**
+ * The due times up to `now` that are neither accepted nor skipped. Nothing about them is saved.
+ * While the schedule is paused, they wait for the resume, which skips them.
+ *
+ * `now` has to be the moment of the answer. If it is earlier, the answer can show the end of a
+ * command, but not a due time that had passed before that end.
+ */
+export function findAwaiting({ schedule, unfinished }: History, now: Date): Awaiting | null {
   const rule = dueRule(schedule);
   const firstDueAt = schedule.undecidedFrom;
   const lastDueAt = latestDueTime(rule, now);
@@ -163,9 +166,7 @@ async function findAwaiting(
     firstDueAt,
     lastDueAt,
     dueTimes: countDueTimes(rule, { after: new Date(firstDueAt.getTime() - 1), upTo: lastDueAt }),
-    blockedBy: schedule.pausedAt
-      ? null
-      : ((await findOpenOccurrence(queries, schedule.id)) ?? null),
+    blockedBy: schedule.pausedAt ? null : unfinished,
   };
 }
 

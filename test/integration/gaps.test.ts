@@ -81,7 +81,7 @@ describe('due times that do not run', () => {
     assert.ok(next > answeredAt, `${iso(next)} is missing in an answer after ${iso(answeredAt)}`);
   };
 
-  test('stopped across three due times: one run for the third, two skipped, the fourth on time', async () => {
+  test('stopped across due times: one run for the latest, the others skipped, the next on time', async () => {
     const interval = 4_000;
     const schedule = await project.createSchedule({
       command: note('start', 'stopped'),
@@ -96,23 +96,26 @@ describe('due times that do not run', () => {
     const history = await read(schedule.id);
     assertComplete(history, schedule, interval);
     const starts = await readLedger('stopped');
-    assert.deepEqual(
-      starts.slice(0, 2).map((start) => start.due),
-      [due(3), due(4)],
-    );
-    assert.ok((starts[0]?.time ?? Infinity) < due(4), 'inconclusive: the restart took too long');
-    assert.ok((starts[1]?.time ?? Infinity) - due(4) < TOLERANCE_MS, 'the fourth is on time');
+    const [late, next] = starts;
+    assert.ok(late && next);
+    // However long the restart took: the latest due time when the service was back. One more can
+    // have passed between the decision and the first line of the command.
+    const latest = due(Math.floor((late.time - due(0)) / interval));
+    assert.ok([latest, latest - interval].includes(late.due), 'the latest due time');
+    assert.ok(late.due >= due(3), 'at least two have passed without the service');
+    assert.equal(next.due, late.due + interval);
+    assert.ok(next.time - next.due < TOLERANCE_MS, 'the next one is on time');
 
-    const [third, gap] = history.entries.slice(-2);
-    assert.equal(third.dueAt, iso(due(3)));
-    assert.deepEqual(third.circumstances, { previousOccurrence: null });
+    const [accepted, gap] = history.entries.slice(-2);
+    assert.equal(accepted.dueAt, iso(late.due));
+    assert.deepEqual(accepted.circumstances, { previousOccurrence: null });
     assert.deepEqual(gap, {
       type: 'skipped',
       firstDueAt: iso(due(1)),
-      lastDueAt: iso(due(2)),
-      dueTimes: 2,
-      decidedAt: third.acceptedAt,
-      rule: { reason: 'newer_due_time_accepted', acceptedDueAt: iso(due(3)) },
+      lastDueAt: iso(late.due - interval),
+      dueTimes: (late.due - due(1)) / interval,
+      decidedAt: accepted.acceptedAt,
+      rule: { reason: 'newer_due_time_accepted', acceptedDueAt: iso(late.due) },
       circumstances: { previousOccurrence: null },
     });
   });
@@ -127,7 +130,7 @@ describe('due times that do not run', () => {
     // The command is still running at its second due time. The third one passes without a service.
     await sleep(due(2) + 500 - Date.now());
     await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
-    assert.equal((await readLedger('killed')).length, 1, 'one start, still running');
+    assert.equal((await readLedger('killed')).length, 1, 'inconclusive: it had already ended');
     await sleep(due(3) + 200 - Date.now());
     await project.compose('start', 'scheduler');
     await waitUntil('two results', async () => (await completed(schedule.id)) >= 2);

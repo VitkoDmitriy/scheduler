@@ -164,15 +164,17 @@ exec /bin/dash "$@"
 
   test('after a kill of the service, the new attempt has the full time limit again', async () => {
     const { id } = await project.createSchedule({
-      command: 'echo start >> /data/full-limit; sleep 4',
+      command: 'echo start >> /data/full-limit; sleep 7; echo end >> /data/full-limit',
       intervalSeconds: 20,
-      timeLimitSeconds: 5,
+      timeLimitSeconds: 8,
     });
     await waitUntil('the start', async () => {
       return (await project.readLedger('full-limit').catch(() => [])).length === 1;
     });
-    await sleep(3_000);
+    await sleep(4_000);
     await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    const { length } = await project.readLedger('full-limit');
+    assert.equal(length, 1, 'inconclusive: it had already ended');
     await project.compose('start', 'scheduler');
     await project.waitForHealth(200);
 
@@ -181,9 +183,9 @@ exec /bin/dash "$@"
     const [interrupted, completed] = attempts;
     assert.equal(interrupted.state, 'interrupted');
     assert.equal(interrupted.endedBy, null);
-    assert.deepEqual(interrupted.timeLimit, { seconds: 5, reached: null, killed: null });
+    assert.deepEqual(interrupted.timeLimit, { seconds: 8, reached: null, killed: null });
     assert.equal(completed.state, 'succeeded');
     const total = Date.parse(completed.endedAt) - Date.parse(interrupted.startedAt);
-    assert.ok(total > 7_000, `both attempts together took ${total} ms, more than one limit`);
+    assert.ok(total > 10_500, `both attempts together took ${total} ms, more than one limit`);
   });
 });
