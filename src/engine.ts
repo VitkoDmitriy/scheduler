@@ -86,6 +86,20 @@ export class Engine {
     }
   }
 
+  /**
+   * Takes its turn, so a launch that was decided before has happened when this is confirmed, and
+   * nothing is launched afterwards.
+   */
+  pause(scheduleId: string): Promise<Schedule | undefined> {
+    return this.#turns.take(scheduleId, () => this.#runs.pause(scheduleId));
+  }
+
+  async resume(scheduleId: string): Promise<Schedule | undefined> {
+    const schedule = await this.#turns.take(scheduleId, () => this.#runs.resume(scheduleId));
+    this.#change.resolve();
+    return schedule;
+  }
+
   /** The only place that looks for due work. Never ends. */
   async run(): Promise<never> {
     for (;;) {

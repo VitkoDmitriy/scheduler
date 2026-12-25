@@ -3,6 +3,7 @@ import { ConfigError, readConfig } from './config.ts';
 import { Database } from './db/database.ts';
 import { migrateWhenReachable, MigrationError } from './db/migrate.ts';
 import { Engine } from './engine.ts';
+import { HistoryStore } from './history.ts';
 import { createApp } from './http/app.ts';
 import { RunStore } from './runs.ts';
 import { ScheduleStore } from './schedules.ts';
@@ -23,7 +24,7 @@ async function main(): Promise<void> {
 
   const app = createApp({
     schedules: new ScheduleStore(database),
-    runs,
+    history: new HistoryStore(database),
     engine,
     isReady: () => ready,
     isDatabaseReachable: () => database.isReachable(),

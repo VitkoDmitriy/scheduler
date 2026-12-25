@@ -4,6 +4,7 @@ import { pino } from 'pino';
 import { Database } from '../../src/db/database.ts';
 import { Engine } from '../../src/engine.ts';
 import { createApp } from '../../src/http/app.ts';
+import { HistoryStore } from '../../src/history.ts';
 import { RunStore } from '../../src/runs.ts';
 import { ScheduleStore } from '../../src/schedules.ts';
 
@@ -14,7 +15,7 @@ const nowhere = new Database('postgres://nobody@127.0.0.1:1/none', log);
 const runs = new RunStore(nowhere);
 const app = createApp({
   schedules: new ScheduleStore(nowhere),
-  runs,
+  history: new HistoryStore(nowhere),
   engine: new Engine(runs, { places: 8, processLimit: 512, log }),
   isReady: () => isReady,
   isDatabaseReachable: () => Promise.resolve(isDatabaseReachable),

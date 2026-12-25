@@ -24,6 +24,8 @@ export interface Schedule extends ScheduleSettings {
   readonly createdAt: Date;
   /** The first due time that is neither accepted nor skipped. In the past, it is still awaiting. */
   readonly undecidedFrom: Date;
+  /** Null if it is not paused. */
+  readonly pausedAt: Date | null;
 }
 
 /** Every schedule needs a user number of its own, and all of them have been given out. */
@@ -31,7 +33,8 @@ export class NoUserNumberLeft extends Error {}
 
 const COLUMNS = `id, user_number as "userNumber", name, command, interval_seconds as "intervalSeconds", timezone, env,
   working_directory as "workingDirectory", retries, time_limit_seconds as "timeLimitSeconds",
-  state, created_at as "createdAt", next_due_at as "undecidedFrom"`;
+  state, created_at as "createdAt", next_due_at as "undecidedFrom",
+  paused_at as "pausedAt"`;
 
 const SEQUENCE_EXHAUSTED = '2200H';
 
@@ -118,6 +121,30 @@ export async function readSchedule(queries: Queries, id: string): Promise<Schedu
   const [schedule] = await queries.query<Schedule>(
     `select ${COLUMNS} from schedules where id = $1`,
     [id],
+  );
+  return schedule;
+}
+
+/** Every due time up to this one is accepted or skipped. */
+export async function saveDecidedUpTo(
+  queries: Queries,
+  schedule: Schedule,
+  moment: Date,
+): Promise<void> {
+  await queries.query('update schedules set next_due_at = $2 where id = $1', [
+    schedule.id,
+    upcomingDueTime(schedule, moment),
+  ]);
+}
+
+export async function saveState(
+  queries: Queries,
+  id: string,
+  { state, pausedAt }: Pick<Schedule, 'state' | 'pausedAt'>,
+): Promise<Schedule | undefined> {
+  const [schedule] = await queries.query<Schedule>(
+    `update schedules set state = $2, paused_at = $3 where id = $1 returning ${COLUMNS}`,
+    [id, state, pausedAt],
   );
   return schedule;
 }

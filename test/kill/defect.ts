@@ -102,9 +102,9 @@ const DEFECTS: readonly Defect[] = [
     file: 'src/runs.ts',
     changes: [
       [
-        `const accepted = latestDueTime(rule, now);`,
-        `const nominal = latestDueTime(rule, now);
-  const accepted = nominal && from < nominal ? now : nominal;`,
+        `const dueAt = latestDueTime(dueRule(schedule), now);`,
+        `const nominal = latestDueTime(dueRule(schedule), now);
+  const dueAt = nominal && schedule.undecidedFrom < nominal ? now : nominal;`,
       ],
     ],
     expected: /is not a due time of a schedule created at/,

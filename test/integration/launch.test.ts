@@ -114,7 +114,7 @@ describe('commands that cannot be started', () => {
       intervalSeconds: 1,
     });
     await historyOnce(helper.id, 'the folder', (all) => ended(all).length > 0);
-    await project.sql(`update schedules set state = 'paused' where id = '${helper.id}'`);
+    assert.equal((await project.post(`/schedules/${helper.id}/pause`, undefined)).status, 200);
     // The command removes its own directory. So it is gone after the restart.
     const { id } = await project.createSchedule({
       command: `${NOTE}unknown; mv /data/work /data/work-gone; sleep 600`,
@@ -124,9 +124,8 @@ describe('commands that cannot be started', () => {
     await waitUntil('the start', async () => {
       return (await project.readLedger('unknown').catch(() => [])).length === 1;
     });
-    await project.killService(async () => {
-      assert.equal((await project.readLedger('unknown')).length, 1, 'one start before the kill');
-    });
+    await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await project.compose('start', 'scheduler');
     await project.waitForHealth(200);
 
     const [entry] = ended(

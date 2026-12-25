@@ -9,14 +9,16 @@ import {
   type ScheduleStore,
   upcomingDueTime,
 } from '../schedules.ts';
-import {
-  findCause,
-  type Attempt,
-  type Awaiting,
-  type HistoryEntry,
-  type RunStore,
-  type PreviousOccurrence,
-} from '../runs.ts';
+import type {
+  Attempt,
+  Awaiting,
+  HistoryEntry,
+  HistoryStore,
+  OccurrenceEntry,
+  ShownPreviousOccurrence,
+} from '../history.ts';
+import { findCause } from '../runs.ts';
+import type { SkipRule } from '../skipped.ts';
 import { RequestError } from './errors.ts';
 
 // The only translation between HTTP and the rest of the service. The names are provisional (Q11).
@@ -72,13 +74,13 @@ const historyPage = z.strictObject({
 
 export interface ScheduleServices {
   schedules: ScheduleStore;
-  runs: RunStore;
+  history: HistoryStore;
   engine: Engine;
 }
 
 export function registerScheduleRoutes(
   app: FastifyInstance,
-  { schedules, runs, engine }: ScheduleServices,
+  { schedules, history, engine }: ScheduleServices,
 ): void {
   const present = (schedule: Schedule) =>
     presentSchedule(schedule, engine.findBlocked(schedule.id));
@@ -106,21 +108,33 @@ export function registerScheduleRoutes(
     present(await findSchedule(request.params.id)),
   );
 
+  for (const request of ['pause', 'resume'] as const) {
+    // Answered only after the change is saved. Repeating it changes nothing.
+    app.post<{ Params: { id: string } }>(
+      `/schedules/:id/${request}`,
+      async ({ params: { id } }) => {
+        const schedule = isScheduleId(id) ? await engine[request](id) : undefined;
+        if (!schedule) throw unknownSchedule(id);
+        return present(schedule);
+      },
+    );
+  }
+
   app.get<{ Params: { id: string } }>('/schedules/:id/history', async (request) => {
     const { limit, cursor } = parse(historyPage, request.query);
     const { id } = request.params;
     const before = cursor === undefined ? null : new Date(cursor);
     // One more than asked for shows whether there is another page.
     const page = { limit: limit + 1, before };
-    const history = isScheduleId(id) ? await runs.history(id, page) : undefined;
-    if (!history) throw unknownSchedule(id);
-    const { timeLimitSeconds, entries, awaiting } = history;
+    const found = isScheduleId(id) ? await history.read(id, page) : undefined;
+    if (!found) throw unknownSchedule(id);
+    const { schedule, entries, awaiting } = found;
     const shown = entries.slice(0, limit);
     const last = entries.length > limit ? shown.at(-1) : undefined;
     return {
       // Newer than all entries, so it belongs to the first page only.
-      awaiting: awaiting && before === null ? presentAwaiting(awaiting) : null,
-      entries: shown.map((entry) => presentEntry(entry, { id, timeLimitSeconds }, engine)),
+      awaiting: awaiting && before === null ? presentAwaiting(awaiting, schedule) : null,
+      entries: shown.map((entry) => presentEntry(entry, schedule, engine)),
       nextCursor: last
         ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()
         : null,
@@ -163,10 +177,11 @@ function isTimeZone(name: string): boolean {
 }
 
 function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
-  const { userNumber: _user, undecidedFrom: _undecided, createdAt, ...shown } = schedule;
+  const { userNumber: _user, undecidedFrom: _undecided, createdAt, pausedAt, ...shown } = schedule;
   return {
     ...shown,
     createdAt: createdAt.toISOString(),
+    pausedAt: pausedAt?.toISOString() ?? null,
     nextDueAt:
       schedule.state === 'active' ? upcomingDueTime(schedule, new Date()).toISOString() : null,
     blocked: blocked && { reason: blocked.reason, since: blocked.since.toISOString() },
@@ -178,10 +193,11 @@ function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
  * due time after `unfinishedUntilAtLeast` may have passed while the previous occurrence was still
  * unfinished, or while the service was slow or down. That is unknown, so nothing is claimed.
  */
-function presentCircumstances(previous: PreviousOccurrence | null) {
+function presentCircumstances(previous: ShownPreviousOccurrence | null) {
   return {
     previousOccurrence: previous && {
       dueAt: previous.dueAt.toISOString(),
+      // Null: it was still unfinished when they were skipped, and still is.
       unfinishedUntilAtLeast: previous.unfinishedUntil?.toISOString() ?? null,
       plannedRetries: previous.plannedRetries.map(({ number, failedAt, plannedAt }) => ({
         number,
@@ -192,18 +208,33 @@ function presentCircumstances(previous: PreviousOccurrence | null) {
   };
 }
 
-function presentAwaiting({ firstDueAt, lastDueAt, dueTimes, blockedBy }: Awaiting) {
+function presentRule(rule: SkipRule) {
+  if (rule.reason === 'newer_due_time_accepted') {
+    return { reason: rule.reason, acceptedDueAt: rule.acceptedDueAt.toISOString() };
+  }
+  return {
+    reason: rule.reason,
+    pausedAt: rule.pausedAt.toISOString(),
+    // Null: they had passed before the pause and were not accepted yet.
+    resumedAt: rule.resumedAt?.toISOString() ?? null,
+  };
+}
+
+function presentAwaiting(
+  { firstDueAt, lastDueAt, dueTimes, blockedBy }: Awaiting,
+  { pausedAt }: Schedule,
+) {
   return {
     firstDueAt: firstDueAt.toISOString(),
     lastDueAt: lastDueAt.toISOString(),
     dueTimes,
     blockedBy: blockedBy?.toISOString() ?? null,
+    // Then they are skipped by the resume.
+    pausedAt: pausedAt?.toISOString() ?? null,
   };
 }
 
-type AttemptedSchedule = Pick<Schedule, 'id' | 'timeLimitSeconds'>;
-
-function presentEntry(entry: HistoryEntry, schedule: AttemptedSchedule, engine: Engine) {
+function presentEntry(entry: HistoryEntry, schedule: Schedule, engine: Engine) {
   if (entry.type === 'skipped') {
     return {
       type: entry.type,
@@ -211,11 +242,8 @@ function presentEntry(entry: HistoryEntry, schedule: AttemptedSchedule, engine: 
       lastDueAt: entry.lastDueAt.toISOString(),
       // Null: still being counted.
       dueTimes: entry.dueTimes,
-      decidedAt: entry.acceptedAt.toISOString(),
-      rule: {
-        reason: 'newer_due_time_accepted',
-        acceptedDueAt: entry.acceptedDueAt.toISOString(),
-      },
+      decidedAt: entry.decidedAt.toISOString(),
+      rule: presentRule(entry.rule),
       circumstances: presentCircumstances(entry.previous),
     };
   }
@@ -230,31 +258,30 @@ function presentEntry(entry: HistoryEntry, schedule: AttemptedSchedule, engine: 
     circumstances: presentCircumstances(entry.previous),
     state: entry.outcome ?? (isWaiting ? 'waiting' : last),
     // What comes next and why it has not started.
-    waiting: isWaiting ? presentWaiting(entry, schedule.id, engine) : null,
+    waiting: isWaiting ? presentWaiting(entry, schedule, engine) : null,
     attempts,
   };
 }
 
-function presentWaiting(
-  { retry, attempts }: Extract<HistoryEntry, { type: 'occurrence' }>,
-  scheduleId: string,
-  engine: Engine,
-) {
+function presentWaiting({ retry, attempts }: OccurrenceEntry, schedule: Schedule, engine: Engine) {
   // An attempt that could not be launched yet does not change why it is there.
   const before = attempts.findLast(({ result }) => result !== null)?.result;
-  const isPlanned = retry !== null && retry.plannedAt > new Date();
   const isStartSaved = attempts.at(-1)?.result === null;
+  const reason =
+    schedule.state === 'paused'
+      ? { reason: 'paused' }
+      : retry && retry.plannedAt > new Date()
+        ? { reason: 'planned_time_not_reached' }
+        : engine.explainWaiting(schedule.id, isStartSaved);
   return {
     for: retry ? 'retry' : before === 'interrupted' ? 'recovery' : 'first_attempt',
     retry: retry && { number: retry.number, plannedAt: retry.plannedAt.toISOString() },
     detail: null,
-    ...(isPlanned
-      ? { reason: 'planned_time_not_reached' }
-      : engine.explainWaiting(scheduleId, isStartSaved)),
+    ...reason,
   };
 }
 
-function presentAttempt(attempt: Attempt, schedule: AttemptedSchedule, engine: Engine) {
+function presentAttempt(attempt: Attempt, schedule: Schedule, engine: Engine) {
   const { id, number, result, reason, detail } = attempt;
   // A saved attempt without a result says nothing about a process. Only the engine knows that.
   const current = result === null ? engine.findAttempt(schedule.id, id) : undefined;
