@@ -1,0 +1,59 @@
+# Development tickets
+
+Written and updated only by `architect`. Rules for working on them: [developer.md](../agents/developer.md). Approved behavior: [DESIGN.md](../../DESIGN.md). Checks that the finished service must pass: [mandatory-checks.md](mandatory-checks.md).
+
+**Statuses:** READY (no open decision can invalidate it, its dependencies still have to be done first), IN_PROGRESS, BLOCKED, DONE. The status here can lag behind the log of `developer`.
+
+| ID | Ticket | Needs | Status |
+|---|---|---|---|
+| [T001](T001-project.md) | TypeScript project with HTTP service and tests | – | READY |
+| [T002](T002-compose-postgres.md) | Docker Compose, PostgreSQL and migrations | T001 | READY |
+| [T003](T003-schedules.md) | Create, read and list interval schedules | T002 | READY |
+| [T004](T004-run-and-record.md) | Run due commands and record the result | T003 | READY |
+| [T005](T005-process-boundary.md) | Own user, clean-up and check at the start | T004 | READY |
+| [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | READY |
+| [T007](T007-launch-failures.md) | Commands that cannot be started | T006 | READY |
+| [T008](T008-skipped-due-times.md) | Skipped and awaiting due times, explained | T006 | READY |
+| [T009](T009-places-time-limit.md) | Places, order and time limit | T006 | READY |
+| [T010](T010-retries.md) | Retries with backoff | T007, T009 | READY |
+| [T011](T011-pause-resume.md) | Pause and resume | T010 | READY |
+| [T012](T012-delete.md) | Delete | T011 | READY |
+
+**Planned, waiting for a decision.** These get a ticket as soon as the question is decided.
+
+| ID | Ticket | Waits for |
+|---|---|---|
+| T013 | Cron expressions and time zones | Q09 |
+| T014 | Captured output, limits of the history | Q10 |
+| T015 | Export and import | Q12 |
+| T016 | Final HTTP contract, safe repetition of a creation, health and metrics | Q11 |
+| T017 | Crash-loop protection | Q08 |
+| T018 | Shutdown, database outage, COMMIT in doubt, second instance | Q08 |
+| T019 | Finding due work without constant polling | Q15 |
+| T020 | Compose restart check, crash-loop check, chaos mode, API compared with the database | Q13 |
+| T021 | CI workflow | Q13 |
+| T022 | README: run, test, API, "What I did not finish", time spent | All |
+
+**First milestone:** T002 to T004. `docker compose up` starts, a schedule can be created, its command runs, and the saved result can be read. From then on, an independent QA agent can start.
+
+## Requirements of the assignment
+
+| Requirement | Tickets | Verified by |
+|---|---|---|
+| `docker compose up` starts everything | T002 | T002, clean environment at the end |
+| Create, list, read, pause, resume, delete | T003, T011, T012, T016 | Their tests, QA |
+| Cron or interval, command, time zone, environment, working directory | T003, T004, T013 | Their tests, QA |
+| Run when due, save due time, start, duration, exit code, outcome | T004 | T004, QA |
+| History per schedule, paginated, newest first | T004, T008 | T004, T008, QA |
+| Export and import as JSON | T015 | Its tests, QA |
+| Survive a restart, nothing lost, no silent repetition | T006, T010 to T012, T018 | Kill test, V1 to V4 |
+| At least once, and the code matches | T004 to T012 | Kill test, code review |
+| Kill test | T006 | Its deliberate defect, repeated independently |
+| Retries with an explainable backoff | T010 | Its tests |
+| Captured output | T014 | Its tests |
+| `/healthz`, `/metrics` | T002, T016 | Their tests, QA |
+| Chaos mode | T020 | Its runs, bugs found |
+| One command for the tests, CI on push | T001, T021 | Clean environment |
+| README, DESIGN.md, prompt log | T022, `architect` | Q14 |
+| Healthy schedules survive a crash loop (own requirement, Q02) | T017 | T020 |
+| Full Compose restart (bonus) | T020 | T020 |
