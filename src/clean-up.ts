@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { startShell, waitForExit } from './commands.ts';
 
@@ -9,6 +10,7 @@ const TRY_AGAIN_WHEN_BLOCKED_MS = 500;
 const HELPER_HANGS_AFTER_MS = 5_000;
 /** If the others hang as well, they must not use up the processes that all schedules share. */
 const MOST_HANGING_HELPERS = 10;
+const CHECK_HANGS_AFTER_MS = 250;
 
 /**
  * As the user itself, one call reaches every process of this user and no other, also hidden ones.
@@ -111,6 +113,16 @@ function readStatus(id: number): string | undefined {
     if (code === 'ENOENT' || code === 'ESRCH') return undefined;
     throw error;
   }
+}
+
+/**
+ * Only for a child whose end the service has not noticed yet: until then, its number belongs to it.
+ * False also if there is no answer in time, because a check that hangs must not hold up a kill.
+ */
+export async function isCertainlyAlive(processId: number | undefined): Promise<boolean> {
+  const read = readFile(`/proc/${processId}/status`, 'utf8').catch(() => undefined);
+  const status = await Promise.race([read, sleep(CHECK_HANGS_AFTER_MS)]);
+  return typeof status === 'string' && !isDead(status);
 }
 
 /** Has ended, and only waits for its parent to notice. With further threads it is still running. */

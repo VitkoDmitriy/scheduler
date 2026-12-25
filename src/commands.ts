@@ -51,6 +51,7 @@ export async function startShell(command: string, options: ShellOptions): Promis
 }
 
 export interface RunningCommand {
+  readonly processId: number | undefined;
   readonly startedAt: Date;
   readonly end: Promise<ProcessEnd>;
 }
@@ -76,6 +77,7 @@ export async function startCommand(
     stdio: 'ignore',
   });
   return {
+    processId: child.pid,
     startedAt,
     end: waitForExit(child).then(({ exitCode, signal }) => {
       const durationMs = Math.round(performance.now() - start);

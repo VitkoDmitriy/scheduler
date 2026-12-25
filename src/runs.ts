@@ -16,9 +16,9 @@ export interface ProcessEnd {
 
 /** How a command ended, and what its time limit had to do with it. */
 export interface CommandEnd extends ProcessEnd {
-  /** The command was still running at its limit. */
+  /** The command was certainly still running at its limit. */
   readonly limitReached: boolean;
-  /** The service could send its kill while the command was still running. */
+  /** The service has killed everything, and the command was certainly still running just before. */
   readonly killWorked: boolean;
 }
 

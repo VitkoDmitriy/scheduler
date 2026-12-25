@@ -67,7 +67,7 @@ const DEFECTS: readonly Defect[] = [
         `await startCommand(launch, this.#processLimit);`,
         `this.isPretending
       ? {
-          startedAt: new Date(),
+          processId: undefined, startedAt: new Date(),
           end: sleep(3_000).then(() => {
             return { endedAt: new Date(), durationMs: 3_000, exitCode: 0, signal: null };
           }),

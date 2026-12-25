@@ -80,6 +80,39 @@ describe('time limit', () => {
     );
   });
 
+  test('an end before the limit that is noticed after it is no time limit', async () => {
+    // Holds up the service from before the end of the command until after its limit.
+    const holdUp = `
+      for exe in /proc/[0-9]*/exe; do
+        case "$(readlink "$exe")" in */node) node="$(echo "$exe" | cut -d / -f 3)";; esac
+      done
+      while ! [ -s /data/held-up ]; do sleep 0.02; done
+      sleep 1.9; kill -STOP "$node"; date +%s%3N; sleep 1.5; date +%s%3N; kill -CONT "$node"`;
+    const heldUp = project.compose('exec', '-T', 'scheduler', '/bin/sh', '-c', holdUp);
+    // What it leaves behind lets the kill at the limit work.
+    const { id } = await project.createSchedule({
+      command: `sleep 600 & date +%s%3N >> /data/held-up; sleep 2.5; date +%s%3N >> /data/held-up
+        kill -KILL $$`,
+      intervalSeconds: 1,
+      timeLimitSeconds: 3,
+    });
+    const { attempts } = await firstEnd(id);
+    const [from = NaN, to = NaN] = (await heldUp).trim().split('\n').map(Number);
+    const [start = NaN, end = NaN] = (await project.readLedger('held-up')).flat().map(Number);
+    assert.ok(from < end && end < start + 3_000, 'it ended before its limit, while held up');
+    assert.ok(to > start + 3_000, 'the service was held up until after the limit');
+    const { endedBy, exitCode, signal, timeLimit } = attempts[0];
+    assert.deepEqual(
+      { endedBy, exitCode, signal, timeLimit },
+      {
+        endedBy: 'signal',
+        exitCode: null,
+        signal: 'SIGKILL',
+        timeLimit: { seconds: 3, reached: false, killed: false },
+      },
+    );
+  });
+
   test('after a kill of the service, the new attempt has the full time limit again', async () => {
     const { id } = await project.createSchedule({
       command: 'echo start >> /data/full-limit; sleep 4',
