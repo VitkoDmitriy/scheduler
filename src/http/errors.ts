@@ -14,6 +14,8 @@ export type ErrorCode =
   /** Nothing was done: another service holds the database, or it is uncertain whether one does. */
   | 'another_owner'
   | 'ownership_uncertain'
+  /** Nothing was done: the service is about to end. */
+  | 'stopping'
   /** It is unknown whether a change was saved. */
   | 'database_unavailable'
   | 'internal_error';

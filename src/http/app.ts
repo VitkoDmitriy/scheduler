@@ -14,19 +14,30 @@ export interface AppOptions extends ScheduleServices {
   /** What the service waits for before it is ready. Until then nothing else is answered. */
   findStartObstacle: () => { code: ErrorCode; message: string } | undefined;
   isOwnershipCertain: () => boolean;
+  /** Then changes are refused, and everything else is still answered. */
+  isStopping: () => boolean;
   isDatabaseReachable: () => Promise<boolean>;
   logger?: FastifyBaseLogger;
 }
 
 export function createApp(options: AppOptions): FastifyInstance {
-  const { findStartObstacle, isOwnershipCertain, isDatabaseReachable, logger } = options;
+  const { findStartObstacle, isOwnershipCertain, isStopping, isDatabaseReachable, logger } =
+    options;
   const app: FastifyInstance = Fastify({
     ...(logger && { loggerInstance: logger }),
+    // What is refused during a stop is decided here, and answered like every other error.
+    return503OnClosing: false,
     frameworkErrors: (error, request, reply) => void answerError(error, request, reply),
   });
   registerErrorAnswers(app);
 
+  // Otherwise a client that keeps its connection open would hold up the stop.
+  app.addHook('onSend', async (_request, reply) => {
+    if (isStopping()) reply.header('connection', 'close');
+  });
+
   app.get('/healthz', async (_request, reply) => {
+    if (isStopping()) return reply.code(503).send(errorBody('stopping', STOPPING));
     const obstacle = findStartObstacle();
     if (obstacle) return reply.code(503).send(errorBody(obstacle.code, obstacle.message));
     if (!(await isDatabaseReachable())) {
@@ -42,12 +53,17 @@ export function createApp(options: AppOptions): FastifyInstance {
 
   app.register(async (routes) => {
     keepRawBodies(routes);
-    routes.addHook('onRequest', async () => {
+    routes.addHook('onRequest', async ({ method }) => {
       const obstacle = findStartObstacle();
       if (obstacle) throw new RequestError(503, obstacle.code, obstacle.message);
+      if (isStopping() && method !== 'GET' && method !== 'HEAD') {
+        throw new RequestError(503, 'stopping', STOPPING);
+      }
     });
     registerScheduleRoutes(routes, options);
   });
 
   return app;
 }
+
+const STOPPING = 'The service is stopping. Nothing is started or changed any more';

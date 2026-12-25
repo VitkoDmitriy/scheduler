@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { pino } from 'pino';
 import { ConfigError, readConfig } from './config.ts';
 import { Database } from './db/database.ts';
@@ -14,8 +13,8 @@ import { RunStore } from './runs.ts';
 import { ScheduleStore } from './schedules.ts';
 import { checkEnvironment, UnsupportedEnvironment } from './start-check.ts';
 
-/** Without the database, a stop does not wait longer than this. */
-const STOP_LIMIT_MS = 2_000;
+/** From the signal on, for everything that a stop still waits for. Compose waits longer. */
+const STOP_LIMIT_MS = 8_000;
 
 async function main(): Promise<void> {
   const config = readConfig(process.env);
@@ -37,14 +36,7 @@ async function main(): Promise<void> {
     log,
   });
   let ready = false;
-
-  // What this cuts off is repeated, but it was no crash. Before the service is ready, nothing runs.
-  process.once('SIGTERM', () => {
-    const saved = ready ? runs.noteStop() : Promise.resolve();
-    void Promise.race([saved, sleep(STOP_LIMIT_MS)])
-      .catch((error: unknown) => log.warn({ err: error }, 'the stop could not be saved'))
-      .finally(() => process.exit(0));
-  });
+  let isStopping = false;
 
   const app = createApp({
     schedules: new ScheduleStore(database),
@@ -53,9 +45,37 @@ async function main(): Promise<void> {
     engine,
     findStartObstacle: () => (ready ? undefined : START_OBSTACLES[ownership.state]),
     isOwnershipCertain: () => ownership.isCertain,
+    isStopping: () => isStopping,
     isDatabaseReachable: () => database.isReachable(),
     logger: log,
   });
+
+  /** The lock is only released by the end of the process, so nobody takes over before. */
+  const stop = async (signal: string): Promise<void> => {
+    if (isStopping) return;
+    isStopping = true;
+    log.info({ signal }, 'stopping');
+    // Whatever still runs is cut off by the end of this process. Nothing can save that as a failure.
+    setTimeout(() => {
+      log.warn('stopped before everything had ended. What is unfinished is repeated');
+      process.exit(0);
+    }, STOP_LIMIT_MS);
+    // Before the service is ready there is nothing to wait for. HTTP is closed last, so that requests
+    // are answered until then. Closing waits for the answers that are still missing.
+    if (ready) {
+      // What is cut off was no crash. Without the database, the time limit ends this.
+      const saved = runs.noteStop().catch((error: unknown) => {
+        log.warn({ err: error }, 'the stop could not be saved');
+      });
+      await engine.stop();
+      await saved;
+      await app.close();
+    }
+    log.info('stopped');
+    process.exit(0);
+  };
+  for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => void stop(signal));
+
   await app.listen({ host: config.host, port: config.port });
 
   await ownership.take();

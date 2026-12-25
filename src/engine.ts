@@ -18,6 +18,8 @@ const SAVE_AGAIN_AFTER_MS = 250;
 const SIGN_OF_LIFE_EVERY_MS = 1_000;
 /** A helper that has worked needs far less to say so. */
 const KILL_REPORT_MS = 100;
+/** How often a stop looks whether everything has ended. */
+const STOP_LOOK_EVERY_MS = 20;
 /** After a launch that failed for lack of resources or for an unknown reason. */
 const LAUNCH_AGAIN_AFTER_MS = 1_000;
 
@@ -64,6 +66,7 @@ export class Engine {
   readonly #ownership: Pick<Ownership, 'isCertain' | 'whenCertain'>;
   readonly #log: FastifyBaseLogger;
   readonly #turns = new Turns();
+  #isStopping = false;
   /** Schedules with a decision in progress, or a command whose result is not saved yet. */
   readonly #busy = new Set<string>();
   /** Schedules whose last command has ended, but whose clean-up is not confirmed yet. */
@@ -164,15 +167,27 @@ export class Engine {
     return schedule;
   }
 
-  /** The only place that looks for due work. Never ends. */
-  async run(): Promise<never> {
-    for (;;) {
+  /**
+   * From now on nothing is accepted or started, also not what is already saved. Returns when every
+   * command has ended, is cleaned up and has a saved result, however long that takes.
+   */
+  async stop(): Promise<void> {
+    this.#isStopping = true;
+    while (this.#busy.size + this.#places.size + this.#cleaning.size > 0) {
+      await sleep(STOP_LOOK_EVERY_MS);
+    }
+  }
+
+  /** The only place that looks for due work. Ends when the service stops. */
+  async run(): Promise<void> {
+    while (!this.#isStopping) {
       await this.#ownership.whenCertain();
       // Before reading, so that no change in the meantime is missed.
       this.#change = Promise.withResolvers();
       try {
         const now = new Date();
         const [due, owed] = await Promise.all([this.#runs.findDue(now), this.#runs.findOwed(now)]);
+        if (this.#isStopping) return;
         // Needs no place, and also happens during the clean-up. Only the start has to wait.
         for (const work of due) if (!this.#busy.has(work.id)) void this.#accept(work);
         this.#fillPlaces(owed);
@@ -267,9 +282,10 @@ export class Engine {
   async #accept({ id: scheduleId, undecidedFrom }: UndecidedWork): Promise<void> {
     this.#busy.add(scheduleId);
     try {
-      await this.#turns.take(scheduleId, () =>
-        this.#decide({ scheduleId, undecidedFrom }, () => this.#runs.accept(scheduleId)),
-      );
+      await this.#turns.take(scheduleId, async () => {
+        if (!this.#isStopping)
+          await this.#decide({ scheduleId, undecidedFrom }, () => this.#runs.accept(scheduleId));
+      });
       this.#change.resolve();
     } catch (error) {
       this.#log.warn({ err: error, scheduleId }, 'a due time could not be accepted yet');
@@ -350,13 +366,14 @@ export class Engine {
     scheduleId: string,
     attemptId: string,
   ): Promise<Started | LaunchFailure | undefined> {
+    if (this.#isStopping) return undefined;
     // Kept until the command runs: if an answer is lost, the next decision finds the same attempt.
     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: null, end: null });
     const launch = await this.#decide({ scheduleId, undecidedFrom: null }, () =>
       this.#runs.start(scheduleId, attemptId),
     );
     // The attempt stays saved, and is used once it is certain again that nobody else starts it.
-    if (!launch || !this.#ownership.isCertain) return undefined;
+    if (!launch || !this.#ownership.isCertain || this.#isStopping) return undefined;
     let command: RunningCommand;
     try {
       command = await startCommand(launch, this.#processLimit);
@@ -387,7 +404,7 @@ export class Engine {
     } else {
       // The next decision reads the state again and finds the same attempt. Others may go first.
       this.#suspects.delete(scheduleId);
-      await sleep(LAUNCH_AGAIN_AFTER_MS);
+      if (!this.#isStopping) await sleep(LAUNCH_AGAIN_AFTER_MS);
     }
   }
 

@@ -12,6 +12,7 @@ import { ScheduleStore } from '../../src/schedules.ts';
 
 let isReady = true;
 let isCertain = true;
+let isStopping = false;
 let isDatabaseReachable = true;
 const logged: string[] = [];
 const log = pino({ level: 'trace' }, { write: (line: string) => void logged.push(line) });
@@ -31,6 +32,7 @@ const app = createApp({
   findStartObstacle: () =>
     isReady ? undefined : { code: 'starting', message: 'The service is still starting' },
   isOwnershipCertain: () => isCertain,
+  isStopping: () => isStopping,
   isDatabaseReachable: () => Promise.resolve(isDatabaseReachable),
 });
 let baseUrl = '';
@@ -72,6 +74,24 @@ test('GET /healthz answers 503 while it is uncertain who owns the database', asy
     assert.equal(body.error.code, 'ownership_uncertain');
   } finally {
     isCertain = true;
+  }
+});
+
+test('during a stop, changes are refused, and requests that only read are still answered', async () => {
+  isStopping = true;
+  try {
+    const ask = async (method: string, path: string) => {
+      const response = await fetch(`${baseUrl}${path}`, { method });
+      const body = (await response.json()) as { error: { code: string } };
+      assert.equal(response.headers.get('connection'), 'close', 'no connection is kept');
+      return [response.status, body.error.code];
+    };
+    assert.deepEqual(await ask('GET', '/healthz'), [503, 'stopping']);
+    assert.deepEqual(await ask('POST', '/schedules'), [503, 'stopping']);
+    assert.deepEqual(await ask('DELETE', '/schedules/1'), [503, 'stopping']);
+    assert.deepEqual(await ask('GET', '/schedules'), [503, 'database_unavailable'], 'it was asked');
+  } finally {
+    isStopping = false;
   }
 });
 
