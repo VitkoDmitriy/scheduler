@@ -1,15 +1,23 @@
 import type { FastifyBaseLogger } from 'fastify';
-import { DatabaseError, Pool, type QueryResultRow } from 'pg';
+import { DatabaseError, Pool, type PoolClient, type QueryResultRow } from 'pg';
 
 const CONNECT_LIMIT_MS = 5_000;
+/** Provisional limits, until Q08. The database server itself ends a transaction that takes longer. */
+const LOCK_LIMIT_MS = 500;
+const TRANSACTION_LIMIT_MS = 5_000;
 /** Ends the waiting for a database that accepts a query but never answers it. */
 const ANSWER_LIMIT_MS = 10_000;
 const HEALTH_QUERY = { text: 'select 1', query_timeout: 2_000 };
 
-/** The database gave no answer, so it is unknown whether a change was saved. */
+/** The database gave no usable answer in time. It can be unknown whether a change was saved. */
 export class DatabaseUnavailable extends Error {}
 
-export class Database {
+/** Sends queries, either each on its own or as part of a transaction. */
+export interface Queries {
+  query<Row extends QueryResultRow>(text: string, values?: unknown[]): Promise<Row[]>;
+}
+
+export class Database implements Queries {
   readonly #pool: Pool;
 
   constructor(url: string, log: FastifyBaseLogger) {
@@ -18,6 +26,7 @@ export class Database {
       connectionTimeoutMillis: CONNECT_LIMIT_MS,
       query_timeout: ANSWER_LIMIT_MS,
       keepAlive: true,
+      options: `-c lock_timeout=${LOCK_LIMIT_MS} -c transaction_timeout=${TRANSACTION_LIMIT_MS}`,
     });
     // An idle connection that breaks is replaced by the pool. Without a listener it would end the process.
     this.#pool.on('error', (error) => {
@@ -25,13 +34,37 @@ export class Database {
     });
   }
 
-  async query<Row extends QueryResultRow>(text: string, values: unknown[] = []): Promise<Row[]> {
+  query<Row extends QueryResultRow>(text: string, values: unknown[] = []): Promise<Row[]> {
+    return send(this.#pool, text, values);
+  }
+
+  /**
+   * Runs the work in one short transaction. After any error the connection is closed and never used
+   * again: the server then rolls back, unless it is already carrying out the COMMIT.
+   */
+  async transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T> {
+    const client = await this.#connect();
+    // A connection that breaks between two queries. The next query reports it.
+    const ignore = () => undefined;
+    client.on('error', ignore);
     try {
-      return (await this.#pool.query<Row>(text, values)).rows;
+      await send(client, 'begin');
+      const result = await work({ query: (text, values) => send(client, text, values) });
+      await send(client, 'commit');
+      client.off('error', ignore);
+      client.release();
+      return result;
     } catch (error) {
-      throw isAnswer(error)
-        ? error
-        : new DatabaseUnavailable(describeError(error), { cause: error });
+      client.release(true);
+      throw error;
+    }
+  }
+
+  async #connect(): Promise<PoolClient> {
+    try {
+      return await this.#pool.connect();
+    } catch (error) {
+      throw new DatabaseUnavailable(describeError(error), { cause: error });
     }
   }
 
@@ -45,9 +78,24 @@ export class Database {
   }
 }
 
-/** The database answered with an error, and not because it is starting, stopping or overloaded. */
+async function send<Row extends QueryResultRow>(
+  target: Pool | PoolClient,
+  text: string,
+  values: unknown[] = [],
+): Promise<Row[]> {
+  try {
+    return (await target.query<Row>(text, values)).rows;
+  } catch (error) {
+    throw isAnswer(error) ? error : new DatabaseUnavailable(describeError(error), { cause: error });
+  }
+}
+
+/**
+ * The database refused what it was asked for. Not an answer in this sense: it is starting, stopping
+ * or overloaded (08, 53, 57P), the lock is taken (55P03) or the transaction took too long (25P04).
+ */
 export function isAnswer(error: unknown): error is DatabaseError {
-  return error instanceof DatabaseError && !/^(08|53|57P)/.test(error.code ?? '');
+  return error instanceof DatabaseError && !/^(08|53|57P|55P03|25P04)/.test(error.code ?? '');
 }
 
 export function describeError(error: unknown): string {

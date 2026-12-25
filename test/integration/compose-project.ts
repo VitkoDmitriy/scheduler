@@ -8,10 +8,12 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const REMOVE = ['down', '--volumes', '--remove-orphans', '--rmi', 'local', '--timeout', '1'];
 
+// The tests assert the content of an answer, so the compiler does not have to know its shape.
+export type Json = any;
+
 export interface Answer {
   status: number;
-  // The tests assert the content, so the compiler does not have to know it.
-  body: any;
+  body: Json;
 }
 
 /** The real service in containers of its own, with its own name, port and volumes. */
@@ -69,10 +71,46 @@ export class ComposeProject {
           body: JSON.stringify(body),
         }),
       });
-      return { status: response.status, body: (await response.json()) as Answer['body'] };
+      return { status: response.status, body: (await response.json()) as Json };
     } catch {
       return { status: 0, body: undefined };
     }
+  }
+
+  /** All entries of the history, newest first, read in pages. */
+  async history(scheduleId: string, pageSize = 100): Promise<Json[]> {
+    const entries = [];
+    let cursor: string | null = null;
+    do {
+      const query: string = cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+      const path = `/schedules/${scheduleId}/history?limit=${pageSize}${query}`;
+      const { status, body } = await this.get(path);
+      if (status !== 200) throw new Error(`${path} answered ${status} ${JSON.stringify(body)}`);
+      entries.push(...body.entries);
+      cursor = body.nextCursor;
+    } while (cursor !== null);
+    return entries;
+  }
+
+  /** Creates a schedule and fails if that is refused. */
+  async createSchedule(
+    settings: Record<string, unknown>,
+  ): Promise<{ id: string; createdAt: string }> {
+    const { status, body } = await this.post('/schedules', settings);
+    if (status !== 201) throw new Error(`creating answered ${status} ${JSON.stringify(body)}`);
+    return body;
+  }
+
+  /**
+   * The lines that a command has written, read from a container of its own. A file that is missing
+   * or cannot be read is an error, never proof that nothing has happened.
+   */
+  async readLedger(file: string): Promise<string[][]> {
+    const content = await this.compose('exec', '-T', 'observer', 'cat', `/data/${file}`);
+    return content
+      .split('\n')
+      .filter((line) => line !== '')
+      .map((line) => line.split(' '));
   }
 
   async waitForHealth(expected: number): Promise<void> {
@@ -91,6 +129,23 @@ export class ComposeProject {
     const kill = 'kill -9 $(cat /proc/1/task/1/children)';
     // The container ends under this command, so its own result says nothing.
     await this.compose('exec', '-T', 'scheduler', 'sh', '-c', kill).catch(() => undefined);
+  }
+
+  /** Starts the image of the service alone, with other Docker options, and waits until it ends. */
+  async runImage(
+    options: string[],
+    command: string[],
+  ): Promise<{ exitCode: number; output: string }> {
+    const image = `${this.name}-scheduler`;
+    const database = '--env=DATABASE_URL=postgres://nobody@127.0.0.1:1/none';
+    const args = ['run', '--rm', '--network=none', database, ...options, image, ...command];
+    try {
+      const { stdout, stderr } = await run('docker', args, { timeout: 30_000 });
+      return { exitCode: 0, output: stdout + stderr };
+    } catch (error) {
+      const { code, stdout, stderr } = error as { code: number; stdout: string; stderr: string };
+      return { exitCode: code, output: stdout + stderr };
+    }
   }
 
   /** Changes whenever the process of the service is started again. */

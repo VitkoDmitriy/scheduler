@@ -8,6 +8,7 @@ import {
   type ScheduleSettings,
   type ScheduleStore,
 } from '../schedules.ts';
+import type { Attempt, HistoryEntry, RunStore } from '../runs.ts';
 import { RequestError } from './errors.ts';
 
 // The only translation between HTTP and the rest of the service. The names are provisional (Q11).
@@ -55,7 +56,23 @@ const newSchedule = z.strictObject(
   { error: (issue) => (issue.code === 'invalid_type' ? 'must be a JSON object' : undefined) },
 );
 
-export function registerScheduleRoutes(app: FastifyInstance, schedules: ScheduleStore): void {
+/** Query settings arrive as text. The cursor is the due time of the last entry that was shown. */
+const historyPage = z.strictObject({
+  limit: z.coerce.number().pipe(wholeNumber(1, 100)).default(20),
+  cursor: z.iso.datetime({ error: 'must be the nextCursor of an earlier page' }).optional(),
+});
+
+export function registerScheduleRoutes(
+  app: FastifyInstance,
+  schedules: ScheduleStore,
+  runs: RunStore,
+): void {
+  const findSchedule = async (id: string): Promise<Schedule> => {
+    const schedule = z.guid().safeParse(id).success ? await schedules.find(id) : undefined;
+    if (!schedule) throw new RequestError(404, 'not_found', `There is no schedule ${id}`);
+    return schedule;
+  };
+
   app.post('/schedules', async (request, reply) => {
     try {
       const schedule = await schedules.create(parseNewSchedule(request.body));
@@ -70,24 +87,43 @@ export function registerScheduleRoutes(app: FastifyInstance, schedules: Schedule
 
   app.get('/schedules', async () => ({ schedules: (await schedules.list()).map(present) }));
 
-  app.get<{ Params: { id: string } }>('/schedules/:id', async (request) => {
-    const { id } = request.params;
-    const schedule = z.guid().safeParse(id).success ? await schedules.find(id) : undefined;
-    if (!schedule) throw new RequestError(404, 'not_found', `There is no schedule ${id}`);
-    return present(schedule);
+  app.get<{ Params: { id: string } }>('/schedules/:id', async (request) =>
+    present(await findSchedule(request.params.id)),
+  );
+
+  app.get<{ Params: { id: string } }>('/schedules/:id/history', async (request) => {
+    const { limit, cursor } = parse(historyPage, request.query);
+    const { id } = await findSchedule(request.params.id);
+    // One more than asked for shows whether there is another page.
+    const entries = await runs.history(
+      id,
+      limit + 1,
+      cursor === undefined ? null : new Date(cursor),
+    );
+    const page = entries.slice(0, limit);
+    const last = entries.length > limit ? page.at(-1) : undefined;
+    return {
+      entries: page.map(presentEntry),
+      nextCursor: last
+        ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()
+        : null,
+    };
   });
 }
 
 function parseNewSchedule(body: unknown): ScheduleSettings {
-  const result = newSchedule.safeParse(body);
-  if (!result.success) {
-    const problems = result.error.issues.map(({ path, message }) =>
-      [path.join('.') || 'body', message].join(': '),
-    );
-    throw new RequestError(400, 'invalid_request', problems.join('; '));
-  }
-  const { cron: _refused, name, workingDirectory, ...settings } = result.data;
+  const { cron: _refused, name, workingDirectory, ...settings } = parse(newSchedule, body);
   return { ...settings, name: name ?? null, workingDirectory: workingDirectory ?? null };
+}
+
+/** Returns the checked value or refuses the request and names every field that is wrong. */
+function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data;
+  const problems = result.error.issues.map(({ path, message }) =>
+    [path.join('.') || 'request', message].join(': '),
+  );
+  throw new RequestError(400, 'invalid_request', problems.join('; '));
 }
 
 function isTimeZone(name: string): boolean {
@@ -102,11 +138,43 @@ function isTimeZone(name: string): boolean {
 }
 
 function present(schedule: Schedule) {
-  const { createdAt, ...rest } = schedule;
+  const { createdAt, undecidedFrom: _internal, ...rest } = schedule;
   return {
     ...rest,
     createdAt: createdAt.toISOString(),
     nextDueAt:
       schedule.state === 'active' ? nextDueTime(dueRule(schedule), new Date()).toISOString() : null,
+  };
+}
+
+function presentEntry(entry: HistoryEntry) {
+  if (entry.type === 'skipped') {
+    return {
+      type: entry.type,
+      firstDueAt: entry.firstDueAt.toISOString(),
+      lastDueAt: entry.lastDueAt.toISOString(),
+      dueTimes: entry.dueTimes,
+      acceptedDueAt: entry.acceptedDueAt.toISOString(),
+    };
+  }
+  const isRunning = entry.attempts.at(-1)?.result === null;
+  return {
+    type: entry.type,
+    dueAt: entry.dueAt.toISOString(),
+    acceptedAt: entry.acceptedAt.toISOString(),
+    state: entry.outcome ?? (isRunning ? 'running' : 'waiting'),
+    attempts: entry.attempts.map(presentAttempt),
+  };
+}
+
+function presentAttempt({ number, startedAt, result, end }: Attempt) {
+  return {
+    number,
+    state: result ?? 'running',
+    startedAt: startedAt.toISOString(),
+    endedAt: end?.endedAt.toISOString() ?? null,
+    durationMs: end?.durationMs ?? null,
+    exitCode: end?.exitCode ?? null,
+    signal: end?.signal ?? null,
   };
 }

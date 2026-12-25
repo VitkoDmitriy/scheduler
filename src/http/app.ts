@@ -1,10 +1,12 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import type { RunStore } from '../runs.ts';
 import type { ScheduleStore } from '../schedules.ts';
 import { errorBody, registerErrorAnswers, RequestError } from './errors.ts';
 import { registerScheduleRoutes } from './schedule-routes.ts';
 
 export interface AppOptions {
   schedules: ScheduleStore;
+  runs: RunStore;
   /** False until the service has prepared its database. Nothing is answered from it before. */
   isReady: () => boolean;
   isDatabaseReachable: () => Promise<boolean>;
@@ -12,7 +14,7 @@ export interface AppOptions {
 }
 
 export function createApp(options: AppOptions): FastifyInstance {
-  const { schedules, isReady, isDatabaseReachable, logger } = options;
+  const { schedules, runs, isReady, isDatabaseReachable, logger } = options;
   const app: FastifyInstance = logger ? Fastify({ loggerInstance: logger }) : Fastify();
   registerErrorAnswers(app);
 
@@ -28,7 +30,7 @@ export function createApp(options: AppOptions): FastifyInstance {
     routes.addHook('onRequest', async () => {
       if (!isReady()) throw new RequestError(503, 'unavailable', NOT_READY);
     });
-    registerScheduleRoutes(routes, schedules);
+    registerScheduleRoutes(routes, schedules, runs);
   });
 
   return app;

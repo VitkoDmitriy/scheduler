@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { isAnswer, type Database } from './db/database.ts';
-import type { DueRule } from './due-times.ts';
+import { isAnswer, type Database, type Queries } from './db/database.ts';
+import { nextDueTime, type DueRule } from './due-times.ts';
 
 /** What a caller decides about a schedule. */
 export interface ScheduleSettings {
@@ -20,6 +20,8 @@ export interface Schedule extends ScheduleSettings {
   readonly id: string;
   readonly state: ScheduleState;
   readonly createdAt: Date;
+  /** The first due time that is neither accepted nor skipped. In the past, it is still awaiting. */
+  readonly undecidedFrom: Date;
 }
 
 /** Every schedule needs a user number of its own, and all of them have been given out. */
@@ -27,11 +29,11 @@ export class NoUserNumberLeft extends Error {}
 
 const COLUMNS = `id, name, command, interval_seconds as "intervalSeconds", timezone, env,
   working_directory as "workingDirectory", retries, time_limit_seconds as "timeLimitSeconds",
-  state, created_at as "createdAt"`;
+  state, created_at as "createdAt", next_due_at as "undecidedFrom"`;
 
 const SEQUENCE_EXHAUSTED = '2200H';
 
-export function dueRule(schedule: Schedule): DueRule {
+export function dueRule(schedule: Pick<Schedule, 'createdAt' | 'intervalSeconds'>): DueRule {
   return { start: schedule.createdAt, intervalSeconds: schedule.intervalSeconds };
 }
 
@@ -43,11 +45,14 @@ export class ScheduleStore {
   }
 
   async create(settings: ScheduleSettings): Promise<Schedule> {
+    const createdAt = new Date();
+    const firstDueTime = nextDueTime(dueRule({ ...settings, createdAt }), createdAt);
     try {
       const [schedule] = await this.#database.query<Schedule>(
         `insert into schedules (id, name, command, interval_seconds, timezone, env,
-           working_directory, retries, time_limit_seconds, created_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           working_directory, retries, time_limit_seconds, created_at,
+           next_due_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          returning ${COLUMNS}`,
         [
           randomUUID(),
@@ -59,7 +64,8 @@ export class ScheduleStore {
           settings.workingDirectory,
           settings.retries,
           settings.timeLimitSeconds,
-          new Date(),
+          createdAt,
+          firstDueTime,
         ],
       );
       if (!schedule) throw new Error('the database returned no schedule');
@@ -86,4 +92,17 @@ export class ScheduleStore {
       `select ${COLUMNS} from schedules where state <> 'deleted' order by created_at, id`,
     );
   }
+}
+
+/**
+ * The first query of every decision about a schedule and of every result. Its answer has to arrive
+ * before anything else is sent: then nothing that an earlier transaction does can still follow
+ * (ADR 0004).
+ */
+export async function lockSchedule(queries: Queries, id: string): Promise<Schedule | undefined> {
+  const [schedule] = await queries.query<Schedule>(
+    `select ${COLUMNS} from schedules where id = $1 for update`,
+    [id],
+  );
+  return schedule;
 }
