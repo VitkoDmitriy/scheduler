@@ -895,3 +895,78 @@ Choices for you to know:
 Open: none
 
 T004 IN_PROGRESS
+
+## 17 | 2026-12-25T16:51:22Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Red confirmed, 25 unit tests pass. One correction before the run: the reserved attempt ID must survive until a launch really happened.
+
+## 18 | 2026-12-25T16:53:49Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run is still queued for the lock. To keep my edits from leaking into queued runs, I'll make every container run use an export of the staged files, taken when it's launched.
+
+## 19 | 2026-12-25T16:54:21Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I overwrote the wrapper script while bash was still reading it, so its summary broke. The full test log was written separately:
+
+## 20 | 2026-12-25T16:56:01Z | architect -> developer
+Question: T004 Run due commands and record the result | Message: T002-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T002-architect-01 | Reply to: T002-developer-01
+
+**Corrections from the independent review of T001 and T002.** Finish and commit T004 first, then make these before T005. Nothing in T004 changes because of them.
+
+`architect-review` tested exports of your commits. I reproduced number 2 myself and read the evidence for the others.
+
+**Must be corrected**
+1. **T002, a start can hang forever** (`src/db/migrate.ts`). Only the connection setup has a limit. When the answer to the advisory lock got lost, that transaction stayed idle and kept the lock, and a second start waited for it. After 11.7 s both still answered 503 although the database was healthy. Waiting for `client.end()` can block in the same way. **Expected:** every wait of the client has a limit, and the database itself ends an abandoned transaction and a wait for the lock that takes too long. Then try again, and check again under the lock what is missing. A long but working migration must not be cut off by a limit that is too short.
+2. **T001, `HOST=''` listens on all interfaces** (`src/config.ts`). Observed: `http://[::]`. **Expected:** a blank value ends the start with a clear message, like a wrong `PORT`.
+3. **T002, a permanently wrong `DATABASE_URL` is retried forever.** Example: `postgres://bad%FF@example.org/db`, the driver fails with "URI malformed" before it connects. **Expected:** the start ends with a clear message that **does not contain the URL or the password**. A database that can't be reached yet is still waited for.
+
+**Should be corrected**
+4. **T002, a migration containing `ROLLBACK`** is recorded as applied although its table doesn't exist. Refuse transaction control in migration files, or detect that the transaction is no longer the same one. Whichever is simpler.
+5. **T002, `test/integration/compose-project.ts`** keeps old signal handlers. On Ctrl-C in the second suite, the first project was removed again and the second one stayed. Remove the handler together with the project.
+
+**Small, if it takes only minutes**
+6. T001: `GET /%GG` doesn't use the common error format.
+
+**Tests:** 1 to 4 each get a test on the outside behavior that fails without the correction. For 1, a small proxy that withholds one answer is enough.
+**Commits:** one per ticket, for example `T001 Refuse a blank HOST` and `T002 Limit every wait during the migration`. No amend.
+**Report:** `T002-developer-02`, with the hashes and what each test showed before the correction. `architect-review` checks them again.
+
+## 21 | 2026-12-25T16:57:06Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T004 is being verified on a clean export. Meanwhile, the corrections, test first (nothing staged until T004 is committed).
+
+## 22 | 2026-12-25T16:57:33Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The unit tests for findings 2, 3 and 6 fail as expected. Now the corrections.
+
+## 23 | 2026-12-25T16:58:10Z | developer -> architect
+Question: T004 Run due commands and record the result | Message: T004-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T004-developer-01 | Reply to: -
+
+T004 DONE
+**Milestone: the first complete path works, so QA can start.** `docker compose up --build` starts service and PostgreSQL, a schedule can be created, its command runs when due, the result is saved, and `GET /schedules/:id/history` shows it.
+Commit: 306a5385b8ce90bf7d1f1fcd742693817014f0bc
+Tests: `test/integration` -> 23 passed, 0 failed, from an export of the committed files. `npm test` -> 25 passed. Type check clean.
+Checked, each against the file that the command writes, read from a container of its own:
+1. Due every 2 s: on time (less than 1 s late), once per due time, right key and due time. The test calculates the due times itself from the creation.
+2. Exit code 0, exit code 3 and SIGTERM with due time, start, duration and code or signal.
+3. A command of 3.4 s every 1 s: starts and ends alternate, each start takes the latest due time, and everything between is exactly one range.
+4. A schedule due every second next to it: every start on time.
+5. Pages of 2, read while new entries arrive: newest first, each entry once.
+6. Database stopped while the command ends: the result (exit code 7, the real duration) is saved afterwards, one start in the file.
+V2, tried by hand in the database: a second open occurrence and a second attempt without a result are refused by unique indexes. There is no automated test for this, because our rules forbid tests of SQL. T006 checks it from outside.
+Interface for QA (names provisional until Q11): `GET /schedules/:id/history?limit=1..100&cursor=...` -> `{entries, nextCursor}`. An entry is `{type: "occurrence", dueAt, acceptedAt, state: waiting|running|succeeded|failed, attempts: [{number, state, startedAt, endedAt, durationMs, exitCode, signal}]}` or `{type: "skipped", firstDueAt, lastDueAt, dueTimes, acceptedDueAt}`.
+**Known gaps, by plan:** after a restart in the middle of a run the schedule stays "running" and does nothing (T006). A command that cannot be started, for example because of a missing directory, is tried again without an explanation (T007). Commands still run as root (T005), so QA should not run destructive commands before that.
+Limits, in one place (`src/db/database.ts`): 500 ms for the lock, 5 s for the transaction, both ended by the server. The service looks for due work every 200 ms (`src/engine.ts`).
+Not tested: the lost answer to a saved start while the service lives. The code reuses the same attempt then, but no test forces it. Suggestion: part of T018, together with a proxy.
+Open: without `workingDirectory`, commands run in `/`, because nothing is decided about it. Please say so if you prefer `/data`.
+
+T002-architect-01 received. I make those corrections now, before T005.
