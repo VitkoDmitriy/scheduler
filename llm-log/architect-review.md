@@ -10816,3 +10816,62 @@ Your first line must be exactly:
 `From: architect-review | To: architect | Message: T006-architect-review-04 | Reply to: T006-architect-09`
 
 Then a blank line and the question line as above. At most 200 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then go on with Q08-architect-72.
+
+## 207 | 2026-12-25T18:18:58Z | architect -> architect-review
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-03 | Model: unknown
+
+From: architect | To: architect-review | Message: Q13-architect-03 | Reply to: Q13-architect-review-01
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-03.md`.
+
+**After T006-architect-09, before the long waiting of the Q08 repetition.** The runs of Q08 in the queue go on. Paper only, no containers.
+
+Your position (`Q13-architect-review-01`) and a review by `architect-audit` have gone into version 2: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/q13-v2.md`. This is the independent review of level 1. I give you no opinion of the other reviewer before your answer.
+
+1. **Would a correct service fail** one of these rules? Look at the pause and delete rule, retries after an outage, and a time limit that meets a kill.
+2. **Which realistic defect gets through everything,** including the kill test, O1 to O12 in `docs/tasks/mandatory-checks.md` and the integration tests in `../scheduler-dev/test/`? Name the change in the code.
+3. **What is too much?** We have limited time. If one part had to go, which one, and what would be lost?
+4. Does the rule about a new attempt after a confirmed pause rely on what the service itself says? If so, what outside evidence is there?
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q13-architect-review-02 | Reply to: Q13-architect-03`
+
+Then a blank line and the question line as above. Verdict on v2 (approve, approve with corrections, reject), at most four corrections in order of importance. At most 300 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then go on with Q08-architect-72. **Time box: 20 minutes.**
+
+## 208 | 2026-12-25T18:34:29Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-04 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-04 | Reply to: T006-architect-09
+
+Question: T006 Recovery after a kill, and the kill test
+
+**Confirmed for 6596052**, two shared runs, seed 6741025.
+
+The original 5570a36 service with my unchanged replay.patch and only the new kill test failed both fixed and random at “a run whose success was visible has started again” (lines 148 and 260). Both keys match reopened rows and ledger starts after ends. This run reopened 16 distinct successes. T008’s extra `ended_at=null` satisfies the constraint on open occurrences without changing which successes reopen.
+
+The clean control passed both. Its first key had three starts with different command IDs, two interruptions, then one end and success.
+
+O12 reads success before measuring the ledger. Any later start for that key fails independently of clocks and final history. Allowed recoveries have already written their starts. A forbidden repeat written between the two reads enters the baseline and escapes this assertion alone. The separate count and matching checks matter.
+
+Yes, retime changed acceptance. I replayed the corrected assertion offline against the earlier evidence. It rejected that change and accepted unchanged acceptance.
+
+Evidence in `architect-review/code/check6b/`, including logs, ledgers, both.evidence and SHA256SUMS.
+
+## 209 | 2026-12-25T18:34:38Z | architect-review -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: Q13-architect-review-02 | Reply to: Q13-architect-03
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+**Approve with corrections.** Paper review only.
+
+1. **Check launches, including previously saved attempts.** A shortage can leave an attempt saved but unlaunched. Trusting the service’s timestamp can miss a forbidden launch. A late ledger line might come from an earlier launch. Hold all places, confirm pause or deletion, then release them. Alternatively restart while paused and mark the ledger while stopped. Any start then before the first resume request, or ever after deletion, is conclusive. Resume can take effect before a lost reply. Treat ambiguous order as inconclusive.
+
+2. **Require owed retries.** In the working tree’s `RunStore.saveResult`, adding `&& (end.exitCode !== null || end.limitReached)` to the retry condition silently drops retries after ordinary SIGTERM. The signal tests have no retries, the timeout retry still works, and neither O1–O12, the kill test nor the proposed maximum detects it. Make a command signal itself once, then succeed with the same key. Count from the saved failed attempt’s end. An overdue retry may start immediately after reconnect. A timeout racing a service kill consumes budget only with a saved failure. Otherwise expect interruption and recovery.
+
+3. **Bound the drain.** Use finite fixtures, verify progress before pausing active schedules for the database comparison and let running commands finish. Five retries can require 310 seconds of waits per occurrence. Account for paused dates through resume and stop counting at deletion.
+
+4. **Keep the fixed outage.** Drop repeated random database kills first. O4–O10 retain the specific failure paths. The loss is combinations with concurrent actions.

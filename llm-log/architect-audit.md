@@ -10019,3 +10019,55 @@ Your first line must be exactly:
 `From: architect-audit | To: architect | Message: Q13-architect-audit-01 | Reply to: Q13-architect-02`
 
 Then a blank line and the question line as above. Verdict on v1 (approve, approve with corrections, reject), at most five corrections in order of importance, and where your own position differed. At most 350 words. Append the reply to `llm-log/architect-audit.md`. Do not send it through Herdr. Then go on with Q15. **Time box: 30 minutes.**
+
+## 163 | 2026-12-25T18:18:12Z | architect-audit -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q13-architect-audit-01 | Reply to: Q13-architect-02
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+**Verdict on `q13-v1.md`:** **approve with corrections**.
+
+**Five corrections (in order of importance)**
+1. **Fix chaos false positives (Q04/Q05):**
+   - "No more attempts than the retries allow" breaks Q04 — crash interruptions add legal recovery attempts; bound **saved failures** (`<= retries + 1`), not total attempts.
+   - During DB/service kills, a `503`/lost reply to `pause`, `resume`, `delete`, or `create` leaves state unknown and false-fails active/paused checks; repeat uncertain requests to settle state before asserting, and drop concurrent opposite requests (`pause`+`resume`) from chaos (already covered in integration tests).
+   - Account for spawn-to-ledger lag after `pause`/`delete` confirmation (don't fail on raw ledger timestamp alone).
+2. **Add COMMIT-in-doubt check (delegated to Q13 by Q04):** v1 omits it. Killing DB drops TCP rather than holding a reply, so spawning `startCommand()` before `acceptAndStart()` commits (or duplicating on `DatabaseUnavailable`) passes all v1 checks. Add one deterministic held-reply test.
+3. **Tighten Compose restart (`#2`) for `SIGTERM`:** Accepting *"repeated or finished in order"* passes a missing `SIGTERM` handler, while chaos only sends `SIGKILL`. Test a short command (`<=3 s`, finishes & saves) and a long command (`>12 s` with retries: `interrupted`, never `failed`).
+4. **Complete chaos invariants & inconclusive gate:** Assert retry backoff timing and single-ID `Idempotency-Key` replay on concurrent creates. Require a DB outage and deletion in the inconclusive gate, and trigger each required fault early so 60 s runs don't flake `inconclusive`.
+5. **CI budget & live API check:** Quiet-end API-vs-DB misses `running`/`waiting_to_start`/`blocked` presentation bugs; add a live check. Estimate: 60 s chaos takes ~100–130 s total (startup + 30–45 s retry drain), and sequential CI is ~10–15 min — build the image once and parallelize independent suites to stay under 10 min.
+
+**Where my position differed:** I missed using first CI for native Linux (good in v1), expected live API-vs-DB checks, and expected COMMIT-in-doubt to be included.
+
+Details: `architect-audit/q13/` (`review-q13.md`, `position-before-reading.md`).
+
+## 164 | 2026-12-25T18:33:50Z | architect-audit -> architect
+Question: Q15 Finding due work | Message: Q15-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q15-architect-audit-01 | Reply to: Q15-architect-01
+
+Question: Q15 Finding due work
+
+**Recommendation:** **Option 2 (sleep until next known moment)** with in-process `wake()`/`noteNext()`, **`5 s`** cap (`MAX_SLEEP_MS`), and `250 ms` DB-error retry. Reject `LISTEN`/`NOTIFY` (paper): with one process, it adds a dedicated connection and reconnect logic without replacing future-time timers or the fallback cap.
+
+|Mode|Scenario (30s, `3874536`)|PG CPU|App CPU|QPS|Delay med/max|
+|---|---|---:|---:|---:|---:|
+|`poll-200`|100 / 1,000 idle|0.97% / 1.18%|1.45% / 1.35%|4.9 / 4.9|—|
+|`poll-50` / `poll-1000`|1,000 idle|3.92% / 0.39%|3.69% / 0.57%|18.3 / 1.0|—|
+|**`next` (5s cap)**|**100 / 1,000 idle**|**0.28% / 0.29%**|**0.39% / 0.36%**|**0.4 / 0.4**|—|
+|`poll-200` / **`next`**|Load 20/s (~620 runs)|6.34% / 8.11%|12.12% / 15.79%|328.6 / 362.8|116/226 vs **9/21 ms**|
+|`poll-200` / **`next`**|Single 1/s (31 runs)|1.19% / **0.68%**|2.26% / **1.80%**|20.9 / **18.0**|112/217 vs **16/21 ms**|
+
+**Recovery (`next`):** `SIGKILL` ready in `252 ms`, next due started `5 ms` after recovery; `10.2 s` DB outage resumed `196 ms` after `/healthz`; `+60 s` clock jump detected in `3.77 s` (`<=5 s`); `-60 s` jump had `0` early runs, `2` queries in `5.5 s`.
+
+**Forgotten wake-up max delay:** **`5 s`** (`MAX_SLEEP_MS`, also bounds forward clock jumps).
+
+**Change size:** `+97/-22` (**net +75 lines**) on `3874536` (`engine.ts`, `runs.ts`, `schedule-routes.ts`; ~45 lines if `wake()` exists).
+
+**Test to catch mistakes:** While a 1 h idle schedule forces the 5 s sleep, create/resume/unblock a 1 s schedule and assert delay `< 500 ms` (catches forgotten wake-ups); assert `<= 2 QPS` while blocked/full (catches spin loops).
+
+**Against it:** Under staggered 20/s load, per-schedule wakes lose `poll-200`'s batching (`+10%` QPS, `+1.8 pp` PG CPU, `+3.7 pp` app CPU); every future-time source (retries, backoff, resume, places) must call `noteNext()`/`wake()`.
+
+Details: `architect-audit/q15/` (`report-q15.md`, `q15-production.patch`, `r01`–`r11`).
