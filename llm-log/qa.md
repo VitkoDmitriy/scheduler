@@ -969,3 +969,8 @@ Question: - | Message: - | Model: GPT-6
 
 Both streams returned the exact last 8 KiB after 64 MiB each. Holding stdout open marked only stdout incomplete. I’m checking the retention boundary against the command ledger, including a failed attempt and its retry.
 
+## 107 | Fri Dec 25 23:08:50 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The oldest output expired at completion 101, and deletion plus restart preserved all 103 attempt records. My first run saved only the initial ledger for a separate control schedule. I’ve queued a repeat to capture that control’s execution independently, along with a kill during the output wait.
+

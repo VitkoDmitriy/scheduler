@@ -37,13 +37,15 @@ Reported by the lead engineer, who pushes and reads the results. No agent has se
 
 `developer` and `architect` read the logs separately and came to the same result: **no fault of the service was found.** On this slower machine, looking into a container took a second or more, so commands of fixed length were over before the pause, the deletion or the kill.
 
-| Failed | Cause | Proven or likely |
-|---|---|---|
-| A `cron.test.ts:67`, one attempt instead of two | Due 21:40:00, the command takes 3 s. The next life began at 21:40:11 and found no interrupted attempt. So the command had ended and was saved before the kill, and nothing was lost | Proven by the log |
-| B `cron.test.ts:141`, the count of a year not done after 120 s | Probably slow, not stuck. A year is 525,600 due times | Likely, a proof is asked for |
-| C `delete.test.ts:113`, a planned retry in the history | The failure was saved at 21:39:05.309, 0.185 s before the deletion. The retry had been planned rightly at that moment. That it never started is not shown by this run, another test covers it and passed | Proven by the two times |
-| D `late-commit.test.ts:47`, "the restart took too long" | The database ends an open transaction after 5 s, and the kill took about 13 s | Proven by the message |
-| E `launch.test.ts:246`, "no kill has cut off a command" | Three kills at moments not controlled by the test, and none hit a running command | Proven by the message |
-| F `pause.test.ts:56`, `succeeded` instead of `running` | The command had ended by itself before the pause | Proven by the times |
+| Failed | Cause | Cause proven? | Reproduced before the correction | Corrected test under the same delay |
+|---|---|---|---|---|
+| A `cron.test.ts:67`, one attempt instead of two | The command had ended and was saved before the kill. Nothing was lost | Yes | Yes | Passed |
+| B `cron.test.ts:141`, the count of a year not done after 120 s | Slow, not stuck. With 0.2 processors, the old test ended with the right number after 184.5 s, and other work went on meanwhile | Likely | Only the slowness | Passed |
+| C `delete.test.ts:113`, a planned retry in the history | The failure was saved 0.185 s before the deletion. The retry had been planned rightly at that moment. That it never started is not shown by this run, another test covers it and passed | Yes | Yes | Passed |
+| D `late-commit.test.ts:47`, "the restart took too long" | The database ends an open transaction after 5 s, and the kill took about 13 s | Yes | Yes | Passed |
+| E `launch.test.ts:246`, "no kill has cut off a command" | Three kills at moments that the test didn't control, and none hit a running command | Yes | No | Passed |
+| F `pause.test.ts:56`, `succeeded` instead of `running` | The command had ended by itself before the pause | Yes | Yes | Passed |
 
-**All six block the delivery** until they are resolved. `developer` looks for the causes on its own and corrects, `architect-review` checks.
+**The delay:** every `docker` command of the tests started 1.5 s late, with 2 processors. On the Mac without it, none of the six failed. Corrected in `0ba7ef2`, eight more tests with the same weakness in `3291761`. **The check by `architect-review` and a new run on GitHub are open.**
+
+**All six block the delivery** until they are resolved. That needs a run on GitHub.

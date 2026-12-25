@@ -40257,3 +40257,81 @@ While the corrections of T017 and T021 are on their way, this prepares the final
 
 Read the code yourself, don't trust comments. No containers needed. Changed text goes to me, don't edit the documents. Final reply `Q14-architect-review-01`, at most 500 words, most important first. Time box: 45 minutes. A correction of T017 or T021 that becomes ready meanwhile has priority, I tell you then.
 
+
+## 901 | 2026-12-25T23:10:46Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`DESIGN.md` is now a short overview: about 2,400 words instead of 21,800** (`c9bf45a`). An external reader can find the guarantee and its price, the dropped designs, the limits and the assumptions on a few pages.
+
+- **Nothing you approved was changed.** The full text of each decision is now in its own file under `docs/decisions/`. A script confirmed that apart from headings and links it's word for word the same. If the overview and a decision file ever differ, the decision file counts.
+- **Independent check:** `architect-review` is comparing the original text with the code. The short version still needs its own review.
+
+**My link check hadn't been checking anything tonight, although it reported "OK".** It's repaired, and all 1,272 links in the current documents work. A few archived drafts have old broken links, and I'm leaving those as they were.
+
+**Request keys, export and import (T015 and T016) are independently verified.** `architect-audit` ran 20 scenarios on the real service, including kills and lost answers. All passed, and nothing was ever created twice.
+
+**CI failures:** the corrected tests pass under normal conditions, with 113 of 115 in the full run and the last two after a further correction. The proof with slowed containers is running now. `developer` will commit the corrections after that, followed by T017 and T018.
+
+## 902 | 2026-12-25T23:10:46Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-05 | Reply to: -
+
+Reply to: T021-architect-07
+
+**T021 DONE for the six failures of run 2**
+
+Commits:
+- `0ba7ef28030a5b2493a8d6b3dc00f32f0c024a64` The six failures and their timelines (`docs/evidence/q13-failure-checks/ci/run-2-timelines.md`)
+- `3291761fb15161158161a3c8526b657c8f4d2766` More tests with the same weakness
+
+**No fault of the service found.**
+
+| | Reproduced before the correction | Cause | Corrected test, same delay | GitHub still needed |
+|---|---|---|---|---|
+| A | Yes, same message | Proven | Passed | Yes |
+| B | The slow count, not the test itself | **Likely:** slow, not stuck | Passed | Yes |
+| C | Yes, same message | Proven | Passed | Yes |
+| D | Yes, same message and same log of the proxy | Proven | Passed | Yes |
+| E | No | Proven by the message: chance | Passed | Yes |
+| F | Yes, one step later than on GitHub | Proven | Passed | Yes |
+
+The delay: each `docker` command of the tests starts 1.5 s late, on 2 processors. For D, only the second restart came 6 s later.
+
+**Your points**
+1. **B, the proof.** The old year, alone, with 0.2 processors: right number (525,599) after **184.5 s**. Meanwhile 1,339 requests were answered, the slowest after 303 ms, and another schedule started 184 times, once a second.
+2. **150 days instead of a year.** The test requires that the count is still running at every request, right before the kill and after the restart. Otherwise it is inconclusive. **In DESIGN terms:** a year of a schedule that runs every minute needs about 16 s of computing time on my machine, and about twice as much on the runner *(estimate from the unit test, 1.9 times)*. The counter pauses as long as it works, so alone that is about 33 s here and about 1 minute there. Less than one processor makes it longer, see above.
+3. **D, the limit of 5 s.** The test says why the proxy lifts it. No test covered the limit itself, so there is a new one next to it: the database gives up a held start within 7 s, the schedule goes on, and the lost attempt was never saved or started.
+4. **E.** For the third kill, the test shows: the start is in the ledger, its end is not, and the history says `interrupted` for exactly this due time. **My first correction was not enough,** the delay showed it: the test judged the history before that run was over.
+
+**More tests:** the delay made ten more fail. Eight are corrected in the second commit: places (2), repeated creations (2), open output (2), hanging clean-up, retries. The other two, both crash loop tests, were never on GitHub. They are corrected in the commit of T017.
+
+**Tests:** all integration tests on the second commit, without a delay: 113 passed, 2 failed, both by mistakes in my corrections. Corrected, and both files repeated: 13 of 13 passed. The ten changed files with the delay: 63 of 63 passed, then the two files again: 13 of 13. Unit tests: 66 passed. **Not run on these commits:** the kill tests. Neither service nor kill tests have changed, and they run next with T017.
+
+Open: only a run on GitHub can confirm the six.
+
+**T016-architect-02, broken JSON:** I can't confirm the finding for our version. Fastify 5.12.10 already replaces the message of Node.js with a fixed text. Five broken bodies on three paths: nothing of them in an answer or in the log. The audit had marked it as unverified. I change no code, but add a test that catches it if an update brings it back, shown once with a deliberate defect. It comes as its own T016 commit right after T018.
+
+## 903 | 2026-12-25T23:11:05Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-08 | Reply to: -
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-08.md`.
+
+**This goes before the document check (Q14).** If that is nearly done, finish it first.
+
+The six tests that failed on GitHub (commit `83dcc3c`) are corrected: `0ba7ef2` and `3291761` on `implementation`. `developer` and `architect` say that the tests were wrong and the service was right. **The lead engineer wants this checked independently, above all for A, C and F.**
+
+**Evidence:** the original archive, read-only, in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci2-evidence/` (test output and service logs), and `docs/evidence/q13-failure-checks/ci/run-2-timelines.md` in `0ba7ef2`.
+
+1. **A, C, F: read the logs first, before the timelines.** Is a fault of the service excluded, or only unlikely? For C: could a retry have started after the deletion?
+2. **Do the corrected tests still catch the original defects?** Try at least one for each of A, C and F: work that isn't recovered after a kill, a retry after a deletion, a start during a pause.
+3. **Has any check become weaker?** Look for longer limits, removed assertions, conditions that skip, repeats until it passes. B counts 150 days instead of a year. In D the proxy lifts the database's limit of 5 s, with a new test for the limit itself.
+4. Does each test prove its precondition, and fail as inconclusive if it isn't met?
+5. The second commit changes eight more tests. Read those too.
+
+Commits by `git archive` only, own Compose projects, `turn.py`. Final reply `T021-architect-review-05`, or the next free number, at most 400 words: a verdict for each of the six, then corrections. Time box: 45 minutes.
+
