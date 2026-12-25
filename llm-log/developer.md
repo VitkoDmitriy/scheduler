@@ -1720,3 +1720,29 @@ Choices:
 Open: none
 
 T008 follows.
+
+## 113 | 2026-12-25T17:48:34Z | developer -> architect
+Question: T008 Skipped and awaiting due times, explained | Message: T008-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T008-developer-01 | Reply to: -
+
+Reply to: -
+
+T008 DONE
+Commit: 9c61ed45d0d19a826e42b6f5eb1923feb18136d8
+Tests, on exactly the tree of this commit: `npm run test:integration` -> 42 passed. `npm run test:kill` -> 2 passed (seed 361808452). `npm test` -> 37 passed. Type check and format clean. No run had to be repeated.
+
+Checked, each from outside, with due times that the test calculates itself:
+1. Stopped across three due times: one run, for the third. The fourth starts on time (less than 1 s late). The first two are one skipped entry, with the rule and with circumstances that name no unfinished occurrence.
+2. Killed while a late run was unfinished: first the interrupted occurrence with its key, then the latest due time. The skipped entry names the unfinished occurrence and when it ended.
+3. A long command next to a short one: the awaiting due times and what blocks them are shown, and the short one stays on time.
+4. In all three scenarios, and at every look during the third one, each due time appears exactly once.
+
+Choices:
+- The first page of the history has a field `awaiting` (first and last due time, their number, the due time that blocks them). It is worked out on each request, and it is null on later pages.
+- If the circumstances change within a gap, there is one entry for each. This is a function of its own with unit tests.
+- An entry can exist without a number (`dueTimes: null`), which means that it is still being counted. For intervals this never happens. T013 uses it.
+- A page is read in one read-only snapshot, so entries and `awaiting` always belong to the same moment.
+Open: none
+
+Next are the corrections of T005 (T005-architect-03), then T009.
