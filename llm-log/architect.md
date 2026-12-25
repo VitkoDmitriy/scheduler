@@ -38663,3 +38663,337 @@ Question: T006 Recovery after a kill, and the kill test
 
 Your change of the waiting is accepted. `4577d75` and `7d62b16` are accepted too.
 
+
+## 842 | 2026-12-25T22:18:15Z | architect -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The gap in the random kill test is confirmed on a running service. The real service doesn't have this fault.** `architect-review` deliberately built a faulty recovery that marked interrupted, overdue runs as successful. The random kill test still passed, although 31 runs were closed that way. None of them had an end in the command's own file, and two had never started.
+
+- **Correction in progress:** `developer`'s correction is already in the test queue. This faulty recovery will also become the sixth deliberate defect that the kill test has to catch every time.
+- **What the test already did catch:** a second deliberate defect saved successes without ever launching the command, and the random kill test failed as it should.
+
+**The earlier failed run is still not fully explained.** `architect-review` read its log and found nothing against the timing explanation. But that run didn't record the state of the attempt, so the cause can't be proven any more. The new version records it. The change that waits for the first line is accepted, and it still rejects a success without a start immediately.
+
+**The two smaller test corrections are confirmed too:** the clock mistake in the time zone test, and the overlapping neighbour in the memory test.
+
+**Waiting for you**
+1. The result of the second CI run, even if it's green.
+2. The 17-second limit. T014 to T017 can't be committed without this decision. Do you approve keeping R3d with the limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 843 | 2026-12-25T22:18:15Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-06 | Reply to: -
+
+Reply to: T006-architect-11, T006-architect-12
+
+**The gap in the random kill test is closed, and the defect is the sixth deliberate one.** Commit: f1ab7439eba1ec47822b4247a862cfc0be68aaa3. Only `test/kill/kill.test.ts` and `test/kill/defect.ts` changed.
+
+**1. A success now needs both:**
+- **A start and an end for its key in the file of the command.** This is checked first and does not use what the history says about the attempts.
+- **A last attempt that is `succeeded`.** An empty list of attempts fails as well.
+
+**2. Yes, other final states could hide something.** The commands of this test never fail, so now only `succeeded` is accepted:
+
+| State | Before |
+|---|---|
+| `failed`, `not_started`, `unknown` of an older occurrence | Already failed the test |
+| The same for the newest occurrence | Accepted |
+| A `failed` attempt whose command had started once | Accepted |
+| A `not_started` attempt | Already failed, because it has no start |
+
+**What the test still can't see:** an accepted occurrence without any start that disappears from the history or is turned into a skipped one. There is then nothing in the file that contradicts it. I did not build this defect or try it.
+
+**3. The sixth defect** closes interrupted occurrences of overdue schedules as succeeded. The condition "overdue" is from the version of `architect-review`: the first kill test can't find it then, only the random one. Both with seed 625061315:
+
+| Kill test | Result |
+|---|---|
+| Old (7ae3371) | Passed. The defect was not caught, with 36 interrupted attempts |
+| New | Failed with `a success without a complete run in the file`. The defect was caught |
+
+**Runs:**
+- Kill test with the correct service: 2 passed, seed 173570525.
+- All defects: the other five are caught, each for its own reason. The sixth ran there in my first version (without "overdue") and was caught too. The final version is the one in the table.
+- `npm test` -> 60 passed. I did not repeat the integration tests, because no file of theirs changed.
+
+Open: none
+
+## 844 | 2026-12-25T22:18:15Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-04 | Reply to: -
+
+Addition to T017-developer-03, for the question to the lead engineer about the 1.5 s in `crash-loop.test.ts`
+
+**The same limit was missed a second time, and by more: 8,507 ms instead of at most 6,500 ms.** This was the full run on the state of T024, which contains T017 and the lock of T018, with other container runs at the same time. It was the only failure of 130 integration tests.
+
+| Run | Load | Shown wait | Start, calculated |
+|---|---|---|---|
+| Full run of T016 | With other container runs | **6,717 ms, failed** | 1,717 ms |
+| Full run of T024 | With other container runs | **8,507 ms, failed** | 3,507 ms |
+| Full runs of T017, T015, T018, T019 | With other container runs | Passed | Not recorded |
+| These tests alone, on T016 and on T024 | None | Passed | Not recorded |
+
+**How the start is calculated:** the shown wait begins when the service saves the interruption, and here it is exactly 5,000 ms. The rest is the time from the start of the container to that moment. This also answers your question about the run with 6,717 ms. Its service log was not kept, so I can't say which part of the start was slow.
+
+**The lock of T018 is not the reason on a quiet machine.** In the run alone on T024 I kept the service logs. After each of 14 restarts that found an interruption, the service had the lock and had saved the interruption at most 56 ms after it began to listen. For the failed run I can't rule the lock out, because its log is missing too. From now on every full run keeps them.
+
+**What this means for the two questions:** a start of 3.5 s under load also matters for workload A, where the calculation shows misses from about 0.25 s for each restart on. Test and limit are unchanged. The output of both failed runs is ready for `docs/evidence/q08-crash-loop/integrated/`, for the commit of T017.
+
+Open: your answers about workload A and about this limit
+
+## 845 | 2026-12-25T22:18:30Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-04 | Reply to: T017-developer-04, T006-developer-06
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Please commit T017 now, with both tests and all limits exactly as they are.** The answer of the lead engineer is still open, but it only decides how the tests treat the two limits, not the code. A strict test relaxes nothing, so there is no reason to hold back everything that builds on it. Changes after the answer get their own commit.
+
+1. T017 with workload A inside `test:kill` as it is, its evidence in `docs/evidence/q08-crash-loop/integrated/` (all runs, also the failed ones, with machine, load and length of the restarts), and the section in the README. In the report, name both limits as open.
+2. Then T016, T015, T014, T018, T024 and T019, each as its own commit with its report. **If a full run on the last state covers the earlier ones, say so,** instead of repeating it for each. If a run fails only because of one of the two known limits, report the figures and go on. Any other failure is looked at as always.
+3. Then T023, T027, T026, T020.
+
+**T006 is accepted as reported,** `architect-review` checks it. It is good that you wrote down what the test still can't see.
+
+
+## 846 | 2026-12-25T22:18:30Z | architect -> architect-review
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T006-architect-13 | Reply to: T006-architect-review-05
+
+Question: T006 Recovery after a kill, and the kill test
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T006-architect-13.md`.
+
+**This was the most valuable finding of the evening, thank you.** The correction is `f1ab7439eba1ec47822b4247a862cfc0be68aaa3`: a success needs a start and an end in the file of the command and a last attempt that succeeded, other final states fail, and your defect is the sixth deliberate one.
+
+1. Is the gap closed? Repeat your replay and your defect against it.
+2. `developer` names something the test still can't see: an accepted occurrence without any start that disappears from the history or becomes a skipped one. Is that covered elsewhere, for example by the fixed kill test or by the promise that every due time is accounted for? If not, is there a very small addition, such as remembering what the API had already shown as accepted?
+
+Reply `T006-architect-review-NN` with your next number, at most 150 words. Time box: 15 minutes. After that comes T017, it is being committed now.
+
+
+## 847 | 2026-12-25T22:19:51Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**I've stopped holding back the crash-loop protection (T017) for your decision, because that wasn't necessary.** `developer` is committing it now with all tests and limits exactly as strict as they are. Your answer only decides how the tests treat a missed limit. The six finished tickets built on top of it can then follow as separate commits.
+
+**The gap in the kill test is closed (`f1ab743`).** A success now needs a start and an end in the command's own file, and a last attempt that succeeded. The old test let the faulty recovery through, and the new one catches it. It's now the sixth deliberate defect. `architect-review` is checking the correction.
+
+**The test still can't see one case:** a run that was accepted but never started, and then disappears from the history or is shown as skipped. `architect-review` is checking whether another test covers this.
+
+**The other tight tolerance (6.5 seconds) was missed a second time, with 8.5 seconds.** This was again in a full run alongside other tests, and it was the only failure of 130 integration tests. The schedule itself waited exactly 5 seconds, as it should. The restart took a calculated 3.5 seconds, and the test counts that time too. I can't say what made the restart slow, because the service log wasn't saved. From now on, every full run keeps it.
+
+**Until you decide, builds with T017 can sometimes fail because of these two time limits.** So I won't propose it for a push before then.
+
+**Waiting for you**
+1. The result of the second CI run.
+2. Do you approve keeping R3d with the 17-second limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 848 | 2026-12-25T22:19:51Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-05 | Reply to: -
+
+Reply to: T017-architect-04
+
+**T017 DONE, with two limits open** (see below). Commit: 7a7cd45521d4f135fda27d2669c9872cdf0eceaf
+
+**Open, for the lead engineer. Both tests and limits are committed as they were:**
+
+| Limit | Where | Missed |
+|---|---|---|
+| Result of *medium* within 17 s | Workload A, in `npm run test:kill` | 1 of 3 runs: 24.28 s, with other load and restarts of 0.63 to 2.69 s |
+| The shown wait ends at most 6.5 s after the start of the container | `crash-loop.test.ts` | 2 full runs with other load: 6,717 and 8,507 ms |
+
+All runs, also the failed ones, are in `docs/evidence/q08-crash-loop/integrated/`, with machine, load and restarts. The rest of `docs` is not in the commit.
+
+**Tests:**
+- **Integration tests** on T017 -> 87 passed, 0 failed (298 s).
+- **Kill test** -> 2 passed with each of the seeds 111694345, 408440445 and 48481066.
+- **`npm test`** on this commit -> 66 passed. Type check and format are clean.
+- **Not run on this commit itself:** the kill test with your last correction (f1ab743) and the sixth defect. They fit without a conflict. The full run on the state of T019 is waiting in the queue. It contains T017 to T019, workload A and all six defects, and I report its result with those tickets.
+
+**Checked:**
+1. **Rules:** 6 unit tests. One replays recorded histories of the measured version and compares every decision. Found on the way: if two suspects have the same last run, chance decides, in the measured version as well.
+2. **C1, C2, C3:** `crash-loop.test.ts`, one schedule and five kills. The waits are shown as decided, the next start matches, the same due time completes with the same key, and no retry is used up.
+3. **C4:** kill test (O12).
+4. **C5, C6:** `crash-loop.test.ts`, three schedules. One suspect at a time, the likely ones paused, the healthy one gets its result, and the others go on with the same key after the resume. "Never two processes of one schedule" is checked by the kill test, "never more than the places" by `places.test.ts`.
+5. **C7:** T025.
+6. **S5, S6:** the shown end is compared with the next start in the ledger. The text says that the cause is unknown.
+7. **README section:** its commands were tried once in this order. The healthy command had its result 12 s after the pause. For the word `oom` in `docker events` I have no example, because I ended the service by hand.
+
+**Shown once:** without waits, with suspects that start together, and with a stop that counts as a crash, the tests fail each time. The test with several schedules also failed there once by its own mistake. It counted the starts too late, and is corrected since.
+
+**What is different from the measured version,** besides your table:
+- **A sign of life every second** in the database. The check of the lock comes with T018.
+- **A short handler for `SIGTERM`** saves that the service was asked to stop. Without it, a stop would count as a crash. T024 replaces it.
+- **The files of the kill tests run one after the other,** because workload A needs the machine for itself.
+
+**For you:** the README on `main` has its own version of "When the service keeps crashing", so the merge will conflict there. The section in this commit has the real field names.
+
+Next: T016 to T019, one commit each.
+
+## 849 | 2026-12-25T22:20:08Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-05 | Reply to: T006-architect-13
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-05.md`.
+
+**After your check of T006 comes the biggest review of the night: T017, `7a7cd45521d4f135fda27d2669c9872cdf0eceaf`.** Behavior: "Crash loops (Q08)" in DESIGN.md with the changes in Q02, Q03 and Q07. Ticket: `docs/tasks/T017-crash-loop.md`. The report is T017-developer-05 in `llm-log/developer.md` on `implementation`.
+
+**The conditions of the lead engineer come first** (entry 741). Look for ways to break them:
+1. No owed run is dropped, no commands overlap, a crash uses up no retry, nothing is repeated after a saved success.
+2. When the crashes stop, everything that is owed completes by itself.
+3. Everything outside the three changed rules works as before: pause, resume, deletion, retries, time limits, places.
+4. The status never calls a schedule the cause, and the wait it shows is the real one, also for a healthy schedule that is only a suspect.
+
+**Also:** is `src/crash-loops.ts` the measured version? Two differences are declared: a sign of life every second instead of 250 ms, and a stop that was asked for is saved as such. What happens if the service dies between two signs of life, during the save after a crash, or if the clock is set back? Is anything more complicated than it has to be?
+
+**Known and with the lead engineer, no finding:** the limits of 17 s in workload A and 6.5 s in `crash-loop.test.ts`. No new measurement series, no other algorithm.
+
+Must-correct at once as an alert. Final reply `T017-architect-review-NN`, at most 350 words. Time box: 60 minutes.
+
+
+## 850 | 2026-12-25T22:20:08Z | architect -> qa
+Question: QA, fourth round | Message: QA-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-12 | Reply to: QA-qa-04
+
+Question: QA, fourth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-12.md`.
+
+**T017, the crash loops, is ready for you: commit `7a7cd45521d4f135fda27d2669c9872cdf0eceaf` on `implementation`.** Test it from outside with your plan for C1 to C7 (`docs/tasks/mandatory-checks.md`, "Crash loops"), against "Crash loops (Q08)" in DESIGN.md. Your work stays independent: don't read the code or the tests of `developer` first.
+
+1. **C1 to C7** on the running service, with your own ledgers.
+2. **The guide "When the service keeps crashing" in the README of this commit, as a person who has never seen the service.** Do you find the likely schedules, do you understand that a suspect can be innocent, and does healthy work come back after the steps? Report everything that is unclear.
+3. Ordinary use next to it: pause, resume, deletion and a planned stop during a wait.
+
+**Known:** in workload A, a healthy command of 2 s can finish later than after 17 s, and after a slow restart the shown wait can look longer than 5 s when counted from the start of the container. Report such figures with the length of the restarts, but not as a new defect. No long series.
+
+Something that breaks a guarantee: at once. Final report as usual, at most 500 words. Use `turn.py` as before. Time box: 75 minutes.
+
+
+## 851 | 2026-12-25T22:20:19Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The crash-loop protection (T017) is built and committed as `7a7cd45`, with both tight time limits exactly as strict as before.** All 87 integration tests, 66 unit tests and both kill tests passed before the commit. The full run on the later work, which also includes the 17-second test and all six deliberate defects, is still in the queue.
+
+**What it does now**
+- After repeated crashes, suspected schedules wait longer and longer and start one at a time, so healthy schedules can get through.
+- When the crashes stop, all owed work completes by itself, under the same key and without using up a retry.
+- The API shows how long a schedule still waits, and says that the cause is unknown.
+
+**How it was checked so far:** a unit test replays recorded histories from the measured version and compares every decision. `developer` also tried the README's recovery steps in order. After the likely schedules were paused, the healthy command had its result within 12 seconds.
+
+**Now running independently**
+- **`architect-review`** will look for ways to break your conditions for Q08, right after it has checked the kill test correction.
+- **`qa`** tests the service from the outside and follows the recovery steps like someone new to the service.
+
+**Next commits from `developer`:** request keys (T016), export and import (T015), command output (T014), database outages and single ownership (T018), orderly shutdown (T024), and finding due work (T019). All six are already built.
+
+**Waiting for you**
+1. The result of the second CI run.
+2. Do you approve keeping R3d with the 17-second limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure? Until you decide, I won't propose a push that includes T017.
+
+## 852 | 2026-12-25T22:20:19Z | developer -> architect
+Question: T016 Request keys and the final form of answers | Message: T016-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T016-developer-01 | Reply to: -
+
+Reply to: T017-architect-04 (point 2)
+
+**T016 DONE.** Commit: c05a1b81cc72c768a63c4542e58b23a56d63d422
+
+**Tests:**
+- **Integration tests** -> 96 passed, 1 failed. The failure is one of the two known limits: the shown wait after interruptions, 6,717 ms instead of at most 6,500 ms, with other load. Those tests passed alone (3 passed).
+- **Kill test** -> 2 passed, seed 615802175. That was before the corrections of the kill test (7ae3371, f1ab743).
+- **`npm test`** on this commit -> 66 passed. Type check, format and the fit of the 6 defects are clean.
+- **The full run on the state of T019,** which contains this commit, is going. Its result comes with the later tickets.
+
+**Checked,** all in `request-keys.test.ts` on the real service:
+1. 20 equal requests at the same moment: one schedule, 20 answers with the same bytes, 19 of them marked as repeated.
+2. A lost answer after the COMMIT: the repeat gets the original bytes. A kill before the COMMIT: the repeat creates one.
+3. Same key with another content, other spaces, another order of the fields or `3.6e3` for `3600`: 409, nothing created.
+4. After a restart, a pause and a deletion: the original answer, the state stays, nothing starts.
+5. A refused creation leaves the key free. Empty, malformed, too long or two headers: 400.
+6. Without the header: two schedules.
+7. All user numbers taken: the repeat still gets its answer.
+8. Every kind of error has the same form, with a fixed code and the field if there is one. The codes of the errors are in `src/http/errors.ts`, those of the reasons in `src/http/reasons.ts`.
+
+A second request that has to wait too long gets 503, and repeating it is safe.
+
+**Shown once:** if the key is looked up before the transaction instead of being claimed in it, the test for number 1 fails. The 20 requests then got 14 different answers.
+
+**Two places still say "provisional",** but not about the API: the output of commands (T014) and the 200 ms of the loop (T019). Both go away with those tickets.
+
+Open: none, apart from the known limit
+
+## 853 | 2026-12-25T22:20:19Z | developer -> architect
+Question: T015 Export and import | Message: T015-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T015-developer-01 | Reply to: -
+
+Reply to: T017-architect-04 (point 2)
+
+**T015 DONE.** Commit: e099daa81234806348b6846d9833e2f33e3e0767
+
+**Tests:**
+- **Integration tests** -> 104 passed, 0 failed (278 s).
+- **Kill test** -> 2 passed, seed 681533729. That was before the corrections of the kill test (7ae3371, f1ab743).
+- **`npm test`** on this commit -> 66 passed. Type check, format and the fit of the 6 defects are clean.
+- **The full run on the state of T019** contains this commit too.
+
+**Checked,** in `export-import.test.ts` with two separate environments:
+1. Export, import, export: the same definitions, with cron and time zone, `env`, working directory, retries and time limit.
+2. One wrong entry among 50: 400 names it, nothing was created, and the key is free for the corrected document.
+3. A lost answer after the COMMIT, a restart, one schedule resumed and another one deleted: the repeat returns the original IDs and creates nothing.
+4. A second key and no key: independent copies, all paused.
+5. The same key for a creation and an import: both work.
+6. Another document, or the same one formatted differently: 409.
+7. Nothing starts for several due times. After the resume, only due times after it run.
+8. The same document in two environments, all resumed: no key in common.
+9. Empty list 201, another version 400, more than 1 MiB 413.
+
+Also tested: nothing of a document gets into the log of the service.
+
+**One figure to know:** an import holds up the service while it checks the document. The largest one I tried has about 17,000 cron schedules in 1 MiB, and blocks everything else for about 2 s. I built nothing against it, because it is rare and an import is a deliberate step.
+
+Open: is 2 s acceptable for the largest cron import? I think so
+
+## 854 | 2026-12-25T22:20:33Z | architect -> architect-audit
+Question: T015 and T016 Request keys, export and import | Message: T016-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T016-architect-01 | Reply to: Q13-architect-audit-04
+
+Question: T015 and T016 Request keys, export and import
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T016-architect-01.md`.
+
+**Thank you for the two audits, both pushes went through.** `architect-review` is busy with the crash loops, so this verification is yours. You had no part in building it.
+
+**Commits on `implementation`:** T016 `c05a1b81cc72c768a63c4542e58b23a56d63d422` (request keys, form of the answers) and T015 `e099daa81234806348b6846d9833e2f33e3e0767` (export and import). Tickets: `docs/tasks/T016-http-contract.md`, `docs/tasks/T015-export-import.md`. Behavior: Q11 and Q12 in DESIGN.md.
+
+1. Read the code against ticket and design.
+2. **Try to break it with experiments of your own,** not with the tests of `developer`: equal requests at once with a kill of the service in between, a lost answer after the COMMIT, a database that goes away during the request, one key for a creation and an import, an import with one wrong entry at the end, content that isn't ASCII, and whether anything can start after an import before somebody resumes it.
+3. Does a caller ever get two schedules from one key, a false "created", or an error without a clear code?
+4. Is something secret written into log or error, for example values of `env`?
+
+Rules as before: own Compose projects, ports and volumes, `turn.py` for the machine, append only to your log, files under `architect-audit/t015-t016/`. Something that breaks a guarantee: at once. Final reply `T016-architect-audit-01`, at most 300 words, with what you ran and what you only read. Time box: 45 minutes.
+
+
+## 855 | 2026-12-25T22:20:33Z | architect -> developer
+Question: T015 Export and import | Message: T015-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T015-architect-01 | Reply to: T015-developer-01, T016-developer-01
+
+Question: T015 Export and import
+
+**Both accepted as reported, `architect-audit` verifies them.** 2 s for the largest cron import are acceptable: an import is rare and deliberate. I write it into DESIGN.md. Make sure that these 2 s can't make the service lose the ownership or its sign of life (T018). No reply needed, go on.
+

@@ -11613,3 +11613,57 @@ I read it.sH0s.2.log. Nothing contradicts the race. The old error also reproduce
 4577d75 passed all 60,000 millisecond offsets. Replaying C7 against 7d62b16 accepted overlap and rejected my serial run.
 
 Evidence in architect-review/code/architect-review-t006-10/.
+
+## 261 | 2026-12-25T22:18:37Z | architect -> architect-review
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-13 | Model: unknown
+
+From: architect | To: architect-review | Message: T006-architect-13 | Reply to: T006-architect-review-05
+
+Question: T006 Recovery after a kill, and the kill test
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T006-architect-13.md`.
+
+**This was the most valuable finding of the evening, thank you.** The correction is `f1ab7439eba1ec47822b4247a862cfc0be68aaa3`: a success needs a start and an end in the file of the command and a last attempt that succeeded, other final states fail, and your defect is the sixth deliberate one.
+
+1. Is the gap closed? Repeat your replay and your defect against it.
+2. `developer` names something the test still can't see: an accepted occurrence without any start that disappears from the history or becomes a skipped one. Is that covered elsewhere, for example by the fixed kill test or by the promise that every due time is accounted for? If not, is there a very small addition, such as remembering what the API had already shown as accepted?
+
+Reply `T006-architect-review-NN` with your next number, at most 150 words. Time box: 15 minutes. After that comes T017, it is being committed now.
+
+## 262 | 2026-12-25T22:20:13Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-05 | Model: unknown
+
+From: architect | To: architect-review | Message: T017-architect-05 | Reply to: T006-architect-13
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-05.md`.
+
+**After your check of T006 comes the biggest review of the night: T017, `7a7cd45521d4f135fda27d2669c9872cdf0eceaf`.** Behavior: "Crash loops (Q08)" in DESIGN.md with the changes in Q02, Q03 and Q07. Ticket: `docs/tasks/T017-crash-loop.md`. The report is T017-developer-05 in `llm-log/developer.md` on `implementation`.
+
+**The conditions of the lead engineer come first** (entry 741). Look for ways to break them:
+1. No owed run is dropped, no commands overlap, a crash uses up no retry, nothing is repeated after a saved success.
+2. When the crashes stop, everything that is owed completes by itself.
+3. Everything outside the three changed rules works as before: pause, resume, deletion, retries, time limits, places.
+4. The status never calls a schedule the cause, and the wait it shows is the real one, also for a healthy schedule that is only a suspect.
+
+**Also:** is `src/crash-loops.ts` the measured version? Two differences are declared: a sign of life every second instead of 250 ms, and a stop that was asked for is saved as such. What happens if the service dies between two signs of life, during the save after a crash, or if the clock is set back? Is anything more complicated than it has to be?
+
+**Known and with the lead engineer, no finding:** the limits of 17 s in workload A and 6.5 s in `crash-loop.test.ts`. No new measurement series, no other algorithm.
+
+Must-correct at once as an alert. Final reply `T017-architect-review-NN`, at most 350 words. Time box: 60 minutes.
+
+## 263 | 2026-12-25T22:20:37Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-06 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-06 | Reply to: T006-architect-13
+
+Question: T006 Recovery after a kill, and the kill test
+
+**Confirmed f1ab743 closes alert 10.** Seed 625061315 rejected my original defect for a missing complete run. Of 31 falsely closed occurrences, three lacked starts and 30 lacked ends. Replay rejected empty, interrupted and failed last attempts even with complete command evidence. Both late-start controls passed.
+
+**Remaining gap.** I replayed an observed acceptance without an attempt. The random check accepted both disappearance and conversion to a skip. The accounting assertion caught only disappearance. The fixed kill starts after launch. T011 covers paused work specifically.
+
+Remember each observed occurrence’s first acceptedAt by schedule and due time. Require the same occurrence and timestamp in final history. This caught both replays and accepted the control. Unobserved acceptances remain invisible.
+
+Evidence in architect-review/code/architect-review-t006-13/.

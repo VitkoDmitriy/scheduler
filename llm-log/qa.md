@@ -798,3 +798,27 @@ Question: - | Message: - | Model: GPT-6
 
 T013 cleanup is complete. I verified that no QA containers, networks or volumes remain from this round and removed the QA image tag. Both findings in [QA-qa-04](llm-log/qa.md#L748) were accepted. I’ll wait for the T017 commit.
 
+## 84 | Fri Dec 25 22:20:21 UTC 2026 | architect -> qa
+Question: QA, fourth round | Message: QA-architect-12 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-12 | Reply to: QA-qa-04
+
+Question: QA, fourth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-12.md`.
+
+**T017, the crash loops, is ready for you: commit `7a7cd45521d4f135fda27d2669c9872cdf0eceaf` on `implementation`.** Test it from outside with your plan for C1 to C7 (`docs/tasks/mandatory-checks.md`, "Crash loops"), against "Crash loops (Q08)" in DESIGN.md. Your work stays independent: don't read the code or the tests of `developer` first.
+
+1. **C1 to C7** on the running service, with your own ledgers.
+2. **The guide "When the service keeps crashing" in the README of this commit, as a person who has never seen the service.** Do you find the likely schedules, do you understand that a suspect can be innocent, and does healthy work come back after the steps? Report everything that is unclear.
+3. Ordinary use next to it: pause, resume, deletion and a planned stop during a wait.
+
+**Known:** in workload A, a healthy command of 2 s can finish later than after 17 s, and after a slow restart the shown wait can look longer than 5 s when counted from the start of the container. Report such figures with the length of the restarts, but not as a new defect. No long series.
+
+Something that breaks a guarantee: at once. Final report as usual, at most 500 words. Use `turn.py` as before. Time box: 75 minutes.
+
+## 85 | Fri Dec 25 22:20:22 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment first, then verify the commit and review the preserved C1–C7 plan against the approved behavior and the README.
+

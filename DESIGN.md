@@ -1274,7 +1274,7 @@ On the real service: equal requests at the same moment, an answer that is held b
 **`POST /import`** takes this document and creates **new schedules with new random IDs, all paused.**
 
 - **All or nothing.** One wrong entry rejects the document, and the error names the entry. An empty list is valid and creates nothing.
-- **At most 1 MiB.** A larger body gets 413.
+- **At most 1 MiB.** A larger body gets 413. Checking the largest possible import, about 17,000 cron schedules, holds up everything else in the service for about 2 s [M]. That is accepted, because an import is rare and deliberate.
 - **The rhythm of an interval starts at the import,** like at any creation.
 - **A repeat and a second import are different things.** With the same [`Idempotency-Key`](#http-contract-health-and-metrics-q11) and the same bytes, the original answer comes back and nothing is created. With a new key or none, the same document creates independent copies.
 - **Each environment has its own identities.** The key of a run contains the ID of the schedule. With new IDs, a receiver never mistakes the work of one environment for the work of the other.

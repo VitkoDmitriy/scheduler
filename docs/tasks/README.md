@@ -11,7 +11,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T003](T003-schedules.md) | Create, read and list interval schedules | T002 | DONE |
 | [T004](T004-run-and-record.md) | Run due commands and record the result | T003 | DONE |
 | [T005](T005-process-boundary.md) | Own user, clean-up and check at the start | T004 | DONE |
-| [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test. Correction open: the random kill test accepts a success without a successful attempt (T006-architect-11) | T005 | IN_PROGRESS |
+| [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | DONE |
 | [T007](T007-launch-failures.md) | Commands that cannot be started | T006 | DONE |
 | [T008](T008-skipped-due-times.md) | Skipped and awaiting due times, explained | T006 | DONE |
 | [T009](T009-places-time-limit.md) | Places, order and time limit | T006 | DONE |
@@ -21,10 +21,10 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T021](T021-ci.md) | One command for all tests, and CI. **Part 1 comes first,** right after the corrections of T008 and T009. Corrected after the [first run on GitHub](../evidence/q13-failure-checks/ci/README.md) | part 2: T026, T020 | IN_PROGRESS |
 | [T013](T013-cron.md) | Cron expressions and time zones | T008 | DONE |
 | [T014](T014-output.md) | Output of commands | T010 | READY |
-| [T015](T015-export-import.md) | Export and import | T012, T013, T016 | READY |
+| [T015](T015-export-import.md) | Export and import | T012, T013, T016 | DONE |
 | [T025](T025-memory-score.md) | Linux ends a command before the service when memory runs out | T010 | DONE |
-| [T017](T017-crash-loop.md) | Crash loops: healthy schedules go on | T011, T012, T025 | IN_PROGRESS |
-| [T016](T016-http-contract.md) | Request keys and the final form of answers | T003, better after T012 | READY |
+| [T017](T017-crash-loop.md) | Crash loops: healthy schedules go on. Two time limits of its tests are with the lead engineer, review and QA are running | T011, T012, T025 | IN_PROGRESS |
+| [T016](T016-http-contract.md) | Request keys and the final form of answers | T003, better after T012 | DONE |
 | [T018](T018-ownership-outage.md) | One owner, and a database that is away | T012 | READY |
 | [T019](T019-finding-work.md) | Finding due work: prompt, and no busy loop | T018 | READY |
 | [T023](T023-health-metrics.md) | Health and metrics | T011 | READY |
