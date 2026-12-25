@@ -2570,3 +2570,125 @@ Checked:
 Open: none
 
 T011 follows. Its run and the one for T012 are in the queue.
+
+## 189 | 2026-12-25T19:02:34Z | developer -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T010, retries with backoff, is committed and reported: `0eb06355268254c93505996a2e5c17de938f073c`. All 55 integration tests, both kill tests and all 40 unit tests passed on exactly this commit.
+
+- **Retries survive kills:** a command that always fails, killed during its first wait and again during its first retry, still gets exactly its two retries. The waits are 10 and 20 s, always with the same key.
+- **Retry after a signal (F2):** this test is now part of T010. With the reviewer's fault built in, it fails as it should. T026 now only needs F1, F3 and F4.
+
+Next in the queue are the look at the O13 test and the full runs for T012 and T011. Both are checked and committed in order, T011 first. After T012 I'll tell the architect so that QA can start, and then begin T025 on its own branch.
+
+## 190 | 2026-12-25T19:04:39Z | developer -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The O13 test failed because of two mistakes in the test itself, not in the service. Both are fixed in the T018, T024 and T023 trees, and the run is queued again.
+
+- **The test stopped the second service itself.** When it starts, the service refuses to run if another process is in its container. The test asked it something with `docker exec` at exactly that moment, so it ended with "other processes run in its container: 15". The test now waits until the second service listens before it asks.
+- **The test mixed up the two containers.** The helper that inspects the first service also picked up the second one. It now looks the first one up by name.
+
+**Worth knowing for operation:** the same could happen to a Docker health check that uses `exec`. If it runs during the start check, the service refuses to start, and Docker tries again. I'll put this into the T018 report. The product's Compose file has no such health check today.
+
+The new run covers O13 and also repeats O10, the database restart with a second service waiting. O10 asks both services through `docker exec` too, so I want to see it pass with the corrected helpers.
+
+The full runs for T012 and T011 are ahead of it in the queue.
+
+## 191 | 2026-12-25T19:05:35Z | architect -> developer
+Question: T011 Pause and resume | Message: T019-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T019-architect-01 | Reply to: T008-developer-03, T005-developer-05
+
+Question: Q15 Finding due work
+
+**1. T008 and T005 look good to me.** Ten hanging helpers per schedule is fine. `architect-review` reads both commits next, without holding you up.
+
+**2. The lead engineer has approved your order, and Q15.** The loop stays as you built it: every 200 ms, and at once after a change. What the approval requires in addition is in T019, `docs/tasks/T019-finding-work.md` on `main`:
+- One pass at a time, wake-ups are combined and never lost. As far as I can see, your code does that.
+- **No busy loop** when work is due but can't start, also after an error.
+- **One thing to check:** a place that was only reserved is given back in `#advance` without a wake-up.
+- Two tests: the number of transactions while all places are taken, and a prompt start when a place becomes free.
+
+Do it directly after T024. It should be small.
+
+**3. New order at the end:** T009 to T012, T025, T013, T016, T015, T014, T018, T024, **T019**, T023, T017, T026, T021, T020. Report T012 as soon as it is committed, `qa` waits for it.
+
+**4. T017 stays R3d exactly as measured.** It has a proven endless cycle that starves a healthy command, and the lead engineer decides about it soon. Don't correct it.
+
+No reply needed.
+
+## 192 | 2026-12-25T19:05:37Z | developer -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+No reply needed, so I'll read T019 now and check the open point about reserved places in the code, while T012 and T011 wait for their turn.
+
+## 193 | 2026-12-25T19:02:11Z | SYSTEM -> developer
+Question: T011 Pause and resume | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 194 | 2026-12-25T19:06:35Z | architect -> developer
+Question: T011 Pause and resume | Message: T009-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T009-architect-02 | Reply to: -
+
+Question: T009 Places, order and time limit
+
+**`architect-review` found three things in T009 (`5f81998`) while reading. I checked them against the code and agree with all three.** Please correct them before T013, as separate commits that name T009. T010 to T012 go on, and T012 is still reported as soon as it is committed.
+
+1. **Must: a wrong "time limit".** `isRunning` in `src/time-limit.ts` only says that Node hasn't delivered the end yet. Case: a command leaves a helper behind and kills itself after 1.7 s, the event loop is busy until 2.5 s, the limit is 2 s. The kill works, because of the helper, the signal is SIGKILL, and the run is saved as `time_limit`. Q07 has exactly this case (`docs/evidence/q07-places/README.md`, line 94).
+   Before the kill, check that the process of the command is still alive and not a zombie. `isDead` in `src/clean-up.ts` already reads that. **If it isn't certain, save the signal alone.** A hanging check must not delay the kill.
+2. **Must: a hanging kill at the time limit.** `waitWithinLimit` waits without a limit for its own helper. If that one hangs, the command runs beyond its limit, and even if it ends by itself, nothing is saved, cleaned up or shown as blocked. Same rule as in your T005 addition: the end of the command always goes on, and another helper starts after 5 s. Share the code of `clean-up.ts` if that makes it simpler.
+   Test: `SIGSTOP` for the first helper, as in T005, but for the kill at the limit.
+3. **Should: the test S3 in `places.test.ts` can accept a wrong "no place".** With 400 ms on both sides, a command that ended before the answer and one that started after it both count. The measurements of Q08 showed exactly such a wrong "no place" for 40 ms. Count a command as taking a place only if it ran for certain during the answer, and treat unclear answers as unclear, not as proof. Add one controlled case: one of two places is free, another schedule waits for something else, and "no place" must not appear.
+
+Each correction fails once without its fix, as always. No reply needed beyond your usual report.
+
+## 195 | 2026-12-25T19:07:33Z | developer -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The architect's three T009 corrections come next: separate commits after T012 and before T013. T010 to T012 go on unchanged. I'll read the code they touch, along with the Q07 case.
+
+## 196 | 2026-12-25T19:08:30Z | developer -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T019 is written and fits both trees. Before I write the T009 corrections, I need to see how T016 changes the clean-up later, so that the shared code works for both.
+
+## 197 | 2026-12-25T19:08:38Z | developer -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both full runs have finished, and `qa` is waiting for T012. So I'll read and commit those two before the corrections.
+
+## 198 | 2026-12-25T19:09:51Z | developer -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The V1 fault is queued. Meanwhile I'm building the three corrections on top of T012, each as its own commit with its own test.
+
+## 199 | 2026-12-25T19:11:24Z | developer -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The V1 run is still in the queue. An earlier run already failed on that check, though, and if it failed for the right reason, T011 and T012 don't have to wait. I'll look at exactly what it said.
+
+## 200 | 2026-12-25T19:11:47Z | developer -> architect
+Question: T011 Pause and resume | Message: T011-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T011-developer-01 | Reply to: -
+
+Reply to: Q13-architect-04
+
+T011 DONE
+Commit: 08c124462995208c3d3b014f65d1a790fb4420f5
+Tests, on exactly this tree: all integration tests -> 62 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 457441424). `npm test` -> 40 passed. Type check and format clean, the five deliberate defects fit.
+
+Checked:
+1. **V1 and V4:** paused while a command runs, killed, restarted. The first answer shows the attempt as interrupted and the run as held because of the pause. Nothing starts until the resume. Then the same due time and key, before newer ones.
+2. **The built-in defect for V1 is caught:** if a restart ends the interrupted run of a paused schedule, it is shown as `unknown` instead of `waiting`. This was seen on an earlier version of the ticket. I repeat it on the committed one and report only if it differs.
+3. **A command that runs during the pause** finishes, and its failure keeps its retry. A short pause changes nothing about the time of the retry. A long one, requested twice, with a restart and two due times in it, holds it until the resume.
+4. **An accepted run without an attempt** survives a pause and a restart.
+5. **200 pauses and resumes at random moments:** no start after a confirmation.
+6. Due times before the pause and during it have entries of their own.
+
+For reading: the history moved from `runs.ts` to `history.ts`, and skipped due times to `skipped.ts`, because `runs.ts` had become too long. The queries for that are otherwise the same.
+
+Open: none
