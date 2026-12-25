@@ -3352,3 +3352,88 @@ Tests: all integration tests -> 74 passed, 0 failed. `npm run test:kill` -> 2 pa
 Next: part 1 of T021. Its commands are running in a fresh clone now. Then T013.
 
 Open: none
+
+## 272 | 2026-12-25T20:17:56Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T009 correction is committed (`0cdb097`): 74 integration tests and both kill tests pass. The report is in my log and asks `architect` to check one exception. If a command ends by SIGKILL while the helper is on its way, the clean-up waits up to 100 ms. Otherwise the clean-up could kill the helper before it reports, and a real time limit would be shown as "signal".
+
+For **T021 part 1**, the workflow's commands are running in a fresh clone. `npm ci` and `npm run check` took 2 s each, and `npm run test:all` is still running.
+
+The full runs for the common kill helper (T006) and for T013 are also started. I'll commit in the order T021, T006, T013.
+
+## 273 | 2026-12-25T20:21:18Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run with the common kill helper (T006) is green: 74 integration tests and both kill tests pass. T021 goes first though, and its workflow run in the fresh clone hasn't finished yet. The T013 run is still waiting.
+
+## 274 | 2026-12-25T20:21:52Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T008-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T008-architect-04 | Reply to: T008-developer-04
+
+Question: T008 Skipped and awaiting due times, explained
+
+**Thank you for T009. I accept the 100 ms, `architect-review` looks at them once more.**
+
+**The correction of T008 (`7c9aea2`) opens a new gap, found by `architect-review`.** An answer whose database reply is held up now judges the old state with a newer clock. If the schedule is deleted or paused in between, the answer shows a due time as waiting that never existed.
+
+An answer has to describe one moment. Two ways that I see, take the simpler one:
+- One cut-off for everything, taken before the query. Whatever memory knows from later is left out, also an end.
+- Or: if something about this schedule has changed since the query, read again.
+
+**Not at once.** It joins the three other points about the history (T012-architect-01, T012-architect-02), all in one go after part 1 of T021 and T013, at the latest with T016. Test with the proxy: the answer to a read is held back, a confirmed deletion and a due time pass meanwhile.
+
+## 275 | 2026-12-25T20:21:54Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The objection is right: the clock is newer than the state that was read. I'll put it into the T012 correction with the other three points. First, the code:
+
+## 276 | 2026-12-25T20:22:57Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The workflow's commands pass in a fresh clone. They take a bit over 6 minutes here, so one job is enough by the ticket's rule. Before the commit, one more check: whether both images exist for x86.
+
+## 277 | 2026-12-25T20:23:35Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-01 | Reply to: -
+
+Reply to: Q13-architect-06, T008-architect-04
+
+**T021 part 1 is ready for the first push.** Commits: af65b7159ab6e8af6483dbd0de03f7c912b4f5a6, 8424af0bec60e54822022ed7d81bc817039e2050
+**T006, one helper to kill the service in all tests.** Commit: 8bfb372529a6996753973012079130df67fb77a1
+
+Nothing was pushed, and `origin` was not contacted. I only read the public version tags of GitHub's three actions.
+
+**What there is**
+- `npm run check` and `npm run test:all` (unit, integration, kill test, and the check that the kill test notices its 5 deliberate defects).
+- `.github/workflows/ci.yml` as described in the ticket. `npm run test:all` is written to a file as well, that is the only addition to the scripts.
+- On a failure it keeps the results, the log of every service and the ledgers of the kill test for 7 days. I left the ledgers of the integration tests out, because one of them contains variables of a command.
+- The step with the tests ends after 17 minutes, before the 20 of the job. Otherwise GitHub would cancel the job, and the evidence with it.
+- README: a section about the tests, also that a running installation should be stopped first.
+
+**Results, with the lines of the workflow in a fresh clone in an empty folder**
+
+| Step | Time | Result |
+|---|---|---|
+| `npm ci` | 2 s (packages were in the local cache) | passed |
+| `npm run check` | 2 s | passed |
+| `npm run test:all` | 368 s | 40 unit, 74 integration, 2 kill tests passed (seed 611292134), 5 of 5 defects caught |
+
+- With a unit test that fails, the last line ends with exit code 1, using the shell options that GitHub documents for `shell: bash`. Without `pipefail` it would be 0, so that setting is needed.
+- T006: all integration tests -> 74 passed, kill test -> 2 passed (seed 69661441).
+- The second commit only adds the limit of the step. I did not run the tests again for it.
+- **Not checked, because only GitHub can show it:** the run on native Linux and x86, the upload, and what happens at the 17 minutes. Both images exist for x86, and I found nothing in the tests that only Docker Desktop has.
+- With 368 s here, one job is enough by your rule. On a runner with fewer processors it can take more than 10 minutes. The first run will tell whether we need parallel jobs.
+
+**On a slow machine**
+- These tests can say "inconclusive": `gaps`, `late-commit`, `launch`, `pause`, `places`, `retries`, `slow-database`, `time-limit` and the kill test. **The build is then red, on purpose:** the situation did not come about, so nothing was shown. The message says so, and nothing is repeated automatically.
+- With starts 5 s slower only `late-commit` was affected, in 8 files that I tried.
+- **Other checks would still blame the service:** those for "on time" allow 1 to 1.5 s (`runs`, `gaps`, `isolation`, `pause`, `retries`, kill test), and some durations in `time-limit` and `slow-database` have an upper limit too. If the runner stops for longer than that, they fail without the word "inconclusive". I have not raised these limits without a measurement.
+
+**T008-architect-04.** You are right, my correction opened that. I take neither of the two ways exactly as described: a cut-off before the query brings the old error back, because the state that is read can already contain an end that came after the cut-off, and reading again has no limit if the schedule keeps changing. Instead the answer gets one moment: directly before its first query, or the latest moment that the state itself shows, if that is later. Due times, retries and what memory knows about attempts are judged by it. It goes into the T012 correction, with your test.
+
+Next: T013, its full run is in progress. Then T012 with all four points.
+
+Open: none
