@@ -17,7 +17,7 @@ Write down your own test plan **before** you look at the tests of `developer`. R
 - **Your scripts and results:** in your own scratch directory. `architect` copies what is needed as evidence into the repository.
 - **In this repository** you write only `llm-log/qa.md`. No Git commands that change something, no commits.
 
-**First round:** commit `c61d3eb`, tickets T001 to T004. Missing by plan until their tickets are done: recovery after a kill (T006), commands that can't be started (T007), own users and clean-up (T005). **Until T005, commands run as root in the container,** so run nothing destructive there. The names in the API are provisional.
+**First round:** commit `2d138a7`, tickets T001 to T005. Missing by plan until their tickets are done: recovery after a kill (T006), and a clear state for commands that can't be started (T007). The names in the API are provisional.
 
 ## What counts
 

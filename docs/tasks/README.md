@@ -10,8 +10,8 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T002](T002-compose-postgres.md) | Docker Compose, PostgreSQL and migrations | T001 | DONE |
 | [T003](T003-schedules.md) | Create, read and list interval schedules | T002 | DONE |
 | [T004](T004-run-and-record.md) | Run due commands and record the result | T003 | DONE |
-| [T005](T005-process-boundary.md) | Own user, clean-up and check at the start | T004 | IN_PROGRESS |
-| [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | READY |
+| [T005](T005-process-boundary.md) | Own user, clean-up and check at the start | T004 | DONE |
+| [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | IN_PROGRESS |
 | [T007](T007-launch-failures.md) | Commands that cannot be started | T006 | READY |
 | [T008](T008-skipped-due-times.md) | Skipped and awaiting due times, explained | T006 | READY |
 | [T009](T009-places-time-limit.md) | Places, order and time limit | T006 | READY |
