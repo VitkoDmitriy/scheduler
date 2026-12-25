@@ -41,7 +41,8 @@ const DEFECTS: readonly Defect[] = [
       [
         `// Every one of them is still owed.`,
         `await queries.query(
-        \`update occurrences set outcome = 'succeeded' where outcome is null and exists (
+        \`update occurrences set outcome = 'succeeded', ended_at = now()
+         where outcome is null and exists (
            select from attempts
            where attempts.schedule_id = occurrences.schedule_id
              and attempts.due_at = occurrences.due_at)\`,
@@ -85,7 +86,7 @@ const DEFECTS: readonly Defect[] = [
       [
         `// Every one of them is still owed.`,
         `await queries.query(
-        \`update occurrences o set outcome = 'failed' where outcome is null and
+        \`update occurrences o set outcome = 'failed', ended_at = now() where outcome is null and
          2 <= (select count(*) from attempts a where a.schedule_id = o.schedule_id
            and a.due_at = o.due_at and a.result = 'interrupted')\`,
       );`,
@@ -100,12 +101,38 @@ const DEFECTS: readonly Defect[] = [
     file: 'src/runs.ts',
     changes: [
       [
-        `const latest = latestDueTime(rule, now);`,
+        `const accepted = latestDueTime(rule, now);`,
         `const nominal = latestDueTime(rule, now);
-  const latest = nominal && first < nominal ? now : nominal;`,
+  const accepted = nominal && from < nominal ? now : nominal;`,
       ],
     ],
     expected: /is not a due time of a schedule created at/,
+  },
+  {
+    // The history looks normal afterwards: interrupted, then succeeded.
+    name: 'a restart opens the last successful run of an overdue schedule again',
+    test: ONE_RUN,
+    file: 'src/runs.ts',
+    changes: [
+      [
+        `// Every one of them is still owed.`,
+        `await queries.query(
+        \`with latest as (
+           select distinct on (schedule_id) id, schedule_id, due_at from attempts
+           order by schedule_id, due_at desc, number desc
+         ), opened as (
+           update attempts a
+           set result = 'interrupted', exit_code = null, ended_at = null, duration_ms = null
+           from latest join schedules s on s.id = latest.schedule_id
+           where a.id = latest.id and s.next_due_at <= now() and a.result = 'succeeded'
+           returning a.schedule_id, a.due_at
+         )
+         update occurrences o set outcome = null, ended_at = null from opened
+         where o.schedule_id = opened.schedule_id and o.due_at = opened.due_at\`,
+      );`,
+      ],
+    ],
+    expected: /a run whose success was visible has started again/,
   },
 ];
 

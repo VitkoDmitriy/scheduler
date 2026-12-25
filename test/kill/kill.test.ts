@@ -55,6 +55,17 @@ describe('kill', () => {
   const readOccurrence = async (scheduleId: string, dueTime: string): Promise<Json> =>
     (await project.history(scheduleId)).find(({ dueAt }) => dueAt === dueTime);
 
+  /**
+   * Read the length of the ledger only after the API has shown a success. Then every start of the
+   * same key in a later line is a violation. The order of the two reads decides, so no clocks are
+   * compared. A repeat before the success was shown is allowed.
+   */
+  const assertNoFurtherStart = (lines: string[][], key: string, linesAtSuccess: number) => {
+    const later = lines.slice(linesAtSuccess);
+    const again = later.filter((line) => line[0] === 'start' && line[3] === key);
+    assert.deepEqual(again, [], 'a run whose success was visible has started again');
+  };
+
   test('a run that was killed is completed, and the schedule carries on', async () => {
     const INTERVAL_MS = 18_000;
     const schedule = await project.createSchedule({
@@ -64,6 +75,7 @@ describe('kill', () => {
     const created = Date.parse(schedule.createdAt);
     const first = new Date(created + INTERVAL_MS).toISOString();
     const second = new Date(created + 2 * INTERVAL_MS).toISOString();
+    const third = new Date(created + 3 * INTERVAL_MS).toISOString();
 
     // 1. The command has started and is at work.
     await waitUntil('the first start', async () => {
@@ -71,7 +83,10 @@ describe('kill', () => {
       return starts.length > 0;
     });
     await sleep(1_000);
-    assert.equal((await readOccurrence(schedule.id, first))?.state, 'running');
+    const { state, acceptedAt } = (await readOccurrence(schedule.id, first)) ?? {};
+    assert.equal(state, 'running');
+    const assertSameAcceptance = (entry: Json) =>
+      assert.equal(entry.acceptedAt, acceptedAt, 'accepted once, a recovery does not change it');
 
     // 2. Kill the whole container while the command runs, and start it again.
     const path = `/schedules/${schedule.id}/history`;
@@ -92,6 +107,7 @@ describe('kill', () => {
     // The first answer already says what happened (V4).
     const [shown] = answer.body.entries;
     assert.equal(shown.dueAt, first);
+    assertSameAcceptance(shown);
     assert.equal(shown.attempts[0].state, 'interrupted');
     assert.equal(shown.attempts[0].exitCode, null);
     assert.equal(shown.attempts[0].endedAt, null);
@@ -108,7 +124,8 @@ describe('kill', () => {
     assert.equal(recovery.ended.size, 0, 'inconclusive: the recovery had already ended');
     await project.crashService();
 
-    // 3. When the success is visible, kill the service once more.
+    // 3. When the success is visible, kill the service once more, and keep it down until the next
+    // due time has passed. So the new process finds an overdue schedule whose last run is finished.
     let completed: Json;
     await waitUntil('the end after two interruptions', async () => {
       completed = await readOccurrence(schedule.id, first).catch(() => undefined);
@@ -116,46 +133,56 @@ describe('kill', () => {
     });
     assert.equal(completed.state, 'succeeded', 'given up: only the kills have ended its attempts');
     assert.ok(Date.now() < Date.parse(second), 'inconclusive: the recovery took too long');
-    await project.killService();
+    assertSameAcceptance(completed);
+    const linesAtSuccess = (await project.readLedger('kill')).length;
+    await project.killService(() => sleep(Date.parse(second) + 500 - Date.now()));
     await project.waitForHealth(200);
 
-    // 4. The next due time of the same schedule completes as well.
-    await waitUntil('the next due time completes', async () => {
-      const occurrence = await readOccurrence(schedule.id, second).catch(() => undefined);
-      return occurrence?.state === 'succeeded';
-    });
+    // 4. The next two due times complete as well: the one that has passed, and one on time.
+    for (const dueTime of [second, third]) {
+      await waitUntil('the next due time completes', async () => {
+        const occurrence = await readOccurrence(schedule.id, dueTime).catch(() => undefined);
+        return occurrence?.state === 'succeeded';
+      });
+      const lines = await project.readLedger('kill');
+      assertNoFurtherStart(lines, `${schedule.id}/${first}`, linesAtSuccess);
+    }
 
     // 5. What the service says about it is right.
-    const [last, recovered, ...others] = await project.history(schedule.id);
+    const [last, late, recovered, ...others] = await project.history(schedule.id);
     assert.deepEqual(others, []);
     const states = (entry: Json) => entry.attempts.map(({ state }: Json) => state);
-    assert.equal(last.dueAt, second);
+    assert.equal(last.dueAt, third);
     assert.deepEqual(states(last), ['succeeded']);
+    assert.equal(late.dueAt, second);
+    assert.deepEqual(states(late), ['succeeded']);
     assert.equal(recovered.dueAt, first);
+    assertSameAcceptance(recovered);
+    assert.deepEqual(recovered.attempts, completed.attempts, 'a saved success never changes');
     assert.deepEqual(states(recovered), ['interrupted', 'interrupted', 'succeeded']);
 
     // 6. And it is true: the file of the command, which the service cannot see, says the same.
     const { starts, ended } = await readLedger('kill');
-    const [one, two, three, four] = starts;
-    assert.ok(one && two && three && four && starts.length === 4, `4 starts, not ${starts.length}`);
+    const [one, two, three, four, five] = starts;
+    assert.ok(one && two && three && four && five, `5 starts, not ${starts.length}`);
     assert.deepEqual(
       starts.map(({ dueTime }) => dueTime),
-      [first, first, first, second],
-      'recovered with its own due time, never again after its result, then the next one',
+      [first, first, first, second, third],
+      'recovered with its own due time, never again after its result, then the next ones',
     );
     for (const { key, dueTime } of starts) assert.equal(key, `${schedule.id}/${dueTime}`);
-    assert.equal(new Set(starts.map(({ id }) => id)).size, 4);
+    assert.equal(new Set(starts.map(({ id }) => id)).size, 5);
     assert.deepEqual(
       [...ended].sort(),
-      [three.id, four.id].sort(),
+      [three.id, four.id, five.id].sort(),
       'only the first two were cut off',
     );
     assert.deepEqual(
       starts.map(({ lock }) => lock),
-      ['free', 'free', 'free', 'free'],
+      ['free', 'free', 'free', 'free', 'free'],
       'nothing of an earlier attempt was alive at a start',
     );
-    for (const { time, dueTime } of [one, four]) {
+    for (const { time, dueTime } of [one, five]) {
       const delay = time - Date.parse(dueTime);
       assert.ok(delay >= 0 && delay < TOLERANCE_MS, `started ${delay} ms after the due time`);
     }
@@ -173,12 +200,14 @@ describe('kill', () => {
       }),
     );
 
-    // Meanwhile, no answer may ever show two running attempts of a schedule.
+    // Meanwhile, no answer may ever show two running attempts of a schedule. Every success that was
+    // seen is remembered: a kill must not change it or start its command again.
+    const seenSuccesses = new Map<string, { entry: Json; linesAtSuccess: number }>();
     let isWatching = true;
     let answers = 0;
     const watching = (async () => {
       while (isWatching) {
-        for (const { id } of schedules) {
+        for (const { id, ledger } of schedules) {
           const { status, body } = await project.get(`/schedules/${id}/history?limit=5`);
           if (status !== 200) continue;
           answers += 1;
@@ -186,6 +215,12 @@ describe('kill', () => {
             .flatMap(({ attempts }: Json) => attempts ?? [])
             .filter(({ state }: Json) => state === 'running');
           assert.ok(running.length <= 1, 'two running attempts');
+          for (const entry of body.entries) {
+            const key = `${id}/${entry.dueAt}`;
+            if (entry.state !== 'succeeded' || seenSuccesses.has(key)) continue;
+            const linesAtSuccess = (await project.readLedger(ledger)).length;
+            seenSuccesses.set(key, { entry, linesAtSuccess });
+          }
         }
         await sleep(20);
       }
@@ -207,6 +242,8 @@ describe('kill', () => {
     }
     await watching;
     assert.ok(answers > 100, `only ${answers} answers were checked`);
+    // Few of the slowest command, because hardly any of its runs is left alone.
+    assert.ok(seenSuccesses.size >= 10, `only ${seenSuccesses.size} successes were seen`);
 
     for (const { id, createdAt, ledger } of schedules) {
       const completed = async () =>
@@ -217,6 +254,13 @@ describe('kill', () => {
       const history = await project.history(id);
       const { starts, ended } = await readLedger(ledger);
       const unmatched = new Set(starts);
+      const successes = [...seenSuccesses].filter(([key]) => key.startsWith(`${id}/`));
+      const lines = await project.readLedger(ledger);
+      for (const [key, { entry, linesAtSuccess }] of successes) {
+        assertNoFurtherStart(lines, key, linesAtSuccess);
+        const now = history.find(({ dueAt }) => dueAt === entry.dueAt);
+        assert.deepEqual(now, entry, 'a visible success never changes');
+      }
       let interruptions = 0;
       const occurrences = history.filter(({ type }) => type === 'occurrence');
       for (const [age, { dueAt, state, attempts }] of occurrences.entries()) {
