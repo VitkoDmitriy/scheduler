@@ -13,7 +13,8 @@ import { ScheduleStore } from '../../src/schedules.ts';
 let isReady = true;
 let isCertain = true;
 let isDatabaseReachable = true;
-const log = pino({ enabled: false });
+const logged: string[] = [];
+const log = pino({ level: 'trace' }, { write: (line: string) => void logged.push(line) });
 const ownership = new Ownership('postgres://nobody@127.0.0.1:1/none', log, () => undefined);
 const nowhere = new Database(
   'postgres://nobody@127.0.0.1:1/none',
@@ -22,6 +23,7 @@ const nowhere = new Database(
 );
 const runs = new RunStore(nowhere);
 const app = createApp({
+  logger: log,
   schedules: new ScheduleStore(nowhere),
   requestKeys: new RequestKeys(nowhere),
   history: new HistoryStore(nowhere),
@@ -117,6 +119,30 @@ test('a body that is not JSON answers 400 in the same error format', async () =>
   const body = (await response.json()) as { error: { code: string; message: string } };
   assert.equal(body.error.code, 'invalid_request');
   assert.notEqual(body.error.message, '');
+});
+
+// It can contain a secret in env, and the message of JSON.parse quotes a part of the text.
+test('neither the answer to a broken body nor the log repeats any of it', async () => {
+  const broken = [
+    '{"env":{"TOKEN":private-value}}',
+    '{"env":{"TOKEN":"x"private-value}}',
+    '{"env":{"TOKEN":"private-value',
+    'private-value',
+    '{"private-value":1,"__proto__":{"private-value":1}}',
+  ];
+  for (const path of ['/schedules', '/import', '/nothing-here']) {
+    for (const body of broken) {
+      logged.length = 0;
+      const headers = { 'content-type': 'application/json' };
+      const response = await fetch(`${baseUrl}${path}`, { method: 'POST', headers, body });
+
+      assert.equal(response.status, 400, body);
+      const answer = await response.text();
+      assert.match(answer, /"invalid_request".*not valid JSON/);
+      assert.ok(logged.length > 0, 'the request is in the log');
+      assert.doesNotMatch(answer + logged.join(''), /priv|vate|value/);
+    }
+  }
 });
 
 test('a path that cannot be decoded answers 400 in the same error format', async () => {
