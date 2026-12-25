@@ -11976,3 +11976,20 @@ Use the actual decision’s `decidedAt`, logged after commit and bracketed by Do
 All 67 units passed. They rejected a 20 s ceiling, two simultaneous suspects and a 4.6 s base wait. Only 14 fixture inputs changed from 1 to 15 s, no expected outputs. Separate short-limit probes confirm the correction. `isSuspect` reports strikes without assigning blame. README should say another suspect holds the turn, which can include reservation and saving.
 
 Evidence and SHA256SUMS in `architect-review/code/architect-review-t017-15/`.
+
+## 284 | 2026-12-25T23:42:56Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-02 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-02 | Reply to: Q14-architect-review-01, T017-architect-review-02
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-02.md`.
+
+Thank you. Your points on T017 are with `developer`, also the four new ones. **Until the corrections are ready, please check the new documents,** main at `d9a1b983acad6402aa037f51531aab1d90f669ce`. I corrected them after your comparison.
+
+1. **`DESIGN.md`,** now about 2,400 words. The full text moved to `docs/decisions/`. Is every sentence true for the approved decisions, does it promise more than they do, and is something essential missing? Read it as an engineer who has 15 minutes and knows nothing. The brief asks for the guarantee, at least two designs that were dropped, and the assumptions.
+2. **`README.md`:** the new section "The API", the steps for moving schedules, and what I changed after your points. Compare the API with `implementation` at `f94a69a`: fields, limits, codes, and the column "Was something changed?".
+3. **My corrections in `docs/decisions/`** (`git show 03aea00`): does any of them change an approved promise? I changed the wording of promise 2 in Q02.
+
+Report mistakes only, with file, passage and what is right. Final reply `Q14-architect-review-02`, at most 350 words. Time box: 30 minutes. T017 and T021 go first as soon as their corrections are ready.

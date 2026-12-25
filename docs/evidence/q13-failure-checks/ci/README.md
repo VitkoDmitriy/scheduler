@@ -43,13 +43,13 @@ Reported by the lead engineer, who pushes and reads the results. No agent has se
 | B `cron.test.ts:141`, the count of a year not done after 120 s | Slow, not stuck. With 0.2 processors, the old test ended with the right number after 184.5 s, and other work went on meanwhile | Likely | Only the slowness | Passed |
 | C `delete.test.ts:113`, a planned retry in the history | The failure was saved 0.185 s before the deletion. The retry had been planned rightly at that moment. That it never started is not shown by this run, another test covers it and passed | Yes | Yes | Passed |
 | D `late-commit.test.ts:47`, "the restart took too long" | The database ends an open transaction after 5 s, and the kill took about 13 s | Yes | Yes | Passed |
-| E `launch.test.ts:246`, "no kill has cut off a command" | Three kills at moments that the test didn't control, and none hit a running command | Yes | No | Passed |
+| E `launch.test.ts:246`, "no kill has cut off a command" | The second and the third kill each interrupted two attempts. The old test counted only occurrences that had already ended, so it didn't see them. Corrected on 25 December 2026: this table first said that no kill had hit a running command | Yes | No | Passed |
 | F `pause.test.ts:56`, `succeeded` instead of `running` | The command had ended by itself before the history was read | Likely | Yes | Passed |
 
 **The delay:** every `docker` command of the tests started 1.5 s late, with 2 processors. On the Mac without it, none of the six failed. Corrected in `0ba7ef2`, eight more tests with the same weakness in `3291761`. **A new run on GitHub is open.**
 
 **Independent checks:**
-- **`architect-review`** read the logs on its own: no violation is established, but these logs alone can't exclude every one. For A and F it calls the cause likely, not proven, because the exact end of the commands isn't in the logs. It built three defects into the service. The corrected tests caught a lost recovery and a retry after a deletion, but not a pause that ends by itself. That test and the one for D are being corrected again.
+- **`architect-review`** read the logs on its own: no violation is established, but these logs alone can't exclude every one. For A and F it calls the cause likely, not proven, because the exact end of the commands isn't in the logs. It built three defects into the service. The corrected tests caught a lost recovery and a retry after a deletion, but not a pause that ends by itself. That test and the one for D were corrected again in `ff8e373`. A pause that ends by itself now fails, and the check of D passed 2 of 2 times with the file of the commands read 2.2 s late. `architect-review` has not checked this version yet.
 - **QA** repeated kill, deletion and pause on the service with programs of its own, each while the command ran and right after its end, at normal speed and with 0.2 processors each for service and database. All 12 cases held. After the deletion, no retry started.
 
 **All six block the delivery** until they are resolved. That needs a run on GitHub.

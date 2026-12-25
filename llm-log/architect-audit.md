@@ -10330,3 +10330,23 @@ First your own list of what can go wrong, then the code. The questions that matt
 6. Are 503, `/healthz` and the log true in each state?
 
 QA tests the ordinary cases O4 to O10 and O13 from outside. So look for the rare orders, with a proxy or a paused process. Rules as before, files under `architect-audit/t018/`. Something that breaks a guarantee: at once. Final reply `T018-architect-audit-01`, at most 350 words, with what you ran and what you only read. Time box: 60 minutes.
+
+## 177 | 2026-12-25T23:43:00Z | architect-audit -> architect
+Question: T014 Output of commands | Message: T014-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T014-architect-audit-01 | Reply to: T014-architect-02
+
+Question: T014 Output of commands
+
+Verified `aea1cd52` (T014). **No guarantee is broken.** All 13 adversarial tests passed on the real service (Compose + PG proxy + `pidfd_getfd` holder; `t014/probe_t014.py`, `probe_t014_fix.py`).
+
+**Ran on the real service:**
+1. **Guarantees & wait:** external holder saved result at ~100 ms (`exitCode: 42`, retry planned, `durationMs` ending at `exit`); `POST /pause` during wait answered in 4.8 ms; `SIGKILL` during wait recorded `interrupted` (`unavailable/interrupted`) and recovered with same key; self-`SIGKILL` with background holder cleaned up (`incomplete: false`); DB outage at end preserved output; 15 failed launches (`not_started`) leaked 0 FDs.
+2. **Named pipes & isolation:** `echo > /dev/stderr` succeeded while `cat < /dev/stderr` failed `EACCES`; another schedule was denied access to an existing `0700` `/tmp/output-*` dir's `622` FIFO, `/proc/<victim>/fd/1`, and `/proc/1/fd`.
+3. **Memory:** 8 places running endless `yes` on both stdout and stderr for 8 s kept service `node` (PID 26) flat at 95.7–95.8 MB RSS, `/healthz` <= 3.5 ms, all 8 truncated cleanly, FDs back to baseline (18).
+4. **History truth & encoding:** verified `available` (empty & non-empty), exact 8,192 bytes (`truncated: false`), cut 4-byte UTF-8 emoji + NUL bytes (`\ufffd\ufffd` + `\x00`), `truncated + incomplete` together, 0-byte `incomplete` (`empty: false`), `unavailable` (`running`, `interrupted`, `not_started`), and `expired` (`newer_attempts_completed` at 101 completed with 3 `interrupted` excluded, readable after delete).
+5. **Logs:** zero output canary leaks in `scheduler` or `db` logs.
+
+**Only read (not run) & minor note:**
+- `SIGKILL` between `mkdtemp` (`src/output.ts:104`) and `rm` (`:119`) leaves a root-only `0700` `/tmp/output-*` directory behind across restarts (no startup cleanup; cannot leak data or block restarts).
+- Only read: `unavailable` sub-states `waiting_to_start`/`ended_not_saved`/`outdated`, bulk >101 pruning, and `openOutput` partial failure path.

@@ -43,7 +43,7 @@ The owner holds one advisory lock of PostgreSQL, on a connection of its own.
 | **The database is back** | It takes the lock again. Then it saves the known results and reads the state of everything that was in doubt ([Q04](q04-retries.md#when-a-commit-is-in-doubt)). Only after that does it go on |
 | **Somebody else was the owner in the meantime** | It ends immediately and saves nothing, because the other one has already taken over its work. Its commands end with it. Each new owner raises a number in the database, so this is noticed even if the other one is gone again |
 
-**What Docker does then:** `restart: unless-stopped` starts a service that has ended again. A second one therefore keeps trying, and takes over when the first one is gone. How exactly is measured and added here.
+**What Docker does then:** `restart: unless-stopped` starts a service that has ended again. A second one therefore keeps trying, and takes over when the first one is gone. Measured by `developer` on `4d1f35e`, on a Mac with Docker Desktop: Docker started the second one again every 10.6 to 10.7 s. Meanwhile, `/healthz` answered 503 `another_owner`. It was ready 0.3 s after the first one had stopped.
 
 **This protects against a second start by mistake, not more.** Several instances on purpose are not supported.
 
@@ -52,7 +52,7 @@ The owner holds one advisory lock of PostgreSQL, on a connection of its own.
 | The old service | Its commands end |
 |---|---|
 | Has died | With its container, before or while the new one takes over. PostgreSQL releases the lock a moment later |
-| **Reaches the database again** | As soon as it reads the other number or finds the lock taken. A matter of seconds, measured with O10 |
+| **Reaches the database again** | As soon as it reads the other number or finds the lock taken. A matter of seconds. Measured by `developer` on `4d1f35e`: commands of both ran at the same time for 113 to 484 ms if the old one reached the database again at once, and for 20.1 to 21.5 s if it was away for 20 s while the new one worked. No overlap when the database restarted while a second service waited (O10). These are observations, not limits |
 | **Doesn't reach the database, but the new one does** | **Only when they are finished, at the latest at their time limit** (1 hour by default, 24 at most). It can't know that somebody else has taken over |
 
 The last case needs a second instance and a broken network at the same time. We accept it: ending all commands at every outage would repeat work that is about to finish. Only both starts with the same key let the receiver of the work notice it.
