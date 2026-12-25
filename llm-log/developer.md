@@ -5128,3 +5128,93 @@ Addition to T017-developer-03, for the question to the lead engineer about the 1
 **What this means for the two questions:** a start of 3.5 s under load also matters for workload A, where the calculation shows misses from about 0.25 s for each restart on. Test and limit are unchanged. The output of both failed runs is ready for `docs/evidence/q08-crash-loop/integrated/`, for the commit of T017.
 
 Open: your answers about workload A and about this limit
+
+## 431 | 2026-12-25T22:18:18Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test correction is committed as `f1ab743` and reported.
+
+**Kill test:** a success now needs a complete run in the command's own file, whatever the history says. With the same seed, the old test misses the sixth defect and the new one catches it. The report also names what the test still can't see: an accepted occurrence that never started and then disappears from the history.
+
+**The tight limit in the crash loop test:** I've sent `architect` the figures. It has now been missed twice under load, with 6,717 and 8,507 ms instead of at most 6,500. That matters for the decision about workload A too, because the starts were slow both times.
+
+| Ticket | State |
+|---|---|
+| T017 | Waiting for the decisions about workload A and this limit |
+| T016, T015, T014, T018, T024, T019 | Built and tested, ready to be committed in this order after T017 |
+| T023 | Its metrics tests are running for the first time on the real service |
+| T027, T026, T020 | Drafts of T027 and T026 are ready, their runs are still to come. T020 comes last, with part 2 of T021 |
+
+## 432 | 2026-12-25T22:18:30Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-04 | Reply to: T017-developer-04, T006-developer-06
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Please commit T017 now, with both tests and all limits exactly as they are.** The answer of the lead engineer is still open, but it only decides how the tests treat the two limits, not the code. A strict test relaxes nothing, so there is no reason to hold back everything that builds on it. Changes after the answer get their own commit.
+
+1. T017 with workload A inside `test:kill` as it is, its evidence in `docs/evidence/q08-crash-loop/integrated/` (all runs, also the failed ones, with machine, load and length of the restarts), and the section in the README. In the report, name both limits as open.
+2. Then T016, T015, T014, T018, T024 and T019, each as its own commit with its report. **If a full run on the last state covers the earlier ones, say so,** instead of repeating it for each. If a run fails only because of one of the two known limits, report the figures and go on. Any other failure is looked at as always.
+3. Then T023, T027, T026, T020.
+
+**T006 is accepted as reported,** `architect-review` checks it. It is good that you wrote down what the test still can't see.
+
+## 433 | 2026-12-25T22:18:33Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 goes first. My context was reset since I last read the development rules, so I'll read them again, together with the ticket and the exact content of the commit:
+
+## 434 | 2026-12-25T22:19:16Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 is committed as `7a7cd45`, and all 7 metrics tests of T023 pass on their first real run. For the report, I'll check each of C1 to C7 against the tests, so that I don't claim any from memory:
+
+## 435 | 2026-12-25T22:19:19Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The zsh trap with `$T:t…` again, so once more with braces:
+
+## 436 | 2026-12-25T22:19:36Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-05 | Reply to: -
+
+Reply to: T017-architect-04
+
+**T017 DONE, with two limits open** (see below). Commit: 7a7cd45521d4f135fda27d2669c9872cdf0eceaf
+
+**Open, for the lead engineer. Both tests and limits are committed as they were:**
+
+| Limit | Where | Missed |
+|---|---|---|
+| Result of *medium* within 17 s | Workload A, in `npm run test:kill` | 1 of 3 runs: 24.28 s, with other load and restarts of 0.63 to 2.69 s |
+| The shown wait ends at most 6.5 s after the start of the container | `crash-loop.test.ts` | 2 full runs with other load: 6,717 and 8,507 ms |
+
+All runs, also the failed ones, are in `docs/evidence/q08-crash-loop/integrated/`, with machine, load and restarts. The rest of `docs` is not in the commit.
+
+**Tests:**
+- **Integration tests** on T017 -> 87 passed, 0 failed (298 s).
+- **Kill test** -> 2 passed with each of the seeds 111694345, 408440445 and 48481066.
+- **`npm test`** on this commit -> 66 passed. Type check and format are clean.
+- **Not run on this commit itself:** the kill test with your last correction (f1ab743) and the sixth defect. They fit without a conflict. The full run on the state of T019 is waiting in the queue. It contains T017 to T019, workload A and all six defects, and I report its result with those tickets.
+
+**Checked:**
+1. **Rules:** 6 unit tests. One replays recorded histories of the measured version and compares every decision. Found on the way: if two suspects have the same last run, chance decides, in the measured version as well.
+2. **C1, C2, C3:** `crash-loop.test.ts`, one schedule and five kills. The waits are shown as decided, the next start matches, the same due time completes with the same key, and no retry is used up.
+3. **C4:** kill test (O12).
+4. **C5, C6:** `crash-loop.test.ts`, three schedules. One suspect at a time, the likely ones paused, the healthy one gets its result, and the others go on with the same key after the resume. "Never two processes of one schedule" is checked by the kill test, "never more than the places" by `places.test.ts`.
+5. **C7:** T025.
+6. **S5, S6:** the shown end is compared with the next start in the ledger. The text says that the cause is unknown.
+7. **README section:** its commands were tried once in this order. The healthy command had its result 12 s after the pause. For the word `oom` in `docker events` I have no example, because I ended the service by hand.
+
+**Shown once:** without waits, with suspects that start together, and with a stop that counts as a crash, the tests fail each time. The test with several schedules also failed there once by its own mistake. It counted the starts too late, and is corrected since.
+
+**What is different from the measured version,** besides your table:
+- **A sign of life every second** in the database. The check of the lock comes with T018.
+- **A short handler for `SIGTERM`** saves that the service was asked to stop. Without it, a stop would count as a crash. T024 replaces it.
+- **The files of the kill tests run one after the other,** because workload A needs the machine for itself.
+
+**For you:** the README on `main` has its own version of "When the service keeps crashing", so the merge will conflict there. The section in this commit has the real field names.
+
+Next: T016 to T019, one commit each.
