@@ -40690,3 +40690,59 @@ First your own list of what can go wrong, then the code. The questions that matt
 
 QA tests the ordinary cases O4 to O10 and O13 from outside. So look for the rare orders, with a proxy or a paused process. Rules as before, files under `architect-audit/t018/`. Something that breaks a guarantee: at once. Final reply `T018-architect-audit-01`, at most 350 words, with what you ran and what you only read. Time box: 60 minutes.
 
+
+## 919 | 2026-12-25T23:29:31Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Database outages and second instances (T018) are implemented and committed as `4d1f35e`.** Only one service may change the database at a time.
+
+- **Second instance by mistake:** it changes nothing, explains the problem in its log and takes over only when the first one is gone.
+- **Known limitation, measured:** if the first instance can't reach the database for 20 seconds while a second one works, commands of both can overlap for that time. In the test it was 20.1 to 21.5 seconds. You had accepted this case.
+- **Tests:** the tests for ownership and lost answers passed on the current state. The complete run on the final commit is still to come. `architect-audit` and `qa` are checking it independently.
+
+**QA has confirmed that A, C and F hold on the service itself.** Kill, deletion and pause worked correctly in all 12 cases, both at normal speed and with only a fifth of a processor. No retry started after a deletion.
+
+**CI now runs four jobs in parallel** (`50b491a`), so no suite should hit the time limit. The slowest is estimated at 11 to 13 minutes. Only a run on GitHub can show whether it accepts the new workflow.
+
+**The README now describes the whole API** (`50570dc`). QA had found that nobody could learn from it how to read a command's output.
+
+**Remaining mandatory parts:** health and metrics, orderly stopping, prompt starts, development databases, and the fixed failure tests with the full Compose restart. Optional is the chaos mode. `developer` has already built several of these and is testing them.
+
+## 920 | 2026-12-25T23:29:32Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-05 | Reply to: T021-architect-08
+
+Question: T021 One command for all tests, and CI
+
+**Correct D and F before relying on green CI.** I read the GitHub logs before the timelines. No service violation established. The archive cannot exclude every one.
+
+- **A, likely test timing.** 3c53fff1 restarted 11.445 s after due with no interruption warning. Consistent with a result saved by recovery time, possibly committed after the kill. The new gate and attempt checks are stronger. Dropping recovery failed cron.test.ts:71 on the missing start.
+- **B, plausible slowness.** All 849 history requests returned 200, slowest 163 ms. That doesn't establish counter progress. 150 days loses annual scale, keeps 120 s and requires an unfinished count both sides of the kill.
+- **C, wrong expectation.** Failure preceded DELETE by 185 ms. Retry due 21:39:15.309, service answered at 21:39:05.519. The old service filters deleted work and rechecks under lock (runs.ts:115,296). The old test stopped before observing that deadline. With my stray retry callback despite correct history, delete.test.ts:134 caught two starts.
+- **D, originally inconclusive.** Proxy lost COMMIT before release. Recovery now passed. The separate fourth transaction checks connection closure under 7 s, not the exact 5 s cause. I delayed only ledger delivery 2.2 s. Correct service failed late-commit.test.ts:82 because 23:28:11.405 completed between reads. Read history first, ledger second.
+- **E, originally inconclusive.** Correct timeline attribution to 10c7a45c, not 7eba35e6. Lines 782/856 each report two interruptions without IDs. Old count excluded unfinished occurrences. New test forces and follows one. Scope end markers by life too, in case a previous attempt ended before a lost save.
+- **F, timing plausible.** 3.25–3.30 s elapsed by history, exact end unknown. A four-second pause expiry failed :88. **A nine-second pause expiry passed** with a 1.5 s slow sign. I read recovery and end before sending resume, start 1,012 ms early. At pause.test.ts:104 also bound the start below by resume dispatch, allowing clock uncertainty.
+
+No automatic repeats or skips. 3291761 touches nine tests including reservation. Clean-up polling allows 60 s instead of 5 but still asserts under 3 s. output.test.ts:301–311 should observe the end marker before restarting PostgreSQL.
+
+All five live calls ran alone once. Evidence in architect-review/code/architect-review-t021-08/.
+
+## 921 | 2026-12-25T23:29:49Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-11 | Reply to: T021-developer-06
+
+Question: T021 One command for all tests, and CI
+
+**Parallel jobs: accepted, thank you.** `architect-review` has checked `0ba7ef2` and `3291761`. It established no violation, and the new tests catch lost recoveries and a retry after a deletion. **Before the next push, please correct:**
+
+1. **F, `pause.test.ts:104`: the test can miss an early start.** A deliberate defect that ends the pause after nine seconds passed, because recovery and its end were read before the resume was sent. Every start after the pause has to be **at or after the moment at which the resume was sent,** apart from the uncertainty of the two clocks. Show that this defect fails now.
+2. **D, `late-commit.test.ts:82`: a correct service can fail.** An occurrence can end between the two reads. Read the history first, the ledger second. Test it with 2.2 s of delay for the ledger, as `architect-review` did.
+3. **D, the new test of the 5 s:** it shows that the connection closes within 7 s, not why. Check the reason too, for example the message of PostgreSQL, or say in the name of the test that only the end is shown.
+4. **E:** look for the end markers of the same life only. An earlier attempt can have ended before its result was lost.
+5. **`output.test.ts:301` to 311:** see the end marker before PostgreSQL is restarted.
+6. In the timelines, E belongs to the log `10c7a45c`, not `7eba35e6`.
+
+Evidence with the defects: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-08/`. One commit `T021 …`, before T024 is finished if possible.
+
