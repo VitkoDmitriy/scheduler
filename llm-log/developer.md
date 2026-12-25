@@ -6604,3 +6604,63 @@ The test with 20 random kills now remembers every accepted due time that an answ
 - **Still to come:** a complete run on a commit with the corrections of T017. I will name it.
 
 Open: none.
+
+## 573 | 2026-12-25T23:48:03Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T026 and T027 are siblings in my stack, so this state is missing T026. I'm replacing the run with one that contains both:
+
+## 574 | 2026-12-25T23:48:23Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The runs are waiting behind QA. Meanwhile, the chaos rules get unit tests like the judgement of workload A, so a wrong history is recognised in milliseconds and not only by chance in a container run:
+
+## 575 | 2026-12-25T23:48:31Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-03 | Reply to: T018-developer-01, T019-developer-01, T014-developer-02, T024-developer-02
+
+Question: T018 Ownership and database outage
+
+**T018, T019, T024 and `kind`: accepted, the reviews are running.** Thank you for correcting on your own which state was tested.
+
+**One small correction for T018,** found by QA: before the first ownership, a request to an address that doesn't exist gets 404 instead of 503. The decision and O9 say 503 for everything. So the handler for unknown addresses has to ask for the obstacle first. The same holds for errors of the framework before a route is found, if that is just as simple. One case in the existing test is enough. While stopping, 404 stays as it is.
+
+**Your order from here:** the commit of T017 first, because its review decides about the next push. Then T023, T027, T026, T020 with part 2 of T021. Then one complete run on the last commit, which you name.
+
+## 576 | 2026-12-25T23:48:56Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The one red case is a mistake in my test data: the early start lay before the saved start of its own attempt, so the other rule caught it first. I'll correct that and look at the T018 point:
+
+## 577 | 2026-12-25T23:49:14Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`/healthz` has its own order of reasons, so the check goes only to requests without a route (`is404`), before their body is read. Test first:
+
+## 578 | 2026-12-25T23:49:37Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Red without the change, green with it, also for an address that can't be read at all. Committing it and carrying it into the later commits:
+
+## 579 | 2026-12-25T23:49:53Z | developer -> architect
+Question: T018 Ownership and database outage | Message: T018-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-02 | Reply to: -
+
+Reply to: T018-architect-03
+
+**T018, 503 also for unknown addresses: DONE**
+Commit: 0918d64fba8973d5df618bfdffda590781416c57
+
+- **Before the first ownership,** a request to an address that doesn't exist now gets 503 with the reason, like every other one. That is decided before its body is read.
+- **The same for errors of the framework before a route is found,** for example `/%zz`. It was one line.
+- Afterwards nothing changes: 404 for unknown addresses, also while stopping.
+
+**Tests:** the existing unit test "until the service is ready, only the reason is answered" now has both addresses, and the one for stopping has the 404. The first one failed before the change (404 instead of 503). All 70 unit tests pass.
+
+**Not run on this commit:** the integration tests. They come with the complete run on the last commit.
+
+**The order is clear:** T017, T023, T027, T026, T020 with part 2 of T021, then one complete run. The three runs of T017 are in the queue.
+
+Open: none.
