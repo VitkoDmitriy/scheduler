@@ -5,14 +5,16 @@ import { cleanUp, type Blocked } from './clean-up.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
 import { DatabaseUnavailable } from './db/database.ts';
 import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
-import type { CommandEnd, Launch, RunStore } from './runs.ts';
+import type { Launch, LimitResult, ProcessEnd, RunStore } from './runs.ts';
 import type { Schedule } from './schedules.ts';
-import { waitWithinLimit } from './time-limit.ts';
+import { enforceLimit } from './time-limit.ts';
 import { Turns } from './turns.ts';
 
 /** How often the service looks for due work. Provisional, until Q15. */
 const LOOK_EVERY_MS = 200;
 const SAVE_AGAIN_AFTER_MS = 250;
+/** A helper that has worked needs far less to say so. */
+const KILL_REPORT_MS = 100;
 /** After a launch that failed for lack of resources or for an unknown reason. */
 const LAUNCH_AGAIN_AFTER_MS = 1_000;
 
@@ -33,7 +35,7 @@ export interface CurrentAttempt {
   /** Null as long as the command has not been launched, even if the attempt is already saved. */
   readonly launchedAt: Date | null;
   /** Null as long as the command runs. Known before the result is saved. */
-  readonly end: CommandEnd | null;
+  readonly end: (ProcessEnd & Partial<LimitResult>) | null;
 }
 
 /** Finds due work, starts it, saves the results and cleans up. */
@@ -192,10 +194,17 @@ export class Engine {
       const { launch, command } = outcome;
       const { startedAt } = command;
       const { userNumber, timeLimitSeconds: seconds } = launch.schedule;
-      const end = await waitWithinLimit(command, { userNumber, seconds });
-      this.#attempts.set(scheduleId, { id: attemptId, launchedAt: startedAt, end });
+      const limit = enforceLimit(command, { userNumber, seconds });
+      const processEnd = await command.end;
+      const attempt = { id: attemptId, launchedAt: startedAt };
+      this.#attempts.set(scheduleId, { ...attempt, end: processEnd });
+      // The clean-up ends every process of this user, also a helper that has just killed the command
+      // and only has to say so. After any other end, there is nothing worth waiting for.
+      if (processEnd.signal === 'SIGKILL') await Promise.race([limit, sleep(KILL_REPORT_MS)]);
       // Both begin at once and neither waits for the other.
       void this.#cleanUp(launch.schedule);
+      const end = { ...processEnd, ...(await limit) };
+      this.#attempts.set(scheduleId, { ...attempt, end });
       await this.#saveUntilItWorks(scheduleId, () =>
         this.#runs.saveResult(scheduleId, attemptId, startedAt, end),
       );

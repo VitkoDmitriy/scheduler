@@ -15,18 +15,23 @@ export interface ProcessEnd {
 }
 
 /** How a command ended, and what its time limit had to do with it. */
-export interface CommandEnd extends ProcessEnd {
+/** Known a moment later than the end, because the helper that killed the command has to report. */
+export interface LimitResult {
   /** The command was certainly still running at its limit. */
   readonly limitReached: boolean;
   /** The service has killed everything, and the command was certainly still running just before. */
   readonly killWorked: boolean;
 }
 
+export interface CommandEnd extends ProcessEnd, LimitResult {}
+
 /**
  * The signal alone proves nothing: a command can also be killed by itself, by another process, or
  * by the system when memory runs out.
  */
-export function findCause(end: CommandEnd): 'time_limit' | 'signal' | 'exit' {
+export function findCause(
+  end: ProcessEnd & Partial<LimitResult>,
+): 'time_limit' | 'signal' | 'exit' {
   if (end.limitReached && end.killWorked && end.signal === 'SIGKILL') return 'time_limit';
   return end.signal === null ? 'exit' : 'signal';
 }

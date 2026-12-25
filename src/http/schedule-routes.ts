@@ -319,7 +319,8 @@ function presentAttempt(attempt: Attempt, schedule: Schedule, engine: Engine) {
     startedAt: result === 'not_started' ? null : (startedAt?.toISOString() ?? null),
     endedAt: end?.endedAt.toISOString() ?? null,
     durationMs: end?.durationMs ?? null,
-    endedBy: end && findCause(end),
+    // Null also in the moment before it is known whether it was the time limit.
+    endedBy: end && end.limitReached !== undefined ? findCause(end) : null,
     exitCode: end?.exitCode ?? null,
     signal: end?.signal ?? null,
     timeLimit: {
