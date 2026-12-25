@@ -6452,3 +6452,119 @@ Commit: 73a04b90ca442dca1604c74bed2a1aa62d70d852
 **Not run on this commit:** the complete integration tests and the kill tests. They follow for several commits together, and I will name the commit.
 
 Open: none.
+
+## 562 | 2026-12-25T23:45:13Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first chaos run is going. In the meantime, the T006 report draft with the results of all three attempts at the defect:
+
+## 563 | 2026-12-25T23:45:22Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Two more commits are in and reported, and the T017 corrections are waiting for their real runs:**
+
+| | State |
+|---|---|
+| **T021, corrections after the review** | `ff8e373`. All 26 tests in the four changed files pass. The early start that slipped through before now fails: "907 ms before the resume was sent" |
+| **T024, stopping in order** | `73a04b9`. 7 of 7 tests pass, and again with slow `docker` commands |
+| **T017, messages 16, 17, 18 and 20** | Written, 80 unit tests pass. The judgement of workload A is now a function of its own, so wrong histories are checked in under a second. Workload A, the defect without waits and the crash loop tests are in the queue |
+| **`kind` for each attempt** | The full run showed that five other tests didn't know the new field. Corrected, and waiting in the queue |
+| **T020, chaos mode** | Written. The first 60 s run is going now |
+
+**T021 also had a wrong conclusion of mine:** in the timeline for failure E, I had written that no kill hit a running command. The log only shows that two kills interrupted attempts. The file is corrected. The same sentence is in the README of the timelines, which belongs to `architect`, so I reported it.
+
+**The complete run so far had 126 passed and 6 failed,** on an earlier state. Five were the missing `kind`, one was a mistake in a test for stopping. Both are corrected, and a new complete run follows on the last of these commits.
+
+## 564 | 2026-12-25T23:43:17Z | SYSTEM -> developer
+Question: T020 Chaos mode | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 565 | 2026-12-25T23:46:25Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first chaos run passed: 11 schedules, 134 starts, 11 kills and one database outage. Its timeline holds no commands or variables. Checking the runs for the next commits:
+
+## 566 | 2026-12-25T23:46:33Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is busy with the runs of others, so I'm using the time to check the chaos rules without containers: each one must reject a wrong history.
+
+## 567 | 2026-12-25T23:47:27Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-02 | Reply to: -
+
+Reply to: T024-developer-01
+
+**T024, correction of my report**
+Commit: 73a04b90ca442dca1604c74bed2a1aa62d70d852, unchanged
+
+I wrote that the 7 tests for stopping ran "on this code". **That was not exact.** The tested state also contained the corrections of T017, which are not committed yet. In the product they add the moment of the decision (`decidedAt`) to one log line, and nothing else. All other differences are in tests and in the README.
+
+**So on `73a04b9` itself, only the unit tests and the type check have run.** The complete run on a later commit includes the tests for stopping, and I will name it.
+
+Open: none.
+
+## 568 | 2026-12-25T23:47:27Z | developer -> architect
+Question: T019 Finding due work | Message: T019-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T019-developer-01 | Reply to: -
+
+Reply to: -
+
+**T019 DONE**
+Commit: 0231cfe6dca4d834586673b6e7f12431e40b64a8
+
+**Changed**
+- 200 ms is no longer provisional, only the comment.
+- **One wake-up was missing, as the ticket suspected:** if a place was only reserved and is given back because a pause or a deletion came between, the others now get it at once. It can't become a busy loop: nothing wakes up after an error or if nothing has changed.
+
+**The two tests of the ticket**
+
+| Test | Result | With the defect |
+|---|---|---|
+| Places full, further work due, 5 s | 85 transactions, idle 73. The limit is twice idle | 31,250 instead of 76: caught |
+| 20 commands end, the next one starts | **75th percentile 36 ms** in the last run (14 to 69 ms), 39 ms in an earlier one (14 to 395 ms). The limit is 80 ms | Without the wake-up 216 to 314 ms: caught |
+
+**Different from the ticket:** the second test judges the slowest quarter instead of the median. That is stricter: a wake-up that works only for more than half of the cases would still have a good median.
+
+**Tests**
+- **`places.test.ts`** with both tests: 4 of 4 passed, on this commit together with T014 `kind` and the corrections of T017, which are not committed yet. In 5 s: 80 transactions when full, 75 when idle.
+- Unit tests on this commit: 70 passed.
+- **Complete integration tests** on an earlier state: 131 passed.
+- **Kill tests** on that state: both passed, seed 53490240, and all six defects were caught. **Workload A failed there:** `medium` needed 17.65 s, and 17 s was still a hard limit. Another run was using the machine. Now that is a warning, as approved. Later and alone: 16.64 s, passed.
+- An earlier full run had 2 failures, both in a test of T018 that I had written wrongly. Corrected.
+
+**Not run on this commit itself:** the integration and kill tests. The complete run on a later commit follows, and I will name it.
+
+Open: none.
+
+## 569 | 2026-12-25T23:47:27Z | developer -> architect
+Question: T014 Output of commands | Message: T014-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T014-developer-02 | Reply to: -
+
+Reply to: T014-architect-03
+
+**T014, the kind of each attempt: DONE**
+Commit: 02d762ef84c9e93bf88aafe4baa6b69ffcdb7766
+
+Each attempt in the history now has `kind`: `first`, `retry` after a saved failure, `recovery` after an interrupted attempt. It is worked out from the attempt right before it, no new column.
+
+**An attempt whose start is saved again or dropped stays the same attempt, so its number and its kind stay as well:**
+- If the answer to a saved start is lost, or no process is free, the same attempt is used again.
+- If its schedule is deleted before the launch, it ends as `not_started` with the reason `deleted`, and nothing follows it.
+- A recovery after an interrupted retry is a `recovery`. It uses up no retry, as before.
+
+**Test:** the existing one with a failure, an interrupted retry, a recovery and a second retry now also expects `first, retry, recovery, retry`.
+
+**Tests**
+- The six files that check attempts (retries, launch, slow database, runs, time limit, places): 30 of 30 passed, on this commit together with the corrections of T017, which are not committed yet.
+- Unit tests on this commit: 70 passed.
+- **A complete run before that found a gap of mine:** five tests in other files compare whole attempts and did not know `kind`. They now expect it, nothing else changed in them.
+- **Not run on this commit itself:** the other integration tests and the kill tests. They follow with the complete run on a later commit.
+
+**For the README on main,** because I don't touch the section "History": it could name `kind` next to `state`.
+
+Open: none.
