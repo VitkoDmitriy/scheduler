@@ -2,6 +2,7 @@ import type { Database, Queries } from './db/database.ts';
 import { countDueTimes, latestDueTime } from './due-times.ts';
 import { planRetry, type PlannedRetry } from './retries.ts';
 import type { LaunchFailureReason } from './launch-failures.ts';
+import { findOutput, type AttemptOutput } from './outputs.ts';
 import type { CommandEnd, Outcome, Result } from './runs.ts';
 import { dueRule, readSchedule, type Schedule } from './schedules.ts';
 import { findOpenOccurrence, type PreviousOccurrence, type SkipRule } from './skipped.ts';
@@ -101,6 +102,15 @@ export class HistoryStore {
         unfinished: (await findOpenOccurrence(queries, scheduleId)) ?? null,
       };
     });
+  }
+
+  /** Undefined if there is no such attempt. */
+  readOutput(attempt: {
+    scheduleId: string;
+    dueAt: Date;
+    number: number;
+  }): Promise<AttemptOutput | undefined> {
+    return findOutput(this.#database, attempt);
   }
 }
 

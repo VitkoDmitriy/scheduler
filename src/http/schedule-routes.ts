@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { CurrentAttempt, Engine } from '../engine.ts';
+import type { StreamTail } from '../output.ts';
+import type { AttemptOutput } from '../outputs.ts';
 import type { RequestKeys } from '../request-keys.ts';
 import {
   createSchedules,
@@ -28,7 +30,14 @@ import {
   presentSettings,
   wholeNumber,
 } from './schedule-input.ts';
-import { explainAttempt, explainOccurrence, explainSkip, explainWaiting } from './reasons.ts';
+import {
+  EXPIRED,
+  explainAttempt,
+  explainMissingOutput,
+  explainOccurrence,
+  explainSkip,
+  explainWaiting,
+} from './reasons.ts';
 
 // The only translation between HTTP and the rest of the service.
 
@@ -38,6 +47,12 @@ const LARGEST_IMPORT_BYTES = 1_048_576;
 const historyPage = z.strictObject({
   limit: z.coerce.number().pipe(wholeNumber(1, 100)).default(20),
   cursor: z.iso.datetime({ error: 'must be the nextCursor of an earlier page' }).optional(),
+});
+
+/** An attempt is named by the due time and its number, as the history shows them. */
+const attemptPath = z.strictObject({
+  dueAt: z.iso.datetime({ error: 'must be the due time of an occurrence' }),
+  number: z.coerce.number().pipe(wholeNumber(1, 1_000_000)),
 });
 
 export interface ScheduleServices {
@@ -128,6 +143,22 @@ export function registerScheduleRoutes(
         : null,
     };
   });
+
+  app.get<{ Params: { id: string; dueAt: string; number: string } }>(
+    '/schedules/:id/history/:dueAt/attempts/:number/output',
+    async (request) => {
+      const { id: givenId, ...params } = request.params;
+      const id = readScheduleId(givenId);
+      const { dueAt, number } = parse(attemptPath, params);
+      const attempt = { scheduleId: id, dueAt: new Date(dueAt), number };
+      const found = await history.readOutput(attempt);
+      if (!found) {
+        const message = `Schedule ${id} has no attempt ${number} for ${dueAt}`;
+        throw new RequestError(404, 'not_found', message);
+      }
+      return presentOutput(found, engine.findAttempt(id, found.attemptId));
+    },
+  );
 }
 
 /**
@@ -307,6 +338,33 @@ function presentAttempt(attempt: Attempt, { moment, schedule }: History, engine:
       killed: end?.killWorked ?? null,
     },
     ...explainAttempt(attempt),
+  };
+}
+
+function presentOutput(
+  { result, output }: AttemptOutput,
+  current: CurrentAttempt | undefined,
+): Record<string, unknown> {
+  const nothing = { stdout: null, stderr: null };
+  if (output) {
+    const { stdout, stderr } = output;
+    const streams = { stdout: presentStream(stdout), stderr: presentStream(stderr) };
+    return { state: 'available', reason: null, detail: null, ...streams };
+  }
+  if (result === 'succeeded' || result === 'failed') {
+    return { state: 'expired', ...EXPIRED, ...nothing };
+  }
+  const missing = explainMissingOutput(result ?? describeUnsaved(current));
+  return { state: 'unavailable', ...missing, ...nothing };
+}
+
+function presentStream({ bytes, truncated, incomplete }: StreamTail) {
+  return {
+    // Whatever is not valid UTF-8 is replaced, for example a character that was cut in two.
+    text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes),
+    empty: bytes.length === 0 && !incomplete,
+    truncated,
+    incomplete,
   };
 }
 

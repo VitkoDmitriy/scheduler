@@ -77,6 +77,10 @@ const DEFECTS: readonly Defect[] = [
           end: sleep(3_000).then(() => {
             return { endedAt: new Date(), durationMs: 3_000, exitCode: 0, signal: null };
           }),
+          output: Promise.resolve({
+            stdout: { bytes: Buffer.alloc(0), truncated: false, incomplete: false },
+            stderr: { bytes: Buffer.alloc(0), truncated: false, incomplete: false },
+          }),
         }
       : await startCommand(launch, this.#processLimit);
     this.isPretending = false;`,

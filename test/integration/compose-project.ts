@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -256,6 +256,26 @@ export class ComposeProject {
   async limitProcesses(limit: number): Promise<void> {
     const id = (await this.compose('ps', '--quiet', 'scheduler')).trim();
     await run('docker', ['update', '--pids-limit', String(limit), id]);
+  }
+
+  /**
+   * Starts a helper that sees the processes of the service, but is outside of its container. Returns
+   * as soon as the helper has written its first line. It is removed when it ends.
+   */
+  async startBeside(options: string[], command: string[]): Promise<{ stop: () => void }> {
+    const service = (await this.compose('ps', '--quiet', 'scheduler')).trim();
+    const beside = [`--pid=container:${service}`, '--network=none', ...options];
+    const image = `${this.name}-scheduler`;
+    const helper = spawn('docker', ['run', '--rm', '--init', ...beside, image, ...command], {
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    const ended = once(helper, 'exit').then(() => {
+      throw new Error('the helper has ended before it was ready');
+    });
+    await Promise.race([once(helper.stdout, 'data'), ended]);
+    ended.catch(() => undefined);
+    helper.stdout.resume();
+    return { stop: () => helper.kill() };
   }
 
   async #inspectService(format: string): Promise<string> {

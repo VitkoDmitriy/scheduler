@@ -100,3 +100,24 @@ export function explainSkip(rule: SkipRule): Reason<SkipRule['reason']> {
     ? { reason, detail: 'the schedule was paused before they were accepted' }
     : { reason, detail: 'the schedule was paused' };
 }
+
+const NO_OUTPUT = {
+  waiting_to_start: 'the command has not been started yet',
+  running: 'the command is still running',
+  ended_not_saved: 'the command has ended, but its result is not saved yet',
+  outdated: 'the attempt has ended while this answer was prepared',
+  interrupted: 'the service ended before it could save the output',
+  not_started: 'the command was never started',
+} as const;
+
+/** Why there is no output, by the state of the attempt. */
+export function explainMissingOutput(
+  state: keyof typeof NO_OUTPUT,
+): Reason<keyof typeof NO_OUTPUT> {
+  return { reason: state, detail: NO_OUTPUT[state] };
+}
+
+export const EXPIRED = {
+  reason: 'newer_attempts_completed',
+  detail: 'only the latest 100 completed attempts of a schedule keep their output',
+} as const;

@@ -1,6 +1,8 @@
 import type { Database, Queries } from './db/database.ts';
 import { latestDueTime } from './due-times.ts';
 import { planRetry } from './retries.ts';
+import type { Output } from './output.ts';
+import { saveOutput } from './outputs.ts';
 import type { LaunchFailure, LaunchFailureReason } from './launch-failures.ts';
 import {
   dueRule,
@@ -225,8 +227,7 @@ export class RunStore {
   saveResult(
     scheduleId: string,
     attemptId: string,
-    startedAt: Date,
-    end: CommandEnd,
+    { startedAt, end, output }: { startedAt: Date; end: CommandEnd; output: Output },
   ): Promise<void> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
@@ -251,6 +252,7 @@ export class RunStore {
         ],
       );
       if (!saved || !schedule) return;
+      await saveOutput(queries, { scheduleId, attemptId, output });
       let reason: 'deleted' | null = null;
       if (result === 'failed') {
         // Counted from what is saved, so an interruption in between changes nothing.

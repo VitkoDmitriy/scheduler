@@ -1,0 +1,371 @@
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
+
+const KEPT_BYTES = 8_192;
+const COMPLETE = { truncated: false, incomplete: false };
+const EMPTY = { text: '', empty: true, ...COMPLETE };
+const HOLDER = resolve('test/integration/hold-output.pl');
+
+describe('output of commands', { concurrency: true }, () => {
+  const createProject = async (): Promise<ComposeProject> => {
+    const project = await ComposeProject.create('test/integration/compose.observer.yaml');
+    await project.compose('up', '--detach', '--build');
+    await project.waitForHealth(200);
+    return project;
+  };
+  const readOutput = async (
+    project: ComposeProject,
+    id: string,
+    { dueAt }: Json,
+    number = 1,
+  ): Promise<Json> => {
+    const path = `/schedules/${id}/history/${dueAt}/attempts/${number}/output`;
+    const { status, body } = await project.get(path);
+    assert.equal(status, 200, JSON.stringify(body));
+    return body;
+  };
+  const readAttempts = async (project: ComposeProject, id: string): Promise<Json[]> =>
+    (await project.history(id)).filter(({ type }) => type === 'occurrence').reverse();
+  const waitForEnds = async (project: ComposeProject, id: string, count = 1): Promise<Json[]> => {
+    let ended: Json[] = [];
+    await waitUntil(`${count} ends`, async () => {
+      ended = (await readAttempts(project, id)).filter(hasEnded);
+      return ended.length >= count;
+    });
+    return ended;
+  };
+  /** Runs a command and returns its first attempt and the output of it. */
+  const runOnce = async (project: ComposeProject, command: string): Promise<[Json, Json]> => {
+    const schedule = await project.createSchedule({ command, intervalSeconds: 1 });
+    const [first] = await waitForEnds(project, schedule.id);
+    await project.post(`/schedules/${schedule.id}/pause`, undefined);
+    return [first.attempts[0], await readOutput(project, schedule.id, first)];
+  };
+
+  // One after the other: some need all places or measure the service.
+  describe('that end normally', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    test('the last line of a short command that fails is never missing', async () => {
+      const command = `sleep 0.05; echo working; echo "failed at $SCHEDULER_DUE_TIME" >&2; exit 3`;
+      const schedules = await Promise.all(
+        Array.from({ length: 8 }, () => project.createSchedule({ command, intervalSeconds: 1 })),
+      );
+      const runs = await Promise.all(
+        schedules.map(async ({ id }) => {
+          const ended = await waitForEnds(project, id, 14);
+          await project.post(`/schedules/${id}/pause`, undefined);
+          for (const entry of ended) {
+            assert.equal(entry.attempts[0].exitCode, 3);
+            assert.deepEqual(await readOutput(project, id, entry), {
+              state: 'available',
+              reason: null,
+              detail: null,
+              stdout: { text: 'working\n', empty: false, ...COMPLETE },
+              stderr: { text: `failed at ${entry.dueAt}\n`, empty: false, ...COMPLETE },
+            });
+          }
+          return ended.length;
+        }),
+      );
+      assert.ok(runs.reduce((sum, count) => sum + count, 0) >= 100);
+    });
+
+    test('of 64 MiB on both streams, exactly the last 8 KiB are kept', async () => {
+      // The highest amount of memory that the service has ever used, in KiB.
+      const readPeak = async () => {
+        const find = 'grep -h -A99 "^Name:.*\\(node\\|MainThread\\)" /proc/[0-9]*/status';
+        const status = await project.compose('exec', '-T', 'scheduler', 'sh', '-c', find);
+        const peaks = [...status.matchAll(/^VmHWM:\s+(\d+) kB$/gm)].map(([, size]) => Number(size));
+        assert.ok(peaks.length >= 1);
+        return Math.max(...peaks);
+      };
+      const write = (letter: string, last: string) =>
+        `head -c 67108864 /dev/zero | tr "\\0" ${letter}; echo ${last}`;
+      const before = await readPeak();
+      const [attempt, output] = await runOnce(
+        project,
+        `{ ${write('a', 'last-of-stdout')}; } & { ${write('b', 'last-of-stderr')}; } >&2; wait`,
+      );
+      const after = await readPeak();
+      const kept = (letter: string, last: string) => ({
+        text: `${last}\n`.padStart(KEPT_BYTES, letter),
+        empty: false,
+        truncated: true,
+        incomplete: false,
+      });
+      assert.equal(attempt.exitCode, 0);
+      assert.deepEqual(output.stdout, kept('a', 'last-of-stdout'));
+      assert.deepEqual(output.stderr, kept('b', 'last-of-stderr'));
+      assert.ok(attempt.durationMs < 10_000, `${attempt.durationMs} ms`);
+      const more = Math.round((after - before) / 1_024);
+      console.log(`128 MiB in ${attempt.durationMs} ms, the service used ${more} MiB more`);
+      assert.ok(more < 64, `the service used ${more} MiB more`);
+    });
+
+    test('a process that is left behind and holds the streams delays nothing', async () => {
+      const [attempt, output] = await runOnce(
+        project,
+        `id -u > /data/left; setsid sleep 300 & echo last; echo error >&2; exit 4`,
+      );
+      assert.equal(attempt.exitCode, 4);
+      assert.ok(attempt.durationMs < 1_000);
+      assert.deepEqual(output.stdout, { text: 'last\n', empty: false, ...COMPLETE });
+      assert.deepEqual(output.stderr, { text: 'error\n', empty: false, ...COMPLETE });
+      const [[user = ''] = []] = await project.readLedger('left');
+      const find = `grep -l "^Uid:.${user}" /proc/[0-9]*/status || true`;
+      await waitUntil('nothing is left', async () => {
+        return (await project.compose('exec', '-T', 'scheduler', 'sh', '-c', find)) === '';
+      });
+    });
+
+    test('a command can also open its streams by their names', async () => {
+      const [attempt, output] = await runOnce(
+        project,
+        'echo one > /dev/stderr; echo two | tee /dev/stderr; echo three >> /dev/stdout',
+      );
+      assert.equal(attempt.state, 'succeeded');
+      assert.deepEqual(output.stdout, { text: 'two\nthree\n', empty: false, ...COMPLETE });
+      assert.deepEqual(output.stderr, { text: 'one\ntwo\n', empty: false, ...COMPLETE });
+    });
+
+    test('no output, NUL and characters that are cut or invalid', async () => {
+      const [nothing, special, cut] = await Promise.all([
+        runOnce(project, 'true'),
+        runOnce(project, `printf 'a\\000b'; printf '\\377ok\\n' >&2`),
+        // 10,001 bytes. The last 8 KiB begin with the second half of a character.
+        runOnce(project, `perl -e 'print "\\xc3\\xbc" x 5000, "x"'`),
+      ]);
+      assert.deepEqual([nothing[1].stdout, nothing[1].stderr], [EMPTY, EMPTY]);
+      assert.equal(nothing[1].state, 'available');
+      assert.deepEqual(special[1].stdout, { text: 'a\0b', empty: false, ...COMPLETE });
+      assert.deepEqual(special[1].stderr, { text: '\ufffdok\n', empty: false, ...COMPLETE });
+      const text = `\ufffd${'ü'.repeat(4_095)}x`;
+      assert.deepEqual(cut[1].stdout, { text, empty: false, truncated: true, incomplete: false });
+    });
+
+    test('nothing of it is in the log of the service, and unknown attempts are not found', async () => {
+      const [, output] = await runOnce(project, 'echo secret-4711; echo secret-4711 >&2');
+      assert.equal(output.stdout.text, 'secret-4711\n');
+      const log = await project.compose('logs', '--no-color', 'scheduler');
+      assert.ok(log.includes('/output'), 'the requests are in the log');
+      assert.ok(!log.includes('secret-4711'));
+
+      const { id } = await project.createSchedule({ command: 'true', intervalSeconds: 3_600 });
+      const due = new Date().toISOString();
+      for (const [path, status] of [
+        [`${id}/history/${due}/attempts/1/output`, 404],
+        [`x/history/${due}/attempts/1/output`, 404],
+        [`${id}/history/${due}/attempts/0/output`, 400],
+        [`${id}/history/yesterday/attempts/1/output`, 400],
+      ]) {
+        assert.equal((await project.get(`/schedules/${path}`)).status, status);
+      }
+    });
+  });
+
+  describe('that somebody outside of the clean-up holds open', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    const start = async (ledger: string, retries: number) => {
+      const { id } = await project.createSchedule({
+        command: `echo "$(id -u) $SCHEDULER_IDEMPOTENCY_KEY $(date +%s%3N)" >> /data/${ledger}
+          echo before; sleep 3; echo last >&2; exit 7`,
+        intervalSeconds: 20,
+        retries,
+      });
+      await waitUntil('the start', async () => {
+        return (await project.readLedger(ledger).catch(() => [])).length === 1;
+      });
+      const [[user = ''] = []] = await project.readLedger(ledger);
+      const [entry] = await project.history(id);
+      assert.equal(entry.state, 'running');
+      return { id, user, entry };
+    };
+    const hold = (user: string, ...more: string[]) =>
+      project.startBeside(
+        [
+          '--cap-add=SYS_PTRACE',
+          '--security-opt=seccomp=unconfined',
+          `--volume=${HOLDER}:/hold.pl:ro`,
+        ],
+        ['perl', '/hold.pl', user, ...more],
+      );
+
+    test('the result is saved after about 100 ms, and the output is incomplete', async () => {
+      const { id, user, entry } = await start('held', 1);
+      const running = await readOutput(project, id, entry);
+      assert.deepEqual([running.state, running.reason], ['unavailable', 'running']);
+      // Only the memory of the service knows that, so the ID in it has to be found as well.
+      assert.deepEqual(await readOutput(project, id.toUpperCase(), entry), running);
+      const holder = await hold(user);
+      try {
+        const readState = async () => (await project.history(id))[0].attempts[0];
+        let firstEnded = 0;
+        let attempt: Json;
+        await waitUntil('the end', async () => {
+          for (;;) {
+            attempt = await readState();
+            if (attempt.state !== 'ended_not_saved') break;
+            firstEnded ||= Date.now();
+          }
+          return attempt.state === 'failed';
+        });
+        const seenAfter = Date.now() - Date.parse(attempt.endedAt);
+        assert.ok(firstEnded > 0, 'the wait was seen');
+        assert.ok(seenAfter >= 90 && seenAfter < 600, `saved ${seenAfter} ms after the end`);
+
+        assert.equal(attempt.exitCode, 7);
+        assert.ok(attempt.durationMs >= 3_000 && attempt.durationMs < 3_090, 'without the wait');
+        const output = await readOutput(project, id, entry);
+        const incomplete = { empty: false, truncated: false, incomplete: true };
+        assert.equal(output.state, 'available');
+        assert.deepEqual(output.stdout, { text: 'before\n', ...incomplete });
+        assert.deepEqual(output.stderr, { text: 'last\n', ...incomplete });
+        const [{ waiting }] = await project.history(id);
+        assert.equal(waiting.for, 'retry');
+        const planned = Date.parse(attempt.endedAt) + 10_000;
+        assert.equal(waiting.retry.plannedAt, new Date(planned).toISOString());
+      } finally {
+        holder.stop();
+      }
+      await waitUntil('the retry', async () => (await project.readLedger('held')).length === 2);
+    });
+
+    test('killed during the wait: interrupted, without output, and run again', async () => {
+      const { id, user, entry } = await start('killed', 0);
+      const before = await project.serviceStart();
+      await hold(user, 'KILL');
+      await waitUntil('the kill', async () => (await project.serviceStart()) !== before, 20_000);
+      await project.waitForHealth(200);
+      let recovered: Json;
+      await waitUntil('the recovery', async () => {
+        recovered = (await project.history(id)).find(({ dueAt }) => dueAt === entry.dueAt);
+        return hasEnded(recovered);
+      });
+      const [first, second, ...others] = recovered.attempts;
+      assert.deepEqual(others, []);
+      assert.deepEqual([first.state, first.exitCode, first.endedAt], ['interrupted', null, null]);
+      assert.deepEqual([second.state, second.exitCode], ['failed', 7]);
+      const missing = await readOutput(project, id, entry, 1);
+      assert.deepEqual([missing.state, missing.reason], ['unavailable', 'interrupted']);
+      assert.deepEqual([missing.stdout, missing.stderr], [null, null]);
+      assert.equal((await readOutput(project, id, entry, 2)).stderr.text, 'last\n');
+
+      const starts = await project.readLedger('killed');
+      assert.equal(starts.length, 2);
+      const [[, key, one] = [], [, again, two] = []] = starts;
+      assert.equal(key, again);
+      assert.ok(Number(two) - Number(one) >= 3_000, 'the first one had ended');
+    });
+  });
+
+  describe('while the database is away', () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    test('the output is the same as without the interruption', async () => {
+      const { id } = await project.createSchedule({
+        command: 'echo start >> /data/away; echo before; sleep 3; echo last >&2; exit 7',
+        intervalSeconds: 10,
+      });
+      await waitUntil('the start', async () => {
+        return (await project.readLedger('away').catch(() => [])).length === 1;
+      });
+      await project.compose('stop', '--timeout', '1', 'db');
+      await sleep(5_000);
+      await project.compose('start', 'db');
+      await project.waitForHealth(200);
+      const [entry] = await waitForEnds(project, id);
+      const { exitCode, durationMs } = entry.attempts[0];
+      assert.equal(entry.attempts.length, 1);
+      assert.equal(exitCode, 7);
+      assert.ok(durationMs >= 3_000 && durationMs < 3_500, `ended while it was away`);
+      const { stdout, stderr } = await readOutput(project, id, entry);
+      assert.deepEqual(stdout, { text: 'before\n', empty: false, ...COMPLETE });
+      assert.deepEqual(stderr, { text: 'last\n', empty: false, ...COMPLETE });
+    });
+  });
+
+  describe('of more than 100 attempts', () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    test('only the latest 100 completed ones keep it, and nothing else changes', async () => {
+      const { id } = await project.createSchedule({
+        // Only the second run takes long, so that the kill always finds it.
+        command: `echo "$SCHEDULER_DUE_TIME"; echo run >> /data/runs
+          [ $(wc -l < /data/runs) = 2 ] && sleep 60; sleep 0.4`,
+        intervalSeconds: 1,
+      });
+      // An interrupted attempt must not count.
+      await waitUntil('a command runs', async () => {
+        const [newest] = await project.history(id);
+        return newest?.state === 'running' && (await project.history(id)).length >= 2;
+      });
+      await project.killService();
+      await project.waitForHealth(200);
+      const completed = async () =>
+        (await readAttempts(project, id)).flatMap(({ dueAt, attempts }) =>
+          attempts
+            .filter(({ state }: Json) => state === 'succeeded')
+            .map(({ number }: Json) => ({ dueAt, number })),
+        );
+      await waitUntil('100 completed', async () => (await completed()).length >= 100, 150_000);
+      const { body } = await project.post(`/schedules/${id}/pause`, undefined);
+      assert.equal(body.state, 'paused');
+      await waitUntil('none is running', async () => {
+        return (await readAttempts(project, id)).every(hasEnded);
+      });
+
+      const check = async () => {
+        const all = await completed();
+        const expired = all.length - 100;
+        for (const [index, { dueAt, number }] of all.entries()) {
+          const output = await readOutput(project, id, { dueAt }, number);
+          if (index < expired) {
+            assert.deepEqual([output.state, output.stdout, output.stderr], ['expired', null, null]);
+          } else {
+            assert.equal(output.state, 'available', `${index} of ${all.length}`);
+            assert.equal(output.stdout.text, `${dueAt}\n`);
+          }
+        }
+        return all.length;
+      };
+      assert.ok((await check()) >= 100);
+      const interrupted = (await readAttempts(project, id)).flatMap(({ attempts }) =>
+        attempts.filter(({ state }: Json) => state === 'interrupted'),
+      );
+      assert.equal(interrupted.length, 1, 'inconclusive: the kill has interrupted nothing');
+
+      const history = await project.history(id);
+      await project.post(`/schedules/${id}/resume`, undefined);
+      const count = (await completed()).length;
+      await waitUntil('two more', async () => (await completed()).length >= count + 2);
+      await project.request('DELETE', `/schedules/${id}`);
+      await waitUntil('none is running', async () => {
+        return (await readAttempts(project, id)).every(hasEnded);
+      });
+      assert.ok((await check()) >= 102, 'the oldest have expired');
+      const shown = await project.history(id);
+      assert.deepEqual(shown.slice(-history.length), history, 'the history is unchanged');
+    });
+  });
+});

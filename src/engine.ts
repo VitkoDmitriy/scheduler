@@ -319,8 +319,10 @@ export class Engine {
       void this.#cleanUp(launch.schedule);
       const end = { ...processEnd, ...(await limit) };
       this.#attempts.set(scheduleId, { ...attempt, end });
+      // No turn is taken during this wait. What it returns is fixed, however often it is saved.
+      const output = await command.output;
       await this.#saveUntilItWorks(scheduleId, () =>
-        this.#runs.saveResult(scheduleId, attemptId, startedAt, end),
+        this.#runs.saveResult(scheduleId, attemptId, { startedAt, end, output }),
       );
       this.#change.resolve();
     } catch (error) {
