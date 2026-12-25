@@ -13,9 +13,11 @@ Write down your own test plan **before** you look at the tests of `developer`. R
 
 ## Where you work
 
-- **The service:** `architect` names a commit on the branch `implementation`. Export it with `git -C ../scheduler-dev archive <commit>` into your own directory below the shared scratch directory. Never build from the working tree of `developer`, it changes all the time.
+- **The service:** `architect` names a commit on the branch `implementation`. Export it with `git -C ../scheduler-dev archive <commit>` into your own directory `qa/` in the shared scratch directory `/private/tmp/claude-501/s/846267384818/scratchpad/arch`. Never build from the working tree of `developer`, it changes all the time.
 - **Your scripts and results:** in your own scratch directory. `architect` copies what is needed as evidence into the repository.
 - **In this repository** you write only `llm-log/qa.md`. No Git commands that change something, no commits.
+
+**First round:** commit `c61d3eb`, tickets T001 to T004. Missing by plan until their tickets are done: recovery after a kill (T006), commands that can't be started (T007), own users and clean-up (T005). **Until T005, commands run as root in the container,** so run nothing destructive there. The names in the API are provisional.
 
 ## What counts
 
