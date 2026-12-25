@@ -862,3 +862,36 @@ Choices: `pg` and `pino` as further dependencies (pino was already part of Fasti
 Open: none
 
 T003 IN_PROGRESS
+
+## 14 | 2026-12-25T16:46:31Z | developer -> HUMAN
+Question: T003 Create, read and list interval schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T002 is verified from a fresh copy: all tests pass, the default `docker compose up --build` gives 200, and only SETUID/SETGID remain. I'm committing the staged T002 state.
+
+## 15 | 2026-12-25T16:48:53Z | developer -> HUMAN
+Question: T003 Create, read and list interval schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T003 is all green (15 container tests, 23 unit tests). Committing only its files; the T004 beginnings stay unstaged.
+
+## 16 | 2026-12-25T16:49:40Z | developer -> architect
+Question: T003 Create, read and list interval schedules | Message: T003-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T003-developer-01 | Reply to: -
+
+T003 DONE
+Commit: f1024983d98d2748ce6543cdcd828453224c5f7d
+Tests: `npm run test:integration` -> 15 passed, 0 failed. `npm test` -> 23 passed, 0 failed. Type check and build clean, also from a fresh export.
+Checked over HTTP against the real database:
+1. A created schedule reads and lists with the same values, also after a restart of the service and after Compose `down` and `up`.
+2. 36 wrong fields and 4 wrong bodies answer 400 and name the field, and the list afterwards is unchanged. `cron` is refused as "not supported yet", unknown fields as well.
+3. Unknown and malformed IDs answer 404.
+4. 40 schedules created at the same moment: all numbers differ, beginning at 30000. **The number is not visible over HTTP, so this test and the one for used-up numbers ask the database directly.** With T005 a command can show its number itself. Used up: 409 `no_user_number_left`, existing schedules stay readable.
+The due time module: on a due time, 1 ms before and after, a gap of 7 days, a clock at and before the start.
+Choices for you to know:
+- **`intervalSeconds` has an upper limit of 1,000,000,000** (about 30 years). The ticket names none, but dates and the database cannot represent every number.
+- Text with NUL or broken Unicode is refused, because neither the database nor Linux can pass it on unchanged. Names in `env` are limited to letters, digits and `_`.
+- A database that does not answer gives 503 `unavailable`, and the message says that a change may or may not have been saved. Until the database is prepared, only the reason is answered.
+- `zod` as a dependency for the validation.
+Open: none
+
+T004 IN_PROGRESS
