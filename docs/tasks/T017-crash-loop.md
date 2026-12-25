@@ -8,7 +8,7 @@
 
 **The rules are exactly those that are measured:** `docs/evidence/q08-crash-loop/measured/app/policy.mjs` with `MODE=r3d`. All constants stay. In short:
 1. **At the start,** one transaction judges all schedules together that were running when the service died. Each interruption gives a strike. If suspects were running, only they get one, and if several were, the one that started first gets none.
-2. **From two strikes** a schedule is a suspect. Its waits are 0, 0, 5, 10, 20 s and so on, up to 25 s or as long as its trouble lasts, and at most the longest time limit plus 10 s. Waits from 10 s are aligned with those of others.
+2. **From two strikes** a schedule is a suspect. Its waits are 0, 0, 5, 10, 20 s and so on, up to 25 s or as long as its trouble lasts, and at most the longest time limit plus 10 s. **In total, it is never held back longer than 25 s, or the longest time limit plus 15 s if that is longer.** The first version of the code allowed 30 s instead of 25 s for limits under 15 s. Waits from 10 s are aligned with those of others.
 3. **One suspect at a time,** the one with the shortest last run first. At its deadline, or for a planned retry, it doesn't wait for others.
 4. **A success at the first attempt** clears the strikes. After a recovery that succeeded, the next due time waits as well.
 

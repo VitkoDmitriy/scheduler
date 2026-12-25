@@ -5,6 +5,7 @@
 **Answer: 25 s from the due time to the saved result, and 5 to 10 crashes.**
 
 - The rules never hold back a schedule longer than 25 s while the trouble is that short. [Criterion v7.1](../criterion-v7.1.md) already demands 25 s for the first result and for due times up to 15 s.
+- **"In time" needs an answer of the API that shows the success before the bound.** The end of a command is no proof, because its result is saved later. If the answers leave it open, the check fails as inconclusive. For the target of 17 s, that counts as missed.
 - The slowest order that we know takes 16 s plus four restarts. So 25 s are kept as long as each restart takes at most about 2.2 s.
 - Without protection it was 61.9 s with 42 or 43 crashes, with R3d 5 to 8 crashes [M].
 

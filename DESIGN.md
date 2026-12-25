@@ -963,7 +963,7 @@ First, when a protection is good enough (Q08-1, [below](#how-it-was-judged-q08-1
 **2. Whoever keeps being interrupted waits longer and longer (R3d).** At the start, the service judges all schedules together that were running when it died.
 
 - **Each interruption is a strike.** If suspects were running, only they get one. If several were, the one that started first gets none.
-- **From two strikes on, a schedule is a suspect.** It waits before its next attempt: 0, 0, 5, 10, 20 s and so on. The wait is at most 25 s, or as long as its trouble has lasted if that is longer. In total it is never held back longer than k × (T + 15 s). k is the number of schedules that keep crashing the service, T the longest time limit of an active schedule.
+- **From two strikes on, a schedule is a suspect.** It waits before its next attempt: 0, 0, 5, 10, 20 s and so on. The wait is at most 25 s, or as long as its trouble has lasted if that is longer. In total it is never held back longer than k × (T + 15 s), or 25 s if that is longer. k is the number of schedules that keep crashing the service, T the longest time limit of an active schedule.
 - **One suspect runs at a time,** the one with the shortest last run first. It doesn't wait for another suspect at its deadline, after a resume or for a planned retry. So two can still run together.
 - **Everyone else** keeps the order "longest waiting first" ([Q07](#places)).
 - **It ends** with a success at the first attempt. After a recovery that succeeded, the next due time can still wait, because the same command may crash the service again.
@@ -1025,6 +1025,7 @@ The team's analysis:
 - **Two hard bounds protect against a real step backwards:** each result of the 2 s command within 25 s, and 5 to 10 crashes. 25 s are the longest wait that the rules allow for a short trouble, and were already required for the first results. By simulation they hold as long as a restart takes at most about 2.2 s [C]. Without protection it was 61.9 s and 42 or 43 crashes [M]. A deliberate defect without protection has to fail these bounds. [How the bounds were chosen](docs/evidence/q08-crash-loop/hard-bound/README.md).
 - Measured were commands of 0.2 to 10 s on one Mac with Docker Desktop. For commands of hours there are only calculations.
 - An outage can count as up to a second of trouble too much.
+- **The measured version allowed up to 5 s too much** if one schedule caused the crashes and every active time limit was under 15 s: 30 s instead of 25 s. `architect-review` found it by calculation in the finished code [C]. All measured runs had a limit of 60 s, where the corrected formula gives the same figure, so their results stay valid. The correction is part of [T017](docs/tasks/T017-crash-loop.md).
 
 Evidence: [comparison of the last three options](docs/evidence/q08-crash-loop/decision/README.md), [measured version and results](docs/evidence/q08-crash-loop/measured/README.md), [starvation](docs/evidence/q08-crash-loop/starvation/README.md), [everything else](docs/evidence/q08-crash-loop/README.md).
 

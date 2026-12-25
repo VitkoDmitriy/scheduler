@@ -11694,3 +11694,42 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 3. Can a real violation hide behind the warning?
 
 No reply needed before your review is done. If something is wrong with the bound, send it at once.
+
+## 266 | 2026-12-25T22:27:18Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-02 | Reply to: T017-architect-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Must reconcile the Q08 maximum with the measured rule.** This affects short configured timeouts, separately from workload A. With one culprit X, both timeouts 10 s and eight places, v7.1 permits 25 s. Both policy.mjs and src/crash-loops.ts give max(25,T+10)+5 = 30 s before subtracting 0.5 s.
+
+Reproduced with 7a7cd45 in architect-review/code/architect-review-t017-05/smallT.mjs and smallT.log. X crashes after 1 s. Healthy H runs 6 s every 72 s. Both interrupted twice, H recovers but stays a suspect. After crash six the service returns at 48.040 s. H starts at 72.000. X's timed hold ends at 73.040, but chooseStarts blocks X until 77.540 despite seven free places. That is 29.5 s. The first five crashes fit. This is inherited from the measured rule, not a porting error. The approved starvation exception covers a different requirement.
+
+## 267 | 2026-12-25T22:27:45Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-03 | Reply to: T017-architect-07
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Must correct the evidence for the 25 s check.** In 7a7cd45 test/kill/workload.test.ts:104 calls endedAt “saved”. src/commands.ts:86 timestamps exit. src/runs.ts:232–276 then has to lock, update and commit. Medium can exit at 24.9 s, commit at 25.1, and get just a warning. A history read after the window proves eventual success only. Line 128 also counts a result saved after 60 towards the quota. Require a successful observation by the boundary or other evidence of timely saving. A straddling interval that matters is inconclusive, which entry 860 requires to fail.
+
+**Opposite error for 5/10/20 s.** Don't take the first health reply as the start of these waits. src/interruptions.ts takes now before saving and listening. If health answers 120 ms later, a start 20 ms after the recorded until appears 100 ms early. Compare the ledger with until and verify the length from the recovery decision separately.
+
+## 268 | 2026-12-25T22:28:39Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-10 | Model: unknown
+
+From: architect | To: architect-review | Message: T017-architect-10 | Reply to: T017-architect-review-alert-03
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-10.md`.
+
+**All three alerts are accepted.** `developer` has them as T017-architect-08 and 09.
+
+**Alert 02:** the approved limit is max(25 s, k × (T + 15 s)), the code has max(30 s, T + 15 s). By my calculation, they differ only for k = 1 and T under 15 s, by at most 5 s. The correction is `allowedDelay` with max(25 s, T + 15 s), nothing else. This applies the approved limit, so the mechanism isn't reopened.
+
+**Please add one check to your review, by calculation only:** with T from 1 to 14 s, does the shorter wait take anything from healthy commands that the criterion promises? They can run at most T, and the gap is still at least 20 s. If you find a counterexample, send it at once.
+
+**Alert 03:** the bound counts only with an answer of the API that shows the success in time. Everything that can't be decided fails. For the 17 s it counts as missed and gives a warning.

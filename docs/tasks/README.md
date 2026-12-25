@@ -20,7 +20,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T012](T012-delete.md) | Delete | T011 | DONE |
 | [T021](T021-ci.md) | One command for all tests, and CI. **Part 1 comes first,** right after the corrections of T008 and T009. Corrected after the [first run on GitHub](../evidence/q13-failure-checks/ci/README.md) | part 2: T026, T020 | IN_PROGRESS |
 | [T013](T013-cron.md) | Cron expressions and time zones | T008 | DONE |
-| [T014](T014-output.md) | Output of commands | T010 | READY |
+| [T014](T014-output.md) | Output of commands | T010 | DONE |
 | [T015](T015-export-import.md) | Export and import | T012, T013, T016 | DONE |
 | [T025](T025-memory-score.md) | Linux ends a command before the service when memory runs out | T010 | DONE |
 | [T017](T017-crash-loop.md) | Crash loops: healthy schedules go on. Two time limits of its tests are with the lead engineer, review and QA are running | T011, T012, T025 | IN_PROGRESS |

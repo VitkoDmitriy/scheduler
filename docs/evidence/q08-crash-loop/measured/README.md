@@ -7,6 +7,8 @@ Frozen on 25 December 2026, 16:17:27 UTC, before the first official run. Checksu
 
 **Differences to the product,** which the provisional implementation has to solve (T017): one time limit for all schedules (60 s), boot times in a file in the container, and a heartbeat every 250 ms.
 
+**A mistake found later, by `architect-review` in the product:** with one schedule that crashes the service and only time limits under 15 s, `policy.mjs` allows a wait of 30 s instead of the approved 25 s. All runs here had a limit of 60 s, so no result is affected. The frozen files stay as they are.
+
 ## Results
 
 **R3d met every numerical limit in 90 valid runs. That says nothing about the execution guarantees,** which the real service has to show.

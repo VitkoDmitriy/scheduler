@@ -832,3 +832,13 @@ Question: - | Message: - | Model: GPT-6
 
 The memory test will run only after it verifies a private 160 MiB limit, zero extra swap and sufficient free memory. I’ll compare the normal settings with a separate run where only the test commands reset their own scores. The first crash test is still waiting for the measurement lock.
 
+## 88 | Fri Dec 25 22:25:46 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+After five kills, the sixth attempt succeeded on the original key and due time. The API showed 5-, 10- and 20-second waits and said the cause was unknown. I’m checking the next occurrence to see when the interruption count clears.
+
+## 89 | Fri Dec 25 22:28:04 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Following the README, I paused the likely schedule, saw the healthy job finish, then resumed the paused job on its original key. A planned stop also preserved the wait deadline and interruption count. The first memory test hit the container limit, but my shell returned a surviving child’s status. I’ve corrected the test to collect every worker’s exit status.
+

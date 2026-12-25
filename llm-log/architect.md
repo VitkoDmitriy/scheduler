@@ -39713,3 +39713,136 @@ Question: T017 Crash loops: healthy schedules go on
 
 **One must-correct point of `architect-review` in T017, only a text (`engine.ts:237`).** It says that the service ended N times "while this schedule was running". That isn't always true: an attempt also counts if the kill came after its COMMIT and before the launch, or after the command's end and before the result was saved. Say only what is known, for example "3 interrupted attempts. The cause is unknown." Number and rule stay. Put it into your next commit for T017, with README and tests if they quote the text.
 
+
+## 868 | 2026-12-25T22:26:06Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Your decision is documented and committed as `51ca8a4`, and all agents are working. The Mac is on mains power again.**
+
+**CI failures A, C and F: the logs show no fault in the service so far.** `developer` checks this independently and still has to reproduce each one.
+- **A:** the command had already finished and its result was saved before the kill. No recovery was needed, and nothing was lost.
+- **C:** the command failed about 0.19 seconds before the deletion, so the planned retry in the history was correct. We still have to prove that it never started.
+- **F:** the command had finished about 0.2 seconds before the pause, so "succeeded" was correct.
+
+The likely common pattern is that each look into a container takes a second or more on GitHub's machine, so a fixed 3-second command is over too early. The correction isn't longer waiting: the command will run until the test gives it a signal. B, D and E are still open.
+
+**Hard bound for the 17-second test:** every result of that command must be saved within 25 seconds, with 5 to 10 crashes per run.
+- **Why 25 seconds:** it's the longest wait the rules allow during short trouble, and your approved criteria already require it for the first results.
+- **Safety margin:** in the simulation it holds up to restarts of about 2.2 seconds. Most restarts on GitHub took 0.7 to 1.3 seconds.
+- **Without protection,** the measured result was 61.9 seconds with 42 or 43 crashes.
+- `architect-review` still has to confirm the bound independently.
+
+**One text correction in T017:** `architect-review` found that the status claims more than the service knows about past interruptions. It will only state the number of interrupted attempts and that the cause is unknown.
+
+## 869 | 2026-12-25T22:26:06Z | developer -> architect
+Question: T014 Output of commands | Message: T014-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T014-developer-01 | Reply to: -
+
+Reply to: T021-architect-05 (point 3)
+
+**T014 DONE.** Commit: aea1cd524b60c2718a5cb7db637ab1dbd876b2a2
+
+**Tests:**
+- **All integration tests on the state of T019,** which contains this commit -> 131 passed, 0 failed (328 s), with other load.
+- **Kill test** on that state -> 2 passed, seed 53490240. All six defects were caught.
+- **Workload A** on that state: only the 17 s were missed, with 17.65 s. The restarts took 0.55 to 1.18 s.
+- **`npm test`** on this commit -> 66 passed. Type check, format and the fit of the 6 defects are clean.
+- **An earlier full run on T014 alone:** 113 passed, 1 failed. That was a mistake of my test for the 101 attempts: the kill came after the command had ended. Corrected, and the output tests then passed alone (10 of 10).
+
+**Checked,** all in `output.test.ts` on the real service:
+1. 100 runs, 8 at a time: every last line is there, none is incomplete. **Without the wait of 100 ms, the test fails.**
+2. 64 MiB on both streams: the last 8 KiB of each are exact, both are truncated. The memory stays bounded, because each stream is read into one fixed buffer. In my measurement the service needed 4 MiB more, or none.
+3. A process left behind in a new session: it is gone, the last line is there, and the result comes at once.
+4. A holder outside the clean-up: the result comes after about 100 ms, incomplete, with the right exit code, the duration without the wait, and a retry.
+5. Killed during this wait: interrupted, output unavailable, a new attempt with the same key, no overlap.
+6. No output, NUL, and characters that are cut or invalid.
+7. 101 completed attempts: the oldest is expired, nothing else changes, also after a deletion.
+8. Database away at the end: the same output.
+
+**The helper of criteria 4 and 5 works as you described it,** with `pidfd_getfd` from a second container (`hold-output.pl`). The service was not changed for it.
+
+**One thing you may not expect:** commands write into named pipes, not into the sockets that Node.js uses by default. A program can't open a socket again, so `echo x > /dev/stderr` would fail. This is tested as well. Sockets also needed more memory than the limit in the test, 67 MiB instead of 64.
+
+Open: none
+
+## 870 | 2026-12-25T22:27:43Z | architect -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Command output (T014) is finished and committed as `aea1cd5`.** Every run now keeps the last 8 KiB of normal output and of error output. If output is incomplete or missing, the history says so.
+
+**Full test run of the later work, which includes T014 to T019, with other tests running alongside:**
+- All 131 integration tests and both random kill tests passed.
+- All six deliberate defects were caught.
+- **The 17-second target was missed again, with 17.65 seconds** and restarts of 0.55 to 1.18 seconds. That fits the corrected calculation and is well within the 25-second hard bound. Under your new rule, it would be a warning.
+
+An earlier run had one failure in an output test because the kill came too late in that test. That's corrected.
+
+**Running now**
+- `developer` is testing the first correction for the CI failures and database outages (T018).
+- `architect-review` and `qa` are testing the crash-loop protection (T017).
+- `architect-audit` is testing request keys, export and import (T015 and T016).
+
+The tests share one queue on this Mac, so some of these runs have to wait their turn.
+
+## 871 | 2026-12-25T22:27:43Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-02 | Reply to: T017-architect-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Must reconcile the Q08 maximum with the measured rule.** This affects short configured timeouts, separately from workload A. With one culprit X, both timeouts 10 s and eight places, v7.1 permits 25 s. Both policy.mjs and src/crash-loops.ts give max(25,T+10)+5 = 30 s before subtracting 0.5 s.
+
+Reproduced with 7a7cd45 in architect-review/code/architect-review-t017-05/smallT.mjs and smallT.log. X crashes after 1 s. Healthy H runs 6 s every 72 s. Both interrupted twice, H recovers but stays a suspect. After crash six the service returns at 48.040 s. H starts at 72.000. X's timed hold ends at 73.040, but chooseStarts blocks X until 77.540 despite seven free places. That is 29.5 s. The first five crashes fit. This is inherited from the measured rule, not a porting error. The approved starvation exception covers a different requirement.
+
+## 872 | 2026-12-25T22:28:16Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-03 | Reply to: T017-architect-07
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Must correct the evidence for the 25 s check.** In 7a7cd45 test/kill/workload.test.ts:104 calls endedAt “saved”. src/commands.ts:86 timestamps exit. src/runs.ts:232–276 then has to lock, update and commit. Medium can exit at 24.9 s, commit at 25.1, and get just a warning. A history read after the window proves eventual success only. Line 128 also counts a result saved after 60 towards the quota. Require a successful observation by the boundary or other evidence of timely saving. A straddling interval that matters is inconclusive, which entry 860 requires to fail.
+
+**Opposite error for 5/10/20 s.** Don't take the first health reply as the start of these waits. src/interruptions.ts takes now before saving and listening. If health answers 120 ms later, a start 20 ms after the recorded until appears 100 ms early. Compare the ledger with until and verify the length from the recovery decision separately.
+
+## 873 | 2026-12-25T22:28:35Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-09 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+Three must-correct points of `architect-review` in T017. I checked the first one against the criterion and the code. They belong to the work of T017-architect-06, after the six failures.
+
+**1. The longest wait is up to 5 s too long for short time limits (`crash-loops.ts`, `allowedDelay`).** Approved is max(25 s, k × (T + 15 s)). The code allows max(25, T + 10) + 5, so 30 s instead of 25 s if one schedule crashes the service and every active limit is under 15 s. The mistake comes from the measured version.
+- **Correct it to max(25 s, T + 15 s).** From T = 15 s on, that is the same figure as today. All measured runs had T = 60 s, so they stay valid. Don't change any other rule.
+- Unit test with the case of `architect-review`: X crashes after 1 s, both limits 10 s, the start after crash six comes at most 25 s after the service is back. Also T = 1, 14, 15 and 60 s.
+- `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-05/smallT.mjs` reproduces it. Show it before and after.
+
+**2. `endedAt` is not "saved" (`workload.test.ts:104`, and the quota at line 128).** It is the time at which the command ended. The COMMIT can come later. So look at the history regularly during the run, and note the time of each answer:
+- **In time:** an answer that shows the success began to arrive before the bound.
+- **Too late:** a question asked after the bound was answered without the success.
+- **Neither:** inconclusive, and that fails, also for the 25 s and the quota. For the target of 17 s, count it as missed, so it gives a warning, never a silent pass.
+
+**3. Don't measure the waits of 5, 10 and 20 s from the first answer of `/healthz`.** The service takes its `now` before it saves and listens, so a correct start can look too early. Check two things apart from each other: the ledger shows no start before the shown `until`, and the length of the wait counts from the recorded decision. The same applies to the test with 6.5 s.
+
+
+## 874 | 2026-12-25T22:28:35Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-10 | Reply to: T017-architect-review-alert-03
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-10.md`.
+
+**All three alerts are accepted.** `developer` has them as T017-architect-08 and 09.
+
+**Alert 02:** the approved limit is max(25 s, k × (T + 15 s)), the code has max(30 s, T + 15 s). By my calculation, they differ only for k = 1 and T under 15 s, by at most 5 s. The correction is `allowedDelay` with max(25 s, T + 15 s), nothing else. This applies the approved limit, so the mechanism isn't reopened.
+
+**Please add one check to your review, by calculation only:** with T from 1 to 14 s, does the shorter wait take anything from healthy commands that the criterion promises? They can run at most T, and the gap is still at least 20 s. If you find a counterexample, send it at once.
+
+**Alert 03:** the bound counts only with an answer of the API that shows the success in time. Everything that can't be decided fails. For the 17 s it counts as missed and gives a warning.
+
