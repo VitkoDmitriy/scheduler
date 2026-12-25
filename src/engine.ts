@@ -337,6 +337,8 @@ export class Engine {
       if ('permanentReason' in outcome) {
         this.#leavePlace(scheduleId);
         await this.#handleLaunchFailure(scheduleId, attemptId, outcome);
+        // Saved like a result, so the next due time or another suspect can follow.
+        if (outcome.permanentReason) this.#change.resolve();
         return;
       }
       const { launch, command } = outcome;
