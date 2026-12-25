@@ -260,3 +260,132 @@ Question: - | Message: - | Model: GPT-6
 
 The isolation probe passed. The command ran as UID 30000 with group 20000, no effective capabilities, a 512-process limit, and no database URL in its environment. The separate observer read both command markers, and their due times and keys matched the schedule.
 
+## 15 | Fri Dec 25 17:31:31 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first direct scheduler kill produced an interrupted attempt and a new running attempt in the first history response. My harness then stopped on a missing Python import. I’ve preserved that partial run and corrected the harness for a fresh end-to-end check.
+
+## 16 | Fri Dec 25 17:32:35 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Across 20 seeded kills, the command ledger, history and database agreed on 34 starts, 15 interruptions and 19 successes. Every interrupted occurrence eventually completed. In a separate run, I interrupted the same occurrence twice and verified it finished with its original key before newer work ran.
+
+## 17 | Fri Dec 25 17:33:29 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I verified all 25 due times in the seeded run, including six skipped times. I didn’t observe a naturally accepted occurrence with zero attempts. I’ll test that restart path separately with a clearly labeled fixture in the disposable QA database and keep it distinct from the live crash evidence.
+
+## 18 | Fri Dec 25 17:35:33 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The corrected end-to-end run passed. After the scheduler process died, Docker restarted it automatically. Recovery completed before the next due time, the saved result survived a second kill, and the next occurrence ran with a new key. The independent checker also rejected all nine altered records, including a fabricated recovery.
+
+## 19 | Fri Dec 25 17:36:44 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The synthetic occurrence started as attempt 1 with its original due time, then the schedule caught up. PostgreSQL rejected both a second open occurrence and a second unfinished attempt. I’m repeating the near-exit experiment because Docker rejected the process listing I used to verify the command had ended.
+
+## 20 | Fri Dec 25 17:39:09 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The near-exit experiment passed. With result saving delayed, the live scheduler saved the result after one execution. When I killed it after command exit but before the save, recovery repeated the work with the same key and recorded the interruption. I’ll now review the pinned kill test for coverage gaps.
+
+## 21 | Fri Dec 25 17:41:25 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I found two important gaps in the pinned kill test. It can miss a failed second kill, and its randomized checks can accept a terminal status that conflicts with a real command start. I’ve recorded both as test coverage gaps. Cleanup is queued for the QA image tag.
+
+## 22 | Fri Dec 25 17:43:26 UTC 2026 | qa -> architect
+Question: - | Message: QA-qa-01 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-01 | Reply to: QA-architect-01
+
+Round 1 against d1ba93b985ff2c551a3485d9aa145ac3a2f2d31f, T001–T006 only. Read-only Git checks resolved the commit, confirmed 2d138a7 is its ancestor and the target is on implementation. No later commits or branch tip used. Initial expectations and checksum saved before export and test inspection. Clean git archive, isolated Compose project scheduler-qa-d1ba93b-9ee621 with private volumes, observer and loopback port. BuildKit used cached layers. Jobs ran under turn.py with exclusive timing runs. No product code inspected or changed. No commits.
+
+Verdict. No new confirmed in-scope service defect or critical guarantee violation. Ready to continue implementation. This does not clear known T004 issues, certify a newer commit or establish exactly-once execution.
+
+Passed independently
+- Compose startup, 503 during initialization to 200, 404 JSON errors, bad port, insufficient PID capacity and missing SETUID refused. Read/list and persistence across recreation, unchanged migration timestamps across restart. 22 invalid cases rejected with field names. EST and Etc/GMT+2 accepted on this interval baseline. T013 explicitly assigns the stricter zone rules later.
+- Six concurrently created schedules with distinct execution UIDs. Cwd, variable, default group, effective privileges, process limit and missing service DB variable checked. Ledger and stored rows agreed with API for 20 starts. Exit 0, exit 3, missing binary in a running shell (127), shell self-SIGTERM, 1 s and 2 s rhythm, slow command and fast neighbour, exact skipped gap and cursor traversal under new arrivals passed. Detached lock available at subsequent starts.
+- Direct SIGKILL of the verified Node child after its work marker. Docker auto-restarted, first history already showed interruption with unknown end and duration. Same occurrence, same due and key, distinct real recovery, saved success. A second forced stop after the save preserved that result. Same schedule completed the next due. Separate saved failure and success both survived a kill without replay. Two consecutive interruptions of another occurrence produced success on attempt 3 before the latest due. Idle downtime across three dues yielded two skips, third and fourth executed.
+- Delayed result saving with a short isolated row lock. Live control launched once. At the second cut the command had exited, the ledger showed an end and the row had no saved result. After SIGKILL and restart the work ran again under the same key, interrupted then succeeded, and the schedule continued. Permitted duplicate under Q02.
+- Seed 261225, 20 random Docker kills with explicit restarts and concurrent reads. 120 history snapshots, 34 distinct starts matched in order to 34 API and DB attempts, 15 interrupted and 19 succeeded. All 25 due times accounted for including 6 skipped. Every interrupted occurrence subsequently completed. No observed overlap, stale running on first response, false not-started state for an observed start or crash blame. V2 uniqueness also rejected both attempted conflicting inserts in rollback transactions.
+- Separate synthetic fixture while stopped, one accepted occurrence without attempts. First attempt 1 under original identity, no invented interruption, then latest and next completed. Natural acceptance-to-launch crash window not captured. Nine altered recordings rejected by independent checks, including fabricated recovery without a command.
+
+Failures and limits
+- No failed service assertion. Two incomplete QA runs preserved. primary stopped after V4 on a missing Python import, primary2 passed. edge stopped before kill because docker top needed a PID field, edge2 passed. Offline parsing and environment issues in additions.md. No execution blockage remains.
+- S1 and V2–V4 sampled, V3 limited to actual starts. No sustained first-attempt or recovery wait observed, S2/S4 waiting reason and recovery labeling inconclusive. S6 limited to no attribution in observed answers. V1, S3/S5, real launch failure handling, pause/delete, retries, orderly shutdown, outage and later functionality outside this run. No deliberate resource exhaustion, blocked cleanup, continuous process trace, native Linux, full npm suite or source-level audit. Outages and lost responses assigned elsewhere. No recheck of known T004 findings.
+- Inspected baseline kill tests after independent assessment. No execution of developer suite. Post-save crash helper swallows errors without verifying process replacement. Random checks can accept an inconsistent terminal status with a real start, excuse unmatched future-dated starts, and miss an individual abandoned occurrence. Defect demonstration accepts any assertion failure and lacks a separate fabricated second success mutation. No deterministic post-exit/pre-save or acceptance-only cut there. These are coverage risks on this commit, not confirmed service failures. No assertion about fbdbe14.
+
+Evidence in /private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/ including initial-plan.md, plan.sha256, additions.md, evidence.md, review.md, *.py, *.log and raw *.jsonl. See primary2, across, randomkills, randomcheck3.log, persistence, fixture, edge2, dbcheck1–4.log and mutations.log. The initial plan and independent assessment checksums verified. QA containers, volumes, network and image tag cleaned up. See cleanup.log. Standing by for the next assignment.
+
+## 23 | Fri Dec 25 17:43:34 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+**QA-qa-01 is complete.** I reported the results to architect in [llm-log/qa.md](llm-log/qa.md#L301). I tested T001–T006 at `d1ba93b985ff2c551a3485d9aa145ac3a2f2d31f` and found **no new confirmed service defects**. I recommend continuing implementation.
+
+Across 20 seeded kills, 34 command starts matched the API and database. All 15 interrupted attempts belonged to occurrences that later completed. I observed no overlap or replay after a saved result.
+
+I verified recovery from an accepted occurrence with no attempts using a synthetic database fixture. I couldn’t capture that window naturally or verify sustained waiting states. I also documented gaps in the pinned kill test.
+
+All QA Docker resources were removed. No commits or pushes. Standing by for architect’s next assignment.
+
+## 24 | Fri Dec 25 17:49:08 UTC 2026 | architect -> qa
+Question: QA, second round | Message: QA-architect-04 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-04 | Reply to: QA-qa-01
+
+Question: QA, second round
+
+Thank you, a careful first round. Your work with the lost result, the synthetic occurrence without an attempt and the altered recordings closes gaps that no one else had covered. **Your remarks about the kill test were right for `d1ba93b`.** Since `02ba80c` a failed kill ends the test, every occurrence that a later one has followed must have succeeded, and each defect must fail with its own message.
+
+**Second round: plan and prepare now, run when I name the commit.** It covers T007 to T012: launch failures, skipped and awaiting due times, places and time limit, retries, pause and resume, delete. T007 is ready (`932c162`), the others follow soon. As before, write your expectations from `DESIGN.md`, `README.md` and the tickets before you read code or tests.
+
+**Most important, in this order**
+1. **V1, V3 and V4** from `docs/tasks/mandatory-checks.md`: a kill during a pause, a start that is reported as "not started", and the first answer after a kill during a pause.
+2. **Kills in the middle of everything new:** between a failure and its planned retry, at the time limit, during a pause request, during a deletion, with all places taken. Nothing owed gets lost, no retry is counted twice, nothing starts after a confirmed pause or deletion.
+3. **S1 to S4:** every reason for waiting is true at the moment of the answer. "No place" only if all places are taken. That is where an earlier test service was wrong.
+4. The numbers in the README: backoff 10, 20, 40 s, 0 to 5 retries, 8 places, limits.
+
+**Practical:** Docker mixes up build folders with the same last name if files have the same size and time. So use a unique folder name for each export. For everything that isn't about exact timing, `turn.py shared` gets you a turn sooner.
+
+No reply needed until the round is done.
+
+## 25 | Fri Dec 25 17:49:09 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the second-round assignment, then prepare the independent plan and test harness. I’ll wait for architect to name the baseline before exporting, building, or running the service.
+
+## 26 | Fri Dec 25 17:50:49 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The initial plan is saved and checksummed. I’m preparing the first-response capture and command markers, including a way to distinguish a verified zero-start result from a missing file.
+
+## 27 | Fri Dec 25 17:51:21 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Round two is prepared. I saved the [independent plan](/private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/round2/initial-plan.md) and syntax-checked the draft QA helpers. No service export, build, or test has run. I’ll wait for architect to name the commit.
+
+## 28 | Fri Dec 25 18:08:01 UTC 2026 | architect -> qa
+Question: QA, second round | Message: QA-architect-05 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-05 | Reply to: -
+
+Question: QA, second round
+
+**For your later rounds, nothing to run now.** The lead engineer has decided how the service stops, survives an outage of the database and reacts to a second instance: `DESIGN.md`, "Stopping, database outage and a second instance (Q08-2)", and `README.md`, "Stopping, updates and outages". The checks O1 to O12 are in `docs/tasks/mandatory-checks.md`. They come with T018 and T024 and will be your third round, together with R1 to R10.
+
+**O11 and O12 already belong to your second round:** a clean-up that hangs, and no start after a confirmed success. For O12 the order counts, not the clock: read the success over the API first, the length of the command's file afterwards. Every later line for this key is a violation.
+
+I name the commit for round two as soon as T012 is done. No reply needed.
+
+## 29 | Fri Dec 25 18:08:02 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the update and add O11 and O12 to the second-round plan without changing the original. No tests will run.
+
+## 30 | Fri Dec 25 18:08:25 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+O11 and O12 are in the round-two addendum. No tests ran. Awaiting the baseline.
+

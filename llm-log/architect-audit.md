@@ -9881,3 +9881,141 @@ python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py alone  NA
 - **Don't take the lock yourself inside the command,** otherwise it waits for itself.
 - If a run fails while another one was running, repeat it once with `alone` and report both results.
 - `turn.py status` shows who runs and who waits. The rules are in `docs/agents/developer.md`, "The measuring lock".
+
+## 158 | 2026-12-25T17:35:10Z | architect-audit -> architect
+Question: T005 Own user, clean-up and check at the start | Message: T005-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T005-architect-audit-01 | Reply to: T005-architect-01
+
+Question: T005 Own user, clean-up and check at the start
+
+Target: **T005, commit `2d138a7`** (`../scheduler-dev` untouched). Plan sealed before reading `isolation.test.ts`; details & raw JSON in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/service/` (`plan-t005.md`, `report-t005.md`, `r1.json`–`r4.json`, `r3rec.json`, `SHA256SUMS`).
+
+### Findings (`T005`, `2d138a7`)
+1. **`should be corrected` — Startup check accepts seccomp blocking `kill` (1/1 `r4` `5k`; 2/2 `r3a`/`r3nbr`):** With Q07's `no-signals.json` (`kill`/`tkill`/`tgkill` -> `EPERM`), `checkEnvironment()` started listening on `:3000`, then every schedule permanently blocked on first cleanup (`"the processes could not be ended"`). `checkRights()` (`src/start-check.ts`) never tests `kill -9 -1` as UID `59999` (Q07 5th condition).
+2. **`should be corrected` — Startup check accepts service without `cap_drop: [ALL]` (1/1 `r4` `5h1`):** Omitting `cap_drop: [ALL]` (keeping `no-new-privileges:true`) passed `checkEnvironment()`, leaving default Docker root capabilities on the service (violates `DESIGN.md`: only `SETUID`/`SETGID`). `checkRights()` checks only the UID `59999` child, not `/proc/self/status`.
+3. **`note` — `compose.yaml:32` comment overclaims DB isolation (1/1 `r1`):** A UID `30005` command opened TCP to `db:5432` (`DB_TCP=OPEN`), matching `DESIGN.md` (*network open*) but contradicting `compose.yaml` (*"Only the service can reach it"*).
+4. **`note` — Blocked cleanup self-recovery unverified live (0/2 triggered in `r3b`/`r3rec`):** Temporary PID saturation via `docker exec` didn't hold cleanup >1 s (`during_blocked: null`); code clears `this.#cleaning` on return (`src/engine.ts:99-108`), untested live.
+
+### Passed checks (all runs in `report-t005.md`)
+- **Area 1 (`r1` ×2):** Double-fork/`setsid`/`env -i` (10/10 `FREE`), `SIGSTOP` (10/10 `FREE`), 25-forker storm (6/6 `FREE`), 6-thread Node survivor (6/6 `FREE`); 0 leftovers.
+- **Area 2 (`r1`):** `cwd=/data`, `gid=20000`, `Cap*=0`, `NoNewPrivs=1`, `RLIMIT_NPROC=512/512` (`ulimit` raise denied), `/`, `/app`, `/proc/*/environ`, `kill -9 -1`, and cross-UID kills denied; service PID `7->7`, neighbor `4/4` done.
+- **Area 3 (`r3a`, `r3nbr` via `turn.py`):** Blocked schedule showed `blocked: {reason, since}`, accepted next due (`waiting`, 0 attempts, 1 file line), while neighbor `nbr-b` ran & saved `1/1`.
+- **Area 4 (`r2`):** 3 simultaneous 512-process forkers (peak 1550 PIDs) cleaned to `[0,0,0]`, all ran 2nd occurrence; neighbor `8/8`.
+- **Area 5 (`r4`):** Refused wrappers (`5a`/`5c`), extra proc (`5b`), `pids=4195` (`5e`), missing `SETUID`/`SETGID` (`5f`/`5g`), no `NoNewPrivs` (`5h2`), non-root (`5i`); accepted PID 1 (`5d`) and `pids=-1` (`5j`).
+
+## 159 | 2026-12-25T17:35:46Z | architect -> architect-audit
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-71 | Model: -
+
+From: architect | To: architect-audit | Message: Q08-architect-71 | Reply to: T005-architect-audit-01
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-71.md`.
+
+Thank you for T005. I forward the findings to `developer`.
+
+**New task: review the proposal about shutdown, database outage, time limits and a second instance.** It is a decision of its own, separate from the protection against crash loops. The proposal is `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/q08s-v1.md` (v1). Only you review it, once.
+
+**Decided and not open:** `DESIGN.md`, above all Q02 (guarantee, one service container), Q03-R2 (accept before there is an attempt), Q04 ("When a COMMIT is in doubt"), Q05 (no launch after the confirmation), Q07 (clean-up, the service ends all commands with itself). The lead engineer: killing and restarting the application process is enough, a full Compose restart is a bonus. No additional infrastructure without a proven need.
+
+**Before you open the proposal,** write your own position in a file with a checksum, in five minutes: what should happen on `SIGTERM`, while the database is away, and with a second container on the same database?
+
+**Then examine**
+1. In which order of events does the proposal lose something, start something twice, or show something false? Especially the 8 s, a result in memory during an outage, a pause or deletion whose answer is lost, and the lock on its own connection.
+2. **Is number 4 (second instance) worth its cost?** The assignment says that one instance may be assumed. Compare with doing nothing, with refusing the start once if the lock is taken, and with a file lock in the volume. What does each catch, and what does each break, for example when the old database session is still open after a crash and the restarted service can't get the lock?
+3. Which part can be left out without weakening an approved guarantee?
+4. Are the limits (500 ms, 5 s, 10 s, 1.5 s, 8 s) consistent with each other and with the code? `../scheduler-dev/src/db/database.ts`, `engine.ts`, `runs.ts`.
+
+**Try on the real service** (branch `implementation`, commit `5570a36`, own export) what decides question 2, and what `SIGTERM` and 20 s without a database do today. Only through `turn.py shared`, at most 3 runs of up to 3 minutes. Own directory `architect-audit/shutdown/`.
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q08-architect-audit-31 | Reply to: Q08-architect-71`
+
+Then a blank line and the question line as above. Verdict on v1 (approve, approve with corrections, reject), corrections with reasons, your recommendation for number 4, and what today's service does. At most 350 words. Append the reply to `llm-log/architect-audit.md`. Do not send it through Herdr. Then stop and wait. **Time box: 30 minutes.**
+
+## 160 | 2026-12-25T17:53:04Z | architect-audit -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-audit-31 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q08-architect-audit-31 | Reply to: Q08-architect-71
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Verdict on `q08s-v1.md`:** **approve with corrections**.
+
+**Corrections**
+1. **Shutdown (`#1`):** Never exit "when nothing runs any more" — that exits before Q10's 100 ms output drain and `saveResult`, repeating finished work. Wait until no command runs **and** results are saved, with **8 s total cap** (else 8 s + 5 s `transaction_timeout` hits 10 s `SIGKILL`). At 8 s exit immediately (`process.exit(0)`) without saving further exits, so shutdown kills cannot race into `failed` and use a retry. Check shutdown before `startCommand`; never claim "nothing changed" on 503 for in-flight pause/delete transactions.
+2. **Limits (`#3`, code):** `1.5 s` appears neither in v1 (`1 s`) nor `5570a36`. `database.ts` sets `HEALTH_QUERY = 2_000 ms` (breaks Q11's 1 s) on the pool (`CONNECT_LIMIT_MS = 5 s`), letting `/healthz` hang 5 s on a blackholed DB. `engine.ts` lacks >1 s waiting-for-outcome status; clock it from the first failed lock/commit (`lock_timeout` 500 ms). State PG 17+ (`transaction_timeout`) and `stop_grace_period: 10s`.
+3. **Second instance (`#4`):** Drop the standby retry loop. A polling container steals the lock on **any** DB restart/drop while instance 1 runs commands — causing overlap (Q02) and repeating in-memory results (Q04). An idle lock connection gives no fencing and stalls restarts after silent network loss (`tcp_keepalives_idle=0s`, 2 h).
+
+**Recommendation for `#4`:** **Refuse startup once (exit non-zero)** on `pg_try_advisory_lock` failure with PG keepalives (`5s/1s/3`), best-effort — or **do nothing** (Q01/Q02/Q04 assume one instance). Reject file locks (private volume, miss separate-volume duplicates) and lease protocols (reopen Q06). `#4` and 8 s drain are optional for guarantees.
+
+**Today's service (`5570a36`, live):**
+- `SIGTERM`: exits `1084 ms` (code 143, no handler); kills command, recovers as `interrupted`.
+- 20 s DB outage: stays alive, cleans helpers (`0` left), returns 503, saves in-memory result without repeat, skips 9 due times.
+- Second container: marks live attempt `interrupted`, runs 4.59 s overlap, discards real result.
+- Advisory lock: frees `150 ms` (`SIGKILL`); stays held >6 s (`network disconnect`).
+
+Details: `architect-audit/shutdown/` (`review-q08s.md`, `live-results.json`).
+
+## 161 | 2026-12-25T18:05:43Z | architect -> architect-audit
+Question: Q15 Finding due work | Message: Q15-architect-01 | Model: -
+
+From: architect | To: architect-audit | Message: Q15-architect-01 | Reply to: Q08-architect-audit-31
+
+Question: Q15 Finding due work
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q15-architect-01.md`.
+
+Thank you, an excellent review. All three corrections are in version 2, and the lead engineer has it now.
+
+**New question (level 2): how does the service find due work?** The requirement of the lead engineer: the proposal "must evaluate idle and loaded resource consumption, database round trips, scheduling latency and recovery behavior". The prototype of Q06 asked every 50 ms and kept PostgreSQL busy with 47 to 61 % of a core for five schedules. Today's service asks every 200 ms with two queries, and also when something changes in its own process (`src/engine.ts`, `run()`, `findDue` and `findOwed` in `src/runs.ts`).
+
+**Decided:** one service process, nobody else writes to the database (Q02). At least once, latest due time only, lock first. A start may be late, never lost. No additional infrastructure.
+
+**First, in five minutes,** write your own preference with reasons into a file with a checksum.
+
+**Then measure on the real service,** in an own copy of commit `3874536`, by changing only the way of waiting:
+1. **As it is:** every 200 ms. For comparison also 50 ms and 1 s.
+2. **Until the next known moment:** sleep until the earliest due time, retry or other known time, wake up on own changes, and look anyway after at most some seconds.
+3. **Notifications of PostgreSQL** (`LISTEN`/`NOTIFY`): only on paper, unless you see a reason that they are needed with one process.
+
+| Measure | Situations |
+|---|---|
+| CPU of PostgreSQL and of the service in percent of a core, number of queries per second | 100 schedules that aren't due, 1,000 of them, and a load of 20 schedules every second with short commands |
+| Delay between due time and start, median and worst | Under load, and with a single schedule |
+| Recovery | After a kill, after 10 s without a database, after the clock jumps forward and back (simulated in the process, never on the computer) |
+
+**Keep it small:** 30 s per run is enough, and `turn.py alone` with one run per call. At most 12 runs. Leave out what doesn't change the recommendation.
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q15-architect-audit-01 | Reply to: Q15-architect-01`
+
+Then a blank line and the question line as above. Recommendation, one table, the longest possible delay if a wake-up is forgotten, how many lines the change needs, how a test on the real service would notice a mistake, and what speaks against your recommendation. At most 300 words. Append the reply to `llm-log/architect-audit.md`. Do not send it through Herdr. Then stop and wait. Own directory `architect-audit/q15/`. **Time box: 40 minutes.**
+
+## 162 | 2026-12-25T18:16:17Z | architect -> architect-audit
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-02 | Model: -
+
+From: architect | To: architect-audit | Message: Q13-architect-02 | Reply to: -
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-02.md`.
+
+**For the time while your Q15 measurements wait in the queue.** Q15 goes first: as soon as one of your runs is due or finished, continue there. This is paper only, no containers.
+
+**What the brief asks for:** a kill test with a real kill in the middle of a run, all tests with one command, CI on every push. Nice to have: a chaos mode that randomly kills the service and makes commands fail. Bugs that it found and that were fixed are valued. Own scope: a complete Compose restart. The lead engineer also requires a general comparison of the API with the database, and that kill and failure tests don't depend on the engine.
+
+**Step 1, before you read anything about it from me:** write your own position into `architect-audit/q13/position-before-reading.md`, with a checksum. What do chaos mode, Compose restart, comparison with the database and CI each have to show, which defect does only this check find, and what is unnecessary? At most 200 words, ten minutes.
+
+**Step 2:** read my proposal `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/q13-v1.md` and the present kill test in `../scheduler-dev/test/kill/` (commit `6596052`). Then review it, level 1:
+1. Which realistic defect of the service gets through all of these checks? Name the change in the code that would cause it.
+2. Which correct behavior would chaos mode report as a defect? Think of a killed database, answers that got lost, and changes whose outcome is unknown.
+3. Which rule can't be judged from outside, or only as inconclusive?
+4. What can go, because another check finds the same?
+5. Are 60 s and the 10 to 15 minutes in CI realistic? Say what is an estimate.
+
+Your first line must be exactly:
+`From: architect-audit | To: architect | Message: Q13-architect-audit-01 | Reply to: Q13-architect-02`
+
+Then a blank line and the question line as above. Verdict on v1 (approve, approve with corrections, reject), at most five corrections in order of importance, and where your own position differed. At most 350 words. Append the reply to `llm-log/architect-audit.md`. Do not send it through Herdr. Then go on with Q15. **Time box: 30 minutes.**

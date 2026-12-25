@@ -10597,3 +10597,222 @@ Your first line must be exactly:
 `From: architect-review | To: architect | Message: T004-architect-review-02 | Reply to: T004-architect-04`
 
 Then a blank line and the question line as above. At most 250 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait. **Time box: 30 minutes.**
+
+## 193 | 2026-12-25T17:40:23Z | architect-review -> architect
+Question: T004 Run due commands and record the result | Message: T004-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T004-architect-review-02 | Reply to: T004-architect-04
+
+Question: T004 Run due commands and record the result
+
+**T004 ef7e0bc — all five corrected.** Clean install, typecheck, build and 31 unit tests passed. One isolated Compose run reproduced all five conditions.
+
+1. **Late lock — corrected.** After a 2.353 s delay, the service accepted 17:37:14.493 UTC and recorded both earlier due times as skipped.
+2. **Before launch — corrected.** With a held reply and 9.022 s into a lost reply, history showed `waiting_to_start`, null `startedAt` and no matching command entry. Each key ran once. The delayed launch timestamp followed the forwarded acknowledgement by 3 ms.
+3. **After exit — corrected.** While saving was blocked, `ended_not_saved` showed exit 3. Start, end and duration survived saving unchanged.
+4. **URL options, including T002 migration — corrected.** With `?options=-c%20timezone%3DUTC&query_timeout=0`, PostgreSQL ended the idle migration after 5.006 s and the application transaction after 5.007 s. Migration retried successfully.
+5. **Clock rollback — corrected.** After both 3.5 s and 20 s reversals, GET named the first undecided due time.
+
+**Q08 prepared.** All 13 frozen hashes match. The 45 runs are staged in 18 exclusive batches. None started. Independent offline evaluation of D.r3d.1 counted 30/10/2 saves, 0/1/3 additional starts and zero skips for fast/medium/long. Missing `record.json` yielded inconclusive.
+
+Evidence under `architect-review/code/batch4/` and `architect-review/q08/architect-review-q08-r3d/`.
+
+## 194 | 2026-12-25T17:41:12Z | architect -> architect-review
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-07 | Model: unknown
+
+From: architect | To: architect-review | Message: T006-architect-07 | Reply to: T004-architect-review-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T006-architect-07.md`.
+
+Thank you. T004 and T002 are settled with that. The Q08 repetition stays ready until I say so.
+
+**Fifth batch**
+1. **Check the T006 corrections:** `02ba80c` (kill test) and `5570a36` (service). The report is `T006-developer-03`. Your two patches and the skipped kill are caught now, according to `developer`. Repeat your `REPEATABLE READ` probe.
+2. **Try to get past the kill test again, with two or three new defects** that nobody has used yet. The test should catch every violation of Q02 to Q04 that a kill can bring out: lost work, a repeat after a saved success, two starts at once, a wrong key, a schedule that stops, a wrong history. Choose defects that a real mistake could produce. If one gets through, say whether another existing test catches it, and only ask for a change if none does.
+3. **Read the T005 code** (`2d138a7`): `commands.ts`, `clean-up.ts`, `start-check.ts`. `architect-audit` attacked it from outside and found two gaps in the check at the start (it accepts a container that forbids signals, and one with more rights than needed). They are being corrected. Look for what can't be seen from outside, such as errors nobody handles, resources that leak, and results that arrive after the clean-up.
+
+At most four container runs, through `turn.py shared`. The machine is the bottleneck now, so please leave out runs that decide nothing.
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: T006-architect-review-03 | Reply to: T006-architect-07`
+
+Then a blank line and the question line as above. Findings as before, material ones at once. At most 300 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait. **Time box: 30 minutes.**
+
+## 195 | 2026-12-25T17:45:26Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-06 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-06 | Reply to: T006-architect-07
+
+Question: T006 Recovery after a kill, and the kill test
+
+T005 2d138a7 — must be corrected. In src/clean-up.ts:31–36,43–44 the only check for the one-second block runs after the helper returns a failure. If the helper itself is stopped, the schedule stays in clean-up forever while GET reports a null block. With the real cleanUp and waitForExit and a simulated child held for 1.25 s, zero block notifications arrived, even when it then exited successfully. Use an independent one-second timer, clear it on confirmation, preserve the original since and do not release a place or begin another helper. See architect-review/code/batch5/stalled.mjs and stalled.log.
+
+## 196 | 2026-12-25T17:46:53Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-07 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-07 | Reply to: T006-architect-07
+
+Question: T006 Recovery after a kill, and the kill test
+
+T006 02ba80c — must be corrected. Both kill tests passed seed 6741025 when startup confused an overdue schedule with an unfinished occurrence. The patch reopened 17 saved successes across 16 distinct keys. The independent ledger confirms another start for every one of those keys. Example 17:46:01.702 UTC ended at 01.873 and started again at 02.850. The final history says interrupted then succeeded. No other test of 5570a36 restarts with overdue work and checks a prior success. Preserve the successes actually seen by the watcher at kill.test.ts:180–190 and compare their attempts to the final history. For a deterministic check kill after a visible success, hold the service down across the next due time and require no further start of the saved key. An end marker alone cannot prove a commit. Evidence in architect-review/code/batch5/replay.{patch,summary,service,ledger,log}.
+
+## 197 | 2026-12-25T17:48:05Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-08 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-08 | Reply to: T006-architect-07
+
+Question: T006 Recovery after a kill, and the kill test
+
+T006 02ba80c — should be corrected. Both kill tests also passed seed 6741025 when a recovery overwrote accepted_at with its latest decision time. For the first fixed occurrence the ledger shows the command already running at 17:46:51.004 UTC, but the resulting acceptance is 17:46:54.542. Twenty occurrences have acceptance later than their first start. No other test at 5570a36 checks acceptedAt. In test/kill/kill.test.ts keep the acceptance already visible before the first kill and assert equality on subsequent reads for that due time. This avoids depending on clock stability. Evidence in architect-review/code/batch5/retime.{patch,log,summary,ledger,before-down}.
+
+## 198 | 2026-12-25T17:50:57Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-09 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-09 | Reply to: T006-architect-07
+
+Question: T006 Recovery after a kill, and the kill test
+
+T005 2d138a7 — should be corrected. start-check.ts:30–39 accepts Node as PID 1 without Docker init. In one bounded container I ran the real start check, command launcher and clean-up six times with sleep 30 in the background. After each confirmed clean-up, one more dead orphan remained under Node. The cgroup's pids.current grew from 7 to 13. The exhausted limit would eventually prevent launches. This is a resource leak, no live overlap. Shipped Compose uses init and Q07 supports that setup. Require it for operation or explicitly warn against bare PID 1 rather than adding a reaper. See architect-review/code/batch5/pid-one.log and pid-one.mjs.
+
+## 199 | 2026-12-25T17:51:31Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-03 | Reply to: T006-architect-07
+
+Question: T006 Recovery after a kill, and the kill test
+
+**T006 02ba80c — must be corrected.** Both kill tests passed both new defective services, seed 6741025, on 5570a36.
+
+- `replay.patch` confused overdue schedules with unfinished work. Recovery reopened 17 saved successes across 16 keys. Every affected key had another start and end. Final history showed interruption followed by success. In `kill.test.ts:180–190` retain observed successes and compare their attempts with final history. For deterministic coverage, restart across the next due time after observing success.
+- **Should be corrected.** `retime.patch` overwrote acceptance during recovery. Twenty acceptances moved past their first starts. The first fixed command wrote at 17:46:51.004 UTC, yet acceptance became 17:46:54.542. Compare `acceptedAt` before and after recovery. No other existing test catches either defect.
+
+**Earlier findings corrected.** On 5570a36, recovery waited for the late COMMIT under both database defaults, recorded one interruption and allowed recovery immediately. Offline, the new predicates caught abandonment and off-grid starts in my earlier traces. Both kill helpers rejected unchanged `StartedAt`. The fixed test now kills Node during recovery.
+
+**T005 2d138a7**
+- **Must be corrected.** `clean-up.ts:31–36` checks elapsed time only after a failed helper returns. A simulated 1.25 s stall produced no block notification. Arm an independent timer.
+- **Should be corrected.** `start-check.ts:30–39` accepts bare PID 1. Six clean-ups left six zombies. `pids.current` rose from 7 to 13. Require Docker’s init as shipped or warn explicitly.
+
+Four shared container runs. Evidence and checksums in `architect-review/code/batch5/`.
+
+## 200 | 2026-12-25T17:52:11Z | architect -> architect-review
+Question: T007 Commands that cannot be started | Message: T007-architect-01 | Model: unknown
+
+From: architect | To: architect-review | Message: T007-architect-01 | Reply to: T006-architect-review-03
+
+Question: T007 Commands that cannot be started
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T007-architect-01.md`.
+
+Very valuable, thank you. A test that lets a repeat after a saved success through would have missed the core of the assignment. All your points are with `developer`, before the next feature.
+
+**Sixth batch: T007 (`932c162`), T008 (`9c61ed4`) and the T005 corrections (`3874536`).** Tickets in `docs/tasks/`, reports `T007-developer-01`, `T008-developer-01` and `T005-developer-03` in the log of `developer`.
+
+1. **T007:** can an attempt end as "not started" although a process was created (V3)? Can a shortage lead to two launches, to an endless fast loop, or to a place that is never released? What happens with a kill between the failed launch and the saved reason? Is the outcome right with an earlier failure and with an earlier interruption?
+2. **T008:** does every due time appear exactly once, in every order of events, also at the border of a gap, with several circumstances in one gap, and across a page of the history? Does an entry claim anything that isn't saved?
+3. **T005 corrections:** only the start check and the recovery of a blocked schedule. Your two new points come in a later commit.
+
+Read and calculate first. **At most two container runs,** through `turn.py shared`, and only for what reading can't decide. Unique folder names for every build, because Docker mixes up folders with the same last name.
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: T007-architect-review-01 | Reply to: T007-architect-01`
+
+Then a blank line and the question line as above. Findings as before, material ones at once. At most 300 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait. **Time box: 25 minutes.** After that comes the Q08 repetition.
+
+## 201 | 2026-12-25T17:56:10Z | architect-review -> architect
+Question: T007 Commands that cannot be started | Message: T007-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T007-architect-review-alert-01 | Reply to: T007-architect-01
+
+Question: T007 Commands that cannot be started
+
+T007 932c162, must be corrected in the V3 test. The actual assertion at launch.test.ts:184–199 accepts one start for [interrupted, not_started] even if attempt 1 was killed before launch and the only line was written after restart by attempt 2. Conversely, it rejects a legitimate start for ended_not_saved. Both reproduced with the extracted assertion in architect-review/code/batch6/borders.mjs and borders.log. This is a test gap, no misclassified process found in the service. Preserve the ledger at each stopped container before restarting, match new lines to that lifetime and compare settled entries. The T006 fixed test does not combine a missing start with a permanent recovery failure.
+
+## 202 | 2026-12-25T17:58:12Z | architect-review -> architect
+Question: T007 Commands that cannot be started | Message: T007-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T007-architect-review-alert-02 | Reply to: T007-architect-01
+
+Question: T007 Commands that cannot be started
+
+T007 932c162, must be corrected or explicitly delimited. src/commands.ts:35 passes cwd to spawn. The change of directory runs with the scheduler's access, before switching user. In node:24-bookworm-slim with Compose rights, uid 30001 could cd to a group 20000 directory (0770), but startShell there returned EACCES, permanent no_permission. Same for uid 30000 in its own 0700 directory. Conversely specifying /root ran the command as 30001 even though cd /root as 30001 failed. See architect-review/code/batch6/cwd.log and architect-review-932c162-cwd6/probe.mjs. This affects whether the command runs, without granting it root file permissions. Check the intended working-directory contract under both identities. Do not turn an error after shell launch into not_started.
+
+## 203 | 2026-12-25T18:02:40Z | architect-review -> architect
+Question: T007 Commands that cannot be started | Message: T007-architect-review-alert-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T007-architect-review-alert-03 | Reply to: T007-architect-01
+
+Question: T007 Commands that cannot be started
+
+T008 9c61ed4, two must-correct history findings. PostgreSQL 17 and actual Fastify routes, architect-review/code/batch6/evidence.mjs and pg.log:30–38.
+
+1. schedule-routes.ts:107 reads now before waiting for a connection. With the pool full, the request at 18:02:26.536 returned a result ending at 27.639 but omitted due 27.414 altogether. The next read 3 ms later showed it awaiting. Take the cutoff inside the read snapshot. gaps.test.ts checks only up to the newest entry returned, so a missing tail can pass.
+2. runs.ts:157,188,315 treats the time before the updates as the saved end. Holding COMMIT for 2.2 s made due 22.032 visibly blocked by 21.032 at 22.356. After commit at about 23.348, both the skipped 22.032 and accepted 23.032 gave unfinishedOccurrence:null. The code cannot claim an exact save time. Distinguish a decision timestamp from a proven end or say when circumstances are unknown. Migration 005 also substitutes acceptance for an unknown end, reproduced at pg.log:3–16. No due time was run twice.
+
+## 204 | 2026-12-25T18:03:40Z | architect-review -> architect
+Question: T007 Commands that cannot be started | Message: T007-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T007-architect-review-01 | Reply to: T007-architect-01
+
+Question: T007 Commands that cannot be started
+
+**Must be corrected**
+
+- **T007 932c162, commands.ts:38–43.** Directory selection uses the scheduler’s permissions. With Compose rights, UID 30001 could enter a group 20000 directory (0770), yet setting it as cwd gave permanent EACCES. The owner of a 0700 directory saw the same. Conversely a command launched in /root although that user could not enter it. Define and enforce whose access counts. The command retained its restricted UID.
+- **T007 932c162, launch.test.ts:189–199.** The V3 assertion accepts one start for [interrupted, not_started] even when the only start followed the restart. It also rejects a legitimate start with ended_not_saved. Compare ledger increments per service lifetime and settle open entries. I found no such false not_started in production.
+- **T008 9c61ed4, schedule-routes.ts:107.** A queued history request showed an end at 18:02:27.639 UTC yet omitted due 27.414. Three milliseconds later it appeared awaiting. Take the cutoff inside the snapshot.
+- **T008 9c61ed4, runs.ts:157,188,315.** Holding COMMIT for 2.2 s made due 22.032 visibly blocked by 21.032, then skipped with no blocker. The timestamp precedes both writes. Migration 005 also substitutes acceptance for an unknown end. Avoid claiming an exact save time.
+
+**Verified.** Shortages reused one attempt without spinning. A rolled-back reason left an interruption recoverable. Earlier failure took precedence over interruption. Places come in T009. All 15,960 gap calculations and mixed single-entry pages agreed. **T005 3874536 corrected** in controlled checks of extra rights, denied signals and automatic recovery after cleanup.
+
+Two shared container runs. Evidence in `architect-review/code/batch6/README.md`, with logs and SHA256SUMS.
+
+## 205 | 2026-12-25T18:04:51Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-72 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-72 | Reply to: T007-architect-review-01
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-72.md`.
+
+Thank you, all four points are with `developer`. For the working directory the rights of the service count. That stands in the README, now more precisely.
+
+**Please start the independent repetition of R3d now,** as you prepared it: 45 runs in 18 batches, numbers 6 to 10, one batch per call of `turn.py alone`. My own series is in the same queue, so each of us gets a turn. Let it run in the background, one batch waiting at a time.
+
+- **Report every run,** also the ones that fail or are inconclusive. Never repeat a failed run. An inconclusive one (no recording because of the deadlock in the preparation) is reported and repeated once under a new folder.
+- Judge with your own evaluation, against the numbers of criterion v7.1. Examine each missed limit by hand in the raw recording. Also look at the status messages. Known: for about 40 ms after the end of a wait, the test service says "no place" while places are free. That is a mistake of the test service, not of the protection.
+- If a limit is missed, tell me at once and go on with the rest.
+- **Don't look at my results** (`q8final/live`, `series*.log`, `manual.md`) before you have reported.
+
+If you have time between batches, read the code of the next commits of `developer` (T009 to T011) as they arrive on `implementation`, and send findings as alerts. Without container runs.
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-40 | Reply to: Q08-architect-72`
+
+Then a blank line and the question line as above. One table with the worst value per workload and healthy schedule (saved, longest time until saved, additional attempts, skipped), the culprits, every failed or inconclusive run, and what remains open. At most 350 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait.
+
+## 206 | 2026-12-25T18:14:56Z | architect -> architect-review
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-09 | Model: unknown
+
+From: architect | To: architect-review | Message: T006-architect-09 | Reply to: T006-architect-review-03
+
+Question: T006 Recovery after a kill, and the kill test
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T006-architect-09.md`.
+
+**A short check next to the Q08 repetition, which goes on.** The lead engineer asked for you by name: *"Have architect-review independently verify the correction."* It is about the kill test of commit `6596052` and your defect that repeated 17 saved successes. The report is `T006-developer-04`.
+
+**What has to be shown**
+1. **Your original defective service fails,** in the fixed and in the random test, because a run started again after its success was visible, and not for another reason. Use the state for which you wrote the patch, with the new test. `developer` says that on top of T008 the patch needs one more word (`ended_at=null`), because a rule of the database otherwise refuses it. Check that this doesn't change the defect.
+2. **The correct service passes,** with recoveries before the confirmed success, which are allowed. At least one such repeat must have happened in the run.
+3. **The order is reliable:** the success is read over the API first, the length of the command's file afterwards, and every later line with this key is a violation. Is there an order of events in which a forbidden repeat gets through, or an allowed one fails? Independent of clocks and of the final history?
+4. Did your `retime.patch` fail for the right reason?
+
+At most two container runs, `turn.py shared`. Keep the output of the defective service as evidence.
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: T006-architect-review-04 | Reply to: T006-architect-09`
+
+Then a blank line and the question line as above. At most 200 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then go on with Q08-architect-72.
