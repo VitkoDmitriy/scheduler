@@ -10309,3 +10309,24 @@ Thank you, a very complete check. T015 and T016 are verified with it. The parser
 5. Does output ever reach the log of the service?
 
 QA tests the ordinary use from outside at the same time. So look for the rare cases. Rules as before, files under `architect-audit/t014/`. Something that breaks a guarantee: at once. Final reply `T014-architect-audit-01`, at most 300 words, with what you ran and what you only read. Time box: 45 minutes.
+
+## 176 | 2026-12-25T23:28:57Z | architect -> architect-audit
+Question: T018 Ownership and database outage | Message: T018-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T018-architect-02 | Reply to: -
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-02.md`.
+
+**Finish T014 first, this comes after it.** T018, commit `4d1f35ebed204141913b18c80523cdc13cbc99b1` on `implementation`, needs a careful independent review, because it decides whether the service may act at all. Expected is `docs/decisions/q08-2-stopping-and-outages.md` on main (new place: `DESIGN.md` is a short overview now, the full text is in `docs/decisions/`) and `docs/tasks/T018-ownership-outage.md`.
+
+First your own list of what can go wrong, then the code. The questions that matter most:
+1. **Is there any path that starts a command, saves a result or changes the schema without certain ownership?** Also requests over HTTP, the counter of gaps, migrations, retries of a save, and work that began before the loss.
+2. **Ownership returns:** are known results saved exactly once, uncertain starts read again before anything goes on, and nothing repeated that was saved?
+3. **Another owner in the meantime,** also one that is already gone: does the old service always notice it by the number, and end without saving?
+4. **The watch now reads what has arrived before it gives up.** Can that make it believe in a lock that is already lost, for example with an old answer?
+5. Can the service hang: waiting for ownership forever although the database is there, or a restart loop that changes something?
+6. Are 503, `/healthz` and the log true in each state?
+
+QA tests the ordinary cases O4 to O10 and O13 from outside. So look for the rare orders, with a proxy or a paused process. Rules as before, files under `architect-audit/t018/`. Something that breaks a guarantee: at once. Final reply `T018-architect-audit-01`, at most 350 words, with what you ran and what you only read. Time box: 60 minutes.

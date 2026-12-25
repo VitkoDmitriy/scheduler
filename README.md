@@ -23,6 +23,58 @@ You need Docker with Compose. **Port 3000 has to be free.**
 
 `docker compose down` stops everything and keeps the data.
 
+## The API
+
+All requests and answers are JSON. All times are in UTC, with milliseconds.
+
+| Request | What it does |
+|---|---|
+| `POST /schedules` | Creates a schedule, see below. 201 |
+| `GET /schedules` | All schedules that aren't deleted |
+| `GET /schedules/<id>` | One schedule, also a deleted one |
+| `POST /schedules/<id>/pause`, `POST /schedules/<id>/resume` | [Pause and resume](#pause-resume-and-delete) |
+| `DELETE /schedules/<id>` | Deletes it for good. Its history stays |
+| `GET /schedules/<id>/history` | Runs and skipped due times, newest first. `?limit=` from 1 to 100, 20 by default. For older ones, pass on `nextCursor` as `?cursor=` until it is `null` |
+| `GET /schedules/<id>/history/<dueAt>/attempts/<number>/output` | The end of the output of one attempt. `dueAt` and `number` as the history shows them |
+| `GET /export`, `POST /import` | [Export and import](#export-and-import) |
+| `GET /healthz`, `GET /metrics` | [Health and metrics](#access-health-and-metrics) |
+
+**A new schedule** needs `command` and exactly one of `intervalSeconds` and `cron`. Unknown fields are refused.
+
+| Field | Value | If it is missing |
+|---|---|---|
+| `command` | Text for `/bin/sh` | Required |
+| `intervalSeconds` | 1 to 1,000,000,000 | |
+| `cron` | [Five fields](#when-a-schedule-is-due) | |
+| `timezone` | `UTC` or a name such as `Europe/Berlin`, for `cron` | `UTC` |
+| `name` | Any text, only to be shown | None |
+| `env` | Variables for the command, for example `{"REGION":"eu"}`. Names that begin with `SCHEDULER_` belong to the service | `{}` |
+| `workingDirectory` | An absolute path in the container | `/data` |
+| `retries` | 0 to 5 | 0 |
+| `timeLimitSeconds` | 1 to 86,400 | 3,600 |
+
+**The history** has two kinds of entries. `occurrence` is one due time with all its attempts. `skipped` is a range of due times that did not run, with the reason. The most important field of an occurrence is `state`:
+
+| `state` | Meaning |
+|---|---|
+| `succeeded` | An attempt ended with exit code 0 |
+| `failed` | At least one attempt failed, and no other one follows |
+| `unknown` | Only interrupted attempts, and there will be no other. The command may have run |
+| `not_started` | The command never ran, for example because its working directory is missing |
+| `running`, `ended_not_saved` | The command runs, or its result is just being saved. In rare cases it is `outdated`: the answer was overtaken while it was read, so ask again |
+| `waiting` | Not finished. `waiting` says what comes next (a first attempt, a retry or a recovery) and what it waits for |
+
+**Errors** look like `{"error":{"code":"invalid_request","message":"...","field":"cron"}}`. Programs should use `code`, not the text.
+
+| Status | `code` | Was something changed? |
+|---|---|---|
+| 400, 413, 415 | `invalid_request` | No |
+| 404 | `not_found` | No |
+| 409 | `schedule_deleted`, `request_key_reused`, `no_user_number_left` | No |
+| 503 | `starting`, `another_owner`, `ownership_uncertain` | No |
+| 503 | `database_unavailable` | **Unknown.** Repeat the request |
+| 500 | `internal_error` | Unknown |
+
 ## What a command can rely on
 
 A command runs in a shell, as its own operating system user without special rights. It receives:

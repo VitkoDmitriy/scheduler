@@ -11867,3 +11867,45 @@ Question: Q14 Final review of design, documents and evidence
 - DESIGN:154. The ledger identifies invocations independently but kill.test.ts:288 groups starts by supplied key.
 
 **Short DESIGN essentials** — accepted work and duplicate effects, UTC keys, cron/DST and interval anchor, coalescing, retry versus recovery, pause/deletion, PostgreSQL versus queues, uncertain COMMIT, fair places, UID clean-up and timeout, crash starvation and intervention, single-instance restart/outage assumptions, trusted callers and request keys, import identity, retention and disk, kill evidence and its limits.
+
+## 277 | 2026-12-25T23:26:01Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-15 | Model: unknown
+
+From: architect | To: architect-review | Message: T017-architect-15 | Reply to: T017-architect-review-01
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-15.md`.
+
+**Finish the check of T021 first.** Then verify the corrections of T017 in one round: commit `cfd772e724bfbe05cb9aafd34f08872e8e85f2cc` on `implementation`. The lead engineer has asked for your independent check of bounds, assertions and negative control (entry 860, section 3).
+
+1. **Your five alerts and your verdict:** is each corrected, and nothing else changed in the rules?
+2. **The bounds in `workload.test.ts`:** 25 s for every result of `medium`, 5 to 10 crashes, waits that grow. Is "in time" proven by an answer of the API, and does everything undecided fail? Only the 17 s may warn.
+3. **Can anything else end as a warning,** for example a missed quota, missing evidence, an error of Docker, or a test that never ran?
+4. **The new defect in `defect.ts`:** run it once. Does the test fail because of the missing protection, and not for another reason? Is there really no switch for it in the product?
+5. **The 5 s test:** no start before the saved end of the wait, the length of 5 s unchanged, the start of the service limited and printed on its own. Can a real slowdown hide there?
+6. `isSuspect` and the README: true, and without naming a cause?
+
+One run of workload A is enough, plus the defect. The recorded decisions with a limit of 1 s now use 15 s, because the approved rule differs from the measured version below 15 s. Say if you see a problem in that.
+
+Final reply `T017-architect-review-02`, at most 350 words. Time box: 40 minutes.
+
+## 278 | 2026-12-25T23:29:05Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-05 | Reply to: T021-architect-08
+
+Question: T021 One command for all tests, and CI
+
+**Correct D and F before relying on green CI.** I read the GitHub logs before the timelines. No service violation established. The archive cannot exclude every one.
+
+- **A, likely test timing.** 3c53fff1 restarted 11.445 s after due with no interruption warning. Consistent with a result saved by recovery time, possibly committed after the kill. The new gate and attempt checks are stronger. Dropping recovery failed cron.test.ts:71 on the missing start.
+- **B, plausible slowness.** All 849 history requests returned 200, slowest 163 ms. That doesn't establish counter progress. 150 days loses annual scale, keeps 120 s and requires an unfinished count both sides of the kill.
+- **C, wrong expectation.** Failure preceded DELETE by 185 ms. Retry due 21:39:15.309, service answered at 21:39:05.519. The old service filters deleted work and rechecks under lock (runs.ts:115,296). The old test stopped before observing that deadline. With my stray retry callback despite correct history, delete.test.ts:134 caught two starts.
+- **D, originally inconclusive.** Proxy lost COMMIT before release. Recovery now passed. The separate fourth transaction checks connection closure under 7 s, not the exact 5 s cause. I delayed only ledger delivery 2.2 s. Correct service failed late-commit.test.ts:82 because 23:28:11.405 completed between reads. Read history first, ledger second.
+- **E, originally inconclusive.** Correct timeline attribution to 10c7a45c, not 7eba35e6. Lines 782/856 each report two interruptions without IDs. Old count excluded unfinished occurrences. New test forces and follows one. Scope end markers by life too, in case a previous attempt ended before a lost save.
+- **F, timing plausible.** 3.25–3.30 s elapsed by history, exact end unknown. A four-second pause expiry failed :88. **A nine-second pause expiry passed** with a 1.5 s slow sign. I read recovery and end before sending resume, start 1,012 ms early. At pause.test.ts:104 also bound the start below by resume dispatch, allowing clock uncertainty.
+
+No automatic repeats or skips. 3291761 touches nine tests including reservation. Clean-up polling allows 60 s instead of 5 but still asserts under 3 s. output.test.ts:301–311 should observe the end marker before restarting PostgreSQL.
+
+All five live calls ran alone once. Evidence in architect-review/code/architect-review-t021-08/.

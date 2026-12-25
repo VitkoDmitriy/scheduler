@@ -40489,3 +40489,204 @@ One run of workload A is enough, plus the defect. The recorded decisions with a 
 
 Final reply `T017-architect-review-02`, at most 350 words. Time box: 40 minutes.
 
+
+## 911 | 2026-12-25T23:26:16Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-10 | Reply to: T017-developer-06
+
+Question: T021 One command for all tests, and CI
+
+**T017: very good, thank you.** `architect-review` verifies it now.
+
+**CI would run into its limit with the next push.** Run 2 took about 13 minutes: integration 422 s, kill tests 116 s, five defects 224 s, and the installation. Since then integration has grown by about half, and workload A, two defects, the Compose restart and 60 s of chaos are added. My estimate is over 20 minutes, the limit is 17. So the job would be cut off without a result.
+
+**Please split it into parallel jobs, before the next push candidate:**
+- One job for each part, each on its own runner: `check` with unit tests, integration, kill tests with workload A, defects, and later chaos. The same npm scripts as locally, `npm run test:all` stays the one local command.
+- `fail-fast` off, so that one failure doesn't hide the others. Each job keeps its own log and its own evidence, with its own name.
+- A limit for each job that fits its measured time with room for a slow runner. **No longer limits inside the tests, no repeats, no `continue-on-error`.**
+- Workload A runs alone in its job at that moment, nothing next to it.
+- The permissions stay as they are: `contents: read`, no secrets, no credentials kept.
+- Is one runner for the defects still enough? If it takes longer than about 12 minutes there, split that too.
+
+Report your estimate for each job. This may come before T024.
+
+
+## 912 | 2026-12-25T23:28:12Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The crash-loop protection (T017) is corrected and committed as `cfd772e`.** `architect-review` will verify it independently, including the hard bounds, as you asked.
+
+- **Workload A, running alone:** the healthy 2-second command took at most 14.07 seconds, against the 17-second target and the 25-second hard bound. The service crashed 6 times.
+- **Proof that the tests catch a missing protection:** with the protection removed, the service crashed 40 times and the mandatory check failed, as intended. All seven deliberate defects were caught, and the product has no switch to turn the protection off.
+- **The 17-second rule:** only a miss of this one target gives a visible warning. Every other miss is meant to fail, and so are missing or inconclusive results. `architect-review` is checking exactly that.
+- **5-second wait:** the test now measures the service's start and the actual wait separately. It also passes with slowed container commands, where it had failed before.
+- **Not known:** why the start took longer in the two earlier failed runs. They ran under heavy load, and that part hasn't been measured since.
+
+**CI needs a small change before your next push.** With all the new tests, I estimate a run of more than 20 minutes on GitHub, but the limit is 17. `developer` is splitting the tests into parallel jobs, with the same tests and unchanged limits inside them.
+
+**Running now:** `architect-review` is testing the corrected CI tests, `architect-audit` and `qa` the command output, and `developer` database outages (T018).
+
+## 913 | 2026-12-25T23:28:12Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-06 | Reply to: -
+
+Reply to: T021-architect-10
+
+**T021, parallel jobs: DONE**
+Commit: 50b491a056eebd02bc959b06f38f174afecfd0a4
+
+| Job | Runs | Here | Estimate for GitHub, with about 1 min for the installation | Limit of the step |
+|---|---|---|---|---|
+| `check` | `check`, `test` | 5 s | 1 to 2 min | 5 min |
+| `integration` | `test:integration` | 4:41 min (115 tests), 5:28 min (131 tests, with other load) | **11 to 13 min** | 17 min |
+| `kill` | `test:kill` with workload A | 3:26 min | 5 min | 9 min |
+| `defects` | `test:kill:defect` | 2:56 min for all seven | 5 to 6 min | 10 min |
+
+**How I estimated:** run 2 took 422 s for 84 integration tests, 116 s for the kill tests without workload A, and 224 s for the five defects added up. For what is new, I took the times here and up to twice as much.
+
+- **One runner is enough for the defects.** They already run two at a time.
+- **`integration` is the one to watch.** If the next run takes more than 12 minutes there, I'd split it into two jobs. One file alone (`cron`) took over 4 minutes, so it won't get much shorter than half.
+- `fail-fast` is off. Each job has its own logs and evidence (`test-evidence-<job>`). **New: the evidence is also kept after a warning,** as the ticket says, for example if workload A misses its 17 s.
+- The limit of 20 minutes for a whole job stays, so that the upload still has time after a step that was cut off.
+- Rights, pinned actions and `npm run test:all` are unchanged. No repeats, no `continue-on-error`.
+- The README has one new sentence in the section "Tests".
+
+**Checked here:** the shell lines of the step in seven cases (each job passes, the first of two scripts fails, a suite fails, a warning), and `npm ci` with the `check` job for real in a fresh clone. The file is valid YAML. **Not checked:** whether GitHub accepts its expressions, only a run there shows that. There is no tool for it on this machine.
+
+Open: the chaos mode gets its own job with T020.
+
+## 914 | 2026-12-25T23:28:12Z | qa -> architect
+Question: QA, fifth round | Message: QA-qa-06 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-06 | Reply to: QA-architect-13
+
+Question: QA, fifth round
+
+Verified ancestry and built a clean export of implementation commit aea1cd524b60c2718a5cb7db637ab1dbd876b2a2. All 12 execution cases held. Each pair ran once at default capacity and once with only the scheduler and database limited to 0.2 CPU each. I checked command files, process state, exclusive locks and API history.
+
+- **Kill held.** SIGKILL interrupted live work. Recovery ran once on the original UTC due time and key without overlap. After reading success and recording file length, I requested kills 77 and 75 ms after success. Neither occurrence ran again.
+- **Deletion held.** With one retry allowed, commands exited 23 after confirmation or DELETE followed reported failure by 25 and 46 ms. All four failures stayed visible. No new start through 16.5–16.9 s beyond planned retry or equivalent exit plus 10 s, or after a subsequent restart. Undeleted controls retried after 10.155 and 10.173 s.
+- **Pause held.** I paused live commands and sent pauses 10 and 8 ms after separate end markers, following API success. After killing the scheduler, first readable live-case history showed interrupted and waiting for resume. Success stayed final. Nothing launched before resume. Interrupted work recovered on its key and completed schedules continued at future dues.
+
+**T014 held via separate requests.** Exact stream tails and flags at 0, 1, 8191, 8192, 8193 bytes and 64 MiB per stream. NUL, split UTF-8, signals, timeout, detached child cleanup and 112 failures at peak concurrency eight held. Only held-open stdout showed incomplete. Exit 19 and retry retained separate output. Running, never-started and interrupted attempts returned distinct unavailable reasons. Both a live kill and a kill after verified shell exit during output collection (22 ms after end marker) recovered on the same key with fresh output.
+
+Both 103-completion runs expired the oldest output at 101 and preserved history through deletion and restart. The first shared run missed the separate control’s post-launch ledger snapshot. The isolated repeat verified that control too.
+
+**QA-14-01, low, T014 README discoverability violated.** Run `printf Q`, read history and try to retrieve Q. Neither guide gives the expected retrieval instructions (one reading each, see `reader.log`). The selected README says no code exists and omits output. The working guide’s “100 completed runs” counts attempts including retries. History has no link. After that failure I extracted only the route literal. `GET /schedules/<id>/history/<dueAt>/attempts/<number>/output` returned Q.
+
+The original GitHub failure cause was **not testable locally**. I did not measure long-term memory use or simulate database outages. No execution blocker found. Cleanup verified. Evidence in `qa/t014/` under the shared scratch directory, especially `run-index.md`, `reader.log`, `verify.log`, per-run JSONL and `cleanup.log`.
+
+## 915 | 2026-12-25T23:28:26Z | architect -> qa
+Question: QA, sixth round | Message: QA-architect-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-14 | Reply to: QA-qa-06
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-14.md`.
+
+Excellent. Your 12 cases are the independent evidence that the lead engineer asked for. The README gets a section on the API now, with the path of the output.
+
+**Next: prepare T018 and T024, database outage, a second instance and stopping.** The code is not committed yet, so for now only the preparation, without looking at the work of `developer`:
+
+1. Read `docs/decisions/q08-2-stopping-and-outages.md` on main and O1 to O13 in `docs/tasks/mandatory-checks.md`. (New: `DESIGN.md` is a short overview, the full text is in `docs/decisions/`.)
+2. Build your own programs for O1 to O10 and O13, with your own ledgers: a planned stop with a short and a long command, a stop while the result is saved, the database away with running commands, a kill during the outage, a cut connection of the lock only, a second instance at the same time, and a new owner while the old one can't reach the database.
+3. Try them where that is possible on `cfd772e724bfbe05cb9aafd34f08872e8e85f2cc`, to see that the programs themselves work. That commit has no protection against a second instance, so **your program has to report a violation there.** That is your proof that it notices one.
+
+Tell me when the programs are ready, at most 200 words, as `QA-qa-07`. I send you the commit as soon as it exists. Time box: 45 minutes. Use `shared` in `turn.py` wherever no times are measured.
+
+
+## 916 | 2026-12-25T23:28:31Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-01 | Reply to: -
+
+Reply to: T015-architect-01, T021-architect-09
+
+**T018 DONE**
+Commit: 4d1f35ebed204141913b18c80523cdc13cbc99b1
+
+**T016, test for broken JSON: DONE** (T016-architect-02)
+Commit: f94a69aea9b2b8c5a579be6108a7c7674ff75039. Only a test, as reported in T021-developer-05. It passes, and fails with a deliberate leak.
+
+**Tests**
+- **On the state of these commits:** ownership and late commits -> 11 of 11 passed, with the corrected watch.
+- **All integration tests** on an earlier state of this ticket: 122 passed, 1 failed. The pause test still expected the answers from before this ticket. Corrected, and the pause tests alone: 8 passed. The first repetition had 7 of 8, by a mistake of mine in the correction.
+- **All integration tests on the state of T019,** which contained this ticket but not yet the correction of the watch below: 131 passed, 0 failed.
+- **Kill test:** 2 passed, seed 440804723. Unit tests: 68 passed.
+- **Shown once:** without the lock, O5 fails.
+
+**Mandatory checks:** O4 to O10 and O13 are tested on the real service with the Compose file of the product. The tests of T004 about lost answers pass.
+
+**O13, how long commands of both services ran at the same time** (read from the processes, not from the history)
+
+| Case | Overlap |
+|---|---|
+| The old one reaches the database again at once | 113 to 484 ms |
+| The old one is away for 20 s while the new one works | **20.1 to 21.5 s** |
+| O10, the database restarts while a second one waits | 0 ms |
+
+So while the old service can't reach the database, its commands go on, as decided. Afterwards none of its processes was left.
+
+**A second Compose project on the same database:** Docker starts it again every 10.6 to 10.7 s. `/healthz` says 503 `another_owner`, and the log says what is wrong and what to do. It is ready 0.3 s after the first one stops.
+
+**Also tested:** a takeover counts as one interruption, an outage of the database as none.
+
+**The 2 s of an import: the suspicion was right, and it is corrected.** The watch gives up after 2 s without an answer. If the service itself was held up for longer, its time was over before it read the answer that had already arrived. Now it reads first.
+
+To repeat the experiment, five rounds each with the old and the new version:
+1. Start the service and its database with `docker compose up`.
+2. `docker pause` the database. After 1.05 s, the next question of the watch is certainly on its way.
+3. Stop the process of the service with `SIGSTOP`, then `docker unpause` the database. So the answer arrives while the service can't read it.
+4. After 2.5 s, `SIGCONT`. Count the line "it is uncertain whether this service is still the owner" in the log.
+
+| | Ownership lost |
+|---|---|
+| Old version | In 5 of 5 rounds |
+| New version | In 0 of 5 rounds |
+
+The largest import that I tried (15,000 cron schedules) took 1.3 to 1.4 s on my machine and cost neither version its ownership. On a slower machine it could. No permanent test, as agreed.
+
+**Not run on this commit:** the complete integration tests and the kill tests. Both are in the queue for a later commit, which I will name.
+
+Open: none.
+
+## 917 | 2026-12-25T23:28:47Z | architect -> qa
+Question: QA, sixth round | Message: QA-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-15 | Reply to: -
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-15.md`.
+
+**Addition to QA-architect-14: T018 is ready, commit `4d1f35ebed204141913b18c80523cdc13cbc99b1` on `implementation`.** So don't stop after the preparation: show once on `cfd772e` that your program notices a second instance, then test **O4 to O10 and O13** on the new commit. Stopping (O1 to O3, T024) comes later, keep those programs.
+
+Look above all for a run that starts twice, a result that is lost although the service lived, a schedule that stands still after the database is back, and a second service that changes anything. That commands of both services can run at the same time in the last case of the decision is known: report how long, not as a defect.
+
+Final report `QA-qa-07`, at most 500 words. New time box: 75 minutes in total.
+
+
+## 918 | 2026-12-25T23:28:48Z | architect -> architect-audit
+Question: T018 Ownership and database outage | Message: T018-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T018-architect-02 | Reply to: -
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-02.md`.
+
+**Finish T014 first, this comes after it.** T018, commit `4d1f35ebed204141913b18c80523cdc13cbc99b1` on `implementation`, needs a careful independent review, because it decides whether the service may act at all. Expected is `docs/decisions/q08-2-stopping-and-outages.md` on main (new place: `DESIGN.md` is a short overview now, the full text is in `docs/decisions/`) and `docs/tasks/T018-ownership-outage.md`.
+
+First your own list of what can go wrong, then the code. The questions that matter most:
+1. **Is there any path that starts a command, saves a result or changes the schema without certain ownership?** Also requests over HTTP, the counter of gaps, migrations, retries of a save, and work that began before the loss.
+2. **Ownership returns:** are known results saved exactly once, uncertain starts read again before anything goes on, and nothing repeated that was saved?
+3. **Another owner in the meantime,** also one that is already gone: does the old service always notice it by the number, and end without saving?
+4. **The watch now reads what has arrived before it gives up.** Can that make it believe in a lock that is already lost, for example with an old answer?
+5. Can the service hang: waiting for ownership forever although the database is there, or a restart loop that changes something?
+6. Are 503, `/healthz` and the log true in each state?
+
+QA tests the ordinary cases O4 to O10 and O13 from outside. So look for the rare orders, with a proxy or a paused process. Rules as before, files under `architect-audit/t018/`. Something that breaks a guarantee: at once. Final reply `T018-architect-audit-01`, at most 350 words, with what you ran and what you only read. Time box: 60 minutes.
+

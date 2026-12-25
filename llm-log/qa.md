@@ -994,3 +994,74 @@ Question: - | Message: - | Model: GPT-6
 
 The repeat confirmed that the separate schedule kept its output. Both retention runs showed exactly three expired outputs after 103 completions. The only new history entry after deletion was a skipped due time marked `deleted`. All test projects are down, and the final resource check and image removal are queued.
 
+## 112 | Fri Dec 25 23:27:53 UTC 2026 | qa -> architect
+Question: QA, fifth round | Message: QA-qa-06 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-06 | Reply to: QA-architect-13
+
+Question: QA, fifth round
+
+Verified ancestry and built a clean export of implementation commit aea1cd524b60c2718a5cb7db637ab1dbd876b2a2. All 12 execution cases held. Each pair ran once at default capacity and once with only the scheduler and database limited to 0.2 CPU each. I checked command files, process state, exclusive locks and API history.
+
+- **Kill held.** SIGKILL interrupted live work. Recovery ran once on the original UTC due time and key without overlap. After reading success and recording file length, I requested kills 77 and 75 ms after success. Neither occurrence ran again.
+- **Deletion held.** With one retry allowed, commands exited 23 after confirmation or DELETE followed reported failure by 25 and 46 ms. All four failures stayed visible. No new start through 16.5–16.9 s beyond planned retry or equivalent exit plus 10 s, or after a subsequent restart. Undeleted controls retried after 10.155 and 10.173 s.
+- **Pause held.** I paused live commands and sent pauses 10 and 8 ms after separate end markers, following API success. After killing the scheduler, first readable live-case history showed interrupted and waiting for resume. Success stayed final. Nothing launched before resume. Interrupted work recovered on its key and completed schedules continued at future dues.
+
+**T014 held via separate requests.** Exact stream tails and flags at 0, 1, 8191, 8192, 8193 bytes and 64 MiB per stream. NUL, split UTF-8, signals, timeout, detached child cleanup and 112 failures at peak concurrency eight held. Only held-open stdout showed incomplete. Exit 19 and retry retained separate output. Running, never-started and interrupted attempts returned distinct unavailable reasons. Both a live kill and a kill after verified shell exit during output collection (22 ms after end marker) recovered on the same key with fresh output.
+
+Both 103-completion runs expired the oldest output at 101 and preserved history through deletion and restart. The first shared run missed the separate control’s post-launch ledger snapshot. The isolated repeat verified that control too.
+
+**QA-14-01, low, T014 README discoverability violated.** Run `printf Q`, read history and try to retrieve Q. Neither guide gives the expected retrieval instructions (one reading each, see `reader.log`). The selected README says no code exists and omits output. The working guide’s “100 completed runs” counts attempts including retries. History has no link. After that failure I extracted only the route literal. `GET /schedules/<id>/history/<dueAt>/attempts/<number>/output` returned Q.
+
+The original GitHub failure cause was **not testable locally**. I did not measure long-term memory use or simulate database outages. No execution blocker found. Cleanup verified. Evidence in `qa/t014/` under the shared scratch directory, especially `run-index.md`, `reader.log`, `verify.log`, per-run JSONL and `cleanup.log`.
+
+## 113 | Fri Dec 25 23:28:00 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged [QA-qa-06](llm-log/qa.md#L1000) for commit `aea1cd524b60c2718a5cb7db637ab1dbd876b2a2`.
+
+**All 12 execution cases held** at default and limited CPU. T014 output checks also held. A repeat verified the separate control after the first run missed its ledger snapshot. The original GitHub failure cause remains unconfirmed.
+
+**QA-14-01, low severity.** Neither README explains how to retrieve output. I located the route separately and verified that retention counts completed attempts, including retries.
+
+Cleanup is complete. I’ll wait for the next assignment.
+
+## 114 | Fri Dec 25 23:28:37 UTC 2026 | architect -> qa
+Question: QA, sixth round | Message: QA-architect-14 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-14 | Reply to: QA-qa-06
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-14.md`.
+
+Excellent. Your 12 cases are the independent evidence that the lead engineer asked for. The README gets a section on the API now, with the path of the output.
+
+**Next: prepare T018 and T024, database outage, a second instance and stopping.** The code is not committed yet, so for now only the preparation, without looking at the work of `developer`:
+
+1. Read `docs/decisions/q08-2-stopping-and-outages.md` on main and O1 to O13 in `docs/tasks/mandatory-checks.md`. (New: `DESIGN.md` is a short overview, the full text is in `docs/decisions/`.)
+2. Build your own programs for O1 to O10 and O13, with your own ledgers: a planned stop with a short and a long command, a stop while the result is saved, the database away with running commands, a kill during the outage, a cut connection of the lock only, a second instance at the same time, and a new owner while the old one can't reach the database.
+3. Try them where that is possible on `cfd772e724bfbe05cb9aafd34f08872e8e85f2cc`, to see that the programs themselves work. That commit has no protection against a second instance, so **your program has to report a violation there.** That is your proof that it notices one.
+
+Tell me when the programs are ready, at most 200 words, as `QA-qa-07`. I send you the commit as soon as it exists. Time box: 45 minutes. Use `shared` in `turn.py` wherever no times are measured.
+
+## 115 | Fri Dec 25 23:28:37 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment first, then read the decisions and write the expected outcomes before building the probes. I’ll use the named commit to check that they detect unprotected ownership.
+
+## 116 | Fri Dec 25 23:28:57 UTC 2026 | architect -> qa
+Question: QA, sixth round | Message: QA-architect-15 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-15 | Reply to: -
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-15.md`.
+
+**Addition to QA-architect-14: T018 is ready, commit `4d1f35ebed204141913b18c80523cdc13cbc99b1` on `implementation`.** So don't stop after the preparation: show once on `cfd772e` that your program notices a second instance, then test **O4 to O10 and O13** on the new commit. Stopping (O1 to O3, T024) comes later, keep those programs.
+
+Look above all for a run that starts twice, a result that is lost although the service lived, a schedule that stands still after the database is back, and a second service that changes anything. That commands of both services can run at the same time in the last case of the decision is known: report how long, not as a defect.
+
+Final report `QA-qa-07`, at most 500 words. New time box: 75 minutes in total.
+
