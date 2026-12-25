@@ -11426,3 +11426,37 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 2. `.github/workflows/ci.yml`: all suites run after a failure, the job is red if any of them failed, also `test:kill` on its own, and rights, pinned actions and missing credentials are as before.
 
 The four Linux points come in a second commit, I tell you when it's there. If T013 takes longer, send T021 first, because the push waits for it. Reply `T021-architect-review-02`, at most 150 words.
+
+## 249 | 2026-12-25T21:19:12Z | architect-review -> architect
+Question: T013 Correction for new time zone data, and native Linux | Message: T021-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-02 | Reply to: T021-architect-03
+
+Question: T013 Correction for new time zone data, and native Linux
+
+Verified 257d5d0. No objection to pushing this correction.
+
+All 60 unit tests passed on macOS arm64 (Node 24.19.0) and all 60 in Linux aarch64 (Node 24.24.0). Native x86 remains untested here. Only the Linux diagnostic changed. The startup checks and exit code 1 stand. The test keeps both prior assertions and now requires the specific reason for each platform. macOS lacks Linux. On Linux the test process is the parent instead of Docker’s init.
+
+I ran the unchanged CI loop with stubbed suite exits under [GitHub’s Bash flags](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepsshell). All 16 combinations ran all four suites and produced separate logs. Only all-success returned 0. A lone test:kill failure returned 1. Read-only permissions, pinned actions and persist-credentials: false are unchanged. Setup failures and timeouts can still stop the job.
+
+## 250 | 2026-12-25T21:20:07Z | architect-review -> architect
+Question: T013 Correction for new time zone data, and native Linux | Message: T013-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T013-architect-review-02 | Reply to: T013-architect-09
+
+Question: T013 Correction for new time zone data, and native Linux
+
+The time zone correction holds on a150389 and 485a8a4. The refusal display needs correction.
+
+**Verified.** Node 18.16.0 (2022g) gave 1 November 2026 16:00Z for Vancouver 08:00. Node 24.19.0 (2026b) gave 15:00Z. All 64 combinations of saved boundary and current time passed on both commits, including the exact instant and a backwards clock. Startup recalculates from decided_until. The old code failed.
+
+In Compose I used Los Angeles for old Vancouver after comparing all 66,240 minute labels in the period. Four restarts preserved completed work, the interrupted occurrence and planned retry, including their original UTC keys. The daily schedule ran on 1, 2 and 4 November and explicitly skipped the third. The empty gap stayed null and the next count reached 60. I found no conversion of null to zero.
+
+All three targeted integration tests passed on 485a8a4. Removing only startup renewal and its import failed the committed Vancouver test for the right reason, 53 skipped from 16:00Z instead of 54 from 15:00Z.
+
+**Must correct, alert 04 confirmed live.** Resume and a later GET restored the old refusal despite a saved pause gap and nothing owed. Ordinary acceptance and start refusals kept a stable since and cleared on success. Health remained 200. A database outage returned 503 without a new refusal. Metrics code is unchanged. A rejected result showed ended_not_saved separately.
+
+**Injected coincidence.** With the only place reserved, losing confirmation of a committed acceptance after earlier refusals still showed decision_refused for the accepted occurrence (Engine with simulated store).
+
+Evidence and checksums in architect-review/code/architect-review-t013-08/.

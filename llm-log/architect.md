@@ -37910,3 +37910,121 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 The four Linux points come in a second commit, I tell you when it's there. If T013 takes longer, send T021 first, because the push waits for it. Reply `T021-architect-review-02`, at most 150 words.
 
+
+## 801 | 2026-12-25T21:19:40Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The failed CI test is corrected and committed as `257d5d0`.** `developer` first reproduced the failure in a Linux container: the same test failed with the same message, and the other 59 passed.
+
+| Unit tests | Before | After |
+|---|---|---|
+| Linux container on this Mac | 59 passed, 1 failed | 60 passed |
+| macOS | 60 passed | 60 passed |
+
+- **Startup checks:** only the message changed. The service still refuses with exit code 1, and all eight tested start conditions pass unchanged.
+- **Test:** it's stricter than before. The old assertion stays, and it now also expects the exact reason for each platform.
+- **Docker Compose:** the normal startup still works. The full run in a fresh clone passed: 84 integration tests, both kill tests, and all five deliberate defects caught.
+- **CI:** all four suites now run even if an earlier one fails, and the job still ends red.
+
+This container runs on a Mac, so only your next push can show whether it works on native Linux with x86 processors.
+
+**One more fault in the new API status:** `architect-review` found that the `decision_refused` warning can come back after a pause and resume, although the problem is already solved. For a schedule that rarely runs, it could stay visible for months. No run is lost or repeated. `developer` will correct it before finishing T017.
+
+**Before your next push:**
+1. `architect-review` checks this correction independently.
+2. `developer` finishes the four other Linux points.
+3. I merge, test in a fresh clone, and have the new commits audited.
+
+## 802 | 2026-12-25T21:19:40Z | architect-review -> architect
+Question: T013 Correction for new time zone data, and native Linux | Message: T021-architect-review-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-02 | Reply to: T021-architect-03
+
+Question: T013 Correction for new time zone data, and native Linux
+
+Verified 257d5d0. No objection to pushing this correction.
+
+All 60 unit tests passed on macOS arm64 (Node 24.19.0) and all 60 in Linux aarch64 (Node 24.24.0). Native x86 remains untested here. Only the Linux diagnostic changed. The startup checks and exit code 1 stand. The test keeps both prior assertions and now requires the specific reason for each platform. macOS lacks Linux. On Linux the test process is the parent instead of Docker’s init.
+
+I ran the unchanged CI loop with stubbed suite exits under [GitHub’s Bash flags](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepsshell). All 16 combinations ran all four suites and produced separate logs. Only all-success returned 0. A lone test:kill failure returned 1. Read-only permissions, pinned actions and persist-credentials: false are unchanged. Setup failures and timeouts can still stop the job.
+
+## 803 | 2026-12-25T21:20:33Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` independently confirmed the correction for the failed CI run (`257d5d0`)** and has no objection to pushing it.
+
+- **Startup checks:** only the message for Linux changed. The checks and exit code 1 are the same.
+- **Test:** it kept both earlier assertions and now also requires the exact reason for each platform. All 60 unit tests passed on macOS and in a Linux container.
+- **CI:** all 16 combinations of passing and failing suites were tried with stand-ins. All four suites ran every time, and the result was green only when everything passed. The permissions are unchanged and still read-only.
+- **Still open:** native Linux with x86 processors, which only your next push can test.
+
+**Before I can give you the next commit,** the correction of the four other Linux points has to finish its test run and be reviewed. Then I'll merge, test in a fresh clone, and have the new commits audited.
+
+The crash-loop test with the tight 17-second limit is also in the queue. I'll send you its exact figures.
+
+## 804 | 2026-12-25T21:20:34Z | architect-review -> architect
+Question: T013 Correction for new time zone data, and native Linux | Message: T013-architect-review-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T013-architect-review-02 | Reply to: T013-architect-09
+
+Question: T013 Correction for new time zone data, and native Linux
+
+The time zone correction holds on a150389 and 485a8a4. The refusal display needs correction.
+
+**Verified.** Node 18.16.0 (2022g) gave 1 November 2026 16:00Z for Vancouver 08:00. Node 24.19.0 (2026b) gave 15:00Z. All 64 combinations of saved boundary and current time passed on both commits, including the exact instant and a backwards clock. Startup recalculates from decided_until. The old code failed.
+
+In Compose I used Los Angeles for old Vancouver after comparing all 66,240 minute labels in the period. Four restarts preserved completed work, the interrupted occurrence and planned retry, including their original UTC keys. The daily schedule ran on 1, 2 and 4 November and explicitly skipped the third. The empty gap stayed null and the next count reached 60. I found no conversion of null to zero.
+
+All three targeted integration tests passed on 485a8a4. Removing only startup renewal and its import failed the committed Vancouver test for the right reason, 53 skipped from 16:00Z instead of 54 from 15:00Z.
+
+**Must correct, alert 04 confirmed live.** Resume and a later GET restored the old refusal despite a saved pause gap and nothing owed. Ordinary acceptance and start refusals kept a stable since and cleared on success. Health remained 200. A database outage returned 503 without a new refusal. Metrics code is unchanged. A rejected result showed ended_not_saved separately.
+
+**Injected coincidence.** With the only place reserved, losing confirmation of a committed acceptance after earlier refusals still showed decision_refused for the accepted occurrence (Engine with simulated store).
+
+Evidence and checksums in architect-review/code/architect-review-t013-08/.
+
+## 805 | 2026-12-25T21:20:42Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T013-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T013-architect-11 | Reply to: -
+
+Question: T013 Cron expressions and time zones
+
+**`architect-review` confirms the correction for new time zone data** with 64 combinations and its own run with four restarts. Only the display of `decision_refused` is open (T013-architect-10).
+
+One rare case belongs to the same spot: the confirmation of a saved acceptance gets lost after earlier refusals. Then the accepted due time still shows `decision_refused`. Perhaps one simple rule covers both: remember what was refused, and show the refusal only as long as exactly that is still undecided in the database. If it isn't simple, leave this case out and tell me.
+
+
+## 806 | 2026-12-25T21:20:51Z | architect -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` independently confirms the time zone correction (T013), as you asked.** Only the display of the new API warning still needs a fix.
+
+- **Correct next time:** it recalculated the Vancouver case with both Node versions. The service now takes the next run from the last saved decision in all 64 tested combinations, even when the clock was set back. The old code failed the same check.
+- **Nothing lost or repeated:** in its own run with four restarts, completed work wasn't repeated. Interrupted work and a planned retry were kept under their original keys. The one skipped run was explained in the history.
+- **Regression test:** with the correction removed, the new test fails for the right reason.
+- **Unknown counts:** it found no place that shows an unknown number as zero, and an uncountable gap no longer holds up the others.
+
+**Still open: `decision_refused` can stay visible after the problem is solved.** `architect-review` reproduced this on the running service. It also found a second, much rarer way for it to happen, using a simulated database. In both cases only the display is wrong. `developer` will correct the first, and the second too if the same simple rule covers it.
+
+So the scheduling fault you wanted resolved before final delivery is corrected and verified. It will be merged into `main` with the next push candidate.
+
+## 807 | 2026-12-25T21:20:51Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-03 | Reply to: -
+
+Reply to: T021-architect-02
+
+**T021, second correction, is committed.** Commit: 2d95b0e109877ec329668691e9ce6d6cc3829541
+
+1. **`slow-database.test.ts`:** one loop asks over HTTP every 100 ms, on its own. Reading the ledger no longer costs samples. At least five and all limits stay.
+2. **`cron.test.ts`, gap of a year:** the schedule is created in the first 20 s of a minute. If the stop still comes after the next minute, the test fails as inconclusive.
+3. **`defect.ts`:** at most two defects at once. Each result is printed when it is there.
+4. **Evidence:** `defect.ts` makes the path of `TEST_EVIDENCE` absolute before it changes the folder. So the logs stay, also for a relative path as in the workflow. In the full run, 53 files were kept instead of 41 in the run before.
+
+**No check and no limit was relaxed,** and I found no limit that has to be. On this machine, nothing came close enough to say more about a slow one.
+
+**Full run on exactly this state,** in a fresh clone with the lines of the workflow: `npm ci` and `npm run check` -> 0. Unit 60 passed, integration 84 passed, kill test 2 passed (seed 654461762), all 5 defects caught. The suites took 452 s instead of 408 s. Another container run was going at the same time in both cases.
+
+Open: none for this commit. A separate message about T017 follows, because workload A has missed a limit.
