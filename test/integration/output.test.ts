@@ -299,6 +299,8 @@ describe('output of commands', { concurrency: true }, () => {
       });
       await project.compose('stop', '--timeout', '1', 'db');
       await project.giveSign('away-end');
+      await waitUntil('its end', async () => (await project.readLedger('away')).length === 2);
+      // The first tries to save the result fail.
       await sleep(2_000);
       await project.compose('start', 'db');
       await project.waitForHealth(200);

@@ -22,6 +22,7 @@ createServer({ allowHalfOpen: true }, (client) => {
   let isSavingSecondStart = false;
   let isSavingFourthStart = false;
   let heldSince: number | undefined;
+  let reason = 'no reason given';
   let isHolding = false;
   let isReleased = false;
 
@@ -66,10 +67,13 @@ createServer({ allowHalfOpen: true }, (client) => {
   });
   // While the COMMIT is held, the only answer is the one to the proxy.
   database.on('data', (data) => {
+    // The last message of the database before it closes a connection says why.
+    if (heldSince)
+      reason = /terminating connection due to [ \w]+/.exec(String(data))?.[0] ?? reason;
     if (!isHolding) client.write(data);
   });
   database.on('close', () => {
-    if (heldSince) console.log(`database gave up after ${Date.now() - heldSince} ms`);
+    if (heldSince) console.log(`connection ended after ${Date.now() - heldSince} ms: ${reason}`);
     if (isHolding && !isReleased) console.log('commit lost');
     client.destroy();
   });

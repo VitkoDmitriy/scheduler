@@ -64,20 +64,25 @@ describe('a start that is committed after the death of the service', () => {
   test('a COMMIT that never arrives blocks its schedule only until the limit of the database', async () => {
     const { schedules } = (await project.get('/schedules')).body;
     const { id } = schedules[0];
-    let gaveUp: string | undefined;
-    await waitUntil('the database gives up', async () => {
+    let end: string[] = [];
+    await waitUntil('the connection ends', async () => {
       const log = await project.compose('logs', '--no-color', '--no-log-prefix', 'proxy');
-      gaveUp = /database gave up after (\d+) ms/.exec(log)?.[1];
-      return gaveUp !== undefined;
+      end = /connection ended after (\d+) ms: (.+)/.exec(log) ?? [];
+      return end.length > 0;
     });
-    // It allows 5 s for the whole transaction.
-    assert.ok(Number(gaveUp) < 7_000, `the lock was held for ${gaveUp} ms`);
+    const [, heldMs, reason] = end;
+    // The database says itself that it was its limit, and not the service or the proxy. It allows
+    // 5 s for the whole transaction.
+    assert.equal(reason, 'terminating connection due to transaction timeout');
+    assert.ok(Number(heldMs) < 7_000, `the lock was held for ${heldMs} ms`);
     const completed = async () =>
       (await project.history(id)).filter(({ state }) => state === 'succeeded');
     const { length } = await completed();
     await waitUntil('it goes on', async () => (await completed()).length >= length + 2);
+    // First what has ended, then the file: the starts of all of them are in it by then.
+    const ended = (await completed()).slice(0, -1);
     const starts = (await project.readLedger('late')).map(([dueTime]) => dueTime);
-    for (const { dueAt, attempts } of (await completed()).slice(0, -1)) {
+    for (const { dueAt, attempts } of ended) {
       assert.equal(attempts.length, 1, `the lost attempt was never saved, due ${dueAt}`);
       assert.equal(starts.filter((dueTime) => dueTime === dueAt).length, 1, dueAt);
     }

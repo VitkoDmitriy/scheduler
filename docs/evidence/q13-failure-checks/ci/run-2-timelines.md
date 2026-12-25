@@ -56,7 +56,18 @@ Log `scheduler-test-ab99705c`.
 
 ## E. `launch.test.ts:246`: inconclusive
 
-Log `scheduler-test-7eba35e6` and the message of the test. The test killed the service three times, at any moment. The command runs for 1 s and can only start after another one has made its directory, every 3 s. **Proven by the test itself:** none of the three kills hit a running command. This is chance, and slow commands of Docker make it likelier.
+Log `scheduler-test-10c7a45c` and the message of the test. The test killed the service three times, at any moment. The command runs for 1 s and can only start after another one has made its directory, every 3 s.
+
+| Time | Event |
+|---|---|
+| 21:40:46.306 and 46.317 | The two schedules of this test are created |
+| 21:40:56.947 | First restart. No line about interrupted attempts |
+| 21:41:14.122 | Second restart, then "an earlier process was interrupted" with 2 attempts |
+| 21:41:32.379 | Third restart, then the same line with 2 attempts |
+
+**Proven:** the second and the third kill interrupted attempts. The log doesn't say of which schedules, and not whether their commands had started. The test counted only occurrences that had already ended, and among those no command had been cut off. **So it couldn't judge what it wanted to,** and said so. Whether a kill hit a running command stays open.
+
+*Corrected on 2026-12-25 after the review: this section named the log `scheduler-test-7eba35e6`, which belongs to another test, and said that no kill had hit a running command.*
 
 ## F. `pause.test.ts:56`: `succeeded` instead of `running`
 

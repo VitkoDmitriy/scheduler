@@ -193,7 +193,7 @@ describe('commands that cannot be started', () => {
       '[ -e /data/hold ] && echo "$SCHEDULER_DUE_TIME" >> /data/held && while [ -e /data/hold ]; do sleep 0.1; done;';
     // The directory of the first one comes and goes: each run removes it, the other one makes it.
     const flipping = await project.createSchedule({
-      command: `${NOTE}flipping; touch /data/flipping-ends; sleep 1; ${workWhileHeld} mv /data/flip "/data/flip-$(date +%s%N)"; echo "end $SCHEDULER_DUE_TIME" >> /data/flipping-ends`,
+      command: `touch /data/flipping-ends; ${NOTE}flipping; sleep 1; ${workWhileHeld} mv /data/flip "/data/flip-$(date +%s%N)"; echo "end $SCHEDULER_DUE_TIME" >> /data/flipping-ends`,
       workingDirectory: '/data/flip',
       intervalSeconds: 1,
     });
@@ -206,6 +206,9 @@ describe('commands that cannot be started', () => {
     const lives: string[][] = [];
     const readNewStarts = async () =>
       (await project.readLedger('flipping')).slice(lives.flat().length).map(([, due = '']) => due);
+    const readEnds = async () =>
+      (await project.readLedger('flipping-ends')).map(([, due = '']) => due);
+    let earlierEnds = 0;
     // In which lives an attempt was interrupted. The first answer after each restart tells it.
     const interruptedIn = new Map<string, number[]>();
     let heldDue = '';
@@ -223,12 +226,18 @@ describe('commands that cannot be started', () => {
         });
       }
       // Nothing can write to the file while the service is down.
-      await project.killService(async () => void lives.push(await readNewStarts()));
+      let ends: string[] = [];
+      await project.killService(async () => {
+        lives.push(await readNewStarts());
+        // Only of this life: an earlier attempt can have ended before its result was lost.
+        const all = await readEnds();
+        ends = all.slice(earlierEnds);
+        earlierEnds = all.length;
+      });
       await project.waitForHealth(200);
       if (isLast) {
         assert.ok(lives[life]?.includes(heldDue), 'it had started in this life');
-        const ends = (await project.readLedger('flipping-ends')).map(([, due]) => due);
-        assert.ok(!ends.includes(heldDue), 'and had not ended');
+        assert.ok(!ends.includes(heldDue), 'and had not ended in it');
         await project.compose('exec', '-T', 'scheduler', 'rm', '/data/hold');
       }
       for (const { dueAt, attempts = [] } of await project.history(flipping.id)) {

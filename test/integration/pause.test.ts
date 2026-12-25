@@ -6,6 +6,8 @@ import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 const TOLERANCE_MS = 1_500;
 /** Between the launch of a command and its first line. What follows a confirmation later is wrong. */
 const FIRST_LINE_MS = 300;
+/** How far the clocks of the test and of the containers can be apart. */
+const CLOCKS_MS = 50;
 const NOTE =
   'note() { echo "$1 $(date +%s%3N) $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> "/data/$LEDGER"; };';
 const iso = (time: number) => new Date(time).toISOString();
@@ -22,12 +24,20 @@ describe('pause and resume', { concurrency: true }, () => {
     (await project.readLedger(ledger).catch(() => []))
       .filter(([event]) => event === 'start')
       .map(([, time, dueTime, key]) => ({ time: Number(time), dueTime, key }));
-  /** Returns when the caller knew that it holds. */
+  /** Returns when it was sent, and when the caller knew that it holds. */
   const request = async (project: ComposeProject, id: string, name: 'pause' | 'resume') => {
+    const sentAt = Date.now();
     const { status, body } = await project.post(`/schedules/${id}/${name}`, undefined);
     assert.equal(status, 200);
     assert.equal(body.state, name === 'pause' ? 'paused' : 'active');
-    return { schedule: body, confirmedAt: Date.now() };
+    return { schedule: body, sentAt, confirmedAt: Date.now() };
+  };
+  /** Compares times, because a start can come between the last look at the file and the resume. */
+  const assertNotBeforeResume = (starts: { time: number }[], sentAt: number) => {
+    for (const { time } of starts) {
+      const early = sentAt - time;
+      assert.ok(early <= CLOCKS_MS, `started ${early} ms before the resume was sent`);
+    }
   };
   const readHistory = async (project: ComposeProject, id: string): Promise<Json> => {
     const { status, body } = await project.get(`/schedules/${id}/history?limit=100`);
@@ -89,7 +99,7 @@ describe('pause and resume', { concurrency: true }, () => {
       isHeld((await readHistory(project, id)).entries[0]);
 
       await project.giveSign('held-end');
-      const { schedule: resumed, confirmedAt } = await request(project, id, 'resume');
+      const { schedule: resumed, sentAt, confirmedAt } = await request(project, id, 'resume');
       const upcoming = Date.parse(resumed.nextDueAt);
       assert.ok(
         upcoming >= due(passed + 1) && (upcoming - due(0)) % INTERVAL_MS === 0,
@@ -100,6 +110,7 @@ describe('pause and resume', { concurrency: true }, () => {
       });
       const [first, again, next] = await readStarts(project, 'held');
       assert.ok(first && again && next);
+      assertNotBeforeResume([again, next], sentAt);
       assert.deepEqual([again.dueTime, again.key], [first.dueTime, first.key]);
       assert.ok(again.time - confirmedAt < TOLERANCE_MS, 'eligible at once');
       assert.equal(next.dueTime, resumed.nextDueAt, 'then the next due time');
@@ -149,11 +160,13 @@ describe('pause and resume', { concurrency: true }, () => {
       assert.deepEqual(await read(), held);
       assert.deepEqual(await readStarts(project, 'accepted'), []);
 
-      await request(project, id, 'resume');
+      const { sentAt } = await request(project, id, 'resume');
       await waitUntil('the start', async () => {
         return (await readStarts(project, 'accepted')).length > 0;
       });
-      const [first] = await readStarts(project, 'accepted');
+      const starts = await readStarts(project, 'accepted');
+      assertNotBeforeResume(starts, sentAt);
+      const [first] = starts;
       assert.deepEqual([first?.dueTime, first?.key], [accepted.dueAt, `${id}/${accepted.dueAt}`]);
       assert.equal((await read()).attempts.length, 1);
     });
@@ -202,12 +215,14 @@ describe('pause and resume', { concurrency: true }, () => {
 
       await request(project, short.id, 'pause');
       await sleep(500);
-      await request(project, short.id, 'resume');
+      const { sentAt: shortSentAt } = await request(project, short.id, 'resume');
       await waitUntil('the retry of the short one', async () => {
         return (await readStarts(project, 'short')).length >= 2;
       });
       const [entry] = (await readHistory(project, short.id)).entries;
-      const shortRetry = (await readStarts(project, 'short'))[1]?.time ?? NaN;
+      const [, ...shortStarts] = await readStarts(project, 'short');
+      assertNotBeforeResume(shortStarts, shortSentAt);
+      const shortRetry = shortStarts[0]?.time ?? NaN;
       const wait = shortRetry - Date.parse(entry.attempts[0].endedAt);
       assert.ok(wait >= 10_000 && wait < 10_000 + TOLERANCE_MS, `${wait} ms`);
 
@@ -219,7 +234,7 @@ describe('pause and resume', { concurrency: true }, () => {
       assert.equal((await readStarts(project, 'long')).length, 1, 'nothing starts while paused');
       assert.deepEqual((await readHistory(project, long.id)).entries[0].waiting, waiting);
 
-      const { schedule: resumed } = await request(project, long.id, 'resume');
+      const { schedule: resumed, sentAt } = await request(project, long.id, 'resume');
       const resumedAt = Date.now();
       // The fourth one, unless the restart took very long.
       const upcoming = Date.parse(resumed.nextDueAt);
@@ -230,6 +245,7 @@ describe('pause and resume', { concurrency: true }, () => {
       });
       const [first, retry, next] = await readStarts(project, 'long');
       assert.ok(first && retry && next);
+      assertNotBeforeResume([retry, next], sentAt);
       assert.deepEqual([retry.dueTime, retry.key], [first.dueTime, first.key]);
       assert.ok(retry.time - resumedAt < TOLERANCE_MS, 'its time has passed, so eligible at once');
       assert.equal(next.dueTime, resumed.nextDueAt);
@@ -276,8 +292,7 @@ describe('pause and resume', { concurrency: true }, () => {
         const [entry] = (await readHistory(project, id)).entries;
         return entry?.waiting?.reason === 'start_not_confirmed';
       });
-      const sentAt = Date.now();
-      const { schedule, confirmedAt } = await request(project, id.toUpperCase(), 'pause');
+      const { schedule, sentAt, confirmedAt } = await request(project, id.toUpperCase(), 'pause');
       assert.equal(schedule.id, id);
 
       await sleep(4_000);
@@ -315,10 +330,11 @@ describe('pause and resume', { concurrency: true }, () => {
         pausedAt: schedule.pausedAt,
         refusedDecision: null,
       });
-      await request(project, id, 'resume');
+      const { sentAt } = await request(project, id, 'resume');
       await waitUntil('the next start', async () => {
         return (await readStarts(project, 'entries')).length >= 2;
       });
+      assertNotBeforeResume((await readStarts(project, 'entries')).slice(1), sentAt);
 
       const oldestFirst = (await readHistory(project, id)).entries.reverse();
       const [first, before, whilePaused, next] = oldestFirst;
