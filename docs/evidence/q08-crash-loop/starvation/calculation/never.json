@@ -1,0 +1,2068 @@
+[
+{
+"seed": 101,
+"k": 3,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+1800.0,
+3000.0,
+100.0
+],
+"gap_days": 59.98,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2798
+},
+{
+"seed": 301,
+"k": 2,
+"kind": "mix",
+"restart": "random",
+"job": 2600.0,
+"faults": [
+600.0,
+1800.0
+],
+"gap_days": 59.67,
+"until_end": true,
+"results": 3,
+"cycle": null,
+"crashes": 2469
+},
+{
+"seed": 401,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+300.0,
+600.0
+],
+"gap_days": 59.73,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 2674
+},
+{
+"seed": 501,
+"k": 3,
+"kind": "rec",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+100.0,
+6.0,
+1.0
+],
+"gap_days": 1.04,
+"until_end": false,
+"results": 1394,
+"cycle": null,
+"crashes": 2186
+},
+{
+"seed": 1901,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+5.0,
+60.0,
+1800.0
+],
+"gap_days": 59.48,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 3599
+},
+{
+"seed": 2001,
+"k": 3,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+3000.0,
+6.0
+],
+"gap_days": 59.96,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2890
+},
+{
+"seed": 2101,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+3000.0,
+5.0
+],
+"gap_days": 59.99,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4321
+},
+{
+"seed": 2301,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+600.0,
+1800.0
+],
+"gap_days": 59.75,
+"until_end": true,
+"results": 3,
+"cycle": null,
+"crashes": 2466
+},
+{
+"seed": 2401,
+"k": 1,
+"kind": "mix",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+30.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 1410
+},
+{
+"seed": 2801,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+100.0,
+1.0
+],
+"gap_days": 59.83,
+"until_end": true,
+"results": 1,
+"cycle": [
+2,
+3615.7999999998137
+],
+"crashes": 2872
+},
+{
+"seed": 3101,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+1800.0,
+3000.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": [
+2,
+5410.299999999814
+],
+"crashes": 1925
+},
+{
+"seed": 3101,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+1800.0,
+3000.0
+],
+"gap_days": 59.97,
+"until_end": true,
+"results": 0,
+"cycle": [
+2,
+5410.299999999814
+],
+"crashes": 1925
+},
+{
+"seed": 3101,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+1800.0,
+3000.0
+],
+"gap_days": 59.96,
+"until_end": true,
+"results": 0,
+"cycle": [
+2,
+5410.299999999814
+],
+"crashes": 1925
+},
+{
+"seed": 3201,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+60.0,
+60.0,
+300.0
+],
+"gap_days": 8.63,
+"until_end": false,
+"results": 492,
+"cycle": null,
+"crashes": 2828
+},
+{
+"seed": 3201,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+60.0,
+60.0,
+300.0
+],
+"gap_days": 2.08,
+"until_end": false,
+"results": 522,
+"cycle": null,
+"crashes": 2828
+},
+{
+"seed": 4001,
+"k": 2,
+"kind": "mix",
+"restart": "random",
+"job": 1800.0,
+"faults": [
+6.0,
+3000.0
+],
+"gap_days": 59.73,
+"until_end": true,
+"results": 6,
+"cycle": null,
+"crashes": 2533
+},
+{
+"seed": 4001,
+"k": 2,
+"kind": "mix",
+"restart": "random",
+"job": 1800.0,
+"faults": [
+6.0,
+3000.0
+],
+"gap_days": 59.77,
+"until_end": true,
+"results": 3,
+"cycle": null,
+"crashes": 2533
+},
+{
+"seed": 4401,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+5.0,
+30.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2895
+},
+{
+"seed": 4501,
+"k": 3,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+30.0,
+100.0,
+30.0
+],
+"gap_days": 59.98,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4291
+},
+{
+"seed": 4701,
+"k": 2,
+"kind": "rec",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+100.0,
+60.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2136
+},
+{
+"seed": 5101,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+5.0,
+30.0
+],
+"gap_days": 59.41,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 3188
+},
+{
+"seed": 5501,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+600.0,
+3000.0
+],
+"gap_days": 59.7,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 2469
+},
+{
+"seed": 5501,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+600.0,
+3000.0
+],
+"gap_days": 59.7,
+"until_end": true,
+"results": 4,
+"cycle": null,
+"crashes": 2469
+},
+{
+"seed": 5501,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+600.0,
+3000.0
+],
+"gap_days": 59.7,
+"until_end": true,
+"results": 4,
+"cycle": null,
+"crashes": 2469
+},
+{
+"seed": 6001,
+"k": 2,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+1800.0,
+6.0
+],
+"gap_days": 59.34,
+"until_end": true,
+"results": 4,
+"cycle": null,
+"crashes": 2885
+},
+{
+"seed": 6001,
+"k": 2,
+"kind": "mix",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+1800.0,
+6.0
+],
+"gap_days": 59.34,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 2885
+},
+{
+"seed": 6501,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+60.0,
+300.0,
+60.0
+],
+"gap_days": 59.98,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 3585
+},
+{
+"seed": 6501,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+60.0,
+300.0,
+60.0
+],
+"gap_days": 59.98,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 3585
+},
+{
+"seed": 7101,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+3000.0,
+300.0
+],
+"gap_days": 59.64,
+"until_end": true,
+"results": 5,
+"cycle": [
+2,
+3910.2999999998137
+],
+"crashes": 2649
+},
+{
+"seed": 7201,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+3000.0,
+5.0,
+5.0
+],
+"gap_days": 59.34,
+"until_end": true,
+"results": 6,
+"cycle": null,
+"crashes": 4330
+},
+{
+"seed": 7201,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+3000.0,
+5.0,
+5.0
+],
+"gap_days": 59.34,
+"until_end": true,
+"results": 8,
+"cycle": null,
+"crashes": 4330
+},
+{
+"seed": 7501,
+"k": 1,
+"kind": "rec",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+1.0
+],
+"gap_days": 59.76,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 1406
+},
+{
+"seed": 7701,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+5.0,
+100.0,
+600.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 5677
+},
+{
+"seed": 7701,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+5.0,
+100.0,
+600.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 5677
+},
+{
+"seed": 7701,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+5.0,
+100.0,
+600.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 5677
+},
+{
+"seed": 8801,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 1800.0,
+"faults": [
+30.0,
+1.0,
+1800.0
+],
+"gap_days": 59.83,
+"until_end": true,
+"results": 2,
+"cycle": [
+3,
+3611.2999999998137
+],
+"crashes": 4335
+},
+{
+"seed": 8901,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+60.0,
+1800.0,
+100.0
+],
+"gap_days": 6.56,
+"until_end": false,
+"results": 504,
+"cycle": null,
+"crashes": 1841
+},
+{
+"seed": 9101,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+30.0,
+100.0,
+600.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2881
+},
+{
+"seed": 9101,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+30.0,
+100.0,
+600.0
+],
+"gap_days": 59.83,
+"until_end": true,
+"results": 1,
+"cycle": null,
+"crashes": 2881
+},
+{
+"seed": 9401,
+"k": 2,
+"kind": "rec",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+600.0,
+100.0
+],
+"gap_days": 58.18,
+"until_end": true,
+"results": 1,
+"cycle": null,
+"crashes": 2142
+},
+{
+"seed": 9401,
+"k": 2,
+"kind": "rec",
+"restart": "random",
+"job": 2600.0,
+"faults": [
+600.0,
+100.0
+],
+"gap_days": 1.49,
+"until_end": false,
+"results": 704,
+"cycle": null,
+"crashes": 2142
+},
+{
+"seed": 9701,
+"k": 2,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+6.0,
+600.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2557
+},
+{
+"seed": 9901,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+1800.0,
+60.0,
+1.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": [
+2,
+3615.7999999998137
+],
+"crashes": 2904
+},
+{
+"seed": 10001,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 2600.0,
+"faults": [
+5.0,
+1800.0
+],
+"gap_days": 59.84,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 2883
+},
+{
+"seed": 10201,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 2600.0,
+"faults": [
+30.0,
+5.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2897
+},
+{
+"seed": 10201,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+30.0,
+5.0
+],
+"gap_days": 59.97,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2897
+},
+{
+"seed": 10501,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+1800.0,
+30.0,
+30.0
+],
+"gap_days": 3.13,
+"until_end": false,
+"results": 671,
+"cycle": null,
+"crashes": 2874
+},
+{
+"seed": 10701,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+60.0,
+3000.0
+],
+"gap_days": 59.76,
+"until_end": true,
+"results": 1,
+"cycle": null,
+"crashes": 2829
+},
+{
+"seed": 11001,
+"k": 1,
+"kind": "mix",
+"restart": "random",
+"job": 1800.0,
+"faults": [
+30.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 1425
+},
+{
+"seed": 11101,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+5.0,
+1800.0,
+6.0
+],
+"gap_days": 59.82,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 3613
+},
+{
+"seed": 11601,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+1800.0,
+6.0,
+6.0
+],
+"gap_days": 28.4,
+"until_end": true,
+"results": 169,
+"cycle": null,
+"crashes": 3544
+},
+{
+"seed": 11601,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 1800.0,
+"faults": [
+1800.0,
+6.0,
+6.0
+],
+"gap_days": 3.74,
+"until_end": false,
+"results": 1296,
+"cycle": null,
+"crashes": 3544
+},
+{
+"seed": 11601,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+1800.0,
+6.0,
+6.0
+],
+"gap_days": 28.4,
+"until_end": true,
+"results": 209,
+"cycle": null,
+"crashes": 3544
+},
+{
+"seed": 11901,
+"k": 3,
+"kind": "rec",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+30.0,
+60.0,
+5.0
+],
+"gap_days": 59.58,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 2186
+},
+{
+"seed": 12001,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+300.0,
+6.0,
+600.0
+],
+"gap_days": 59.98,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4321
+},
+{
+"seed": 12801,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+30.0,
+300.0
+],
+"gap_days": 59.97,
+"until_end": true,
+"results": 0,
+"cycle": [
+2,
+3644.7999999998137
+],
+"crashes": 2877
+},
+{
+"seed": 12801,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+30.0,
+300.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": [
+2,
+3644.7999999998137
+],
+"crashes": 2877
+},
+{
+"seed": 12901,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+100.0,
+600.0,
+1.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2893
+},
+{
+"seed": 13101,
+"k": 3,
+"kind": "rec",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+6.0,
+100.0
+],
+"gap_days": 7.79,
+"until_end": false,
+"results": 16,
+"cycle": null,
+"crashes": 3425
+},
+{
+"seed": 13101,
+"k": 3,
+"kind": "rec",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+6.0,
+100.0
+],
+"gap_days": 19.53,
+"until_end": false,
+"results": 9,
+"cycle": null,
+"crashes": 3425
+},
+{
+"seed": 13101,
+"k": 3,
+"kind": "rec",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+6.0,
+100.0
+],
+"gap_days": 7.88,
+"until_end": false,
+"results": 20,
+"cycle": null,
+"crashes": 3425
+},
+{
+"seed": 13801,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+300.0,
+100.0,
+5.0
+],
+"gap_days": 59.97,
+"until_end": true,
+"results": 0,
+"cycle": [
+3,
+3619.7999999998137
+],
+"crashes": 4338
+},
+{
+"seed": 13801,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 2600.0,
+"faults": [
+300.0,
+100.0,
+5.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": [
+3,
+3619.7999999998137
+],
+"crashes": 4338
+},
+{
+"seed": 14701,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 1800.0,
+"faults": [
+1800.0,
+6.0,
+600.0
+],
+"gap_days": 59.73,
+"until_end": true,
+"results": 2,
+"cycle": [
+3,
+3616.2999999998137
+],
+"crashes": 4323
+},
+{
+"seed": 602,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+100.0,
+300.0
+],
+"gap_days": 59.6,
+"until_end": true,
+"results": 4,
+"cycle": null,
+"crashes": 2809
+},
+{
+"seed": 602,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+100.0,
+300.0
+],
+"gap_days": 59.6,
+"until_end": true,
+"results": 6,
+"cycle": null,
+"crashes": 2809
+},
+{
+"seed": 802,
+"k": 3,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+1800.0,
+100.0,
+1800.0
+],
+"gap_days": 59.1,
+"until_end": true,
+"results": 5,
+"cycle": null,
+"crashes": 3751
+},
+{
+"seed": 1302,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+3000.0,
+5.0
+],
+"gap_days": 59.67,
+"until_end": true,
+"results": 3,
+"cycle": null,
+"crashes": 2874
+},
+{
+"seed": 1302,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+3000.0,
+5.0
+],
+"gap_days": 59.67,
+"until_end": true,
+"results": 5,
+"cycle": null,
+"crashes": 2874
+},
+{
+"seed": 2402,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+60.0,
+600.0,
+60.0
+],
+"gap_days": 59.87,
+"until_end": true,
+"results": 1,
+"cycle": null,
+"crashes": 4262
+},
+{
+"seed": 2902,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+30.0,
+60.0,
+1800.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2168
+},
+{
+"seed": 3202,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 2600.0,
+"faults": [
+300.0,
+1800.0
+],
+"gap_days": 59.64,
+"until_end": true,
+"results": 2,
+"cycle": [
+2,
+3910.2999999998137
+],
+"crashes": 2669
+},
+{
+"seed": 3702,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+6.0,
+300.0,
+1800.0
+],
+"gap_days": 59.97,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 3607
+},
+{
+"seed": 3802,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+5.0,
+1800.0,
+300.0
+],
+"gap_days": 59.86,
+"until_end": true,
+"results": 1,
+"cycle": null,
+"crashes": 2908
+},
+{
+"seed": 4102,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+3000.0,
+5.0,
+6.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 3599
+},
+{
+"seed": 4502,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+1800.0,
+1800.0,
+600.0
+],
+"gap_days": 59.16,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 3293
+},
+{
+"seed": 4502,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+1800.0,
+1800.0,
+600.0
+],
+"gap_days": 59.16,
+"until_end": true,
+"results": 4,
+"cycle": null,
+"crashes": 3293
+},
+{
+"seed": 4702,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+3000.0,
+600.0
+],
+"gap_days": 59.35,
+"until_end": true,
+"results": 7,
+"cycle": null,
+"crashes": 2480
+},
+{
+"seed": 4702,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+3000.0,
+600.0
+],
+"gap_days": 59.35,
+"until_end": true,
+"results": 3,
+"cycle": null,
+"crashes": 2480
+},
+{
+"seed": 5302,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+600.0,
+5.0,
+60.0
+],
+"gap_days": 59.54,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 3612
+},
+{
+"seed": 5802,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+6.0,
+600.0
+],
+"gap_days": 59.76,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 2893
+},
+{
+"seed": 6702,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+100.0,
+6.0,
+100.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4336
+},
+{
+"seed": 6702,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+100.0,
+6.0,
+100.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4336
+},
+{
+"seed": 7002,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+1.0,
+60.0,
+300.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2909
+},
+{
+"seed": 7002,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+1.0,
+60.0,
+300.0
+],
+"gap_days": 59.99,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2909
+},
+{
+"seed": 7002,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 2600.0,
+"faults": [
+1.0,
+60.0,
+300.0
+],
+"gap_days": 59.98,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2909
+},
+{
+"seed": 7602,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+3000.0,
+60.0,
+60.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 3553
+},
+{
+"seed": 7702,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+600.0,
+3000.0
+],
+"gap_days": 59.51,
+"until_end": true,
+"results": 4,
+"cycle": null,
+"crashes": 2470
+},
+{
+"seed": 8002,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+300.0,
+600.0,
+1.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4321
+},
+{
+"seed": 8002,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+300.0,
+600.0,
+1.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4321
+},
+{
+"seed": 8202,
+"k": 2,
+"kind": "rec",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+600.0,
+600.0
+],
+"gap_days": 58.69,
+"until_end": true,
+"results": 3,
+"cycle": null,
+"crashes": 1900
+},
+{
+"seed": 8302,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+600.0,
+30.0,
+5.0
+],
+"gap_days": 5.75,
+"until_end": false,
+"results": 640,
+"cycle": null,
+"crashes": 2185
+},
+{
+"seed": 8302,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+600.0,
+30.0,
+5.0
+],
+"gap_days": 5.75,
+"until_end": false,
+"results": 639,
+"cycle": null,
+"crashes": 2185
+},
+{
+"seed": 8502,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+600.0,
+5.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2884
+},
+{
+"seed": 8602,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+1800.0,
+300.0,
+1.0
+],
+"gap_days": 59.96,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4326
+},
+{
+"seed": 9002,
+"k": 2,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+5.0
+],
+"gap_days": 59.97,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2883
+},
+{
+"seed": 9702,
+"k": 2,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+60.0,
+30.0
+],
+"gap_days": 59.83,
+"until_end": true,
+"results": 1,
+"cycle": null,
+"crashes": 2143
+},
+{
+"seed": 10002,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+5.0,
+30.0
+],
+"gap_days": 59.97,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2897
+},
+{
+"seed": 10002,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+5.0,
+30.0
+],
+"gap_days": 59.98,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2897
+},
+{
+"seed": 10202,
+"k": 2,
+"kind": "rec",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+60.0
+],
+"gap_days": 59.96,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2400
+},
+{
+"seed": 10202,
+"k": 2,
+"kind": "rec",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+60.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2400
+},
+{
+"seed": 10202,
+"k": 2,
+"kind": "rec",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+100.0,
+60.0
+],
+"gap_days": 59.97,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2400
+},
+{
+"seed": 10502,
+"k": 2,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+60.0,
+60.0
+],
+"gap_days": 2.12,
+"until_end": false,
+"results": 1353,
+"cycle": null,
+"crashes": 1453
+},
+{
+"seed": 11602,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+100.0,
+300.0,
+600.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 3519
+},
+{
+"seed": 11602,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+100.0,
+300.0,
+600.0
+],
+"gap_days": 59.97,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 3519
+},
+{
+"seed": 11602,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 1800.0,
+"faults": [
+100.0,
+300.0,
+600.0
+],
+"gap_days": 59.78,
+"until_end": true,
+"results": 1,
+"cycle": null,
+"crashes": 3519
+},
+{
+"seed": 12002,
+"k": 2,
+"kind": "mix",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+3000.0,
+300.0
+],
+"gap_days": 59.84,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 2661
+},
+{
+"seed": 12102,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+100.0,
+60.0,
+1800.0
+],
+"gap_days": 1.06,
+"until_end": false,
+"results": 692,
+"cycle": null,
+"crashes": 2822
+},
+{
+"seed": 12502,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+1.0,
+600.0,
+100.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": [
+3,
+3615.7999999998137
+],
+"crashes": 4327
+},
+{
+"seed": 12702,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 2600.0,
+"faults": [
+5.0,
+30.0,
+1800.0
+],
+"gap_days": 59.72,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 4316
+},
+{
+"seed": 12702,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+5.0,
+30.0,
+1800.0
+],
+"gap_days": 59.98,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4316
+},
+{
+"seed": 12702,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 2600.0,
+"faults": [
+5.0,
+30.0,
+1800.0
+],
+"gap_days": 59.72,
+"until_end": true,
+"results": 4,
+"cycle": null,
+"crashes": 4316
+},
+{
+"seed": 12802,
+"k": 3,
+"kind": "mix",
+"restart": "fixed",
+"job": 3595.0,
+"faults": [
+5.0,
+300.0,
+5.0
+],
+"gap_days": 59.72,
+"until_end": true,
+"results": 3,
+"cycle": null,
+"crashes": 2886
+},
+{
+"seed": 12902,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+600.0,
+100.0
+],
+"gap_days": 59.99,
+"until_end": true,
+"results": 0,
+"cycle": [
+2,
+3714.7999999998137
+],
+"crashes": 2808
+},
+{
+"seed": 12902,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+600.0,
+100.0
+],
+"gap_days": 59.85,
+"until_end": true,
+"results": 1,
+"cycle": [
+2,
+3714.7999999998137
+],
+"crashes": 2808
+},
+{
+"seed": 13502,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+30.0,
+300.0,
+1800.0
+],
+"gap_days": 4.9,
+"until_end": false,
+"results": 435,
+"cycle": null,
+"crashes": 3181
+},
+{
+"seed": 13502,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 1800.0,
+"faults": [
+30.0,
+300.0,
+1800.0
+],
+"gap_days": 3.72,
+"until_end": false,
+"results": 1535,
+"cycle": null,
+"crashes": 3181
+},
+{
+"seed": 13502,
+"k": 3,
+"kind": "mix",
+"restart": "random",
+"job": 2600.0,
+"faults": [
+30.0,
+300.0,
+1800.0
+],
+"gap_days": 4.54,
+"until_end": false,
+"results": 873,
+"cycle": null,
+"crashes": 3181
+},
+{
+"seed": 13602,
+"k": 2,
+"kind": "perm",
+"restart": "fixed",
+"job": 3300.0,
+"faults": [
+30.0,
+600.0
+],
+"gap_days": 59.99,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2870
+},
+{
+"seed": 13802,
+"k": 3,
+"kind": "perm",
+"restart": "fixed",
+"job": 2600.0,
+"faults": [
+60.0,
+30.0,
+1800.0
+],
+"gap_days": 60.0,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 4298
+},
+{
+"seed": 13902,
+"k": 3,
+"kind": "perm",
+"restart": "random",
+"job": 3300.0,
+"faults": [
+1.0,
+100.0,
+1800.0
+],
+"gap_days": 59.86,
+"until_end": true,
+"results": 2,
+"cycle": null,
+"crashes": 4316
+},
+{
+"seed": 14202,
+"k": 2,
+"kind": "perm",
+"restart": "random",
+"job": 3595.0,
+"faults": [
+1.0,
+30.0
+],
+"gap_days": 59.98,
+"until_end": true,
+"results": 0,
+"cycle": null,
+"crashes": 2884
+}
+]

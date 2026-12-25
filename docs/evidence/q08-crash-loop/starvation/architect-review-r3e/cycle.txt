@@ -1,0 +1,101 @@
+orders abcXH p 1800 helper durations {'a': 2400, 'b': 2400, 'c': 2400} fault 5 H 3595 restart ms 300 variant g
+states after crash 39 and 57 ms 109969400 175125800
+sigs (('a', True, 2, 0, 0, True, 3615000, 0, 3615000, 1219470, 1219770, 0, 3614500), ('b', True, 0, 0, 1, False, 0, 0, 0, 1219470, 1219770, 0, 24500), ('c', False, 2, 0, 2, True, 3615000, 0, 3615000, 1219470, 1219770, 0, 3614500), ('X', False, 15, 0, 0, True, 3615000, 0, 3615000, 5000, 5300, 3610000, 3614500), ('H', False, 15, 0, 0, True, 3615000, 0, 3615000, 5000, 5300, 3610000, 3614500))
+after 39 untruncated counts [('a', 2, 0), ('b', 0, 0), ('c', 2, 0), ('X', 39, 0), ('H', 39, 0)]
+after 57 untruncated counts [('a', 2, 0), ('b', 0, 0), ('c', 2, 0), ('X', 57, 0), ('H', 57, 0)]
+crash 1 5.0 trigger X charged abcXH ran ms [5000, 5000, 5000, 5000, 5000] new hold ms [0, 0, 0, 0, 0]
+crash 2 10.3 trigger X charged abcXH ran ms [5000, 5000, 5000, 5000, 5000] new hold ms [0, 0, 0, 0, 0]
+crash 3 40.1 trigger X charged bcXH ran ms [29500, 5000, 5000, 5000, 5000] new hold ms [0, 5000, 5000, 5000, 5000]
+crash 4 79.4 trigger X charged bcXH ran ms [39000, 5000, 5000, 5000, 5000] new hold ms [0, 10000, 10000, 10000, 10000]
+crash 5 157.7 trigger X charged bcXH ran ms [78000, 5000, 5000, 5000, 5000] new hold ms [0, 20000, 20000, 20000, 20000]
+crash 6 314.0 trigger X charged abcXH ran ms [156000, 5000, 5000, 5000, 5000] new hold ms [5000, 40000, 40000, 40000, 40000]
+crash 7 626.3 trigger X charged bcXH ran ms [307000, 5000, 5000, 5000, 5000] new hold ms [0, 80000, 80000, 80000, 80000]
+crash 8 1250.6 trigger X charged bcXH ran ms [624000, 5000, 5000, 5000, 5000] new hold ms [0, 160000, 160000, 160000, 160000]
+crash 9 2498.9 trigger X charged bcXH ran ms [1248000, 5000, 5000, 5000, 5000] new hold ms [0, 320000, 320000, 320000, 320000]
+crash 10 4995.2 trigger X charged cXH ran ms [None, 95970, 5000, 5000, 5000] new hold ms [0, 0, 640000, 640000, 640000]
+crash 11 8615.0 trigger X charged acXH ran ms [1224770, None, 5000, 5000, 5000] new hold ms [10000, 0, 1280000, 1280000, 1280000]
+crash 12 12234.8 trigger X charged aXH ran ms [5000, 1219470, 1219470, 5000, 5000] new hold ms [20000, 0, 0, 2560000, 2560000]
+crash 13 15854.6 trigger X charged XH ran ms [1219470, 1219470, None, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 14 19474.4 trigger X charged XH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 15 23094.2 trigger X charged bXH ran ms [1199470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 16 26714.0 trigger X charged aXH ran ms [1199470, 1219470, 1219470, 5000, 5000] new hold ms [40000, 0, 0, 3610000, 3610000]
+crash 17 30333.8 trigger X charged cXH ran ms [1139470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 18 33953.6 trigger X charged XH ran ms [1179470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 19 37573.4 trigger X charged bXH ran ms [1179470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 20 41193.2 trigger X charged XH ran ms [None, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 21 44813.0 trigger X charged cXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 22 48432.8 trigger X charged XH ran ms [1219470, None, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 23 52052.6 trigger X charged XH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 24 55672.4 trigger X charged aXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 25 59292.2 trigger X charged cXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 5000, 3610000, 3610000]
+crash 26 62912.0 trigger X charged bXH ran ms [1219470, 1219470, 1214470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 27 66531.8 trigger X charged XH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 28 70151.6 trigger X charged aXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 29 73771.4 trigger X charged XH ran ms [1219470, 1219470, None, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 30 77391.2 trigger X charged bXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 31 81011.0 trigger X charged XH ran ms [None, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 32 84630.8 trigger X charged XH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 33 88250.6 trigger X charged cXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 34 91870.4 trigger X charged bXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 5000, 0, 3610000, 3610000]
+crash 35 95490.2 trigger X charged aXH ran ms [1219470, 1214470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 36 99110.0 trigger X charged XH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 37 102729.8 trigger X charged cXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 38 106349.6 trigger X charged XH ran ms [1219470, None, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 39 109969.4 trigger X charged aXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 40 113589.2 trigger X charged XH ran ms [None, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 41 117209.0 trigger X charged cXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 5000, 3610000, 3610000]
+crash 42 120828.8 trigger X charged bXH ran ms [1219470, 1219470, 1214470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 43 124448.6 trigger X charged XH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 44 128068.4 trigger X charged aXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 45 131688.2 trigger X charged cXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 10000, 3610000, 3610000]
+crash 46 135308.0 trigger X charged bXH ran ms [1219470, 1219470, 1199470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 47 138927.8 trigger X charged XH ran ms [1219470, 1219470, None, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 48 142547.6 trigger X charged aXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 49 146167.4 trigger X charged XH ran ms [None, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 50 149787.2 trigger X charged bXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 5000, 0, 3610000, 3610000]
+crash 51 153407.0 trigger X charged cXH ran ms [1219470, 1214470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 52 157026.8 trigger X charged XH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 53 160646.6 trigger X charged aXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 54 164266.4 trigger X charged bXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 10000, 0, 3610000, 3610000]
+crash 55 167886.2 trigger X charged cXH ran ms [1219470, 1199470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 56 171506.0 trigger X charged XH ran ms [1219470, None, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+crash 57 175125.8 trigger X charged aXH ran ms [1219470, 1219470, 1219470, 5000, 5000] new hold ms [0, 0, 0, 3610000, 3610000]
+('repeat', 39, 57, 5000, 5000)
+cross abcXH g ('repeat', 39, 57, 5000, 5000)
+cross abcXH gs ('saved', {0: 33929930})
+cross abcXH gp ('repeat', 39, 77, 5000, 5000)
+cross abcXH gsp ('repeat', 39, 77, 5000, 5000)
+cross abcXH gb ('repeat', 39, 57, 5000, 5000)
+cross abcXH ge unknown
+cross abcXH gu ('repeat', 39, 57, 5000, 5000)
+cross abcXH g2 unknown
+cross abcXH gq ('saved', {0: 29090360})
+cross abcXYH g ('repeat', 39, 57, 5000, 5000)
+cross abcXYH gs unknown
+cross abcXYH gp ('repeat', 39, 77, 5000, 5000)
+cross abcXYH gsp ('repeat', 39, 77, 5000, 5000)
+cross abcXYH gb ('repeat', 39, 57, 5000, 5000)
+cross abcXYH ge unknown
+cross abcXYH gu ('repeat', 39, 57, 5000, 5000)
+cross abcXYH g2 unknown
+cross abcXYH gq ('saved', {0: 43635560})
+cross abcXYZH g ('repeat', 39, 57, 5000, 5000)
+cross abcXYZH gs unknown
+cross abcXYZH gp ('repeat', 39, 77, 5000, 5000)
+cross abcXYZH gsp ('repeat', 39, 77, 5000, 5000)
+cross abcXYZH gb ('repeat', 39, 57, 5000, 5000)
+cross abcXYZH ge unknown
+cross abcXYZH gu ('repeat', 39, 57, 5000, 5000)
+cross abcXYZH g2 unknown
+cross abcXYZH gq ('saved', {0: 46040890})
+sensitivity {'p': 60} ('repeat', 39, 57, 5000, 5000)
+sensitivity {'p': 1} ('repeat', 39, 57, 5000, 5000)
+sensitivity {'r': 200} ('repeat', 39, 57, 5000, 5000)
+sensitivity {'r': 400} ('repeat', 39, 57, 5000, 5000)
+sensitivity {'f': 6} ('repeat', 39, 57, 6000, 6000)
+sensitivity {'f': 30} ('saved', {0: 20770660})
+sensitivity {'h': 1800} ('repeat', 39, 57, 5000, 5000)
+sensitivity {'h': 300} ('repeat', 39, 57, 5000, 5000)
+sensitivity {'ls': {'a': 2310, 'b': 2380, 'c': 2445}} ('saved', {0: 33929930})
+sensitivity {'ls': {'a': 2380, 'b': 2400, 'c': 2410}} ('saved', {0: 33929930})
+sensitivity {'ofs': {'a': 0, 'b': 200, 'c': 250, 'X': 300, 'H': 500}} ('repeat', 39, 57, 5000, 5000)

@@ -1,6 +1,6 @@
 # Q08, crash loops: evidence
 
-**Step 1 is decided:** the [acceptance criterion v7.1](criterion-v7.1.md) is approved, and the [checking program](checking/README.md) is used for figures only (entry 488). **Step 2, the mechanism, is open.** No candidate has been measured. The ideas so far are calculations: [research/mechanism](research/mechanism/README.md).
+**Step 1 is decided:** the [acceptance criterion v7.1](criterion-v7.1.md) is approved, and the [checking program](checking/README.md) is used for figures only (entry 488). **Step 2, the mechanism, is with the lead engineer:** [comparison and recommendation](decision/README.md), [when a healthy command never finishes](starvation/README.md). Earlier ideas: [research/mechanism](research/mechanism/README.md).
 
 Earlier versions of the criterion: [v6](criterion-v6.md), [v7](criterion-v7.md) with [its changes](criterion-v7.md#changes-from-v6). Replaced programs and recordings: [research](research/README.md).
 

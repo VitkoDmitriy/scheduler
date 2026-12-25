@@ -1,0 +1,32 @@
+[turn] architect-q8-calc shared from 19:08:44Z, asked 19:05:36Z
+R3d, 2 culprits (600 s, 5 s), command 2700 s         results 1294, longest gap      2.5 h, longest interrupted attempt  2698.3 s, cycle None
+R3d, 2 culprits (600 s, 5 s), command 3000 s         results 1294, longest gap      2.5 h, longest interrupted attempt  2996.7 s, cycle None
+R3d, 2 culprits (600 s, 5 s), command 3010 s         results 1293, longest gap      2.5 h, longest interrupted attempt  3007.9 s, cycle None
+R3d, 2 culprits (600 s, 5 s), command 3030 s         results    0, longest gap   1440.0 h, longest interrupted attempt  3019.2 s, cycle (2, 3619.7999999998137)
+R3d, 2 culprits (600 s, 5 s), command 3300 s         results    0, longest gap   1440.0 h, longest interrupted attempt  3019.2 s, cycle (2, 3619.7999999998137)
+R3d, 2 culprits (600 s, 5 s), command 3595 s         results    0, longest gap   1440.0 h, longest interrupted attempt  3019.2 s, cycle (2, 3619.7999999998137)
+  the same, command 3300 s, restarts 0.2 to 1.2 s, #1 results    0, longest gap   1440.0 h, longest interrupted attempt  3079.0 s, cycle None
+  the same, command 3300 s, restarts 0.2 to 1.2 s, #2 results    0, longest gap   1440.0 h, longest interrupted attempt  3079.0 s, cycle None
+  the same, command 3300 s, restarts 0.2 to 1.2 s, #3 results    0, longest gap   1440.0 h, longest interrupted attempt  3019.3 s, cycle None
+  the same, command 3595 s, restarts 0.2 to 1.2 s, #1 results    0, longest gap   1440.0 h, longest interrupted attempt  3079.0 s, cycle None
+  the same, command 3595 s, restarts 0.2 to 1.2 s, #2 results    0, longest gap   1440.0 h, longest interrupted attempt  3079.0 s, cycle None
+  the same, command 3595 s, restarts 0.2 to 1.2 s, #3 results    0, longest gap   1440.0 h, longest interrupted attempt  3019.3 s, cycle None
+R3d, 1 culprit (5 s), command 3000 s                 results 1294, longest gap      2.4 h, longest interrupted attempt  2999.0 s, cycle None
+R3d, 1 culprit (5 s), command 3300 s                 results 1294, longest gap      2.5 h, longest interrupted attempt  3297.4 s, cycle None
+R3d, 1 culprit (5 s), command 3595 s                 results 1294, longest gap      2.6 h, longest interrupted attempt  3594.6 s, cycle None
+R3d, 1 culprit (600 s), command 3300 s               results 1228, longest gap      3.7 h, longest interrupted attempt  3160.0 s, cycle None
+R3d, 1 culprit (600 s), command 3595 s               results 1228, longest gap      3.7 h, longest interrupted attempt  3160.0 s, cycle None
+R3d, the case that broke R3e (1 culprit, 3 long jobs) results    0, longest gap   1440.0 h, longest interrupted attempt     5.0 s, cycle None
+R3e, the same: results 0 cycle None
+patterns with a gap over 24 h in 5 days: 83 calculated in 338 s
+  of these: 1 culprits 3
+  of these: 2 culprits 33
+  of these: 3 culprits 38
+  of these: exact repetition proven 11
+  of these: no proof, fixed restarts 28
+  of these: no proof, random restarts 35
+completed later 9
+still without a result at day 60 74
+duration of the starved commands: [(1800.0, 6), (2600.0, 9), (3300.0, 29), (3595.0, 61)]
+completed later: [(501, 3300.0, 1.04, 1394), (3201, 3595.0, 8.63, 492), (3201, 3595.0, 2.08, 522), (8901, 3595.0, 6.56, 504), (9401, 2600.0, 1.49, 704), (10501, 3595.0, 3.13, 671), (11601, 1800.0, 3.74, 1296), (13101, 3595.0, 7.79, 16), (13101, 3595.0, 19.53, 9), (13101, 3595.0, 7.88, 20), (8302, 3595.0, 5.75, 640), (8302, 3595.0, 5.75, 639), (10502, 3595.0, 2.12, 1353), (12102, 3300.0, 1.06, 692), (13502, 3300.0, 4.9, 435), (13502, 1800.0, 3.72, 1535), (13502, 2600.0, 4.54, 873)]
+exit 0

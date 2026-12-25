@@ -1,0 +1,16 @@
+
+R3d, operator pauses all (and, where there are several, only all but one) culprits at different moments of day 2: hours until the healthy command has a result
+  600 s + 5 s, command 3300 s                             still active: none: 0.1 to 1.019258 h
+  600 s + 5 s, command 3300 s                             still active: c0: 0.1 to 1.019258 h
+  600 s + 5 s, command 3300 s                             still active: c1: 0.9 to 1.858008 h
+  3 x 30 s, command 3595 s                                still active: none: 0.1 to 0.977953 h
+  3 x 30 s, command 3595 s                                still active: c0: 0.1 to 0.977953 h
+  3 x 30 s, command 3595 s                                still active: c1: 0.1 to 0.977953 h
+  3 x 30 s, command 3595 s                                still active: c2: 1.1 to 1.973564 h
+  60/600/600 s, command 2600 s                            still active: none: 0.1 to 0.839786 h
+  60/600/600 s, command 2600 s                            still active: c0: 0.7 to 1.527064 h
+  60/600/600 s, command 2600 s                            still active: c1: 0.1 to 0.893592 h
+  60/600/600 s, command 2600 s                            still active: c2: 0.1 to 0.950064 h
+  1 culprit 5 s, 3 healthy jobs longer than their period  still active: none: 1.1 to 1.956786 h
+  1 culprit 5 s, command 3595 s                           still active: none: 0.1 to 0.997275 h
+  1 culprit 600 s, command 3595 s                         still active: none: 0.2 to 0.946608 h

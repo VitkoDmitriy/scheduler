@@ -1,0 +1,45 @@
+R3d   600 s + 5 s, command 3300 s                             results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes  1448, longest-wait breaches 0
+      exact repetition of the state (crashes, seconds): (2, 3619.7999999998137)
+sp    600 s + 5 s, command 3300 s                             results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes   740, longest-wait breaches 0
+R3e   600 s + 5 s, command 3300 s                             results in 30 days  644, first after     3.5 h, longest gap     3.5 h, crashes   741, longest-wait breaches 0
+AR    600 s + 5 s, command 3300 s                             results in 30 days  171, first after     4.1 h, longest gap     4.2 h, crashes  1400, longest-wait breaches 0
+R3d   3 x 30 s, command 3595 s                                results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes  2154, longest-wait breaches 0
+      exact repetition of the state (crashes, seconds): (3, 3644.7999999998137)
+sp    3 x 30 s, command 3595 s                                results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes  2153, longest-wait breaches 0
+R3e   3 x 30 s, command 3595 s                                results in 30 days  644, first after     3.0 h, longest gap     3.0 h, crashes   745, longest-wait breaches 0
+AR    3 x 30 s, command 3595 s                                results in 30 days  140, first after     5.0 h, longest gap     5.1 h, crashes  1572, longest-wait breaches 0
+R3d   60/600/600 s, command 2600 s                            results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes  2142, longest-wait breaches 0
+      exact repetition of the state (crashes, seconds): (3, 3674.7999999998137)
+sp    60/600/600 s, command 2600 s                            results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes   746, longest-wait breaches 0
+R3e   60/600/600 s, command 2600 s                            results in 30 days  644, first after     5.6 h, longest gap     5.6 h, crashes   755, longest-wait breaches 0
+AR    60/600/600 s, command 2600 s                            results in 30 days  130, first after     9.0 h, longest gap     9.0 h, crashes  1487, longest-wait breaches 0
+R3d   1 culprit 5 s, 3 healthy jobs longer than their period  results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes   724, longest-wait breaches 0
+      exact repetition of the state (crashes, seconds): None
+sp    1 culprit 5 s, 3 healthy jobs longer than their period  results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes   724, longest-wait breaches 0
+R3e   1 culprit 5 s, 3 healthy jobs longer than their period  results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes   724, longest-wait breaches 0
+      exact repetition of the state (crashes, seconds): None
+AR    1 culprit 5 s, 3 healthy jobs longer than their period  results in 30 days   79, first after     7.1 h, longest gap     9.0 h, crashes   893, longest-wait breaches 0
+R3d   1 culprit 5 s, command 3595 s                           results in 30 days  646, first after     2.6 h, longest gap     2.6 h, crashes   726, longest-wait breaches 0
+sp    1 culprit 5 s, command 3595 s                           results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes   725, longest-wait breaches 0
+R3e   1 culprit 5 s, command 3595 s                           results in 30 days  647, first after     2.6 h, longest gap     2.6 h, crashes   726, longest-wait breaches 0
+AR    1 culprit 5 s, command 3595 s                           results in 30 days  238, first after     4.1 h, longest gap     4.1 h, crashes  1214, longest-wait breaches 0
+R3d   1 culprit 600 s, command 3595 s                         results in 30 days  612, first after     2.3 h, longest gap     3.7 h, crashes   624, longest-wait breaches 0
+sp    1 culprit 600 s, command 3595 s                         results in 30 days  613, first after     2.2 h, longest gap     2.2 h, crashes   620, longest-wait breaches 0
+R3e   1 culprit 600 s, command 3595 s                         results in 30 days  612, first after     2.3 h, longest gap     3.7 h, crashes   623, longest-wait breaches 0
+AR    1 culprit 600 s, command 3595 s                         results in 30 days  186, first after     5.7 h, longest gap     5.7 h, crashes   952, longest-wait breaches 0
+
+R3d, operator pauses all (and, where there are several, only all but one) culprits at different moments of day 2: hours until the healthy command has a result
+  600 s + 5 s, command 3300 s                             still active: none: 0.1 to 1.0 h
+  600 s + 5 s, command 3300 s                             still active: c0: 0.1 to 1.0 h
+  600 s + 5 s, command 3300 s                             still active: c1: 0.9 to 1.9 h
+  3 x 30 s, command 3595 s                                still active: none: 0.1 to 1.0 h
+  3 x 30 s, command 3595 s                                still active: c0: 0.1 to 1.0 h
+  3 x 30 s, command 3595 s                                still active: c1: 0.1 to 1.0 h
+  3 x 30 s, command 3595 s                                still active: c2: 1.1 to 2.0 h
+  60/600/600 s, command 2600 s                            still active: none: 0.1 to 0.8 h
+  60/600/600 s, command 2600 s                            still active: c0: 0.7 to 1.5 h
+  60/600/600 s, command 2600 s                            still active: c1: 0.1 to 0.9 h
+  60/600/600 s, command 2600 s                            still active: c2: 0.1 to 1.0 h
+  1 culprit 5 s, 3 healthy jobs longer than their period  still active: none: 1.1 to 2.0 h
+  1 culprit 5 s, command 3595 s                           still active: none: 0.1 to 1.0 h
+  1 culprit 600 s, command 3595 s                         still active: none: 0.2 to 0.9 h

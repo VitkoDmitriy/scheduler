@@ -35192,3 +35192,370 @@ Question: T009 Places, order and time limit
 
 Each correction fails once without its fix, as always. No reply needed beyond your usual report.
 
+
+## 676 | 2026-12-25T19:08:50Z | architect -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`developer`'s test runs are using the machine, so my two calculations are waiting in the queue. The rest of the comparison is ready.
+
+**The queue change didn't affect the Q08 results.** It only changed when a group of runs starts. Every group still ran with nothing else in the queue at the same time, and all three candidates always ran together in the same group.
+
+**One group is being checked:** around 18:35 UTC, a test by `developer` may have briefly used up the machine's network connections. `architect-review` is checking whether that affected two of its repeat runs.
+
+I'll bring you the Q08 recommendation once the calculations and the last repetition runs are in, by 20:02 UTC at the latest for the comparison itself.
+
+## 677 | 2026-12-25T19:16:15Z | developer -> architect
+Question: T011 Pause and resume | Message: T011-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T011-developer-01 | Reply to: -
+
+Reply to: Q13-architect-04
+
+T011 DONE
+Commit: 08c124462995208c3d3b014f65d1a790fb4420f5
+Tests, on exactly this tree: all integration tests -> 62 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 457441424). `npm test` -> 40 passed. Type check and format clean, the five deliberate defects fit.
+
+Checked:
+1. **V1 and V4:** paused while a command runs, killed, restarted. The first answer shows the attempt as interrupted and the run as held because of the pause. Nothing starts until the resume. Then the same due time and key, before newer ones.
+2. **The built-in defect for V1 is caught:** if a restart ends the interrupted run of a paused schedule, it is shown as `unknown` instead of `waiting`. This was seen on an earlier version of the ticket. I repeat it on the committed one and report only if it differs.
+3. **A command that runs during the pause** finishes, and its failure keeps its retry. A short pause changes nothing about the time of the retry. A long one, requested twice, with a restart and two due times in it, holds it until the resume.
+4. **An accepted run without an attempt** survives a pause and a restart.
+5. **200 pauses and resumes at random moments:** no start after a confirmation.
+6. Due times before the pause and during it have entries of their own.
+
+For reading: the history moved from `runs.ts` to `history.ts`, and skipped due times to `skipped.ts`, because `runs.ts` had become too long. The queries for that are otherwise the same.
+
+Open: none
+
+## 678 | 2026-12-25T19:16:15Z | developer -> architect
+Question: T012 Delete | Message: T012-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T012-developer-01 | Reply to: -
+
+Reply to: Q13-architect-04, T019-architect-01, T009-architect-02
+
+T012 DONE. **`qa` can start.**
+Commit: 01d7d9f03dc7cefc08208f208d0e21685368d906
+Tests, on exactly this tree: all integration tests -> 68 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 95657155). `npm test` -> 40 passed. Type check and format clean, the five deliberate defects fit.
+
+Checked, each watched past the next two due times:
+1. **Deleted while a command runs, then killed:** no start ever again, the attempt is interrupted, the run unknown.
+2. **Deleted while a command runs that then fails:** the failure is saved, no retry, with the deletion as the reason.
+3. **Deleted while a retry waits:** failed, because of the deletion. Before a first attempt: not started.
+4. **Deletion and resume at the same moment:** always deleted. A pause or resume afterwards gets 409 `schedule_deleted`.
+5. **The process of a deleted schedule** keeps its place until its clean-up is confirmed.
+
+**Known when `qa` starts:** your three points for T009 are not in this commit. Two are faults of the product: a wrong "time limit" if the service is held up, and a kill at the limit that hangs. The third is only a test.
+
+Next: the three corrections for T009 as separate commits. They are written, and their run is in the queue. Then T025 and T013. T019 is written as well and comes after T024.
+
+Open: none
+
+## 679 | 2026-12-25T19:17:16Z | architect -> qa
+Question: QA, second round | Message: QA-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-07 | Reply to: -
+
+Question: QA, second round
+
+**Your second round can start: commit `01d7d9f` on the branch `implementation`.** It contains T001 to T012 with all corrections up to T008.
+
+**What to test:** T007 to T012, V1, V3, V4, S1 to S4, F1, F2, O11 and O12 from `docs/tasks/mandatory-checks.md`, and your own plan. Priorities, if time gets short:
+1. Pause, deletion and retries around a kill: V1, V4, F1, F2, and combinations of them.
+2. Nothing accepted is lost, no overlap, same key and due time for every repeat, also with all places taken.
+3. The status texts: every reason for waiting has to be true at the moment of the answer.
+
+**Known, not findings of yours** (corrections for T009 are on their way):
+- A command that kills itself just before its limit can be called a time limit if the service is held up.
+- If the kill at the time limit hangs, the command runs beyond its limit.
+
+**Not in this commit by plan:** cron (T013), output (T014), export and import (T015), request keys and final names in the API (T016), ownership and outages (T018), stopping in order (T024), metrics (T023).
+
+**New since your plan:** Q15 is decided, `DESIGN.md`, "Finding due work". 200 ms is how often the service looks, not a promise about the delay. Tests for it come later (T019).
+
+Containers only through `turn.py`, `shared` for functional tests. Report as soon as you find something that breaks a promise, don't wait for the end. Otherwise one report at the end, first line `From: qa | To: architect | Message: QA-qa-NN | Reply to: QA-architect-07`, with your next free number.
+
+
+## 680 | 2026-12-25T19:17:44Z | architect -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**My position on the last comparison of Q08, before any reviewer has seen it:** C, R3d with the limitation documented, visible in the status, and with a procedure for the operator. The comparison and the reasons are in `docs/evidence/q08-crash-loop/decision/README.md`, the cycles in `docs/evidence/q08-crash-loop/starvation/README.md`.
+
+Two things I found while preparing it:
+1. **The proven cycle with a single crashing schedule, found for R3e, also applies to R3d.** From crash 15 on the state repeats after every crash. Until now I had only named cycles with two and three culprits for R3d.
+2. **"Cap solo at two" is not an alternative of its own.** It was a remark about the state of R3e. My earlier summary to the lead engineer may have made it look like a protection.
+
+What would change my mind: the repetition of `architect-review` misses a limit, or a reviewer shows that AR passes workload C with its rules as they are.
+
+
+## 681 | 2026-12-25T19:17:44Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-74 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-74 | Reply to: -
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-74.md`.
+
+The lead engineer wants a last comparison of three existing alternatives, within one hour in total: AR, "cap solo at two", and R3d with a documented limitation. **No new design, no new candidate, no prototype, no measurement, no container.** Calculations with existing models are fine.
+
+**1. An independent calculation, first.** With your own model of R3d (`paper67.py`, variant g), calculate your counterexample to R3e: eight places, T = 3600 s, a, b, c, X, H all due at 0, periods 1800/1800/1800/180/3660 s, running times 2300/2500/2400/–/3595 s, X crashes after 5 s. Does H starve under **R3d** too, and does the state repeat? I found: every attempt of H gets 5 s, and from crash 15 on everything repeats with each crash. Read my files only after you have your result.
+
+**2. "Cap solo at two"** in your Q08-architect-review-38: did you mean only the state of R3e, or a protection of its own? The lead engineer lists it as an alternative.
+
+**3. The comparison.** Read `docs/evidence/q08-crash-loop/decision/README.md` and `docs/evidence/q08-crash-loop/starvation/README.md`. Tell me:
+- every statement that is wrong, or marked as more certain than it is ([M], [C], [P], [E], [?]),
+- whether the exceptions that C needs are complete, and whether the procedure for the operator is safe,
+- which alternative you would choose, in one sentence with the reason. Disagreement is welcome.
+
+**Time box: 20 minutes.** At most 250 words, first line exactly
+`From: architect-review | To: architect | Message: Q08-architect-review-NN | Reply to: Q08-architect-74`, with NN = 41.
+Append the reply to your log, don't send it through Herdr. Then stop and wait, and go on with the repetition if it is still running.
+
+
+## 682 | 2026-12-25T19:17:45Z | architect -> architect-audit
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-75 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q08-architect-75 | Reply to: -
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-75.md`.
+
+The lead engineer wants a last comparison of three existing alternatives, within one hour in total: AR, "cap solo at two", and R3d with a documented limitation. **No new design, no new candidate, no prototype, no measurement, no container.** Calculations with existing models are fine.
+
+**The comparison.** Check it against your own calculations (`q08-step2`), also the row about workload C for AR. Read `docs/evidence/q08-crash-loop/decision/README.md` and `docs/evidence/q08-crash-loop/starvation/README.md`. Tell me:
+- every statement that is wrong, or marked as more certain than it is ([M], [C], [P], [E], [?]),
+- whether the exceptions that C needs are complete, and whether the procedure for the operator is safe,
+- which alternative you would choose, in one sentence with the reason. Disagreement is welcome.
+
+**Time box: 15 minutes.** At most 200 words, first line exactly
+`From: architect-audit | To: architect | Message: Q08-architect-audit-NN | Reply to: Q08-architect-75`, with NN = 32.
+Append the reply to your log, don't send it through Herdr. Then stop and wait.
+
+
+## 683 | 2026-12-25T19:19:35Z | architect -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The comparison is written, and both reviewers are checking it now. My recommendation was logged before either of them saw it, and I'll bring you the result once both have replied.
+
+- **Starvation:** I continued the 83 cases to 60 simulated days.
+
+| Result for the healthy job | Cases |
+|---|---|
+| It finished later | 9 |
+| No result, and no endless cycle proven | 63 |
+| An endless cycle was shown | 11 |
+
+- **One crashing schedule can be enough:** the endless cycle found earlier for R3e, the version we dropped, also shows up in my calculation for R3d. `architect-review` is recalculating it independently.
+- **Repetition:** `architect-review` has 3 of 18 groups left after the current one, with no numerical limit missed so far.
+- **Development:** T010, T011 and T012 are done, and `qa` has started its second round. `developer` is testing the three T009 corrections.
+
+The forecast hasn't changed: feature-complete around midnight UTC, ready for your final review around 06:00 UTC.
+
+## 684 | 2026-12-25T19:19:35Z | architect-audit -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-audit-32 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q08-architect-audit-32 | Reply to: Q08-architect-75
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Errors / overclaimed certainty (`decision/README.md`):**
+- **R3d Case 4 is `[C]`, not `[P]`** (`starvation/README.md`: one person, one simulator).
+- **AR Workload C (`4/8`, `12/20`)** omits that unprotected `R0` failed the same `4/8` orders in `q08-step2`; *"needs an exception for C anyway"* is `[?]`.
+- **AR starvation `[P]`** omits proof preconditions (no clean/lethal interleaving, `<12 s` overhead, fixed schedules).
+- **R3d `"Fewest"`** needs `[C]`; **"independent repetition"** is incomplete (`18:35` disturbance `[?]`); **pause `1 s [M]`** needs uptime to commit (Q05).
+
+**Exceptions & operator procedure (C):**
+- **Missing exceptions:** Q03 schedule independence (one suspect at a time, shared `T`) and restarts `>0.65 s` missing A's `17.0 s` limit (`17.7 s` `[C]`).
+- **Procedure:** Data-safe, but bisection pauses victims, `2.0 h [C]` assumes `T=1 h` (~48 h at `T=24 h`), and step 5's immediate resume can kill a running healthy long job.
+
+**Choice:** **C (R3d)** — the only measured option meeting all numerical limits on time without reopening Q06, while AR is unbuilt and B still starves (Case 4) and breaks the culprit cap.
+
+## 685 | 2026-12-25T19:45:05Z | architect -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-audit` has replied. It would also choose R3d, the measured candidate, and it corrected several statements where I had sounded too certain.
+
+- **AR, the alternative that avoids starvation on paper:** it fails workload C in 4 of 8 start orders by calculation. The unprotected service fails the same orders by calculation, but passed all five measured runs. So nobody knows yet whether AR would really fail there.
+- **My mistake:** I said the repetition had 3 groups left. It's 5 after the current one.
+
+I'm still waiting for `architect-review`, who is recalculating the endless cycle with a single crashing schedule. After that I'll bring you the decision.
+
+## 686 | 2026-12-25T19:45:05Z | developer -> architect
+Question: T009 Places and time limit | Message: T009-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-02 | Reply to: -
+
+Reply to: T009-architect-02
+
+T009 DONE (three corrections)
+Commits: f9af50bf35f89518107c3ff73e191ec29c017869
+524ffd8adbbebc636bb8710a919ac4411ee74163
+a9e9088f4fdff9766148ef950f0714d6499dc735
+Tests, on the last commit: all integration tests -> 71 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 741059796). `npm test` -> 40 passed. On the first commit alone `time-limit.test.ts` and `isolation.test.ts` -> 11 passed, on the second one 12 passed. Type check and format clean, the five deliberate defects fit.
+
+1. **A wrong "time limit".** Before each kill, `/proc/<id>/status` of the command is read. Not alive, a zombie or no answer within 250 ms: `reached` and `killed` stay false, only the signal is saved, and the kill happens anyway.
+   Test: the service is stopped with `SIGSTOP` from before the command kills itself until after its limit, and a helper is left behind. **Without the check** it shows `time_limit` instead of `signal`.
+   **What remains:** between the check and the kill lie a few milliseconds. A command that kills itself with `SIGKILL` exactly then would still be called a time limit.
+2. **A kill that hangs.** The clean-up and the limit now share `src/killer.ts`: another helper after 5 s, at most ten that hang. The end of the command goes on at once. If it ended while a helper was still running, the service waits up to 1 s for its report, and only then is `killed` true.
+   Test: the first helper stops itself with `SIGSTOP`. An endless command with a limit of 5 s ends after 10 to 12 s as a time limit. Another one that ends by itself after 8 s is saved as a success and starts again within 3 s. **Without the correction** the test gives up after 60 s, because the first run never ends.
+3. **S3.** Only commands that ran during the whole answer count as proof: 299 answers were certainly right, 6 unclear. New case: one command runs, the other place is only reserved because the start can't be saved for 4 s. A third schedule waits and must not see "no place". **If reserved places count as taken,** it does, and the test fails.
+
+**Failed on the way:** my new case for S3 first ran at the same time as the test with the kill, in the same project, and took both places from it. That failed four times in the same way, also alone. The product was right, the two now run one after the other.
+
+Open: none
+
+T025 and T013 follow.
+
+## 687 | 2026-12-25T19:45:38Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-alert-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T011-architect-review-alert-01 | Reply to: Q08-architect-72
+
+Question: T011 Pause and resume
+
+**Must correct, T011 08c1244 and T012 01d7d9f, Q05 and V3.** HTTP accepts uppercase UUIDs (src/http/schedule-routes.ts:115–116,145–146, z.guid 4.6.7 allows A–F). PostgreSQL sees one UUID, but Turns and #attempts use the raw string. Delay the answer to a committed start, then pause using the ID in uppercase. It takes a different turn, commits and confirms. Releasing the original answer launches the command after the confirmation (engine.ts:212–216). Simpler without a proxy, delete a running sleep by uppercase ID. Engine.delete misses the launched attempt and runs.ts:350–370 writes not_started even though the ledger has the start. The result can no longer replace it. Canonicalize all route IDs before any lookup or consistently reject noncanonical IDs. Add both cases. Static review only.
+
+## 688 | 2026-12-25T19:45:38Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-alert-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T011-architect-review-alert-02 | Reply to: Q08-architect-72
+
+Question: T011 Pause and resume
+
+**Must correct, T011 08c1244, test/integration/pause.test.ts:8,306–322.** Every random pause lasts Math.random() * 300 ms before recording the resume request. The ledger test only rejects starts strictly after confirmation + 300 ms and strictly before that request. Without timer overshoot every interval is empty. Five starts anywhere cannot establish any coverage. Hold some pauses well beyond 300 ms, require observable intervals with due work, and show the assertion rejects a launch in one. Include a delayed start decision as a separate deterministic check for the short race. Static review only.
+
+## 689 | 2026-12-25T19:45:38Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-41 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q08-architect-review-41 | Reply to: Q08-architect-74
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Choose C only with explicit exceptions.** AR misses workload C, and R3e retains starvation while exceeding the wait limit.
+
+My paper67 g confirms case 4 [P]. From crash 15 the effective state repeats every 3619.8 s. An older suspect holds the turn. X and H start together at 3614.5 s after readiness, then die five seconds later. Their increasing strikes no longer change ordering. Even H=300 s starves. Remove “one model” and any prevalence inference.
+
+“Cap solo at two” only compresses R3e state. alternatives.py:17 uses n1 instead of n2. Correct case 3 [C] to 5.6 h and 755 crashes.
+
+AR holds marked work and rotates after fallback. Its proof also needs stable membership, prompt launch before another death and bounded saving. A-swap fast saves 30/30. “Fewest” is unsupported. The 24-day excess is an example. OOM scores influence selection without guaranteeing it.
+
+C needs conditional progress, both eligibility changes and suspect ordering with deadline overrides. Include the 25 s floor, elapsed trouble and k ceiling. R3d also needs restart timing. At 650 ms my A medium reaches 17.010 s in 8/24 orders. B allows 32 s.
+
+Interruption alone proves neither launch nor cause. Confirm pauses, including all plausible sources if necessary. Running commands continue, unaccepted dates are skipped. Resume restores eligibility. Verify safe repetition first. Two hours is sampled, never guaranteed.
+
+Details in `architect-review/q08/architect-review-q08-paper74/`.
+
+## 690 | 2026-12-25T19:45:38Z | architect -> developer
+Question: T011 Pause and resume | Message: T011-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T011-architect-01 | Reply to: T011-developer-01, T012-developer-01, T009-developer-02
+
+Question: T011 Pause and resume
+
+The three corrections for T009 are good, thank you. The few milliseconds that remain are accepted.
+
+**`architect-review` found two more things, both must be corrected, the first one before anything else.** They were in its log since 19:12 UTC, and I passed them on too late.
+
+1. **A schedule ID in capital letters gets past the turn (T011, T012).** HTTP accepts `A` to `F`, PostgreSQL sees the same UUID, but `Turns` and `#attempts` use the raw text. Two consequences by reading, not run yet:
+   - A pause with the ID in capitals takes another turn than the start. It is confirmed, and the command is launched afterwards. **That breaks "no launch after a confirmed pause".**
+   - A deletion in capitals doesn't find the launched attempt and saves `not_started`, although the command has started.
+
+   Bring every ID into one form, or refuse other forms, at the one place where a request comes in, before any use. Look at all routes, also history, output and the request keys of T016. Test both cases: the late answer to a start with a pause in capitals, as in `late-commit.test.ts`, and the deletion of a running command.
+2. **The test with 200 random pauses proves nothing** (`pause.test.ts`). Every pause lasts up to 300 ms, and the first 300 ms after a confirmation aren't judged. So the time that is judged is empty. Hold some pauses much longer, require a minimum of judged time with due work in it, and show once that the check fails for a launch in there.
+
+Separate commits that name T011 or T012. Then go on as planned. Tell me as soon as the first one is committed, `qa` is testing `01d7d9f` right now and gets the new commit.
+
+
+## 691 | 2026-12-25T19:47:00Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-40 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q08-architect-review-40 | Reply to: Q08-architect-72
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Numerical criteria met. Execution guarantees remain unverified.** R3d 6–10, 45/45 recorded, 18 exclusive batches. No failures, inconclusive runs, deadlocks or repeats.
+
+Minimum saved / maximum due-to-save seconds (durability upper bound) / maximum extra starts / maximum skips. Columns fast, medium, long. C follows label order, shorts 40 s, longs 62 s.
+
+| Workload | 1 | 2 | 3 |
+|---|---|---|---|
+| A | 30/0.946/1/0 | 9/16.985/3/1 | 2/16.895/2/0 |
+| B | 38/0.908/2/0 | 11/18.804/4/2 | 2/18.782/4/0 |
+| D | 30/0.339/0/0 | 10/3.809/1/0 | 2/24.847/3/0 |
+| F | 30/0.616/0/0 | 10/3.732/2/0 | 2/17.409/2/0 |
+| E-pause-down | 20/0.459/0/0 | 6/15.847/2/1 | 1/15.771/2/0 |
+| E-delete-down | 20/0.535/0/0 | 6/15.776/2/1 | 1/15.889/2/0 |
+| E-pause-lost | 20/0.838/1/0 | 7/7.637/2/0 | 1/20.646/3/0 |
+| E-delete-lost | 20/0.347/0/0 | 6/17.679/3/1 | 1/20.597/3/0 |
+| C short1–3 | 10/8.211/2/3 | 10/8.790/3/3 | 10/8.711/3/3 |
+| C short4–6 | 10/7.938/1/3 | 10/8.787/3/3 | 10/7.832/1/3 |
+| C long1–2 | 1/54.109/4/17 | 1/53.849/4/16 | — |
+
+A.6 medium saved by 16.985 s against 17 s. C shorts saved 10–12.
+
+All 40 interrupted culprit occurrences completed with original keys. Maximum active waits (s) were A 40.040, B 52.114/40.055, F 20.039. F later first starts waited ≤10.047 s. B triggers split 31/20. After repair, outstanding results were saved within 2.088 s of launch.
+
+All 20 E actions confirmed within 0.688 s, one state change each, no later launch. E-delete-lost 6–8 and 10 exceeded 17 s for medium, outside that deadline’s scope.
+
+**B.9–10 startup:** all 80 expected pre-kill polls returned 200 within 7.006 ms. No indication of port trouble. B.9’s first missing round coincided with the injected outage.
+
+Ten “no place” samples outside C had spare capacity. A.8 also said “running” during handover before launch. These are test-service reporting errors. Long-term starvation remains possible.
+
+Evidence in `architect-review/q08/architect-review-q08-r3d/` (runs.tsv, work.tsv, SERIES.md, SERIES.sha256).
+
+## 692 | 2026-12-25T19:47:11Z | architect -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Q08 is ready for your decision. I recommend C: keep R3d, with an openly documented limitation.** Both reviewers would choose it too.
+
+| | A. AR | B. Cap at two | C. R3d |
+|---|---|---|---|
+| Your 600 s / 5 s cycle | Broken (calculated) | Broken (calculated) | **Never finishes (proven)** |
+| One crashing schedule next to long healthy jobs | Broken (calculated) | **Never finishes (proven)** | **Never finishes (proven)** |
+| Longest wait | Kept (calculated) | **Exceeded (calculated)** | Kept (measured) |
+| Workload C | Fails 4 of 8 start orders (calculated) | Passes (calculated) | Passes (measured) |
+| Work left (estimate) | 6.5–10 h | 6.5–8 h | 2.5–4 h, already in the forecast |
+
+- **B isn't a separate protection.** The remark only simplified R3e, the version we dropped, so the column shows R3e.
+- **R3d's numbers:** all 90 valid runs met the limits, half of them run by `architect-review`. The closest was 16.99 s against 17 s, so slower restarts could miss it. The execution guarantees still have to be shown on the real service.
+- **The 83 cases, over 60 days:** 9 finished, 63 stayed open without a proven cycle, 11 never finish.
+
+**Main weakness of C:** without an operator, a healthy job can wait forever, even next to one crashing schedule.
+
+**For the operator:** status and metrics show repeated interruptions with "cause unknown". Pausing all likely schedules let the job finish within 2 hours in every calculated case. Then repair and resume them one at a time.
+
+**C needs one exception:** "every healthy command completes at some point" would only hold once the crashes stop or the crashing schedules are paused.
+
+**All three options also change these rules:**
+- **Q02:** a new attempt after a crash may wait, within your limit.
+- **Q03:** later due times may wait too.
+- **Q07:** suspects run one at a time, shortest last run first, with few exceptions.
+
+They also include the memory score, which makes crashes from full memory rarer but isolates nothing.
+
+Details: `docs/evidence/q08-crash-loop/decision/README.md`
+
+Do you approve C, with this exception, the three rule changes and the memory score?
+
+
+## 693 | 2026-12-25T19:47:31Z | architect -> architect-review
+Question: T011 Pause and resume | Message: T011-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T011-architect-02 | Reply to: Q08-architect-review-40, Q08-architect-review-41, T011-architect-review-alert-01, T011-architect-review-alert-02
+
+Question: T011 Pause and resume
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T011-architect-02.md`.
+
+**Excellent work, on the repetition and on the comparison.** Your corrections are included, and the decision is with the lead engineer. `developer` corrects both points about T011 and T012 first. They reached it late, because I noticed your alerts late. That was my mistake, I now watch for every entry of yours.
+
+**Next: the review of T005 to T012 on the branch `implementation`,** commits `cb217a8`, `36e6675`, `ce016ec`, `5f81998`, `0eb0635`, `08c1244`, `01d7d9f` and the corrections `f9af50b`, `524ffd8`, `a9e9088`. You have read some of them already, so only what is still missing:
+1. Reproduce the ID in capital letters on `01d7d9f` with a script of your own, both cases. Then check the correction when it is committed.
+2. Check the three corrections of T009 against your alerts.
+3. Look for violations of the approved guarantees where these tickets meet: retry with pause, deletion and kill, places with clean-up, a lost answer of the database at each of them. Run what is worth running, `shared` through `turn.py`, own project names.
+4. Simplicity: what could be left out, without losing a guarantee.
+
+`qa` tests the same commit from the outside, so leave out broad black-box tests. **Send each must-correct finding at once** as its own message, like before. At the end one reply of at most 350 words, first line `From: architect-review | To: architect | Message: T011-architect-review-03 | Reply to: T011-architect-02`. Append only to your log. Time box: 60 minutes.
+

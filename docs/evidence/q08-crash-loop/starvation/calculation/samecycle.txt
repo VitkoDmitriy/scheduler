@@ -1,0 +1,4 @@
+R3d crashes 724 attempts of the command 724 longest 5.0 results 0
+R3e crashes 724 attempts of the command 724 longest 5.0 results 0
+all crashes, times, waits and runs identical in R3d and R3e: False
+R3d: from crash 15 on, everything repeats every 1 crashes, 3619.8 s, until the end of the 30 days

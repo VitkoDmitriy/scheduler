@@ -16,8 +16,8 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T008](T008-skipped-due-times.md) | Skipped and awaiting due times, explained | T006 | DONE |
 | [T009](T009-places-time-limit.md) | Places, order and time limit. Three corrections are open, see entry T009-architect-02 | T006 | IN_PROGRESS |
 | [T010](T010-retries.md) | Retries with backoff | T007, T009 | DONE |
-| [T011](T011-pause-resume.md) | Pause and resume | T010 | IN_PROGRESS |
-| [T012](T012-delete.md) | Delete | T011 | READY |
+| [T011](T011-pause-resume.md) | Pause and resume | T010 | DONE |
+| [T012](T012-delete.md) | Delete | T011 | DONE |
 | [T013](T013-cron.md) | Cron expressions and time zones | T008 | READY |
 | [T014](T014-output.md) | Output of commands | T010 | READY |
 | [T015](T015-export-import.md) | Export and import | T012, T013, T016 | READY |

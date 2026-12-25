@@ -1,0 +1,2 @@
+loss 1383 {'o': 'abcdXYH', 'ls': {'a': 1764, 'b': 1937, 'c': 3089, 'd': 1745}, 'p': 1200, 'r': 300, 'n': 160, 'f': 6} ('saved', {0: 66910930}) ('repeat', 26, 64, 6000, 6000)
+{('saved', 'saved'): 1174, ('unknown', 'saved'): 35, ('saved', 'unknown'): 30, ('unknown', 'unknown'): 49, ('repeat', 'unknown'): 20, ('repeat', 'saved'): 53, ('repeat', 'repeat'): 21, ('saved', 'repeat'): 1}

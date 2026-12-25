@@ -1,0 +1,49 @@
+faults phase duration r [600, 5] [0, 1807.5] 3300 300 first cycle index counted from 0 31
+maximum H time before death 3019200
+165422000 X X (51, 600000, 3009700, 3614500, 600300, 3615000, True) (54, 5000, 3009700, 3014200, 605600, 3615000, True) (5, 3019200, 0, 3014200, 3619800, 3615000, True)
+168441500 Y Y (51, 600000, 0, 595000, 3619800, 3615000, True) (55, 5000, 3610000, 3614500, 5300, 3615000, True) (5, 3019200, 0, 3614500, 3019500, 3615000, True)
+169041800 X X (52, 600000, 3009700, 3614500, 600300, 3615000, True) (55, 5000, 3009700, 3014200, 605600, 3615000, True) (5, 3019200, 0, 3014200, 3619800, 3615000, True)
+repeated
+r, offset delta 200 -10 repeated
+r, offset delta 200 0 repeated
+r, offset delta 200 10 repeated
+r, offset delta 300 -10 repeated
+r, offset delta 300 0 repeated
+r, offset delta 300 10 repeated
+r, offset delta 400 -10 repeated
+r, offset delta 400 0 repeated
+r, offset delta 400 10 repeated
+faults phase duration r [30, 30, 30] [0, 0, 0] 3595 300 first cycle index counted from 0 34
+maximum H time before death 3583900
+105613000 Y Y (37, 30000, 0, 0, 3644800, 3615000, True) (37, 30000, 3579700, 3614500, 30300, 3615000, True) (38, 30000, 3579700, 3584200, 60600, 3615000, True) (4, 3583900, 0, 3584200, 3614500, 3615000, True)
+105643300 X X (38, 30000, 3549400, 3614500, 30300, 3615000, True) (37, 30000, 3549400, 3584200, 60600, 3615000, True) (38, 30000, 3549400, 3553900, 90900, 3615000, True) (4, 3583900, 0, 3553900, 3644800, 3615000, True)
+109227500 Z Z (38, 30000, 0, 30300, 3614500, 3615000, True) (37, 30000, 0, 0, 3644800, 3615000, True) (39, 30000, 3610000, 3614500, 30300, 3615000, True) (4, 3583900, 0, 3614500, 3584200, 3615000, True)
+109257800 Y Y (38, 30000, 0, 0, 3644800, 3615000, True) (38, 30000, 3579700, 3614500, 30300, 3615000, True) (39, 30000, 3579700, 3584200, 60600, 3615000, True) (4, 3583900, 0, 3584200, 3614500, 3615000, True)
+repeated
+r, offset delta 200 -10 repeated
+r, offset delta 200 0 repeated
+r, offset delta 200 10 repeated
+r, offset delta 300 -10 repeated
+r, offset delta 300 0 repeated
+r, offset delta 300 10 repeated
+r, offset delta 400 -10 repeated
+r, offset delta 400 0 repeated
+r, offset delta 400 10 repeated
+faults phase duration r [60, 600, 600] [0, 1205, 2410] 2600 300 first cycle index counted from 0 52
+maximum H time before death 2473900
+98438000 Y Y (37, 60000, 3009700, 3014200, 660600, 3615000, True) (32, 600000, 3009700, 3614500, 600300, 3615000, True) (31, 600000, 0, 540000, 3674800, 3615000, True) (12, 2473900, 0, 3014200, 3074500, 3615000, True)
+99038300 Z Z (37, 60000, 2409400, 2413900, 1260900, 3615000, True) (32, 600000, 2409400, 3014200, 1200600, 3615000, True) (32, 600000, 2409400, 3614500, 600300, 3615000, True) (12, 2473900, 0, 2413900, 3674800, 3615000, True)
+101512500 X X (38, 60000, 3610000, 3614500, 60300, 3615000, True) (32, 600000, 0, 540000, 3674800, 3615000, True) (32, 600000, 0, 1140300, 3074500, 3615000, True) (12, 2473900, 0, 3614500, 2474200, 3615000, True)
+102112800 Y Y (38, 60000, 3009700, 3014200, 660600, 3615000, True) (33, 600000, 3009700, 3614500, 600300, 3615000, True) (32, 600000, 0, 540000, 3674800, 3615000, True) (12, 2473900, 0, 3014200, 3074500, 3615000, True)
+repeated
+r, offset delta 200 -10 repeated
+r, offset delta 200 0 repeated
+r, offset delta 200 10 repeated
+r, offset delta 300 -10 repeated
+r, offset delta 300 0 repeated
+r, offset delta 300 10 repeated
+r, offset delta 400 -10 repeated
+r, offset delta 400 0 repeated
+r, offset delta 400 10 repeated
+check corrected first launch time
+[(0, 0), (0, 1300), (180000, 180000), (180000, 181300), (360000, 539200), (360000, 1078600)] []

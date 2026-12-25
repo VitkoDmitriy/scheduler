@@ -414,3 +414,92 @@ Question: - | Message: - | Model: GPT-6
 
 F1 and F2 are recorded in the round-two addendum. No tests ran.
 
+## 34 | Fri Dec 25 19:17:42 UTC 2026 | architect -> qa
+Question: QA, second round | Message: QA-architect-07 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-07 | Reply to: -
+
+Question: QA, second round
+
+**Your second round can start: commit `01d7d9f` on the branch `implementation`.** It contains T001 to T012 with all corrections up to T008.
+
+**What to test:** T007 to T012, V1, V3, V4, S1 to S4, F1, F2, O11 and O12 from `docs/tasks/mandatory-checks.md`, and your own plan. Priorities, if time gets short:
+1. Pause, deletion and retries around a kill: V1, V4, F1, F2, and combinations of them.
+2. Nothing accepted is lost, no overlap, same key and due time for every repeat, also with all places taken.
+3. The status texts: every reason for waiting has to be true at the moment of the answer.
+
+**Known, not findings of yours** (corrections for T009 are on their way):
+- A command that kills itself just before its limit can be called a time limit if the service is held up.
+- If the kill at the time limit hangs, the command runs beyond its limit.
+
+**Not in this commit by plan:** cron (T013), output (T014), export and import (T015), request keys and final names in the API (T016), ownership and outages (T018), stopping in order (T024), metrics (T023).
+
+**New since your plan:** Q15 is decided, `DESIGN.md`, "Finding due work". 200 ms is how often the service looks, not a promise about the delay. Tests for it come later (T019).
+
+Containers only through `turn.py`, `shared` for functional tests. Report as soon as you find something that breaks a promise, don't wait for the end. Otherwise one report at the end, first line `From: qa | To: architect | Message: QA-qa-NN | Reply to: QA-architect-07`, with your next free number.
+
+## 35 | Fri Dec 25 19:17:43 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, verify `01d7d9f` and its ancestry, then build a fresh export through the queue. I’ll start with pause, deletion and retry behavior around crashes.
+
+## 36 | Fri Dec 25 19:19:05 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I verified the full commit and its ancestry. The clean export has a unique directory name, and the build is queued. I’ve prepared checks for paused and deleted work, including a command whose working directory disappears after a crash.
+
+## 37 | Fri Dec 25 19:20:31 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The build is next in the queue. I’ve added checks for all eight places being occupied, retries interrupted by a kill, and pause or deletion requests that lose their response. Those checks record the first history response after restart before polling health.
+
+## 38 | Fri Dec 25 19:24:17 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The pinned image built successfully. The test jobs are waiting behind another measurement. I’ll use the wait to check that the evidence comparisons reject false success, stale running status and incorrect retry timing.
+
+## 39 | Fri Dec 25 19:26:18 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first response after the paused kill showed the original attempt interrupted and recovery held. After resume, the same due time and key ran first. The two-place test stopped because my control job reached its second valid due time sooner than the check expected. I’ve preserved that run and queued an exclusive repeat.
+
+## 40 | Fri Dec 25 19:29:46 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The eight-place run produced 44 starts that matched history and database rows. All eight interrupted jobs recovered, and the three waiting jobs kept their original due times. The self-`SIGTERM` command recorded a failure, then succeeded with the same key after the planned 10-second wait.
+
+## 41 | Fri Dec 25 19:31:45 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+A kill during the first retry left the retry count intact. Recovery ran under the original key, and retry two followed the next saved failure by 20.214 seconds. I also saw `startedAt` shift backward by 1–2 ms when some attempts changed from running to interrupted. I’ll flag that separately because the approved behavior doesn’t specify timestamp stability across that transition.
+
+## 42 | Fri Dec 25 19:33:53 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The 200 pause/resume cycles showed no marker inside a confirmed pause window. I also killed the scheduler with pause and delete requests in flight. Both responses were lost, so I treated the outcomes as unknown until the repeated requests were confirmed.
+
+## 43 | Fri Dec 25 19:34:56 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The stalled cleanup became visible with a reason and timestamp, blocked the next launch, and cleared automatically while the neighboring job kept running. For O12, I read success first, then recorded the file length. The allowed pre-success repeat was present, and no later line reused that key.
+
+## 44 | Fri Dec 25 19:37:33 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The exclusive two-place repeat passed. When a place opened, the paused and deleted jobs stayed idle. The paused job later ran under its original key. I also verified queue order across a restart. The five-retry test is now running with real waits through 160 seconds.
+
+## 45 | Fri Dec 25 19:41:01 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first four retries started after 10.144, 20.129, 40.135 and 80.113 seconds. The fifth is scheduled 160 seconds after the last failure. I’ll verify that it runs once and that the schedule then moves to the latest due time.
+
+## 46 | Fri Dec 25 19:45:18 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The fifth retry started after 160.089 seconds. The scheduler recorded six failures under one key, explained the 102 skipped due times, and ran the latest occurrence with a new key. One downtime check remains in the shared queue.
+
+## 47 | Fri Dec 25 19:47:14 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The overdue retry ran before newer work after restart. The history named the planned retry in the skipped range, and the zero-retry neighbor didn’t replay its failure. I’m finishing the evidence index and checking that all QA resources are gone.
+

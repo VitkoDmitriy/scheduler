@@ -1,0 +1,7 @@
+(600, 5) baseline {}
+one missed alignment 32 X at 27869600 (600000, 13, 3009700, 3614500) changed to (600000, 13, 3610000, 3614500) giving {0: 35390030}
+(6, 6, 6) baseline {0: 10150330}
+(30, 30, 30) baseline {}
+(60, 600, 600) baseline {}
+one missed alignment 16 H at 4527400 (600000, 8, 39700, 3614500) changed to (600000, 8, 160000, 3614500) giving {0: 13643130}
+(5, 6) baseline {0: 12003630}

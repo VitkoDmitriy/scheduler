@@ -1,0 +1,7 @@
+R3e   600 s + 5 s, command 3300 s                             results in 30 days  644, first after     3.5 h, longest gap     3.5 h, crashes   741, longest-wait breaches 0
+R3e   3 x 30 s, command 3595 s                                results in 30 days  644, first after     3.0 h, longest gap     3.0 h, crashes   745, longest-wait breaches 0
+R3e   60/600/600 s, command 2600 s                            results in 30 days  644, first after     5.6 h, longest gap     5.6 h, crashes   755, longest-wait breaches 0
+R3e   1 culprit 5 s, 3 healthy jobs longer than their period  results in 30 days    0, first after     inf h, longest gap   720.0 h, crashes   724, longest-wait breaches 0
+      exact repetition of the state (crashes, seconds): None
+R3e   1 culprit 5 s, command 3595 s                           results in 30 days  647, first after     2.6 h, longest gap     2.6 h, crashes   726, longest-wait breaches 0
+R3e   1 culprit 600 s, command 3595 s                         results in 30 days  612, first after     2.3 h, longest gap     3.7 h, crashes   623, longest-wait breaches 0

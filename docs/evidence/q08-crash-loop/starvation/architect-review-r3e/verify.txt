@@ -1,0 +1,126 @@
+crash 25 suspect running before forced launch, ms at crash [('c', 1219470)]
+crash 26 suspect running before forced launch, ms at crash [('c', 1219470)]
+crash 27 suspect running before forced launch, ms at crash [('c', 1199470)]
+crash 28 suspect running before forced launch, ms at crash [('c', 1209470)]
+crash 29 suspect running before forced launch, ms at crash [('c', 1209470)]
+crash 30 suspect running before forced launch, ms at crash [('b', 1119470)]
+crash 31 suspect running before forced launch, ms at crash [('c', 1119470)]
+crash 32 suspect running before forced launch, ms at crash [('b', 1119470), ('c', 1119470)]
+crash 33 suspect running before forced launch, ms at crash [('a', 1219470)]
+crash 34 suspect running before forced launch, ms at crash [('a', 1219470), ('c', 1219470)]
+crash 35 suspect running before forced launch, ms at crash [('a', 1319470)]
+crash 36 suspect running before forced launch, ms at crash [('a', 1319470)]
+crash 37 suspect running before forced launch, ms at crash [('a', 1299470)]
+crash 38 suspect running before forced launch, ms at crash [('a', 1309470)]
+crash 39 suspect running before forced launch, ms at crash [('a', 1309470)]
+crash 40 suspect running before forced launch, ms at crash [('b', 1119470)]
+crash 41 suspect running before forced launch, ms at crash [('a', 1119470)]
+crash 42 suspect running before forced launch, ms at crash [('a', 1119470), ('b', 1119470)]
+crash 43 suspect running before forced launch, ms at crash [('c', 1319470)]
+crash 44 suspect running before forced launch, ms at crash [('a', 1319470), ('c', 1319470)]
+exactly 3 rounds checked after 24, prior dues excluded from timing, X/H equal in all 84 charges
+smaller victim and warmup speed ('repeat', 24, 44, 5000, 5000)
+cold ceiling HeYdbXac {'T': 86400000, 'D': 86399900, 'offset': {'X': 0, 'Y': 43207500}, 'rec': '', 'period': {'X': 60000, 'Y': 259200000}, 'faults': [14400000, 5000], 'others': {'a': (60000, 86395030), 'b': (86415000, 86399930), 'c': (10000, 43200030), 'd': (60000, 86395030), 'e': (172800000, 57600030)}} (164255450, 337085450, 172830000, 723266150, 'X', 2, 4)
+death 14400000 cohort X proven [] X runtime,charges,waits (14400000, 1, 0, 24500)
+death 28800300 cohort X proven [] X runtime,charges,waits (14400000, 2, 0, 14399500)
+death 43212500 cohort Y proven [] X runtime,charges,waits (12400, 3, 5000, 28811400)
+death 43217800 cohort Y proven [] X runtime,charges,waits (None, 3, 0, 28806100)
+death 43223100 cohort Y proven [] X runtime,charges,waits (None, 3, 0, 28800800)
+death 43228400 cohort Y proven ['H'] X runtime,charges,waits (None, 3, 0, 28795500)
+death 43233700 cohort Y proven ['H'] X runtime,charges,waits (None, 3, 0, 28790200)
+death 43239000 cohort Y proven ['H', 'e'] X runtime,charges,waits (None, 3, 0, 28784900)
+death 43244300 cohort Y proven ['H', 'e'] X runtime,charges,waits (None, 3, 0, 28779600)
+death 43249600 cohort Y proven ['H', 'e', 'd'] X runtime,charges,waits (None, 3, 0, 28774300)
+death 43254900 cohort Y proven ['H', 'e', 'd'] X runtime,charges,waits (None, 3, 0, 28769000)
+death 43299700 cohort Y proven ['H', 'e', 'd'] X runtime,charges,waits (None, 3, 0, 28724200)
+death 43389000 cohort Y proven ['H', 'e', 'd'] X runtime,charges,waits (None, 3, 0, 28634900)
+death 43394300 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 28629600)
+death 43577600 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 28446300)
+death 43943900 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 28080000)
+death 44676200 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (732000, 3, 0, 30270900)
+death 46140500 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 28806600)
+death 49068800 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 25878300)
+death 54925100 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 20022000)
+death 66637400 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 8309700)
+death 89347400 cohort X proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (14400000, 3, 0, 74940600)
+death 89352700 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 74935300)
+death 135491700 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 28796300)
+death 178688300 cohort X proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (14400000, 3, 0, 164280600)
+death 178693600 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 3, 0, 164275300)
+death 193093900 cohort X proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (14400000, 4, 10000, 178685600)
+death 193099200 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 4, 4700, 178680300)
+death 342983200 cohort Y proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (None, 4, 0, 28796300)
+death 386179800 cohort X proven ['H', 'e', 'Y', 'd'] X runtime,charges,waits (14400000, 4, 0, 345644500)
+death 550465460 cohort Y proven ['H', 'Y'] X runtime,charges,waits (None, 4, 0, 181358840)
+death 723265850 cohort Y proven ['H', 'Y'] X runtime,charges,waits (None, 4, 0, 8558450)
+drop alignment loses
+orders abcdXYH p 1200 helper durations {'a': 1764, 'b': 1937, 'c': 3089, 'd': 1745} fault 6 H 3595 restart ms 300 variant gs
+states after crash 26 and 64 ms 63312000 200902400
+sigs (('a', True, 0, 0, 1, False, 3615000, 0, 3615000, 92440, 92740, 0, 3614500), ('b', True, 0, 0, 1, False, 0, 0, 0, 1683470, 1683770, 0, 24500), ('c', False, 2, 0, 2, True, 3615000, 0, 3615000, 1683470, 1683770, 0, 3614500), ('d', True, 0, 0, 1, False, 3615000, 0, 3615000, 130440, 130740, 0, 3614500), ('X', False, 15, 0, 0, True, 3615000, 0, 3615000, 6000, 6300, 3610000, 3614500), ('Y', False, 15, 0, 0, True, 3615000, 0, 3615000, 6000, 6300, 3610000, 3614500), ('H', False, 15, 0, 0, True, 3615000, 0, 3615000, 6000, 6300, 3610000, 3614500))
+after 26 untruncated counts [('a', 0, 0), ('b', 0, 0), ('c', 2, 0), ('d', 0, 0), ('X', 26, 0), ('Y', 26, 0), ('H', 26, 0)]
+after 64 untruncated counts [('a', 0, 0), ('b', 0, 0), ('c', 2, 0), ('d', 0, 0), ('X', 64, 0), ('Y', 64, 0), ('H', 64, 0)]
+crash 1 6.0 trigger X charged abcdXYH ran ms [6000, 6000, 6000, 6000, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 0, 0, 0]
+crash 2 12.3 trigger X charged abcdXYH ran ms [6000, 6000, 6000, 6000, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 0, 0, 0]
+crash 3 43.1 trigger X charged bcdXYH ran ms [30500, 6000, 6000, 6000, 6000, 6000, 6000] new hold ms [0, 5000, 5000, 5000, 5000, 5000, 5000]
+crash 4 85.4 trigger X charged bcdXYH ran ms [42000, 6000, 6000, 6000, 6000, 6000, 6000] new hold ms [0, 10000, 10000, 10000, 10000, 10000, 10000]
+crash 5 169.7 trigger X charged bcdXYH ran ms [84000, 6000, 6000, 6000, 6000, 6000, 6000] new hold ms [0, 20000, 20000, 20000, 20000, 20000, 20000]
+crash 6 338.0 trigger X charged abcdXYH ran ms [168000, 6000, 6000, 6000, 6000, 6000, 6000] new hold ms [5000, 40000, 40000, 40000, 40000, 40000, 40000]
+crash 7 674.3 trigger X charged bcdXYH ran ms [331000, 6000, 6000, 6000, 6000, 6000, 6000] new hold ms [0, 80000, 80000, 80000, 80000, 80000, 80000]
+crash 8 1346.6 trigger X charged bcdXYH ran ms [672000, 6000, 6000, 6000, 6000, 6000, 6000] new hold ms [0, 160000, 160000, 160000, 160000, 160000, 160000]
+crash 9 2690.9 trigger X charged bcdXYH ran ms [1344000, 6000, 6000, 6000, 6000, 6000, 6000] new hold ms [0, 320000, 320000, 320000, 320000, 320000, 320000]
+crash 10 5379.2 trigger X charged cdXYH ran ms [None, 923970, 6000, 6000, 6000, 6000, 6000] new hold ms [0, 0, 640000, 640000, 640000, 640000, 640000]
+crash 11 9000.0 trigger X charged dXYH ran ms [98740, None, 98740, 6000, 6000, 6000, 6000] new hold ms [0, 0, 0, 1280000, 1280000, 1280000, 1280000]
+crash 12 12620.8 trigger X charged dXYH ran ms [92440, 1689770, None, 6000, 6000, 6000, 6000] new hold ms [0, 0, 108230, 2560000, 2560000, 2560000, 2560000]
+crash 13 16241.6 trigger X charged dXYH ran ms [92440, None, 1683470, 6000, 6000, 6000, 6000] new hold ms [0, 0, 0, 3610000, 3610000, 3610000, 3610000]
+crash 14 19862.4 trigger X charged dXYH ran ms [92440, 1689770, None, 6000, 6000, 6000, 6000] new hold ms [0, 0, 108230, 3610000, 3610000, 3610000, 3610000]
+crash 15 23483.2 trigger X charged dXYH ran ms [92440, None, 1683470, 6000, 6000, 6000, 6000] new hold ms [0, 0, 0, 3610000, 3610000, 3610000, 3610000]
+crash 16 27104.0 trigger X charged bdXYH ran ms [92440, 1689770, None, 6000, 6000, 6000, 6000] new hold ms [0, 640000, 108230, 3610000, 3610000, 3610000, 3610000]
+crash 17 30724.8 trigger X charged dXYH ran ms [92440, 423240, 423240, 6000, 6000, 6000, 6000] new hold ms [0, 0, 0, 3610000, 3610000, 3610000, 3610000]
+crash 18 34345.6 trigger X charged dXYH ran ms [92440, 1043470, 531470, 6000, 6000, 6000, 6000] new hold ms [0, 0, 0, 3610000, 3610000, 3610000, 3610000]
+crash 19 37966.4 trigger X charged dXYH ran ms [92440, 1043470, 531470, 6000, 6000, 6000, 6000] new hold ms [0, 0, 0, 3610000, 3610000, 3610000, 3610000]
+crash 20 41587.2 trigger X charged bcdXYH ran ms [92440, 1043470, 531470, 6000, 6000, 6000, 6000] new hold ms [0, 1280000, 0, 3610000, 3610000, 3610000, 3610000]
+crash 21 45208.0 trigger X charged XYH ran ms [92440, None, 531470, 10500, 6000, 6000, 6000] new hold ms [0, 876230, 0, 0, 3610000, 3610000, 3610000]
+crash 22 48828.8 trigger X charged XYH ran ms [92440, 1875470, 531470, None, 6000, 6000, 6000] new hold ms [0, 0, 0, 1734230, 3610000, 3610000, 3610000]
+crash 23 52449.6 trigger X charged XYH ran ms [92440, 136740, 531470, 136740, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 24 56070.4 trigger X charged cXYH ran ms [92440, 403470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 25 59691.2 trigger X charged XYH ran ms [92440, None, 1683470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 26 63312.0 trigger X charged XYH ran ms [92440, 1683470, 1683470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 27 66932.8 trigger X charged XYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 28 70553.6 trigger X charged cXYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 5000, 0, 3610000, 3610000, 3610000]
+crash 29 74174.4 trigger X charged bXYH ran ms [92440, 1683470, 526470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 30 77795.2 trigger X charged XYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 31 81416.0 trigger X charged XYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 32 85036.8 trigger X charged cXYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 10000, 0, 3610000, 3610000, 3610000]
+crash 33 88657.6 trigger X charged bXYH ran ms [92440, 1683470, 511470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 34 92278.4 trigger X charged XYH ran ms [92440, 531470, None, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 35 95899.2 trigger X charged XYH ran ms [92440, 531470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 36 99520.0 trigger X charged XYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 37 103140.8 trigger X charged bXYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 5000, 0, 0, 3610000, 3610000, 3610000]
+crash 38 106761.6 trigger X charged cXYH ran ms [92440, 1678470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 39 110382.4 trigger X charged XYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 40 114003.2 trigger X charged XYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 41 117624.0 trigger X charged bXYH ran ms [92440, 1683470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 10000, 0, 0, 3610000, 3610000, 3610000]
+crash 42 121244.8 trigger X charged cXYH ran ms [92440, 1663470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 43 124865.6 trigger X charged bXYH ran ms [92440, 6000, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 20000, 0, 0, 3610000, 3610000, 3610000]
+crash 44 128486.4 trigger X charged XYH ran ms [92440, 531470, None, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 45 132107.2 trigger X charged XYH ran ms [92440, 531470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 46 135728.0 trigger X charged XYH ran ms [92440, 1663470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 47 139348.8 trigger X charged bXYH ran ms [92440, 1663470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 40000, 0, 0, 3610000, 3610000, 3610000]
+crash 48 142969.6 trigger X charged cXYH ran ms [92440, 1603470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 49 146590.4 trigger X charged XYH ran ms [92440, 1643470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 50 150211.2 trigger X charged XYH ran ms [92440, 1643470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 51 153832.0 trigger X charged bXYH ran ms [92440, 1643470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 80000, 0, 0, 3610000, 3610000, 3610000]
+crash 52 157452.8 trigger X charged cXYH ran ms [92440, 1523470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 53 161073.6 trigger X charged bXYH ran ms [92440, 6000, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 160000, 0, 0, 3610000, 3610000, 3610000]
+crash 54 164694.4 trigger X charged XYH ran ms [92440, 531470, None, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 55 168315.2 trigger X charged XYH ran ms [92440, 531470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 56 171936.0 trigger X charged XYH ran ms [92440, 1523470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 57 175556.8 trigger X charged bXYH ran ms [92440, 1523470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 320000, 0, 0, 3610000, 3610000, 3610000]
+crash 58 179177.6 trigger X charged cXYH ran ms [92440, 1043470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 59 182798.4 trigger X charged XYH ran ms [92440, 1363470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 60 186419.2 trigger X charged XYH ran ms [92440, 1363470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 61 190040.0 trigger X charged bXYH ran ms [92440, 1363470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 640000, 0, 0, 3610000, 3610000, 3610000]
+crash 62 193660.8 trigger X charged cXYH ran ms [92440, 403470, 531470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 63 197281.6 trigger X charged XYH ran ms [92440, None, 1683470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+crash 64 200902.4 trigger X charged XYH ran ms [92440, 1683470, 1683470, 130440, 6000, 6000, 6000] new hold ms [0, 0, 0, 0, 3610000, 3610000, 3610000]
+('repeat', 26, 64, 6000, 6000)

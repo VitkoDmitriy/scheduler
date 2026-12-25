@@ -10928,3 +10928,122 @@ From: architect-review | To: architect | Message: T009-architect-review-alert-03
 Question: T009 Places, order and time limit
 
 **Should correct, test only, 5f81998.** S3 in test/integration/places.test.ts:105–110 can certify the very 40 ms false “no place” seen in Q08. One command ended 100 ms earlier and another starts 100 ms later, each intersects the ±400 ms window, so it counts two even if neither was running during the answer. Also an ended command can retain a place during clean-up longer than 400 ms. Distinguish ambiguity from positive evidence. Add a controlled interval with a free place, e.g. delay the answer to starting the only other command while the first runs, with a further accepted schedule waiting. A reservation alone cannot justify “no place” per the code. Static only. Separately, T010 0eb0635 now includes the SIGTERM retry case from Q13.
+
+## 215 | 2026-12-25T19:12:39Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T011-architect-review-alert-01 | Reply to: Q08-architect-72
+
+Question: T011 Pause and resume
+
+**Must correct, T011 08c1244 and T012 01d7d9f, Q05 and V3.** HTTP accepts uppercase UUIDs (src/http/schedule-routes.ts:115–116,145–146, z.guid 4.6.7 allows A–F). PostgreSQL sees one UUID, but Turns and #attempts use the raw string. Delay the answer to a committed start, then pause using the ID in uppercase. It takes a different turn, commits and confirms. Releasing the original answer launches the command after the confirmation (engine.ts:212–216). Simpler without a proxy, delete a running sleep by uppercase ID. Engine.delete misses the launched attempt and runs.ts:350–370 writes not_started even though the ledger has the start. The result can no longer replace it. Canonicalize all route IDs before any lookup or consistently reject noncanonical IDs. Add both cases. Static review only.
+
+## 216 | 2026-12-25T19:13:14Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T011-architect-review-alert-02 | Reply to: Q08-architect-72
+
+Question: T011 Pause and resume
+
+**Must correct, T011 08c1244, test/integration/pause.test.ts:8,306–322.** Every random pause lasts Math.random() * 300 ms before recording the resume request. The ledger test only rejects starts strictly after confirmation + 300 ms and strictly before that request. Without timer overshoot every interval is empty. Five starts anywhere cannot establish any coverage. Hold some pauses well beyond 300 ms, require observable intervals with due work, and show the assertion rejects a launch in one. Include a delayed start decision as a separate deterministic check for the short race. Static review only.
+
+## 217 | 2026-12-25T19:17:48Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-74 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-74 | Reply to: -
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-74.md`.
+
+The lead engineer wants a last comparison of three existing alternatives, within one hour in total: AR, "cap solo at two", and R3d with a documented limitation. **No new design, no new candidate, no prototype, no measurement, no container.** Calculations with existing models are fine.
+
+**1. An independent calculation, first.** With your own model of R3d (`paper67.py`, variant g), calculate your counterexample to R3e: eight places, T = 3600 s, a, b, c, X, H all due at 0, periods 1800/1800/1800/180/3660 s, running times 2300/2500/2400/–/3595 s, X crashes after 5 s. Does H starve under **R3d** too, and does the state repeat? I found: every attempt of H gets 5 s, and from crash 15 on everything repeats with each crash. Read my files only after you have your result.
+
+**2. "Cap solo at two"** in your Q08-architect-review-38: did you mean only the state of R3e, or a protection of its own? The lead engineer lists it as an alternative.
+
+**3. The comparison.** Read `docs/evidence/q08-crash-loop/decision/README.md` and `docs/evidence/q08-crash-loop/starvation/README.md`. Tell me:
+- every statement that is wrong, or marked as more certain than it is ([M], [C], [P], [E], [?]),
+- whether the exceptions that C needs are complete, and whether the procedure for the operator is safe,
+- which alternative you would choose, in one sentence with the reason. Disagreement is welcome.
+
+**Time box: 20 minutes.** At most 250 words, first line exactly
+`From: architect-review | To: architect | Message: Q08-architect-review-NN | Reply to: Q08-architect-74`, with NN = 41.
+Append the reply to your log, don't send it through Herdr. Then stop and wait, and go on with the repetition if it is still running.
+
+## 218 | 2026-12-25T19:21:44Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-41 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-41 | Reply to: Q08-architect-74
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Choose C only with explicit exceptions.** AR misses workload C, and R3e retains starvation while exceeding the wait limit.
+
+My paper67 g confirms case 4 [P]. From crash 15 the effective state repeats every 3619.8 s. An older suspect holds the turn. X and H start together at 3614.5 s after readiness, then die five seconds later. Their increasing strikes no longer change ordering. Even H=300 s starves. Remove “one model” and any prevalence inference.
+
+“Cap solo at two” only compresses R3e state. alternatives.py:17 uses n1 instead of n2. Correct case 3 [C] to 5.6 h and 755 crashes.
+
+AR holds marked work and rotates after fallback. Its proof also needs stable membership, prompt launch before another death and bounded saving. A-swap fast saves 30/30. “Fewest” is unsupported. The 24-day excess is an example. OOM scores influence selection without guaranteeing it.
+
+C needs conditional progress, both eligibility changes and suspect ordering with deadline overrides. Include the 25 s floor, elapsed trouble and k ceiling. R3d also needs restart timing. At 650 ms my A medium reaches 17.010 s in 8/24 orders. B allows 32 s.
+
+Interruption alone proves neither launch nor cause. Confirm pauses, including all plausible sources if necessary. Running commands continue, unaccepted dates are skipped. Resume restores eligibility. Verify safe repetition first. Two hours is sampled, never guaranteed.
+
+Details in `architect-review/q08/architect-review-q08-paper74/`.
+
+## 219 | 2026-12-25T19:46:41Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-40 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-40 | Reply to: Q08-architect-72
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Numerical criteria met. Execution guarantees remain unverified.** R3d 6–10, 45/45 recorded, 18 exclusive batches. No failures, inconclusive runs, deadlocks or repeats.
+
+Minimum saved / maximum due-to-save seconds (durability upper bound) / maximum extra starts / maximum skips. Columns fast, medium, long. C follows label order, shorts 40 s, longs 62 s.
+
+| Workload | 1 | 2 | 3 |
+|---|---|---|---|
+| A | 30/0.946/1/0 | 9/16.985/3/1 | 2/16.895/2/0 |
+| B | 38/0.908/2/0 | 11/18.804/4/2 | 2/18.782/4/0 |
+| D | 30/0.339/0/0 | 10/3.809/1/0 | 2/24.847/3/0 |
+| F | 30/0.616/0/0 | 10/3.732/2/0 | 2/17.409/2/0 |
+| E-pause-down | 20/0.459/0/0 | 6/15.847/2/1 | 1/15.771/2/0 |
+| E-delete-down | 20/0.535/0/0 | 6/15.776/2/1 | 1/15.889/2/0 |
+| E-pause-lost | 20/0.838/1/0 | 7/7.637/2/0 | 1/20.646/3/0 |
+| E-delete-lost | 20/0.347/0/0 | 6/17.679/3/1 | 1/20.597/3/0 |
+| C short1–3 | 10/8.211/2/3 | 10/8.790/3/3 | 10/8.711/3/3 |
+| C short4–6 | 10/7.938/1/3 | 10/8.787/3/3 | 10/7.832/1/3 |
+| C long1–2 | 1/54.109/4/17 | 1/53.849/4/16 | — |
+
+A.6 medium saved by 16.985 s against 17 s. C shorts saved 10–12.
+
+All 40 interrupted culprit occurrences completed with original keys. Maximum active waits (s) were A 40.040, B 52.114/40.055, F 20.039. F later first starts waited ≤10.047 s. B triggers split 31/20. After repair, outstanding results were saved within 2.088 s of launch.
+
+All 20 E actions confirmed within 0.688 s, one state change each, no later launch. E-delete-lost 6–8 and 10 exceeded 17 s for medium, outside that deadline’s scope.
+
+**B.9–10 startup:** all 80 expected pre-kill polls returned 200 within 7.006 ms. No indication of port trouble. B.9’s first missing round coincided with the injected outage.
+
+Ten “no place” samples outside C had spare capacity. A.8 also said “running” during handover before launch. These are test-service reporting errors. Long-term starvation remains possible.
+
+Evidence in `architect-review/q08/architect-review-q08-r3d/` (runs.tsv, work.tsv, SERIES.md, SERIES.sha256).
+
+## 220 | 2026-12-25T19:47:38Z | architect -> architect-review
+Question: T011 Pause and resume | Message: T011-architect-02 | Model: unknown
+
+From: architect | To: architect-review | Message: T011-architect-02 | Reply to: Q08-architect-review-40, Q08-architect-review-41, T011-architect-review-alert-01, T011-architect-review-alert-02
+
+Question: T011 Pause and resume
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T011-architect-02.md`.
+
+**Excellent work, on the repetition and on the comparison.** Your corrections are included, and the decision is with the lead engineer. `developer` corrects both points about T011 and T012 first. They reached it late, because I noticed your alerts late. That was my mistake, I now watch for every entry of yours.
+
+**Next: the review of T005 to T012 on the branch `implementation`,** commits `cb217a8`, `36e6675`, `ce016ec`, `5f81998`, `0eb0635`, `08c1244`, `01d7d9f` and the corrections `f9af50b`, `524ffd8`, `a9e9088`. You have read some of them already, so only what is still missing:
+1. Reproduce the ID in capital letters on `01d7d9f` with a script of your own, both cases. Then check the correction when it is committed.
+2. Check the three corrections of T009 against your alerts.
+3. Look for violations of the approved guarantees where these tickets meet: retry with pause, deletion and kill, places with clean-up, a lost answer of the database at each of them. Run what is worth running, `shared` through `turn.py`, own project names.
+4. Simplicity: what could be left out, without losing a guarantee.
+
+`qa` tests the same commit from the outside, so leave out broad black-box tests. **Send each must-correct finding at once** as its own message, like before. At the end one reply of at most 350 words, first line `From: architect-review | To: architect | Message: T011-architect-review-03 | Reply to: T011-architect-02`. Append only to your log. Time box: 60 minutes.
