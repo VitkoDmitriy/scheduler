@@ -72,7 +72,7 @@ describe('pause and resume', { concurrency: true }, () => {
           for: 'recovery',
           retry: null,
           reason: 'paused',
-          detail: null,
+          detail: 'the schedule is paused',
           until: null,
         });
         assert.deepEqual(
@@ -126,7 +126,13 @@ describe('pause and resume', { concurrency: true }, () => {
       await request(project, id, 'pause');
       const held = {
         ...accepted,
-        waiting: { for: 'first_attempt', retry: null, reason: 'paused', detail: null, until: null },
+        waiting: {
+          for: 'first_attempt',
+          retry: null,
+          reason: 'paused',
+          detail: 'the schedule is paused',
+          until: null,
+        },
       };
       assert.deepEqual(await read(), held);
 
@@ -183,7 +189,7 @@ describe('pause and resume', { concurrency: true }, () => {
         for: 'retry',
         retry: { number: 1, plannedAt: iso(planned) },
         reason: 'paused',
-        detail: null,
+        detail: 'the schedule is paused',
         until: null,
       };
       assert.deepEqual(held.waiting, waiting);
@@ -233,7 +239,12 @@ describe('pause and resume', { concurrency: true }, () => {
         firstDueAt: iso(due(2)),
         lastDueAt: iso(upcoming - INTERVAL_MS),
         dueTimes: (upcoming - due(2)) / INTERVAL_MS,
-        rule: { reason: 'paused', pausedAt: iso(pausedAt), resumedAt: decidedAt },
+        rule: {
+          reason: 'paused',
+          detail: 'the schedule was paused',
+          pausedAt: iso(pausedAt),
+          resumedAt: decidedAt,
+        },
       });
       assert.equal(circumstances.previousOccurrence.dueAt, iso(due(1)));
     });

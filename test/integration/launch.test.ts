@@ -97,7 +97,6 @@ describe('commands that cannot be started', () => {
               durationMs: null,
               exitCode: null,
               signal: null,
-              endedBy: null,
               timeLimit: { seconds: 3_600, reached: null, killed: null },
               reason,
             });

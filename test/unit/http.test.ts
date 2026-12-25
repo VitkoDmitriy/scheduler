@@ -5,6 +5,7 @@ import { Database } from '../../src/db/database.ts';
 import { Engine } from '../../src/engine.ts';
 import { createApp } from '../../src/http/app.ts';
 import { HistoryStore } from '../../src/history.ts';
+import { RequestKeys } from '../../src/request-keys.ts';
 import { RunStore } from '../../src/runs.ts';
 import { ScheduleStore } from '../../src/schedules.ts';
 
@@ -15,6 +16,7 @@ const nowhere = new Database('postgres://nobody@127.0.0.1:1/none', log);
 const runs = new RunStore(nowhere);
 const app = createApp({
   schedules: new ScheduleStore(nowhere),
+  requestKeys: new RequestKeys(nowhere),
   history: new HistoryStore(nowhere),
   engine: new Engine(runs, { places: 8, processLimit: 512, log }),
   isReady: () => isReady,
@@ -42,7 +44,7 @@ test('GET /healthz answers 503 while the database cannot be reached', async () =
 
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), {
-      error: { code: 'unavailable', message: 'The database cannot be reached' },
+      error: { code: 'database_unavailable', message: 'The database cannot be reached' },
     });
   } finally {
     isDatabaseReachable = true;
@@ -57,7 +59,7 @@ test('until the service is ready, only the reason is answered', async () => {
 
       assert.equal(response.status, 503);
       assert.deepEqual(await response.json(), {
-        error: { code: 'unavailable', message: 'The service is still starting' },
+        error: { code: 'starting', message: 'The service is still starting' },
       });
     }
   } finally {
@@ -70,7 +72,7 @@ test('a request that needs an unreachable database answers 503', async () => {
 
   assert.equal(response.status, 503);
   const body = (await response.json()) as { error: { code: string } };
-  assert.equal(body.error.code, 'unavailable');
+  assert.equal(body.error.code, 'database_unavailable');
 });
 
 test('an unknown path answers 404 with a JSON error', async () => {

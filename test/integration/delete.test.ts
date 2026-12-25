@@ -3,6 +3,10 @@ import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 
+const DELETED = {
+  reason: 'deleted',
+  detail: 'the schedule was deleted before they were accepted',
+};
 const NOTE = 'echo "$SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> "/data/$LEDGER";';
 
 // Those that restart the service or limit it have one of their own.
@@ -64,7 +68,7 @@ describe('delete', { concurrency: true }, () => {
       const due = (number: number) => Date.parse(createdAt) + number * 2_000;
       for (const { type, rule, decidedAt, lastDueAt } of before.slice(0, -1)) {
         assert.equal(type, 'skipped');
-        assert.deepEqual(rule, { reason: 'deleted' });
+        assert.deepEqual(rule, DELETED);
         assert.equal(decidedAt, deleted.deletedAt);
         assert.ok(Date.parse(lastDueAt) <= Date.parse(decidedAt));
       }
@@ -110,7 +114,7 @@ describe('delete', { concurrency: true }, () => {
       assert.equal(occurrence.attempts[0].exitCode, 7);
       assert.equal(occurrence.state, 'failed');
       assert.equal(occurrence.reason, 'deleted');
-      assert.deepEqual(skipped.rule, { reason: 'deleted' });
+      assert.deepEqual(skipped.rule, DELETED);
       assert.deepEqual(skipped.circumstances.previousOccurrence.plannedRetries, []);
       // The same if deletion and failure had happened in the same millisecond, which is made so here.
       await project.sql(

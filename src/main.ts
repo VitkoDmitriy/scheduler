@@ -7,6 +7,7 @@ import { Engine } from './engine.ts';
 import { GapCounter } from './gap-counter.ts';
 import { HistoryStore } from './history.ts';
 import { createApp } from './http/app.ts';
+import { RequestKeys } from './request-keys.ts';
 import { RunStore } from './runs.ts';
 import { ScheduleStore } from './schedules.ts';
 import { checkEnvironment, UnsupportedEnvironment } from './start-check.ts';
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
 
   const app = createApp({
     schedules: new ScheduleStore(database),
+    requestKeys: new RequestKeys(database),
     history: new HistoryStore(database),
     engine,
     isReady: () => ready,

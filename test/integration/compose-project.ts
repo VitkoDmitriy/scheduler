@@ -6,7 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { json } from 'node:stream/consumers';
+import { text } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
@@ -91,24 +91,41 @@ export class ComposeProject {
 
   /** Status 0 stands for no usable answer, for example because the service was killed meanwhile. */
   async request(method: string, path: string, body?: unknown): Promise<Answer> {
+    const content = body === undefined ? undefined : JSON.stringify(body);
+    const { status, text } = await this.send(method, path, content);
+    return { status, body: status === 0 ? undefined : JSON.parse(text) };
+  }
+
+  /** With exactly these bytes and headers. A header with several values is sent several times. */
+  async send(
+    method: string,
+    path: string,
+    content?: string,
+    headers: http.OutgoingHttpHeaders = {},
+    port = this.port,
+  ): Promise<{ status: number; headers: http.IncomingHttpHeaders; text: string }> {
     try {
       // Not fetch: on macOS it ends the whole test if a new connection is reset at once.
       const request = http.request({
         host: '127.0.0.1',
-        port: this.port,
+        port,
         method,
         path,
         agent: false,
         signal: AbortSignal.timeout(15_000),
-        ...(body !== undefined && { headers: { 'content-type': 'application/json' } }),
+        headers: {
+          ...(content !== undefined && { 'content-type': 'application/json' }),
+          ...headers,
+        },
       });
       // Without a listener, an error after the answer would end the test.
       request.on('error', () => undefined);
-      request.end(body === undefined ? undefined : JSON.stringify(body));
+      request.end(content);
       const [response] = (await once(request, 'response')) as [http.IncomingMessage];
-      return { status: response.statusCode ?? 0, body: (await json(response)) as Json };
+      const answer = { headers: response.headers, text: await text(response) };
+      return { status: response.statusCode ?? 0, ...answer };
     } catch {
-      return { status: 0, body: undefined };
+      return { status: 0, headers: {}, text: '' };
     }
   }
 

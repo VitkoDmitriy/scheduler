@@ -80,41 +80,6 @@ export class ScheduleStore {
     this.#database = database;
   }
 
-  async create(settings: ScheduleSettings): Promise<Schedule> {
-    const createdAt = new Date();
-    const firstDueTime = nextDueTime(dueRule({ ...settings, createdAt }), createdAt);
-    try {
-      const [schedule] = await this.#database.query<Schedule>(
-        `insert into schedules (id, name, command, cron, interval_seconds, timezone, env,
-           working_directory, retries, time_limit_seconds, created_at,
-           decided_until, next_due_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12)
-         returning ${COLUMNS}`,
-        [
-          randomUUID(),
-          settings.name,
-          settings.command,
-          settings.cron,
-          settings.intervalSeconds,
-          settings.timezone,
-          settings.env,
-          settings.workingDirectory,
-          settings.retries,
-          settings.timeLimitSeconds,
-          createdAt,
-          firstDueTime,
-        ],
-      );
-      if (!schedule) throw new Error('the database returned no schedule');
-      return schedule;
-    } catch (error) {
-      if (isAnswer(error) && error.code === SEQUENCE_EXHAUSTED) {
-        throw new NoUserNumberLeft('No user number is left for another schedule', { cause: error });
-      }
-      throw error;
-    }
-  }
-
   find(id: string): Promise<Schedule | undefined> {
     return readSchedule(this.#database, id);
   }
@@ -124,6 +89,44 @@ export class ScheduleStore {
     return this.#database.query<Schedule>(
       `select ${COLUMNS} from schedules where state <> 'deleted' order by created_at, id`,
     );
+  }
+}
+
+export async function createSchedule(
+  queries: Queries,
+  settings: ScheduleSettings,
+): Promise<Schedule> {
+  const createdAt = new Date();
+  const firstDueTime = nextDueTime(dueRule({ ...settings, createdAt }), createdAt);
+  try {
+    const [schedule] = await queries.query<Schedule>(
+      `insert into schedules (id, name, command, cron, interval_seconds, timezone, env,
+         working_directory, retries, time_limit_seconds, created_at,
+         decided_until, next_due_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12)
+       returning ${COLUMNS}`,
+      [
+        randomUUID(),
+        settings.name,
+        settings.command,
+        settings.cron,
+        settings.intervalSeconds,
+        settings.timezone,
+        settings.env,
+        settings.workingDirectory,
+        settings.retries,
+        settings.timeLimitSeconds,
+        createdAt,
+        firstDueTime,
+      ],
+    );
+    if (!schedule) throw new Error('the database returned no schedule');
+    return schedule;
+  } catch (error) {
+    if (isAnswer(error) && error.code === SEQUENCE_EXHAUSTED) {
+      throw new NoUserNumberLeft('No user number is left for another schedule', { cause: error });
+    }
+    throw error;
   }
 }
 

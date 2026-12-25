@@ -51,12 +51,11 @@ describe('time limit', () => {
       assert.deepEqual(attempt, {
         number: index + 1,
         state: 'failed',
-        endedBy: 'time_limit',
         exitCode: null,
         signal: 'SIGKILL',
         timeLimit: { seconds: 2, reached: true, killed: true },
-        reason: null,
-        detail: null,
+        reason: 'time_limit',
+        detail: 'the command was ended because it reached its time limit',
       });
       assert.ok(durationMs >= 2_000 && durationMs < 3_000, `${durationMs} ms`);
       assert.ok(Date.parse(endedAt) > Date.parse(startedAt));
@@ -72,17 +71,17 @@ describe('time limit', () => {
 
   test('other ends are never called a time limit', async () => {
     const cases = [
-      { command: 'sleep 0.3; kill -KILL $$', endedBy: 'signal', exitCode: null, signal: 'SIGKILL' },
-      { command: 'sleep 0.3; kill -TERM $$', endedBy: 'signal', exitCode: null, signal: 'SIGTERM' },
-      { command: 'sleep 0.3; exit 137', endedBy: 'exit', exitCode: 137, signal: null },
-      { command: 'sleep 0.3', endedBy: 'exit', exitCode: 0, signal: null },
+      { command: 'sleep 0.3; kill -KILL $$', reason: 'signal', exitCode: null, signal: 'SIGKILL' },
+      { command: 'sleep 0.3; kill -TERM $$', reason: 'signal', exitCode: null, signal: 'SIGTERM' },
+      { command: 'sleep 0.3; exit 137', reason: 'exit_code', exitCode: 137, signal: null },
+      { command: 'sleep 0.3', reason: null, exitCode: 0, signal: null },
     ];
     await Promise.all(
       cases.map(async ({ command, ...expected }) => {
         const settings = { command, intervalSeconds: 1, timeLimitSeconds: 2 };
         const { id } = await project.createSchedule(settings);
-        const { endedBy, exitCode, signal, timeLimit } = (await firstEnd(id)).attempts[0];
-        assert.deepEqual({ endedBy, exitCode, signal }, expected);
+        const { reason, exitCode, signal, timeLimit } = (await firstEnd(id)).attempts[0];
+        assert.deepEqual({ reason, exitCode, signal }, expected);
         assert.deepEqual(timeLimit, { seconds: 2, reached: false, killed: false });
       }),
     );
@@ -109,11 +108,11 @@ describe('time limit', () => {
     const [start = NaN, end = NaN] = (await project.readLedger('held-up')).flat().map(Number);
     assert.ok(from < end && end < start + 3_000, 'it ended before its limit, while held up');
     assert.ok(to > start + 3_000, 'the service was held up until after the limit');
-    const { endedBy, exitCode, signal, timeLimit } = attempts[0];
+    const { reason, exitCode, signal, timeLimit } = attempts[0];
     assert.deepEqual(
-      { endedBy, exitCode, signal, timeLimit },
+      { reason, exitCode, signal, timeLimit },
       {
-        endedBy: 'signal',
+        reason: 'signal',
         exitCode: null,
         signal: 'SIGKILL',
         timeLimit: { seconds: 3, reached: false, killed: false },
@@ -167,14 +166,14 @@ exec /bin/dash "$@"
     ]);
     const ended = await firstEnd(late.id);
     const [first] = killed.attempts;
-    assert.equal(first.endedBy, 'time_limit');
+    assert.equal(first.reason, 'time_limit');
     assert.deepEqual(first.timeLimit, { seconds: 5, reached: true, killed: true });
     assert.ok(first.durationMs >= 10_000 && first.durationMs < 12_000, `${first.durationMs} ms`);
 
     // It ended by itself while the helper was hanging.
     const [own] = ended.attempts;
     assert.equal(ended.state, 'succeeded');
-    assert.equal(own.endedBy, 'exit');
+    assert.equal(own.reason, null);
     assert.deepEqual(own.timeLimit, { seconds: 5, reached: true, killed: false });
     assert.ok(own.durationMs >= 8_000 && own.durationMs < 9_000, `${own.durationMs} ms`);
     const endedAt = Date.parse(own.endedAt);
@@ -215,7 +214,7 @@ exec /bin/dash "$@"
     await project.compose('exec', '-T', 'scheduler', 'ls', '/data/helper-went-on');
     const [first] = attempts;
     assert.ok(first.durationMs >= 7_000 && first.durationMs < 8_000, `${first.durationMs} ms`);
-    assert.deepEqual([state, first.endedBy, first.signal], ['failed', 'signal', 'SIGKILL']);
+    assert.deepEqual([state, first.reason, first.signal], ['failed', 'signal', 'SIGKILL']);
     assert.deepEqual(first.timeLimit, { seconds: 5, reached: true, killed: false });
   });
 
@@ -239,7 +238,7 @@ exec /bin/dash "$@"
     assert.equal(state, 'succeeded');
     const [interrupted, completed] = attempts;
     assert.equal(interrupted.state, 'interrupted');
-    assert.equal(interrupted.endedBy, null);
+    assert.equal(interrupted.reason, 'interrupted_cause_unknown');
     assert.deepEqual(interrupted.timeLimit, { seconds: 8, reached: null, killed: null });
     assert.equal(completed.state, 'succeeded');
     const total = Date.parse(completed.endedAt) - Date.parse(interrupted.startedAt);

@@ -102,8 +102,9 @@ describe('commands are kept apart', () => {
         'the clean-up is shown as blocked',
         async () => (await readBlocked()) !== null,
       );
-      const { reason, since } = await readBlocked();
-      assert.match(reason, /the clean-up could not be started: .*EAGAIN/);
+      const { reason, detail, since } = await readBlocked();
+      assert.equal(reason, 'clean_up_cannot_start');
+      assert.match(detail, /the clean-up could not be started: .*EAGAIN/);
       starts = (await project.readLedger('blocked')).length;
       await sleep(2_500);
       assert.equal(
@@ -152,8 +153,9 @@ exec /bin/dash "$@"
     await waitUntil('it is shown', async () => (await readBlocked()) !== null, 5_000);
     const shownAfter = Date.now() - Number(endedAt);
     assert.ok(shownAfter >= 1_000 && shownAfter < 3_000, `shown after ${shownAfter} ms`);
-    const { reason, since } = await readBlocked();
-    assert.match(reason, /has not ended yet/);
+    const { since, ...others } = await readBlocked();
+    const detail = 'the clean-up has not ended yet';
+    assert.deepEqual(others, { reason: 'clean_up_not_ended', detail });
     assert.ok(Math.abs(Date.parse(since) - Number(endedAt)) < TOLERANCE_MS, 'since its start');
     const [newest] = await project.history(id);
     assert.equal(newest.waiting.reason, 'last_run_not_cleaned_up');

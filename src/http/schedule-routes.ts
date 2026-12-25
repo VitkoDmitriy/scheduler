@@ -1,8 +1,10 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { findCronProblem, isTimeZone } from '../cron.ts';
-import type { CurrentAttempt, Engine, WaitingReason } from '../engine.ts';
+import type { CurrentAttempt, Engine } from '../engine.ts';
+import { RequestKeyReused, type RequestKeys } from '../request-keys.ts';
 import {
+  createSchedule,
   NoUserNumberLeft,
   type Schedule,
   type ScheduleSettings,
@@ -19,11 +21,12 @@ import {
   type OccurrenceEntry,
   type ShownPreviousOccurrence,
 } from '../history.ts';
-import { findCause } from '../runs.ts';
 import type { SkipRule } from '../skipped.ts';
 import { RequestError } from './errors.ts';
+import { rawBody } from './raw-body.ts';
+import { explainAttempt, explainOccurrence, explainSkip, explainWaiting } from './reasons.ts';
 
-// The only translation between HTTP and the rest of the service. The names are provisional (Q11).
+// The only translation between HTTP and the rest of the service.
 
 /** About 30 years. Keeps every due time within what dates and the database can represent. */
 const LONGEST_INTERVAL_SECONDS = 1_000_000_000;
@@ -88,13 +91,14 @@ const historyPage = z.strictObject({
 
 export interface ScheduleServices {
   schedules: ScheduleStore;
+  requestKeys: RequestKeys;
   history: HistoryStore;
   engine: Engine;
 }
 
 export function registerScheduleRoutes(
   app: FastifyInstance,
-  { schedules, history, engine }: ScheduleServices,
+  { schedules, requestKeys, history, engine }: ScheduleServices,
 ): void {
   const present = (schedule: Schedule) => presentSchedule(schedule, engine);
   const findSchedule = async (id: string): Promise<Schedule> => {
@@ -104,15 +108,16 @@ export function registerScheduleRoutes(
   };
 
   app.post('/schedules', async (request, reply) => {
-    try {
-      const schedule = await schedules.create(parseNewSchedule(request.body));
-      return await reply.code(201).send(present(schedule));
-    } catch (error) {
-      if (error instanceof NoUserNumberLeft) {
-        throw new RequestError(409, 'no_user_number_left', error.message);
-      }
-      throw error;
-    }
+    const settings = parseNewSchedule(request.body);
+    const key = readRequestKey(request);
+    const { status, body, isRepeated } = await requestKeys
+      .answerOnce({ kind: 'create_schedule', key, content: rawBody(request) }, async (queries) => {
+        const schedule = await createSchedule(queries, settings);
+        return { status: 201, body: JSON.stringify(present(schedule)) };
+      })
+      .catch(refuseKnownProblems);
+    if (isRepeated) reply.header('idempotency-replayed', 'true');
+    return reply.code(status).type('application/json; charset=utf-8').send(body);
   });
 
   app.get('/schedules', async () => ({ schedules: (await schedules.list()).map(present) }));
@@ -177,6 +182,26 @@ function unknownSchedule(id: string): RequestError {
   return new RequestError(404, 'not_found', `There is no schedule ${id}`);
 }
 
+/** Undefined behavior of a client, such as two keys, must not look like protection. */
+function readRequestKey(request: FastifyRequest): string | null {
+  const keys = request.raw.headersDistinct['idempotency-key'];
+  if (keys === undefined) return null;
+  const [key] = keys;
+  if (keys.length === 1 && key !== undefined && /^[\x21-\x7e]{1,255}$/.test(key)) return key;
+  const message = 'Idempotency-Key must be one value of 1 to 255 visible ASCII characters';
+  throw new RequestError(400, 'invalid_request', message, 'Idempotency-Key');
+}
+
+function refuseKnownProblems(error: unknown): never {
+  if (error instanceof NoUserNumberLeft) {
+    throw new RequestError(409, 'no_user_number_left', error.message);
+  }
+  if (error instanceof RequestKeyReused) {
+    throw new RequestError(409, 'request_key_reused', error.message, 'Idempotency-Key');
+  }
+  throw error;
+}
+
 function parseNewSchedule(body: unknown): ScheduleSettings {
   const settings = parse(newSchedule, body);
   return {
@@ -195,13 +220,20 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const problems = result.error.issues.map(({ path, message }) =>
     [path.join('.') || 'request', message].join(': '),
   );
-  throw new RequestError(400, 'invalid_request', problems.join('; '));
+  const fields = new Set(
+    result.error.issues.flatMap((issue) =>
+      issue.code === 'unrecognized_keys' ? issue.keys : issue.path.slice(0, 1).map(String),
+    ),
+  );
+  const [field] = fields;
+  const single = fields.size === 1 ? field : undefined;
+  throw new RequestError(400, 'invalid_request', problems.join('; '), single);
 }
 
 /** The database refuses to save the next decision, so the schedule stands still. The log says why. */
 function presentRefusal(schedule: Schedule, engine: Engine) {
   const since = schedule.state === 'active' ? engine.findRefusedSince(schedule) : null;
-  return since && { reason: 'decision_refused', since: since.toISOString() };
+  return since && { ...explainWaiting({ reason: 'decision_refused' }), since: since.toISOString() };
 }
 
 function presentSchedule(schedule: Schedule, engine: Engine) {
@@ -227,7 +259,7 @@ function presentSchedule(schedule: Schedule, engine: Engine) {
     deletedAt: deletedAt?.toISOString() ?? null,
     nextDueAt:
       schedule.state === 'active' ? upcomingDueTime(schedule, new Date()).toISOString() : null,
-    blocked: blocked && { reason: blocked.reason, since: blocked.since.toISOString() },
+    blocked: blocked && { ...blocked, since: blocked.since.toISOString() },
     refusedDecision: presentRefusal(schedule, engine),
     // How often the service has ended while it was running. This says nothing about the cause.
     interruptions: trouble.interruptions,
@@ -256,12 +288,13 @@ function presentCircumstances(previous: ShownPreviousOccurrence | null) {
 }
 
 function presentRule(rule: SkipRule) {
+  const explained = explainSkip(rule);
   if (rule.reason === 'newer_due_time_accepted') {
-    return { reason: rule.reason, acceptedDueAt: rule.acceptedDueAt.toISOString() };
+    return { ...explained, acceptedDueAt: rule.acceptedDueAt.toISOString() };
   }
-  if (rule.reason === 'deleted') return { reason: rule.reason };
+  if (rule.reason === 'deleted') return explained;
   return {
-    reason: rule.reason,
+    ...explained,
     pausedAt: rule.pausedAt.toISOString(),
     // Null: they had passed before the pause and were not accepted yet.
     resumedAt: rule.resumedAt?.toISOString() ?? null,
@@ -307,8 +340,7 @@ function presentEntry(entry: HistoryEntry, history: History, engine: Engine) {
     acceptedAt: entry.acceptedAt.toISOString(),
     circumstances: presentCircumstances(entry.previous),
     state: entry.outcome ?? (isWaiting ? 'waiting' : last),
-    // Why nothing followed, although another attempt was still possible.
-    reason: entry.reason,
+    ...explainOccurrence(entry),
     // What comes next and why it has not started.
     waiting: isWaiting ? presentWaiting(entry, history, engine) : null,
     attempts,
@@ -324,24 +356,23 @@ function presentWaiting(
   const before = attempts.findLast(({ result }) => result !== null)?.result;
   const isStartSaved = attempts.at(-1)?.result === null;
   const owed = { id: schedule.id, trouble: schedule.trouble, isRetry: retry !== null };
-  const { until, ...reason }: Omit<WaitingReason, 'reason'> & { reason: string } =
+  const { until, ...reason }: Parameters<typeof explainWaiting>[0] & { until?: Date | null } =
     schedule.state === 'paused'
-      ? { reason: 'paused' }
+      ? ({ reason: 'paused' } as const)
       : retry && retry.plannedAt > moment
-        ? { reason: 'planned_time_not_reached' }
+        ? ({ reason: 'planned_time_not_reached' } as const)
         : engine.explainWaiting(owed, isStartSaved);
   return {
     for: retry ? 'retry' : before === 'interrupted' ? 'recovery' : 'first_attempt',
     retry: retry && { number: retry.number, plannedAt: retry.plannedAt.toISOString() },
-    detail: null,
-    ...reason,
+    ...explainWaiting(reason),
     // Only for a wait after interruptions, and only if its end is known.
     until: until?.toISOString() ?? null,
   };
 }
 
 function presentAttempt(attempt: Attempt, { moment, schedule }: History, engine: Engine) {
-  const { id, number, result, reason, detail } = attempt;
+  const { id, number, result } = attempt;
   // A saved attempt without a result says nothing about a process. Only the engine knows that.
   const current =
     result === null
@@ -355,8 +386,6 @@ function presentAttempt(attempt: Attempt, { moment, schedule }: History, engine:
     startedAt: result === 'not_started' ? null : (startedAt?.toISOString() ?? null),
     endedAt: end?.endedAt.toISOString() ?? null,
     durationMs: end?.durationMs ?? null,
-    // Null also in the moment before it is known whether it was the time limit.
-    endedBy: end && end.limitReached !== undefined ? findCause(end) : null,
     exitCode: end?.exitCode ?? null,
     signal: end?.signal ?? null,
     timeLimit: {
@@ -364,8 +393,7 @@ function presentAttempt(attempt: Attempt, { moment, schedule }: History, engine:
       reached: end?.limitReached ?? null,
       killed: end?.killWorked ?? null,
     },
-    reason,
-    detail,
+    ...explainAttempt(attempt),
   };
 }
 
