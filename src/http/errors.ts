@@ -1,5 +1,6 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { DatabaseUnavailable } from '../db/database.ts';
+import { NotOwner } from '../db/ownership.ts';
 
 /** Every code that an error answer can have. */
 export type ErrorCode =
@@ -10,6 +11,9 @@ export type ErrorCode =
   | 'no_user_number_left'
   /** Nothing was done yet. */
   | 'starting'
+  /** Nothing was done: another service holds the database, or it is uncertain whether one does. */
+  | 'another_owner'
+  | 'ownership_uncertain'
   /** It is unknown whether a change was saved. */
   | 'database_unavailable'
   | 'internal_error';
@@ -23,6 +27,10 @@ export interface ErrorBody {
 export function errorBody(code: ErrorCode, message: string, field?: string): ErrorBody {
   return { error: { code, message, ...(field !== undefined && { field }) } };
 }
+
+export const OWNERSHIP_UNCERTAIN =
+  'The service lost its lock in the database and does not know yet whether it is still the only ' +
+  'one. Until then nothing is started or changed';
 
 /** An error that the caller is told about. */
 export class RequestError extends Error {
@@ -54,6 +62,9 @@ export function answerError(
 ): FastifyReply {
   if (error instanceof RequestError) {
     return reply.code(error.statusCode).send(errorBody(error.code, error.message, error.field));
+  }
+  if (error instanceof NotOwner) {
+    return reply.code(503).send(errorBody('ownership_uncertain', OWNERSHIP_UNCERTAIN));
   }
   if (error instanceof DatabaseUnavailable) {
     request.log.warn({ err: error }, 'the database did not answer');

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { pino } from 'pino';
 import { Database } from '../../src/db/database.ts';
+import { Ownership } from '../../src/db/ownership.ts';
 import { Engine } from '../../src/engine.ts';
 import { createApp } from '../../src/http/app.ts';
 import { HistoryStore } from '../../src/history.ts';
@@ -10,16 +11,24 @@ import { RunStore } from '../../src/runs.ts';
 import { ScheduleStore } from '../../src/schedules.ts';
 
 let isReady = true;
+let isCertain = true;
 let isDatabaseReachable = true;
 const log = pino({ enabled: false });
-const nowhere = new Database('postgres://nobody@127.0.0.1:1/none', log);
+const ownership = new Ownership('postgres://nobody@127.0.0.1:1/none', log, () => undefined);
+const nowhere = new Database(
+  'postgres://nobody@127.0.0.1:1/none',
+  { assertCertain: () => undefined },
+  log,
+);
 const runs = new RunStore(nowhere);
 const app = createApp({
   schedules: new ScheduleStore(nowhere),
   requestKeys: new RequestKeys(nowhere),
   history: new HistoryStore(nowhere),
-  engine: new Engine(runs, { places: 8, processLimit: 512, log }),
-  isReady: () => isReady,
+  engine: new Engine(runs, { places: 8, processLimit: 512, ownership, log }),
+  findStartObstacle: () =>
+    isReady ? undefined : { code: 'starting', message: 'The service is still starting' },
+  isOwnershipCertain: () => isCertain,
   isDatabaseReachable: () => Promise.resolve(isDatabaseReachable),
 });
 let baseUrl = '';
@@ -48,6 +57,19 @@ test('GET /healthz answers 503 while the database cannot be reached', async () =
     });
   } finally {
     isDatabaseReachable = true;
+  }
+});
+
+test('GET /healthz answers 503 while it is uncertain who owns the database', async () => {
+  isCertain = false;
+  try {
+    const response = await fetch(`${baseUrl}/healthz`);
+
+    assert.equal(response.status, 503);
+    const body = (await response.json()) as { error: { code: string } };
+    assert.equal(body.error.code, 'ownership_uncertain');
+  } finally {
+    isCertain = true;
   }
 });
 

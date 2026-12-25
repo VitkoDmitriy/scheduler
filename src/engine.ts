@@ -5,6 +5,7 @@ import { cleanUp, type Blocked } from './clean-up.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
 import { DatabaseUnavailable } from './db/database.ts';
 import { chooseStarts, isHeld, isSuspect, waitsForOthers } from './crash-loops.ts';
+import type { Ownership } from './db/ownership.ts';
 import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
 import type { Launch, LimitResult, Owed, ProcessEnd, RunStore, UndecidedWork } from './runs.ts';
 import type { Schedule } from './schedules.ts';
@@ -60,6 +61,7 @@ export class Engine {
   readonly #runs: RunStore;
   readonly #placeCount: number;
   readonly #processLimit: number;
+  readonly #ownership: Pick<Ownership, 'isCertain' | 'whenCertain'>;
   readonly #log: FastifyBaseLogger;
   readonly #turns = new Turns();
   /** Schedules with a decision in progress, or a command whose result is not saved yet. */
@@ -81,11 +83,17 @@ export class Engine {
 
   constructor(
     runs: RunStore,
-    options: { places: number; processLimit: number; log: FastifyBaseLogger },
+    options: {
+      places: number;
+      processLimit: number;
+      ownership: Pick<Ownership, 'isCertain' | 'whenCertain'>;
+      log: FastifyBaseLogger;
+    },
   ) {
     this.#runs = runs;
     this.#placeCount = options.places;
     this.#processLimit = options.processLimit;
+    this.#ownership = options.ownership;
     this.#log = options.log;
   }
 
@@ -159,6 +167,7 @@ export class Engine {
   /** The only place that looks for due work. Never ends. */
   async run(): Promise<never> {
     for (;;) {
+      await this.#ownership.whenCertain();
       // Before reading, so that no change in the meantime is missed.
       this.#change = Promise.withResolvers();
       try {
@@ -346,7 +355,8 @@ export class Engine {
     const launch = await this.#decide({ scheduleId, undecidedFrom: null }, () =>
       this.#runs.start(scheduleId, attemptId),
     );
-    if (!launch) return undefined;
+    // The attempt stays saved, and is used once it is certain again that nobody else starts it.
+    if (!launch || !this.#ownership.isCertain) return undefined;
     let command: RunningCommand;
     try {
       command = await startCommand(launch, this.#processLimit);
@@ -401,6 +411,7 @@ export class Engine {
   /** What happened is known, so the command is never repeated, however long saving it takes. */
   async #saveUntilItWorks(scheduleId: string, save: () => Promise<void>): Promise<void> {
     for (;;) {
+      await this.#ownership.whenCertain();
       try {
         return await this.#turns.take(scheduleId, save);
       } catch (error) {

@@ -1,17 +1,25 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
-import { answerError, errorBody, registerErrorAnswers, RequestError } from './errors.ts';
+import {
+  answerError,
+  errorBody,
+  OWNERSHIP_UNCERTAIN,
+  registerErrorAnswers,
+  RequestError,
+  type ErrorCode,
+} from './errors.ts';
 import { keepRawBodies } from './raw-body.ts';
 import { registerScheduleRoutes, type ScheduleServices } from './schedule-routes.ts';
 
 export interface AppOptions extends ScheduleServices {
-  /** False until the service has prepared its database. Nothing is answered from it before. */
-  isReady: () => boolean;
+  /** What the service waits for before it is ready. Until then nothing else is answered. */
+  findStartObstacle: () => { code: ErrorCode; message: string } | undefined;
+  isOwnershipCertain: () => boolean;
   isDatabaseReachable: () => Promise<boolean>;
   logger?: FastifyBaseLogger;
 }
 
 export function createApp(options: AppOptions): FastifyInstance {
-  const { isReady, isDatabaseReachable, logger } = options;
+  const { findStartObstacle, isOwnershipCertain, isDatabaseReachable, logger } = options;
   const app: FastifyInstance = Fastify({
     ...(logger && { loggerInstance: logger }),
     frameworkErrors: (error, request, reply) => void answerError(error, request, reply),
@@ -19,24 +27,27 @@ export function createApp(options: AppOptions): FastifyInstance {
   registerErrorAnswers(app);
 
   app.get('/healthz', async (_request, reply) => {
+    const obstacle = findStartObstacle();
+    if (obstacle) return reply.code(503).send(errorBody(obstacle.code, obstacle.message));
     if (!(await isDatabaseReachable())) {
       return reply
         .code(503)
         .send(errorBody('database_unavailable', 'The database cannot be reached'));
     }
-    if (!isReady()) return reply.code(503).send(errorBody('starting', NOT_READY));
+    if (!isOwnershipCertain()) {
+      return reply.code(503).send(errorBody('ownership_uncertain', OWNERSHIP_UNCERTAIN));
+    }
     return { status: 'ok' };
   });
 
   app.register(async (routes) => {
     keepRawBodies(routes);
     routes.addHook('onRequest', async () => {
-      if (!isReady()) throw new RequestError(503, 'starting', NOT_READY);
+      const obstacle = findStartObstacle();
+      if (obstacle) throw new RequestError(503, obstacle.code, obstacle.message);
     });
     registerScheduleRoutes(routes, options);
   });
 
   return app;
 }
-
-const NOT_READY = 'The service is still starting';

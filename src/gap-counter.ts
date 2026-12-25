@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { DatabaseUnavailable, type Database } from './db/database.ts';
+import type { Ownership } from './db/ownership.ts';
 import { DueTimeCount } from './due-times.ts';
 import { dueRule, readSchedule } from './schedules.ts';
 
@@ -20,18 +21,25 @@ interface UncountedRange {
  */
 export class GapCounter {
   readonly #database: Database;
+  readonly #ownership: Pick<Ownership, 'whenCertain'>;
   readonly #log: FastifyBaseLogger;
   /** Not tried again before the next start, so that they hold up nobody. Their number is unknown. */
   readonly #uncountable: UncountedRange[] = [];
 
-  constructor(database: Database, log: FastifyBaseLogger) {
+  constructor(
+    database: Database,
+    ownership: Pick<Ownership, 'whenCertain'>,
+    log: FastifyBaseLogger,
+  ) {
     this.#database = database;
+    this.#ownership = ownership;
     this.#log = log;
   }
 
   /** Never ends. */
   async run(): Promise<never> {
     for (;;) {
+      await this.#ownership.whenCertain();
       try {
         const range = await this.#findUncounted();
         if (range) {
@@ -81,9 +89,11 @@ export class GapCounter {
     }
     // Possible if the time zone data have changed since the gap was saved.
     if (counting.count === 0) throw new Error('there is no due time in this gap any more');
-    await this.#database.query(
-      'update skipped_ranges set due_times = $3 where schedule_id = $1 and last_due_at = $2',
-      [scheduleId, last, counting.count],
+    await this.#database.transaction((queries) =>
+      queries.query(
+        'update skipped_ranges set due_times = $3 where schedule_id = $1 and last_due_at = $2',
+        [scheduleId, last, counting.count],
+      ),
     );
   }
 }

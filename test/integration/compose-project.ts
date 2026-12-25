@@ -57,6 +57,23 @@ export class ComposeProject {
     return stdout;
   }
 
+  /**
+   * Starts a second container of the service on the same database and volume. Returns when it
+   * listens: before, it refuses to start if it finds another process, such as a `docker exec`.
+   */
+  async startSecondService(): Promise<string> {
+    const name = `${this.name}-second`;
+    await this.compose('run', '--detach', '--no-deps', '--name', name, 'scheduler');
+    await waitUntil('the second service listens', async () => {
+      return (await this.docker('logs', name)).stdout.includes('Server listening');
+    });
+    return name;
+  }
+
+  async docker(...args: string[]): Promise<{ stdout: string; stderr: string }> {
+    return run('docker', args);
+  }
+
   /** `ledgers`: those to keep if evidence is wanted. What commands print is never kept. */
   async remove(ledgers: string[] = []): Promise<void> {
     await this.#keepEvidence(ledgers);
@@ -306,8 +323,9 @@ export class ComposeProject {
   }
 
   async #inspectService(format: string): Promise<string> {
-    const id = (await this.compose('ps', '--all', '--quiet', 'scheduler')).trim();
-    return (await run('docker', ['inspect', '--format', format, id])).stdout.trim();
+    // By its name, because a second service belongs to the same Compose service.
+    const { stdout } = await this.docker('inspect', '--format', format, `${this.name}-scheduler-1`);
+    return stdout.trim();
   }
 
   #arguments(args: string[]): string[] {

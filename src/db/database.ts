@@ -4,13 +4,24 @@ import { BEGIN, withLimits } from './connection.ts';
 
 const CONNECT_LIMIT_MS = 5_000;
 /** Provisional limits, until Q08. The database server itself ends a transaction that takes longer. */
-const SERVER_LIMITS = { lock_timeout: 500, transaction_timeout: 5_000 };
+const SERVER_LIMITS = {
+  lock_timeout: 500,
+  transaction_timeout: 5_000,
+  // PostgreSQL itself refuses every change outside of `transaction`, where the owner is checked.
+  default_transaction_read_only: 'on',
+};
 /** Ends the waiting for a database that accepts a query but never answers it. */
 const ANSWER_LIMIT_MS = 10_000;
 const HEALTH_QUERY = { text: 'select 1', query_timeout: 2_000 };
 
 /** The database gave no usable answer in time. It can be unknown whether a change was saved. */
 export class DatabaseUnavailable extends Error {}
+
+/** Knows whether this service may change the database at the moment. */
+export interface ChangeGuard {
+  /** Throws if it is not certain that this service is the only one. */
+  assertCertain(): void;
+}
 
 /** Sends queries, either each on its own or as part of a transaction. */
 export interface Queries {
@@ -19,8 +30,10 @@ export interface Queries {
 
 export class Database implements Queries {
   readonly #pool: Pool;
+  readonly #guard: ChangeGuard;
 
-  constructor(url: string, log: FastifyBaseLogger) {
+  constructor(url: string, guard: ChangeGuard, log: FastifyBaseLogger) {
+    this.#guard = guard;
     this.#pool = new Pool({
       ...withLimits(url, SERVER_LIMITS),
       connectionTimeoutMillis: CONNECT_LIMIT_MS,
@@ -33,16 +46,24 @@ export class Database implements Queries {
     });
   }
 
+  /** Only reads. */
   query<Row extends QueryResultRow>(text: string, values: unknown[] = []): Promise<Row[]> {
     return send(this.#pool, text, values);
   }
 
   /**
-   * Runs the work in one short transaction. After any error the connection is closed and never used
+   * The only way to change something. Runs the work in one short transaction, if it is certain that
+   * this service is the only one, and checks that again directly before the COMMIT. After any error the connection is closed and never used
    * again: the server then rolls back, unless it is already carrying out the COMMIT.
    */
-  transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T> {
-    return this.#transact(BEGIN, work);
+  async transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T> {
+    this.#guard.assertCertain();
+    return this.#transact(BEGIN, async (queries) => {
+      this.#guard.assertCertain();
+      const result = await work(queries);
+      this.#guard.assertCertain();
+      return result;
+    });
   }
 
   /** Several queries that all see the same moment. Changes nothing and waits for no lock. */

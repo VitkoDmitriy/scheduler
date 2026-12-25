@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { Client } from 'pg';
 import { BEGIN, withLimits } from './connection.ts';
-import { describeError, isAnswer } from './database.ts';
+import { describeError, isAnswer, type ChangeGuard } from './database.ts';
 
 const MIGRATIONS = new URL('../../migrations/', import.meta.url);
 const RETRY_PAUSE_MS = 500;
@@ -30,13 +30,14 @@ export class MigrationError extends Error {}
 /** Waits until the database can be reached, however long that takes, and applies what is missing. */
 export async function migrateWhenReachable(
   databaseUrl: string,
+  guard: ChangeGuard,
   log: FastifyBaseLogger,
 ): Promise<void> {
   const migrations = await readMigrations();
   let lastReason = '';
   for (;;) {
     try {
-      return await migrate(databaseUrl, migrations, log);
+      return await migrate(databaseUrl, migrations, guard, log);
     } catch (error) {
       if (error instanceof MigrationError) throw error;
       const reason = describeError(error);
@@ -57,6 +58,7 @@ async function readMigrations(): Promise<Migration[]> {
 async function migrate(
   databaseUrl: string,
   migrations: Migration[],
+  guard: ChangeGuard,
   log: FastifyBaseLogger,
 ): Promise<void> {
   const client = new Client({
@@ -70,7 +72,10 @@ async function migrate(
   try {
     await client.connect();
     let applied = 0;
-    for (const migration of migrations) if (await applyOnce(client, migration)) applied += 1;
+    for (const migration of migrations) {
+      guard.assertCertain();
+      if (await applyOnce(client, migration)) applied += 1;
+    }
     log.info({ applied, total: migrations.length }, 'the database schema is up to date');
   } finally {
     // Nothing depends on the end of the connection, and waiting for it could take forever.

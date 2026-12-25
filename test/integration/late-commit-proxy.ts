@@ -54,9 +54,15 @@ createServer({ allowHalfOpen: true }, (client) => {
     }
     database.write(data);
   });
+  // The database learns of the death of the service, as it would without the proxy. Otherwise the
+  // dead one would stay the owner.
+  for (const event of ['end', 'close']) {
+    client.on(event, () => {
+      if (!isHolding) database.destroy();
+    });
+  }
   client.on('close', () => {
     if (isHolding) console.log('sender gone');
-    else database.destroy();
   });
   // While the COMMIT is held, the only answer is the one to the proxy.
   database.on('data', (data) => {

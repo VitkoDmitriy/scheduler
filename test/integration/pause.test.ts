@@ -405,17 +405,38 @@ describe('pause and resume', { concurrency: true }, () => {
       }
     });
 
-    test('an unknown schedule, and a request that cannot be confirmed', async () => {
+    test('an unknown schedule, a request that cannot be confirmed, and one that is refused', async () => {
       const unknown = '/schedules/00000000-0000-4000-8000-000000000000/pause';
       assert.equal((await project.post(unknown, undefined)).status, 404);
 
       const { id } = await project.createSchedule({ command: 'true', intervalSeconds: 3_600 });
+      const pause = async () => {
+        const { status, body } = await project.post(`/schedules/${id}/pause`, undefined);
+        return { status, ...body.error };
+      };
+      // This one has begun, and waits for a lock until the service gives up.
+      const held = project.sql(
+        `begin; select from schedules where id = '${id}' for update; select pg_sleep(4); commit`,
+      );
+      await waitUntil('the schedule is locked', async () => {
+        const sleeping = `select count(*) from pg_stat_activity where wait_event = 'PgSleep'`;
+        return (await project.sql(sleeping)) === '1';
+      });
+      const unconfirmed = await pause();
+      assert.deepEqual([unconfirmed.status, unconfirmed.code], [503, 'database_unavailable']);
+      assert.match(unconfirmed.message, /unknown whether it was saved/);
+      await held;
+
+      // This one is refused before it begins, so it must not claim that anything is unknown.
       await project.compose('stop', '--timeout', '5', 'db');
-      const { status, body } = await project.post(`/schedules/${id}/pause`, undefined);
-      assert.equal(status, 503);
-      assert.match(body.error.message, /unknown whether it was saved/);
+      await waitUntil('the outage is noticed', async () => {
+        const { status, code } = await pause();
+        assert.equal(status, 503);
+        return code === 'ownership_uncertain';
+      });
       await project.compose('start', 'db');
       await project.waitForHealth(200);
+      assert.equal((await project.get(`/schedules/${id}`)).body.state, 'active');
       await request(project, id, 'pause');
     });
   });
