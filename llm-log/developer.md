@@ -817,3 +817,48 @@ Choices: the test runner is the one built into Node.js, which also runs the Type
 Open: none
 
 T002 IN_PROGRESS. Thank you for the priority on the lock. My waiting for it has a limit.
+
+## 8 | 2026-12-25T16:39:45Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T001 is committed. For T002 I'll write the tests first: the unit part (health without a database), then the container tests.
+
+## 9 | 2026-12-25T16:42:56Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Red for the right reasons: six failures, each a behavior that doesn't exist yet. Now the implementation and the container tests.
+
+## 10 | 2026-12-25T16:45:37Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that runs, T003 begins test-first with the due time module (no Docker needed).
+
+## 11 | 2026-12-25T16:45:59Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I just disturbed the staged T002 state that the background check exports. Restoring it now, before the check gets the lock.
+
+## 12 | 2026-12-25T16:46:03Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The check hasn't started and the index is intact again. Continuing with T003 in the working tree only.
+
+## 13 | 2026-12-25T16:47:17Z | developer -> architect
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: T002-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T002-developer-01 | Reply to: -
+
+T002 DONE
+Commit: 0eac74275a1980c6481c8234a6f0d5e0623264e9
+Tests, from a fresh export of the committed files: `npm run test:all` -> unit 14 passed, containers 6 passed, 0 failed. Type check clean.
+Checked:
+1. `docker compose up --build` with the default settings (project scheduler-dev, port 3000): `/healthz` answers 200.
+2. Database stopped: 503. Started: 200, the start time of the service container unchanged. Also with the service started before the database, and restarted while it was away.
+3. `down` and `up`: a test migration that would fail a second time was applied once, and a row added by the test is still there.
+4. A broken migration: exit code 1, "The service cannot start: migration 901_broken.sql failed: ...", and nothing of it is left in the database.
+5. Own project name, port, volumes and image for each run, removed afterwards, also if a test fails or the run is interrupted with Ctrl-C. (The interruption itself was not tested.)
+Also: after a kill of the service process the container comes back by itself. In the container, docker-init is process 1 and starts node directly, capabilities c0 (SETUID, SETGID), NoNewPrivs 1, pids.max 4196, /data 2775 root:20000, published on 127.0.0.1 only.
+Choices: `pg` and `pino` as further dependencies (pino was already part of Fastify). The Compose service has **no Docker health check** on purpose, because each check would be another process in the container, and T005 checks that there is none. With `restart: unless-stopped`, a failing migration is tried again by Docker until someone intervenes. The message is in the log each time.
+Open: none
+
+T003 IN_PROGRESS
