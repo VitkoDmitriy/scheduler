@@ -4274,3 +4274,65 @@ Reply to: T021-architect-02
 **Full run on exactly this state,** in a fresh clone with the lines of the workflow: `npm ci` and `npm run check` -> 0. Unit 60 passed, integration 84 passed, kill test 2 passed (seed 654461762), all 5 defects caught. The suites took 452 s instead of 408 s. Another container run was going at the same time in both cases.
 
 Open: none for this commit. A separate message about T017 follows, because workload A has missed a limit.
+
+## 358 | 2026-12-25T21:20:42Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T013-architect-11 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-11 | Reply to: -
+
+Question: T013 Cron expressions and time zones
+
+**`architect-review` confirms the correction for new time zone data** with 64 combinations and its own run with four restarts. Only the display of `decision_refused` is open (T013-architect-10).
+
+One rare case belongs to the same spot: the confirmation of a saved acceptance gets lost after earlier refusals. Then the accepted due time still shows `decision_refused`. Perhaps one simple rule covers both: remember what was refused, and show the refusal only as long as exactly that is still undecided in the database. If it isn't simple, leave this case out and tell me.
+
+## 359 | 2026-12-25T21:21:02Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The rule is simple enough, because a refused acceptance belongs to exactly one undecided due time. First I have to know why the old code passes the test:
+
+## 360 | 2026-12-25T21:21:18Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The old code should fail there, and I can't see from reading why it doesn't. So I'll build the simpler rule now and have the old code log what happens at that point.
+
+## 361 | 2026-12-25T21:22:10Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-02 | Reply to: -
+
+Reply to: T017-architect-01
+
+**T017 is not committed yet. Workload A has missed a limit once, and I need a decision about where this test runs.** No guarantee is broken: nothing was lost, nothing overlapped, and the owed run completed.
+
+**All runs of workload A on the real service so far** (Apple M2 Pro, 12 cores, macOS 27.2.1, Docker Desktop). The limit for *medium* is 17 s, for *long* 25 s:
+
+| Run | Other load | Crashes at (s) | Restarts (s) | *medium* | *long* | Result |
+|---|---|---|---|---|---|---|
+| 1 | None | 1.2, 2.7, 18.2, 24.8, 41.0 | 0.45 to 0.58 | 11.21 s | 15.18 s | Passed |
+| 2 | Integration tests at the same time, and a second full run | 1.2, 4.9, 8.1, 21.6, 41.2 | 2.69, 2.23, 2.47, 0.63, 1.17 | **24.28 s** | 20.64 s | **Failed** |
+| 3, the repetition of 2 | None | 1.1, 2.6, 4.1, 17.6, 29.3, 51.0 | 0.46 to 0.55 | 14.20 s | 16.63 s | Passed |
+
+I have kept the output of runs 2 and 3.
+
+**Why run 2 failed:** the restarts were slow, and the order was unlucky. After the third crash, *medium* and *long* were both suspects with the same last run, so chance decided, and *long* went first. Then the crashing schedule had its turn again before *medium*. *medium* therefore came after four crashes and the 10 s of *long*. The product follows the measured rules here: the order of suspects is the same as in `policy.mjs`, which leaves this tie open too.
+
+**The margin may be smaller than DESIGN.md says.** I ran the product's pure rules with simulated time, 1,000 or 3,000 runs for each length of a restart:
+
+| Each restart takes about | *medium* over 17 s | Worst |
+|---|---|---|
+| 0.4 s | 11 % of the runs | 17.9 s |
+| 0.7 s | 30 % | 19.2 s |
+| 2.5 s | 49 % | 26.6 s |
+
+DESIGN.md says that the limit holds up to about 0.64 s [C]. In my calculation, the order above already takes 4 × (1 s + 0.4 s) + 10 s + 2 s = 17.6 s. **This is my own quick calculation, and nobody has checked it.** It could be wrong in a detail, for example in how long a start takes. With a sign of life every 250 ms, as in the measured version, the result is the same. The script is in my scratchpad: `/private/tmp/claude-501/s/193828300745/scratchpad/sim/sim.ts`.
+
+**What this means for the tests:** as part of `npm run test:kill`, workload A will sometimes fail without a fault, and more often on GitHub or on a loaded machine.
+
+**My proposal:** the test and its limits stay exactly as they are, but it gets its own command, `npm run test:workload`, outside of `test:all` and CI. It is run without other load, and every run is reported. The rules stay covered in CI by the unit tests against the measured version and by `crash-loop.test.ts` on the real service.
+
+The alternative is to leave it in `test:all` and accept red builds now and then. I don't recommend counting slow restarts as inconclusive, because by my calculation the limit can be missed with fast ones too.
+
+**Everything else of T017 so far:** 87 integration tests and both random kill tests passed in run 2. Three deliberate faults were caught. The kill tests with the two hard seeds are still to be run, and so is the README section from start to end. I'll go on with T013, T025 and the rest of T017 meanwhile.
+
+Open: where does workload A run, and does anyone have to check the 0.64 s in DESIGN.md?
