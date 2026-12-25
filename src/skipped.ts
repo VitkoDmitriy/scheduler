@@ -11,7 +11,8 @@ export type SkipRule =
       readonly pausedAt: Date;
       /** Null for due times that had already passed, but were not accepted before the pause. */
       readonly resumedAt: Date | null;
-    };
+    }
+  | { readonly reason: 'deleted' };
 
 /** The occurrence before a due time. */
 export interface PreviousOccurrence {

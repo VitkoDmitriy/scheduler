@@ -100,6 +100,16 @@ export class Engine {
     return schedule;
   }
 
+  /** Takes its turn like a pause. What becomes of a start depends on whether it was launched. */
+  async delete(scheduleId: string): Promise<Schedule | undefined> {
+    const schedule = await this.#turns.take(scheduleId, () => {
+      const attempt = this.#attempts.get(scheduleId);
+      return this.#runs.delete(scheduleId, attempt?.launchedAt ? attempt.id : null);
+    });
+    this.#launchProblems.delete(scheduleId);
+    return schedule;
+  }
+
   /** The only place that looks for due work. Never ends. */
   async run(): Promise<never> {
     for (;;) {

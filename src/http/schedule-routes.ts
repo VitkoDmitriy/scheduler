@@ -108,17 +108,26 @@ export function registerScheduleRoutes(
     present(await findSchedule(request.params.id)),
   );
 
+  // These are answered only after the change is saved. Repeating them changes nothing.
   for (const request of ['pause', 'resume'] as const) {
-    // Answered only after the change is saved. Repeating it changes nothing.
     app.post<{ Params: { id: string } }>(
       `/schedules/:id/${request}`,
       async ({ params: { id } }) => {
         const schedule = isScheduleId(id) ? await engine[request](id) : undefined;
         if (!schedule) throw unknownSchedule(id);
+        if (schedule.state === 'deleted') {
+          throw new RequestError(409, 'schedule_deleted', `The schedule ${id} was deleted`);
+        }
         return present(schedule);
       },
     );
   }
+
+  app.delete<{ Params: { id: string } }>('/schedules/:id', async ({ params: { id } }) => {
+    const schedule = isScheduleId(id) ? await engine.delete(id) : undefined;
+    if (!schedule) throw unknownSchedule(id);
+    return present(schedule);
+  });
 
   app.get<{ Params: { id: string } }>('/schedules/:id/history', async (request) => {
     const { limit, cursor } = parse(historyPage, request.query);
@@ -177,11 +186,19 @@ function isTimeZone(name: string): boolean {
 }
 
 function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
-  const { userNumber: _user, undecidedFrom: _undecided, createdAt, pausedAt, ...shown } = schedule;
+  const {
+    userNumber: _user,
+    undecidedFrom: _undecided,
+    createdAt,
+    pausedAt,
+    deletedAt,
+    ...shown
+  } = schedule;
   return {
     ...shown,
     createdAt: createdAt.toISOString(),
     pausedAt: pausedAt?.toISOString() ?? null,
+    deletedAt: deletedAt?.toISOString() ?? null,
     nextDueAt:
       schedule.state === 'active' ? upcomingDueTime(schedule, new Date()).toISOString() : null,
     blocked: blocked && { reason: blocked.reason, since: blocked.since.toISOString() },
@@ -212,6 +229,7 @@ function presentRule(rule: SkipRule) {
   if (rule.reason === 'newer_due_time_accepted') {
     return { reason: rule.reason, acceptedDueAt: rule.acceptedDueAt.toISOString() };
   }
+  if (rule.reason === 'deleted') return { reason: rule.reason };
   return {
     reason: rule.reason,
     pausedAt: rule.pausedAt.toISOString(),
@@ -257,6 +275,8 @@ function presentEntry(entry: HistoryEntry, schedule: Schedule, engine: Engine) {
     acceptedAt: entry.acceptedAt.toISOString(),
     circumstances: presentCircumstances(entry.previous),
     state: entry.outcome ?? (isWaiting ? 'waiting' : last),
+    // Why nothing followed, although another attempt was still possible.
+    reason: entry.reason,
     // What comes next and why it has not started.
     waiting: isWaiting ? presentWaiting(entry, schedule, engine) : null,
     attempts,

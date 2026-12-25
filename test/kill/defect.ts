@@ -40,7 +40,7 @@ const DEFECTS: readonly Defect[] = [
          where result is null`,
       ],
       [
-        `// Every one of them is still owed.`,
+        `// Every other one of them is still owed.`,
         `await queries.query(
         \`update occurrences set outcome = 'succeeded', unfinished_until = now()
          where outcome is null and exists (
@@ -85,7 +85,7 @@ const DEFECTS: readonly Defect[] = [
     file: 'src/runs.ts',
     changes: [
       [
-        `// Every one of them is still owed.`,
+        `// Every other one of them is still owed.`,
         `await queries.query(
         \`update occurrences o set outcome = 'failed', unfinished_until = now() where outcome is null and
          2 <= (select count(*) from attempts a where a.schedule_id = o.schedule_id
@@ -116,7 +116,7 @@ const DEFECTS: readonly Defect[] = [
     file: 'src/runs.ts',
     changes: [
       [
-        `// Every one of them is still owed.`,
+        `// Every other one of them is still owed.`,
         `await queries.query(
         \`with latest as (
            select distinct on (schedule_id) id, schedule_id, due_at from attempts

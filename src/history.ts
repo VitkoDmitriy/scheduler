@@ -16,7 +16,7 @@ export interface Attempt {
   /** Only if the command ended while the service was alive. */
   readonly end: CommandEnd | null;
   /** Why the command was not started. */
-  readonly reason: LaunchFailureReason | null;
+  readonly reason: LaunchFailureReason | 'deleted' | null;
   readonly detail: string | null;
 }
 
@@ -30,6 +30,8 @@ export interface OccurrenceEntry {
   readonly dueAt: Date;
   readonly acceptedAt: Date;
   readonly outcome: Outcome | null;
+  /** Why nothing followed, although another attempt was still possible. */
+  readonly reason: 'deleted' | null;
   /** Null: nothing is known about an occurrence before it, not that there was none. */
   readonly previous: ShownPreviousOccurrence | null;
   /** The retry that is next, if the last attempt that is over has failed. */
@@ -107,7 +109,7 @@ async function readEntries(
      from (
        (select due_at as position, 'occurrence' as type, accepted_at as "acceptedAt", outcome,
           previous_due_at as "previousDueAt", null::timestamptz as "firstDueAt",
-          null::float8 as "dueTimes", null::timestamptz as "decidedAt", null as reason,
+          null::float8 as "dueTimes", null::timestamptz as "decidedAt", reason,
           null::timestamptz as "acceptedDueAt", null::timestamptz as "pausedAt",
           null::timestamptz as "resumedAt"
         from occurrences
@@ -125,6 +127,10 @@ async function readEntries(
      left join lateral (
        select json_agg(ended_at order by number) as ends from attempts
        where schedule_id = $1 and due_at = entry."previousDueAt" and result = 'failed'
+         -- After the deletion, a failure plans no retry.
+         and (previous.reason is null or previous.unfinished_until = $4 or number < (
+           select max(number) from attempts
+           where schedule_id = $1 and due_at = entry."previousDueAt"))
      ) failures on true
      left join lateral (
        select json_agg(json_build_object(
@@ -138,7 +144,7 @@ async function readEntries(
      ) attempts on true
      order by position desc
      limit $2`,
-    [schedule.id, limit, before],
+    [schedule.id, limit, before, schedule.deletedAt],
   );
   return rows.map((row) => toEntry(row, schedule.retries));
 }
@@ -171,7 +177,7 @@ type HistoryRow = {
   previousFailures: string[];
   attempts: AttemptRow[];
 } & (
-  | { type: 'occurrence'; acceptedAt: Date; outcome: Outcome | null }
+  | { type: 'occurrence'; acceptedAt: Date; outcome: Outcome | null; reason: 'deleted' | null }
   // The columns that belong to the reason are never null.
   | ({ type: 'skipped'; firstDueAt: Date; dueTimes: number | null; decidedAt: Date } & SkipRule)
 );
@@ -180,7 +186,7 @@ type HistoryRow = {
 interface AttemptRow {
   id: string;
   number: number;
-  reason: LaunchFailureReason | null;
+  reason: LaunchFailureReason | 'deleted' | null;
   detail: string | null;
   startedAt: string;
   result: Result | null;
@@ -203,7 +209,7 @@ function toEntry(row: HistoryRow, retries: number): HistoryEntry {
     const { type, firstDueAt, dueTimes, decidedAt } = row;
     return { type, firstDueAt, lastDueAt: position, dueTimes, decidedAt, rule: row, previous };
   }
-  const { type, acceptedAt, outcome } = row;
+  const { type, acceptedAt, outcome, reason } = row;
   const attempts = row.attempts.map(toAttempt);
   const isRetryNext =
     outcome === null && attempts.findLast(({ result }) => result !== null)?.result === 'failed';
@@ -211,7 +217,7 @@ function toEntry(row: HistoryRow, retries: number): HistoryEntry {
     result === 'failed' && end ? [end.endedAt] : [],
   );
   const retry = (isRetryNext && planRetries(failures).at(-1)) || null;
-  return { type, dueAt: position, acceptedAt, outcome, previous, retry, attempts };
+  return { type, dueAt: position, acceptedAt, outcome, reason, previous, retry, attempts };
 }
 
 function planRetries(failedAt: readonly (string | Date)[]): PlannedRetry[] {

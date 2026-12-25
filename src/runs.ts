@@ -116,7 +116,23 @@ export class RunStore {
         pausedAt: now,
         resumedAt: null,
       });
-      return saveState(queries, scheduleId, { state: 'paused', pausedAt: now });
+      return saveState(queries, scheduleId, { state: 'paused', pausedAt: now, deletedAt: null });
+    });
+  }
+
+  /**
+   * Once this is saved, nothing of the schedule is ever started again. A command that was launched
+   * may end, and only then its occurrence does. Everything else ends here. Repeating it changes
+   * nothing. Undefined if there is no such schedule.
+   */
+  delete(scheduleId: string, launchedAttemptId: string | null): Promise<Schedule | undefined> {
+    return this.#database.transaction(async (queries) => {
+      const schedule = await lockSchedule(queries, scheduleId);
+      if (!schedule || schedule.state === 'deleted') return schedule;
+      const now = new Date();
+      await skipPassed(queries, schedule, now, { reason: 'deleted' });
+      await endUnlessLaunched(queries, scheduleId, { launchedAttemptId, now });
+      return saveState(queries, scheduleId, { state: 'deleted', pausedAt: null, deletedAt: now });
     });
   }
 
@@ -128,7 +144,7 @@ export class RunStore {
       const now = new Date();
       const { pausedAt } = schedule;
       await skipPassed(queries, schedule, now, { reason: 'paused', pausedAt, resumedAt: now });
-      return saveState(queries, scheduleId, { state: 'active', pausedAt: null });
+      return saveState(queries, scheduleId, { state: 'active', pausedAt: null, deletedAt: null });
     });
   }
 
@@ -144,7 +160,16 @@ export class RunStore {
       const interrupted = await queries.query(
         `update attempts set result = 'interrupted' where result is null returning id`,
       );
-      // Every one of them is still owed.
+      const now = new Date();
+      const dropped = await queries.query<{ scheduleId: string; dueAt: Date }>(
+        `select schedule_id as "scheduleId", due_at as "dueAt" from occurrences
+         join schedules on schedules.id = schedule_id
+         where outcome is null and state = 'deleted'`,
+      );
+      for (const { scheduleId, dueAt } of dropped) {
+        await endWithoutFurtherAttempt(queries, { scheduleId, dueAt, reason: 'deleted', now });
+      }
+      // Every other one of them is still owed.
       return interrupted.length;
     });
   }
@@ -179,15 +204,19 @@ export class RunStore {
         ],
       );
       if (!saved || !schedule) return;
+      let reason: 'deleted' | null = null;
       if (result === 'failed') {
         // Counted from what is saved, so an interruption in between changes nothing.
         const failures = await countFailures(queries, scheduleId, saved.dueAt);
-        if (failures <= schedule.retries) return;
+        if (failures <= schedule.retries) {
+          if (schedule.state !== 'deleted') return;
+          reason = 'deleted';
+        }
       }
       await queries.query(
-        `update occurrences set outcome = $3, unfinished_until = $4
+        `update occurrences set outcome = $3, unfinished_until = $4, reason = $5
          where schedule_id = $1 and due_at = $2`,
-        [scheduleId, saved.dueAt, result, now],
+        [scheduleId, saved.dueAt, result, now, reason],
       );
     });
   }
@@ -211,7 +240,9 @@ export class RunStore {
          returning due_at as "dueAt"`,
         [attemptId, reason, detail],
       );
-      if (saved) await endWithoutFurtherAttempt(queries, scheduleId, saved.dueAt, now);
+      if (!saved) return;
+      const { dueAt } = saved;
+      await endWithoutFurtherAttempt(queries, { scheduleId, dueAt, reason: null, now });
     });
   }
 }
@@ -298,13 +329,12 @@ async function skipPassed(
 /** How an occurrence ends that cannot get a further attempt, although none was successful. */
 async function endWithoutFurtherAttempt(
   queries: Queries,
-  scheduleId: string,
-  dueAt: Date,
-  now: Date,
+  end: { scheduleId: string; dueAt: Date; reason: 'deleted' | null; now: Date },
 ): Promise<void> {
+  const { scheduleId, dueAt, reason, now } = end;
   await queries.query(
     `update occurrences
-     set unfinished_until = $3, outcome = case
+     set unfinished_until = $3, reason = $4, outcome = case
        when exists (select from attempts where schedule_id = $1 and due_at = $2
                     and result = 'failed') then 'failed'
        when exists (select from attempts where schedule_id = $1 and due_at = $2
@@ -312,8 +342,32 @@ async function endWithoutFurtherAttempt(
        else 'not_started'
      end
      where schedule_id = $1 and due_at = $2`,
-    [scheduleId, dueAt, now],
+    [scheduleId, dueAt, now, reason],
   );
+}
+
+/** For a deletion: a start that was saved but never launched is no run, so it does not go on. */
+async function endUnlessLaunched(
+  queries: Queries,
+  scheduleId: string,
+  { launchedAttemptId, now }: { launchedAttemptId: string | null; now: Date },
+): Promise<void> {
+  const dueAt = await findOpenOccurrence(queries, scheduleId);
+  if (!dueAt) return;
+  const [open] = await queries.query<{ id: string }>(
+    'select id from attempts where schedule_id = $1 and due_at = $2 and result is null',
+    [scheduleId, dueAt],
+  );
+  if (open && open.id === launchedAttemptId) return;
+  if (open) {
+    await queries.query(
+      `update attempts set result = 'not_started', reason = 'deleted',
+         detail = 'the schedule was deleted before the command was started'
+       where id = $1`,
+      [open.id],
+    );
+  }
+  await endWithoutFurtherAttempt(queries, { scheduleId, dueAt, reason: 'deleted', now });
 }
 
 /** Returns false if another attempt of this occurrence has no result, so nothing may be started. */

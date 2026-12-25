@@ -39,6 +39,7 @@ describe('schedules', () => {
       timeLimitSeconds: 3600,
       state: 'active',
       pausedAt: null,
+      deletedAt: null,
       blocked: null,
     });
   });

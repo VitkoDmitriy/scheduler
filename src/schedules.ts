@@ -26,6 +26,8 @@ export interface Schedule extends ScheduleSettings {
   readonly undecidedFrom: Date;
   /** Null if it is not paused. */
   readonly pausedAt: Date | null;
+  /** Null if it is not deleted. */
+  readonly deletedAt: Date | null;
 }
 
 /** Every schedule needs a user number of its own, and all of them have been given out. */
@@ -34,7 +36,7 @@ export class NoUserNumberLeft extends Error {}
 const COLUMNS = `id, user_number as "userNumber", name, command, interval_seconds as "intervalSeconds", timezone, env,
   working_directory as "workingDirectory", retries, time_limit_seconds as "timeLimitSeconds",
   state, created_at as "createdAt", next_due_at as "undecidedFrom",
-  paused_at as "pausedAt"`;
+  paused_at as "pausedAt", deleted_at as "deletedAt"`;
 
 const SEQUENCE_EXHAUSTED = '2200H';
 
@@ -140,11 +142,11 @@ export async function saveDecidedUpTo(
 export async function saveState(
   queries: Queries,
   id: string,
-  { state, pausedAt }: Pick<Schedule, 'state' | 'pausedAt'>,
+  { state, pausedAt, deletedAt }: Pick<Schedule, 'state' | 'pausedAt' | 'deletedAt'>,
 ): Promise<Schedule | undefined> {
   const [schedule] = await queries.query<Schedule>(
-    `update schedules set state = $2, paused_at = $3 where id = $1 returning ${COLUMNS}`,
-    [id, state, pausedAt],
+    `update schedules set state = $2, paused_at = $3, deleted_at = $4 where id = $1 returning ${COLUMNS}`,
+    [id, state, pausedAt, deletedAt],
   );
   return schedule;
 }
