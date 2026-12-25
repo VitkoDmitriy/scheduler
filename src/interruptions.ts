@@ -22,11 +22,17 @@ interface Troubled {
   readonly trouble: Trouble;
 }
 
+/** How many attempts were interrupted, and the moment from which the waits after them count. */
+export interface Interrupted {
+  readonly count: number;
+  readonly decidedAt: Date;
+}
+
 /**
  * Begins a new life of the service. Attempts without a result were interrupted, and all of their
- * schedules are judged together, unless the service was asked to stop. Returns how many they were.
+ * schedules are judged together, unless the service was asked to stop.
  */
-export async function recordInterrupted(queries: Queries): Promise<number> {
+export async function recordInterrupted(queries: Queries): Promise<Interrupted> {
   const lives = await queries.query<{ beganAt: number; seenAt: number; isStopping: boolean }>(
     `select ${inMs('began_at')} as "beganAt", ${inMs('seen_at')} as "seenAt",
        is_stopping as "isStopping"
@@ -63,7 +69,7 @@ export async function recordInterrupted(queries: Queries): Promise<number> {
     `delete from service_lives where id < (select max(id) from service_lives) and seen_at < coalesce(
        (select min(trouble_since) from schedules where state <> 'deleted'), 'infinity')`,
   );
-  return interrupted.length;
+  return { count: interrupted.length, decidedAt: new Date(now) };
 }
 
 /** In the transaction that accepts a due time. */

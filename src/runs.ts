@@ -18,6 +18,7 @@ import {
   noteResume,
   noteSuccess,
   recordInterrupted,
+  type Interrupted,
   saveSignOfLife,
   saveStop,
   TROUBLE,
@@ -193,7 +194,7 @@ export class RunStore {
    * Attempts without a result of an earlier process were interrupted. Only right after the start,
    * before anything is launched or answered. Their occurrences get new attempts like all owed work.
    */
-  recordInterruptions(): Promise<number> {
+  recordInterruptions(): Promise<Interrupted> {
     return this.#database.transaction(async (queries) => {
       // A transaction that the earlier process left behind holds the lock of its schedule. Once all
       // locks are ours, whatever it saved is visible, and nothing of it can follow any more.

@@ -122,8 +122,10 @@ export class Engine {
   async recover(): Promise<void> {
     for (;;) {
       try {
-        const interrupted = await this.#runs.recordInterruptions();
-        if (interrupted > 0) this.#log.warn({ interrupted }, 'an earlier process was interrupted');
+        const { count: interrupted, decidedAt } = await this.#runs.recordInterruptions();
+        if (interrupted > 0) {
+          this.#log.warn({ interrupted, decidedAt }, 'an earlier process was interrupted');
+        }
         return;
       } catch (error) {
         if (!(error instanceof DatabaseUnavailable)) throw error;

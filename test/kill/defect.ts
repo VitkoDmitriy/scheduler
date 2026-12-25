@@ -177,7 +177,8 @@ const DEFECTS: readonly Defect[] = [
         `return isSuspect(trouble) && now < 0 && !isRetry;`,
       ],
     ],
-    expected: /\d+ crashes, not 5 to 10/,
+    // Too many. Too few would say nothing about the protection.
+    expected: /\b(1[1-9]|[2-9]\d|\d{3,}) crashes, not 5 to 10/,
   },
 ];
 

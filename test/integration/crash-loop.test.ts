@@ -23,30 +23,46 @@ describe('crash loop', { concurrency: true }, () => {
     await project.waitForHealth(200);
     return project;
   };
-  const readEvents = async (project: ComposeProject, ledger: string) =>
-    (await project.readLedger(ledger).catch(() => [])).map(([event, time, dueTime, key]) => ({
+  const seenLedgers = new Set<string>();
+  /** There is no file before the first start. From then on, one that cannot be read is an error. */
+  const readEvents = async (project: ComposeProject, ledger: string) => {
+    const name = `${project.name}/${ledger}`;
+    let lines: string[][];
+    try {
+      lines = await project.readLedger(ledger);
+      seenLedgers.add(name);
+    } catch (error) {
+      if (seenLedgers.has(name)) throw error;
+      lines = [];
+    }
+    return lines.map(([event, time, dueTime, key]) => ({
       event,
       time: Number(time),
       dueTime,
       key,
     }));
+  };
   const readStarts = async (project: ComposeProject, ledger: string) =>
     (await readEvents(project, ledger)).filter(({ event }) => event === 'start');
   const waitForStarts = (project: ComposeProject, ledger: string, count: number) =>
     waitUntil(`start ${count} of ${ledger}`, async () => {
       return (await readStarts(project, ledger)).length >= count;
     });
-  /** When the present process listened, and when it had saved what was interrupted. */
+  /** What the log says about the last start, with the time that Docker gives each line. */
   const readLastStart = async (project: ComposeProject) => {
-    const log = await project.compose('logs', '--no-color', '--no-log-prefix', 'scheduler');
-    const lines: Json[] = log
-      .split('\n')
-      .flatMap((line) => (line[0] === '{' ? [JSON.parse(line)] : []));
-    const lastTime = (message: string): number =>
-      lines.findLast(({ msg }) => msg.startsWith(message))?.time ?? NaN;
+    const log = await project.compose(
+      ...['logs', '--no-color', '--no-log-prefix', '--timestamps', 'scheduler'],
+    );
+    const lines = log.split('\n').flatMap((line) => {
+      const [time = '', text = ''] = line.split(/ (.*)/);
+      return text[0] === '{' ? [{ loggedAt: Date.parse(time), ...JSON.parse(text) }] : [];
+    });
+    const last = (message: string): Json => lines.findLast(({ msg }) => msg.startsWith(message));
+    const interruption = last('an earlier process was interrupted');
     return {
-      listening: lastTime('Server listening'),
-      saved: lastTime('an earlier process was interrupted'),
+      listening: last('Server listening')?.loggedAt,
+      decided: Date.parse(interruption?.decidedAt),
+      saved: interruption?.loggedAt,
     };
   };
   const read = async (project: ComposeProject, path: string): Promise<Json> => {
@@ -86,22 +102,21 @@ describe('crash loop', { concurrency: true }, () => {
         const serviceStart = Date.parse(await project.serviceStart());
         assert.equal(schedule.interruptions, interruptions);
         assert.equal(schedule.isSuspect, interruptions >= 2);
+        const { listening, decided, saved } = await readLastStart(project);
+        const since = (moment: number) => `${moment - serviceStart} ms`;
+        console.log(
+          `start ${interruptions} of the service: it listens after ${since(listening)}, the ` +
+            `interruption is decided after ${since(decided)} and logged after ${since(saved)}`,
+        );
+        // The service says itself when it decided. The clock of Docker shows that it is this start.
+        assert.ok(decided >= serviceStart && decided <= saved, `decided after ${since(decided)}`);
+        assert.ok(saved - serviceStart < START_LIMIT_MS, `the start took ${since(saved)}`);
         if (waitMs === 0) {
           assert.equal(schedule.waitsAfterInterruptions, null);
           continue;
         }
-        // The wait counts from the moment at which the service records the interruption. That is
-        // after the start of its container, and before its log says that it is done.
         const until = Date.parse(schedule.waitsAfterInterruptions?.until);
-        const from = until - waitMs;
-        const { listening, saved } = await readLastStart(project);
-        const since = (moment: number) => `${moment - serviceStart} ms`;
-        console.log(
-          `start ${interruptions} of the service: it listens after ${since(listening)}, the ` +
-            `interruption is saved after ${since(saved)}, the wait counts from ${since(from)}`,
-        );
-        assert.ok(from >= serviceStart && from <= saved, `the wait is not ${waitMs} ms`);
-        assert.ok(saved - serviceStart < START_LIMIT_MS, `the start took ${since(saved)}`);
+        assert.equal(until - decided, waitMs, 'the wait counts from the decision');
         const { state, waiting } = oldest;
         assert.equal(state, 'waiting');
         assert.equal(waiting.for, 'recovery');
@@ -114,7 +129,13 @@ describe('crash loop', { concurrency: true }, () => {
         await waitForStarts(project, 'loop', interruptions + 1);
         const next = (await readStarts(project, 'loop')).at(-1)?.time ?? 0;
         const late = next - until;
-        console.log(`the next command starts ${late} ms after the end of the wait`);
+        // The first line of the command comes a little after its launch, so it could hide an early one.
+        const started = (await readFirst()).attempts[interruptions];
+        const launched = Date.parse(started?.startedAt) - until;
+        console.log(
+          `the next command is launched ${launched} ms and writes ${late} ms after the wait`,
+        );
+        assert.ok(launched >= 0, `launched ${launched} ms after the end of the wait`);
         assert.ok(late >= 0 && late < TOLERANCE_MS, `${late} ms after the end of the wait`);
       }
 
