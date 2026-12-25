@@ -1,3 +1,5 @@
+import { Client } from 'pg';
+
 export interface Config {
   readonly host: string;
   readonly port: number;
@@ -23,13 +25,22 @@ function host(env: NodeJS.ProcessEnv): string {
   return text;
 }
 
+/** The value can contain a password, so no message repeats it, also not the one of the driver. */
 function databaseUrl(env: NodeJS.ProcessEnv): string {
   const text = env['DATABASE_URL'] ?? '';
-  if (!/^postgres(ql)?:\/\//.test(text) || !URL.canParse(text)) {
-    // The value can contain a password, so the message does not repeat it.
-    throw new ConfigError('DATABASE_URL must be set to a postgres:// address');
+  if (!/^postgres(ql)?:\/\//.test(text) || !isUnderstoodByDriver(text)) {
+    throw new ConfigError('DATABASE_URL must be set to a valid postgres:// address');
   }
   return text;
+}
+
+function isUnderstoodByDriver(url: string): boolean {
+  try {
+    new Client({ connectionString: url }); // Only reads the address, does not connect.
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function wholeNumber(

@@ -80,12 +80,18 @@ for (const host of ['', ' ']) {
   });
 }
 
-for (const url of [undefined, '', 'secret-word', 'http://user:secret-word@db/scheduler']) {
+for (const url of [
+  undefined,
+  '',
+  'secret-word',
+  'http://user:secret-word@db/scheduler',
+  'postgres://bad%FF:secret-word@db/scheduler',
+]) {
   test(`DATABASE_URL=${url} stops the start without showing the value`, async () => {
     const service = startService(url === undefined ? {} : { DATABASE_URL: url });
 
     assert.equal(await waitForEnd(service), 1);
-    assert.match(service.output(), /DATABASE_URL must be set to a postgres:\/\/ address/);
+    assert.match(service.output(), /DATABASE_URL must be set to a valid postgres:\/\/ address/);
     assert.doesNotMatch(service.output(), /secret-word/);
   });
 }

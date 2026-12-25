@@ -65,6 +65,45 @@ describe('start with the database', () => {
   });
 });
 
+describe('start with a migration that ends its transaction', () => {
+  let project: ComposeProject;
+
+  before(async () => {
+    project = await ComposeProject.create('test/integration/compose.rollback-migration.yaml');
+  });
+  after(() => project.remove());
+
+  test('the service stops with a clear message and does not record the migration', async () => {
+    await project.compose('up', '--detach', '--build');
+
+    assert.equal(await project.waitForServiceEnd(), 1);
+    assert.match(
+      await project.compose('logs', '--no-color', 'scheduler'),
+      /The service cannot start: migration 902_rollback\.sql failed: .*transaction/,
+    );
+    const recorded = `select count(*) from schema_migrations where name = '902_rollback.sql'`;
+    assert.equal(await project.sql(recorded), '0');
+  });
+});
+
+describe('start over a connection that loses answers', () => {
+  let project: ComposeProject;
+
+  before(async () => {
+    project = await ComposeProject.create('test/integration/compose.losing-proxy.yaml');
+  });
+  after(() => project.remove());
+
+  test('the service gives up waiting, tries again and gets ready', async () => {
+    await project.compose('up', '--detach', '--build');
+
+    await project.waitForHealth(200);
+
+    const proxy = await project.compose('logs', '--no-color', 'proxy');
+    assert.match(proxy, /withholding the answer to the lock/, 'the case really happened');
+  });
+});
+
 describe('start with a migration that fails', () => {
   let project: ComposeProject;
 

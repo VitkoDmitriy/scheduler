@@ -92,10 +92,10 @@ async function send<Row extends QueryResultRow>(
 
 /**
  * The database refused what it was asked for. Not an answer in this sense: it is starting, stopping
- * or overloaded (08, 53, 57P), the lock is taken (55P03) or the transaction took too long (25P04).
+ * or overloaded (08, 53, 57P), the lock is taken (55P03) or the transaction took too long (25P03, 25P04).
  */
 export function isAnswer(error: unknown): error is DatabaseError {
-  return error instanceof DatabaseError && !/^(08|53|57P|55P03|25P04)/.test(error.code ?? '');
+  return error instanceof DatabaseError && !/^(08|53|57P|55P03|25P0[34])/.test(error.code ?? '');
 }
 
 export function describeError(error: unknown): string {

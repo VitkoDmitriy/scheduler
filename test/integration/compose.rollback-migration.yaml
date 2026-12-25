@@ -1,0 +1,6 @@
+# Adds a migration that ends the transaction it runs in, only for the tests.
+services:
+  scheduler:
+    restart: 'no'
+    volumes:
+      - ./test/integration/migrations/902_rollback.sql:/app/migrations/902_rollback.sql:ro

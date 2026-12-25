@@ -7,6 +7,16 @@ import { describeError, isAnswer } from './database.ts';
 const MIGRATIONS = new URL('../../migrations/', import.meta.url);
 const RETRY_PAUSE_MS = 500;
 const CONNECT_LIMIT_MS = 5_000;
+/** For everything but the migrations themselves: waiting for the lock and for each answer. */
+const WAIT_LIMIT_MS = 5_000;
+/** A migration may rewrite a large table. The database ends it first, then the service gives up. */
+const MIGRATION_LIMIT_MS = 10 * 60_000;
+/** Also hold if the service is gone: the database itself ends a transaction nobody continues. */
+const SERVER_LIMITS = [
+  `-c lock_timeout=${WAIT_LIMIT_MS}`,
+  `-c idle_in_transaction_session_timeout=${WAIT_LIMIT_MS}`,
+  `-c statement_timeout=${MIGRATION_LIMIT_MS}`,
+].join(' ');
 
 interface Migration {
   name: string;
@@ -51,6 +61,8 @@ async function migrate(
   const client = new Client({
     connectionString: databaseUrl,
     connectionTimeoutMillis: CONNECT_LIMIT_MS,
+    query_timeout: WAIT_LIMIT_MS,
+    options: SERVER_LIMITS,
     keepAlive: true,
   });
   // A connection that breaks also rejects the running query, which is where it is handled.
@@ -61,7 +73,8 @@ async function migrate(
     for (const migration of migrations) if (await applyOnce(client, migration)) applied += 1;
     log.info({ applied, total: migrations.length }, 'the database schema is up to date');
   } finally {
-    await client.end().catch(() => undefined);
+    // Nothing depends on the end of the connection, and waiting for it could take forever.
+    void client.end().catch(() => undefined);
   }
 }
 
@@ -81,7 +94,12 @@ async function applyOnce(client: Client, { name, sql }: Migration): Promise<bool
       name,
     ]);
     if (rowCount === 0) {
-      await client.query(sql);
+      const transaction = await currentTransaction(client);
+      const migration = { text: sql, query_timeout: MIGRATION_LIMIT_MS + WAIT_LIMIT_MS };
+      await client.query(migration);
+      if ((await currentTransaction(client)) !== transaction) {
+        throw new MigrationError(`migration ${name} failed: it must not end its own transaction`);
+      }
       await client.query('insert into schema_migrations (name) values ($1)', [name]);
     }
     await client.query('commit');
@@ -92,4 +110,9 @@ async function applyOnce(client: Client, { name, sql }: Migration): Promise<bool
     }
     throw error;
   }
+}
+
+async function currentTransaction(client: Client): Promise<string | undefined> {
+  const { rows } = await client.query<{ id: string }>('select pg_current_xact_id()::text as id');
+  return rows[0]?.id;
 }

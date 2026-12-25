@@ -6,6 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
+const SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 const REMOVE = ['down', '--volumes', '--remove-orphans', '--rmi', 'local', '--timeout', '1'];
 
 // The tests assert the content of an answer, so the compiler does not have to know its shape.
@@ -25,14 +26,14 @@ export class ComposeProject {
   private constructor(port: number, extraFiles: string[]) {
     this.#port = port;
     this.#files = ['compose.yaml', ...extraFiles].flatMap((file) => ['--file', file]);
-    // An interrupted test run cleans up too.
-    for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-      process.once(signal, () => {
-        execFileSync('docker', this.#arguments(REMOVE), { env: this.#env(), stdio: 'ignore' });
-        process.exit(1);
-      });
-    }
+    for (const signal of SIGNALS) process.on(signal, this.#removeAndExit);
   }
+
+  /** An interrupted test run cleans up too. */
+  readonly #removeAndExit = (): void => {
+    execFileSync('docker', this.#arguments(REMOVE), { env: this.#env(), stdio: 'ignore' });
+    process.exit(1);
+  };
 
   static async create(...extraFiles: string[]): Promise<ComposeProject> {
     const server = createServer().listen(0, '127.0.0.1');
@@ -50,6 +51,7 @@ export class ComposeProject {
 
   async remove(): Promise<void> {
     await this.compose(...REMOVE);
+    for (const signal of SIGNALS) process.off(signal, this.#removeAndExit);
   }
 
   get(path: string): Promise<Answer> {
