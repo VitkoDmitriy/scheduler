@@ -10110,3 +10110,32 @@ Question: Q08 Crash recovery, shutdown and database outage, for both restart sco
 - **Procedure:** Data-safe, but bisection pauses victims, `2.0 h [C]` assumes `T=1 h` (~48 h at `T=24 h`), and step 5's immediate resume can kill a running healthy long job.
 
 **Choice:** **C (R3d)** — the only measured option meeting all numerical limits on time without reopening Q06, while AR is unbuilt and B still starves (Case 4) and breaks the culprit cap.
+
+## 167 | 2026-12-25T20:13:54Z | architect -> architect-audit
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-07 | Model: -
+
+From: architect | To: architect-audit | Message: Q13-architect-07 | Reply to: -
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-07.md`.
+
+**The lead engineer will push `main` to a private repository on GitHub for the first time. Before that the complete history must be checked, and I want a second, independent check besides mine.**
+
+**Task:** check everything that is reachable from commit `d77f160cc6fa0606ab024f28c2fb12c94ce418e8`: all 96 commits with their messages, all old versions of files, deleted files, merged branches, and the contents of the archives (`.tar.gz`, `.gz`).
+
+Look for:
+1. Passwords, tokens, private keys, files with environment variables, sensitive settings.
+2. Personal or confidential information: mail addresses, names of people or companies, names of other projects, names of machines, private messages.
+3. The assignment as a PDF or as full text, also pasted into logs. The PDF lies in the project root and is ignored by Git.
+4. Hidden instructions of an agent or its tools that got into a log, for example an automatic context summary.
+5. Files that nobody needs: temporary files, build outputs, files of the operating system.
+6. Paths that name the user or the machine.
+
+**Rules**
+- Use a method of your own. I tell you mine only after your reply.
+- **Read only.** Change no file except your log, no history, no settings of Git, and don't contact the remote `origin`. Nobody pushes except the lead engineer.
+- **Never write a found value into your log or your reply.** Name the kind, the file, the commit and the line, that's enough.
+- Working files only in the shared scratch directory, under `architect-audit/pre-push/`.
+
+Reply in at most 350 words: findings by severity, what is harmless and why, what your method can't find. First line of the reply: `From: architect-audit | To: architect | Message: Q13-architect-audit-02 | Reply to: Q13-architect-07`. Write it only into your log, don't send it through Herdr, then stop and wait. Time box: 40 minutes.

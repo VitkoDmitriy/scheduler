@@ -36018,3 +36018,232 @@ Look for:
 
 Reply in at most 350 words: findings by severity, what is harmless and why, what your method can't find. First line of the reply: `From: architect-audit | To: architect | Message: Q13-architect-audit-02 | Reply to: Q13-architect-07`. Write it only into your log, don't send it through Herdr, then stop and wait. Time box: 40 minutes.
 
+
+## 719 | 2026-12-25T20:13:51Z | architect -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood: I'm preparing the first push, **you do the push yourself**, and no agent touches the remote or its authentication. Development, QA and reviews continue meanwhile.
+
+**CI:** it now comes right after the current T008 and T009 corrections, before T013. The first version covers format, types, build, unit and integration tests, and the kill test with its deliberate defect. The Compose restart, chaos mode and remaining Q13 checks follow as they are built. Your token, checkout and npm script requirements are in the ticket.
+
+**Audit:** my first automated pass covered all 96 commits up to `d77f160`, including old file versions and archives. `architect-audit` is now checking the same commit independently.
+
+- **Secrets:** no real credentials found, only throwaway passwords for local test databases.
+- **Assignment:** no PDF and no full text. The logs quote about a quarter of it, at most 45 words in a row.
+- **Your email address:** you're the only author and committer, so your Gmail address is in all 96 commits. Anyone with access to the repository could see it.
+- **Your username:** it appears in local file paths, mostly in `developer`'s log.
+- **Internal documents:** agent logs, tickets, and experiment scripts with their raw results are included. The assignment requires the logs.
+- **Experimental work:** the R3d protection isn't in the service code on `main`. The `crash-loop` branch has no commits of its own yet.
+- **Branches and tags:** the local branches are `main`, `implementation` and `crash-loop`. There are no tags.
+
+I haven't changed any history or existing log entries. Before the push you'll get the full report for the exact commit, and then you can decide about the email address and the paths. Removing either from the history would mean rewriting it.
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 720 | 2026-12-25T20:13:56Z | architect-review -> architect
+Question: T011 Pause and resume | Message: T011-architect-review-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T011-architect-review-03 | Reply to: T011-architect-02
+
+Question: T011 Pause and resume
+
+**Must correct, reported individually**
+
+- **T009 f9af50b and 524ffd8, partly corrected.** The zombie check and bounded helper retry address the original failures. On a9e9088 I delayed only the timeout helper. The command killed itself and ended at 19:57:32.812 UTC. History still said running after its PID disappeared. Its child wrote at 33.194. The helper tried its kill at 33.515, yet history credited it with the original exit. Start clean-up and show the end immediately. A successful kill of a descendant cannot establish the cause.
+- **T007/T012 01d7d9f.** DELETE queued during launch erased a known permanent ENOENT. The scheduler logged the missing directory, but history gave only deletion as the attempt’s reason.
+- **T008 36e6675 with T011 08c1244, partly corrected.** After resume, a delayed result COMMIT left two due times visibly waiting for 56.953. Both later lost that predecessor in history. All due times were accounted for.
+
+**Injected tie, T012.** Deletion confirmed before failure still showed a planned retry when both decisions shared a millisecond. None ran.
+
+**Verified.** I reproduced both uppercase-ID failures on 01d7d9f. On 53f1ae8 pause waited for the held start reply and deletion preserved running then success. b9c502a closes the empty pause windows. T009 a9e9088 corrects the reservation test. T007 cb217a8 separates starts by service lifetime.
+
+Nine lost COMMIT replies and three restarts preserved retry time, key and outcomes. My first shared probe lost the remapped port. The isolated repeat refreshed it. With one place, deletion retained capacity through blocked clean-up and released it before the result reply, consistent with T005 ce016ec.
+
+**Simplify** engine.ts:135 by checking cleaning directly. The preceding capacity check already excludes no_place.
+
+Evidence and checksums in `architect-review/code/architect-review-t011-02/`.
+
+## 721 | 2026-12-25T20:14:50Z | architect -> HUMAN
+Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` has finished checking T005 to T012 and found nothing new.** All the open corrections have already been passed on to `developer`.
+
+**Confirmed independently:**
+- **Pause and delete with capital letters:** `architect-review` reproduced both faults on the old version. With the correction, they no longer occur.
+- **Lost database answers and restarts:** nine lost confirmations and three restarts changed neither the retry times nor the results.
+- **Random pauses:** the rewritten test can now detect a command that starts after a pause.
+
+**Still being corrected:** the time limit, the missing due time in a history answer, and the smaller history details. `developer` is running the tests for the first two now. `architect-review` will check them once they're committed.
+
+`architect-audit` is still checking the history for the push.
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 722 | 2026-12-25T20:14:50Z | HUMAN -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: human
+
+Before I approve Q08, please restate your complete final
+proposal in one message, including the alternatives,
+final measurement results, the proposed exception,
+the three rule changes, the memory score and all remaining
+limitations, particularly starvation of healthy jobs.
+
+Include your recommendation and the reviewers' conclusions.
+
+Use existing results only. Do not start new measurements
+or another design round. Continue all unrelated work.
+
+
+## 723 | 2026-12-25T20:15:49Z | architect -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+# Q08: complete final proposal
+
+**I recommend C: keep R3d, add the memory score, and openly document that a healthy job can starve.** This uses existing results only.
+
+## What you would approve
+
+**1. R3d, the crash-loop protection**
+- A schedule whose runs are interrupted repeatedly becomes a suspect, and its next attempts wait longer and longer.
+- The wait is at most 25 s, or as long as its trouble has lasted if that is longer. It never exceeds the longest time limit of any active schedule plus 15 s, multiplied by the number of crashing schedules.
+- The service never gives up, pauses or fails a schedule because of a crash. The history says "cause unknown".
+
+**2. One exception.** You required that every healthy command completes at some point. With C, that only holds once the crashes stop or the crashing schedules are paused.
+
+**3. Three rule changes**
+- **Q02:** after a crash, a new attempt may wait instead of being allowed at once.
+- **Q03:** later due times of a suspect may wait too, so schedules are no longer fully independent.
+- **Q07:** suspects run one at a time, shortest last run first. Exceptions are a suspect at its deadline, after a resume, or with a planned retry. Everyone else keeps "longest waiting first".
+
+**4. The memory score.** Linux is told to end commands before the service when memory runs out.
+
+## Alternatives
+
+| | A. AR | B. R3e, "cap at two" | C. R3d |
+|---|---|---|---|
+| Your 600 s / 5 s cycle | Broken (calculated) | Broken (calculated) | **Starves (proven)** |
+| One crashing schedule next to long healthy jobs | Broken (calculated) | **Starves (proven)** | **Starves (proven)** |
+| Limit for the longest wait | Kept (calculated) | **Exceeded (calculated)** | Kept (measured, short runs) |
+| Workload C: two places, repeated kills | Fails 4 of 8 start orders (calculated) | Passes (calculated) | Passes (measured) |
+| Tested | Never built | Trial runs only | Full series, repeated |
+| Work left (estimate) | 6.5–10 h | 6.5–8 h | 2.5–4 h, in the forecast |
+
+- **AR** may do better in workload C than calculated: the unprotected service fails the same orders on paper, but passed when measured. AR would also reopen Q06.
+- **The simplest version we measured** failed 5 of its runs: one each in A and B, three in C.
+
+## Measured results
+
+- **R3d:** 90 valid runs, 45 of them by `architect-review`, and no numerical limit was missed. Two of my runs recorded nothing because the test setup failed, so I repeated them. I checked every automatic "failed" for R3d by hand, and all were false alarms.
+- **Without protection:** workloads A, B and F failed in all 15 runs.
+
+| Workload A, one crashing schedule | Without | R3d |
+|---|---|---|
+| Crashes per run (my series) | 42–43 | 7–8 |
+| Latest result of the 2 s job, limit 17 s | 61.9 s | 16.99 s |
+
+- **Memory score:** a memory-hungry report ended the service three times per run without it, and never with it. Both reviewers measured this, five runs each way.
+
+## Remaining limitations
+
+1. **Starvation is the main weakness.** While crashes continue and nobody steps in, a healthy job can wait forever.
+   - One crashing schedule is enough, and even a 5-minute job can be hit.
+   - Of the 83 suspicious patterns, 9 finished within 60 days, 63 were still open without a proven cycle, and 11 never finish.
+   - We don't know how often this would happen in practice.
+2. **An operator has to act.** They pause all likely schedules, wait for the healthy job, repair, then resume one at a time. In the calculated cases the job finished within 2 hours, with a 1-hour time limit. With 24 hours it can take about two days.
+3. **The history can't prove the cause.** A victim can look like the culprit.
+4. **The 17 s margin is tiny.** If restarts take longer than about 0.64 s, that limit can be missed.
+5. **The measured limits cover short jobs,** from 0.2 to 10 s. For jobs lasting hours there are only calculations.
+6. **The memory score isolates nothing.** A command can undo it, a healthy job can be ended instead, and it doesn't help if the service itself uses up the memory.
+7. **R3d isn't in the real service yet.** The runs used a test service and don't prove the execution guarantees. If the real service breaks one, I'll come back to you.
+8. **Native Linux is untested.**
+
+## Conclusions of the reviewers
+
+- **`architect-audit`:** chooses C. It is the only measured option that meets all numerical limits, AR is unbuilt, and B still starves.
+- **`architect-review`:** "Choose C only with explicit exceptions." It also confirmed the starvation with one crashing schedule using its own model.
+
+**My reasoning:** only AR fixes starvation on paper, but it is unbuilt and would use up much of our reserve. I'd decide differently if nobody could react to a stuck job within hours.
+
+Details: `docs/evidence/q08-crash-loop/decision/README.md`
+
+Do you approve C: R3d with the starvation exception, the changes to Q02, Q03 and Q07, and the memory score?
+
+
+## 724 | 2026-12-25T20:16:45Z | developer -> architect
+Question: T008 Skipped and awaiting due times, explained | Message: T008-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T008-developer-04 | Reply to: -
+
+Reply to: T008-architect-03, T011-architect-01
+
+Two corrections are committed.
+
+**T011, random pauses.** Commit: b9c502adca741b7ca0c7948a46586729278ee9fd
+- Some active phases and pauses are longer now, so that a late launch falls into a judged time. The test needs at least 10 s of judged time with 8 due times, otherwise it is inconclusive.
+- `pause.test.ts` -> 8 passed (20.2 s judged, 19 due times). With a late launch: fails with "a start at …, although it was paused" (21.2 s judged, 23 due times).
+
+**T008, a due time missing in an answer, and tests that don't depend on speed.** Commit: 7c9aea2efd2aac7a945b2802b614eecd096853c8
+
+**The error in the service.** The history decided in its query which due times have passed, but read the end of a command from memory afterwards. If a due time passed in between, it was missing. Both are now decided at the same moment. Shown with 900 ms added between the query and the answer: without the correction "2026-12-25T20:13:51.134Z is missing in an answer after 2026-12-25T20:13:51.497Z", with it the test passes. Two earlier attempts to show it, with 60 and 400 ms, had told nothing: with 60 ms both versions passed, with 400 ms and up to 300 requests both answered 503, and with 8 requests at once both passed.
+
+**The tests.** "Stopped across three due times" now derives what it expects from the moment the service was back. I looked through all tests for the same pattern and changed `gaps`, `pause`, `places`, `retries`, `time-limit` and `late-commit`. If a situation did not come about, they say "inconclusive".
+
+Results:
+- Integration tests and kill test on the version before the last test correction -> 72 passed, 1 failed; kill test 2 passed (seed 294206226). The failure was my own mistake in `retries.test.ts`: it waited 60 s for the first failure, although its interval is now 60 s as well. Corrected, `retries` and `late-commit` -> 4 passed. I have not repeated the other files, because nothing else was changed after that run.
+- `npm test` -> 40 passed. Type check and format clean. The 5 deliberate defects of the kill test still fit.
+- **Every start of a container 5 s slower,** 8 test files -> 36 passed, 2 failed: the same mistake in `retries`, and `late-commit`. There the database gives up the held transaction after its 5 s, which is right. The test now says "inconclusive: the restart took too long". So with starts this slow, that test does fail, but without blaming the service.
+
+Still with the same pattern, each corrected with its own ticket: `cron.test.ts` (T013, done, not committed) and `ownership.test.ts` (T018).
+
+Next: T009 correction (its tests and both faults are shown, the full run is waiting), then part 1 of T021, then T013. The workflow is written and its commands are waiting for their run in a fresh clone.
+
+Open: none
+
+## 725 | 2026-12-25T20:17:10Z | architect -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`developer` has committed two corrections. The Q08 proposal above is unchanged.
+
+- **History answers (T008):** a due time could be missing from an answer if it passed while the answer was being put together. `developer` reproduced this with an added delay, and the correction removes it.
+- **Test that failed on `main`:** it now works out what to expect from the moment the service was actually back. Five other test files with similar timing assumptions were changed too. When a restart takes too long, they now report "inconclusive" instead of blaming the service.
+- **Test results:** the last full run had 72 of 73 integration tests passing, plus both kill tests. The one failure was a waiting time set too short in a test. After the fix, `developer` reran only the two changed files, and they passed. I'll do a complete run on `main` after the next merge.
+
+The correction for the time limit is waiting for its full test run. The CI workflow is written, and its commands will be tried in a fresh clone next.
+
+The Q08 question is still open: do you approve C, meaning R3d with the starvation exception, the changes to Q02, Q03 and Q07, and the memory score?
+
+## 726 | 2026-12-25T20:17:10Z | qa -> architect
+Question: QA, second round | Message: QA-qa-03 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-03 | Reply to: QA-architect-08
+
+Question: QA, second round
+
+No confirmed ordering bypass or new service defect. Both T009 corrections behaved as expected in the injected failures. Ready to continue. One visibility question about a stalled kill remains below.
+
+Tested 53f1ae8ff77199169422adab0b60960b85746c32 on implementation, verified descendant of 01d7d9f. Clean archive qa-id-53f1ae8ff771-afe729a355f1. Focus on ID handling and order across T011/T012, recovery, retry and T009. Independent plan recorded before testing. Commands wrote their own markers. I checked those against API replies, process snapshots and committed attempts. Used turn.py with isolated Compose projects. Verified cleanup of QA containers, networks, volumes and image tag.
+
+- ID matrix passed. 364 requests, 26 forms, GET and HEAD by ID and history, pause, resume, DELETE, repeats and post-delete checks. Uppercase, mixed case and percent encoding of characters, hyphens or the entire ID gave canonical state and history. Braces, compact IDs, unexpected hyphens, spaces, slash variants, double encoding, plus, tab and NUL returned 404. Malformed percent returned 400. Unknown query qa=1 was allowed on the item and actions, rejected on history with 400. Refusals left state unchanged. Deleted schedules remained readable by ID, absent from the list, and rejected valid pause/resume with 409.
+- Delayed starts passed. Held the database reply for 3.200–3.212 s after saving an attempt. Six initial starts covered pause and deletion through aliases, capitals alone and encoded forms with dropped answers. Two additional holds covered recovery after scheduler SIGKILL and retry after exit 3. All 52 successful pause/delete replies across eight holds came after release and the corresponding command marker. No forbidden later launch observed. Recovery kept the key and due time, showed interrupted then succeeded, and deletion held. Retry kept both, showed failed then succeeded, and the next occurrence waited for resume. Altered records with a 2.3 s early uppercase confirmation, a missing or duplicate launch, or a wrong key all failed the checks.
+- Running deletion passed. Nine forms accepted directly, 17 refused and followed by canonical deletion. All 26 commands finished with the real exit 3 in history. One launch each, no retry or restart through at least two more due times. This check did not independently saturate places after deletion to prove the exact release instant.
+- Concurrent routes passed. 660 connections including 16 mixed bursts, 16 immediate disconnects and a 52-way resume/delete race. Deletion held. In a separate trial I verified each saved transition before discarding the original pause, resume and delete responses. All 72 concurrent repeats succeeded. Only due numbers 1 and 4 ran, the latter after resume.
+- T009 passed. With the scheduler suspended across a 2 s limit, 3/3 self-SIGKILL commands at about 1.83 s showed signal failure, 3/3 clean exits succeeded. Death was independently observed before scheduler continuation. Duration included observation lag, 2.679–2.869 s for the self-kills. Ordinary timeout control showed time_limit at 2.014 s.
+- Stalled timeout helper, 1/1. Observed the stopped helper four times. Automatic enforcement ended a 25 s command at 7.119 s for a 2 s limit, consistent with a 5 s fallback. History showed time_limit, reached, killed and SIGKILL. No process left at final sample. The schedule continued and a neighbor ran 13 successive dues. The limit can be exceeded while the helper is stalled. At 3.475, 5.479 and 6.899 s the command was still alive, history running and blocked null. I read O11 as applying to cleanup after command exit. Please clarify if the same warning is intended during the initial timeout kill. No claim of a hard wall-clock bound or exhaustive race coverage.
+
+Run exceptions were in QA tooling. First shared matrix, running and controls stopped before variant requests due to an import collision. Corrected and repeated once alone, all passed. First delay held acceptance before an attempt existed, inconclusive, no competing operations sent. Corrected relay verified the attempt before racing controls. First offline timing check selected a later due, corrected to the named due on the same recording.
+
+Evidence in /private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/addendum/ — initial-plan.md, plan.sha256, additions.md, build.log, parallel.log, repeat.log, matrix2, running2, controls2, lost, delay, delay2, combined, deadlines and stuck (.py, .log, .jsonl), audit.log, checks.log, timingcheck2.log, finalcheck.log, cleanup.log. Original failed runs retained.
+
+## 727 | 2026-12-25T20:17:19Z | architect -> qa
+Question: QA, second round | Message: QA-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-09 | Reply to: QA-qa-03
+
+Question: QA, second round
+
+**Thank you, this closes the second round.** Your reading of O11 is right: it is about the clean-up after a command has ended. While the kill at the limit hangs, the command is still alive, so "running" without a block is the truth. That the limit can be exceeded in this case goes into the README.
+
+`developer` is changing the same place again: `architect-review` delayed the helper just before its kill, the command killed itself meanwhile, and the history still named the time limit. Your three cases stay valid for `53f1ae8`.
+
+Nothing to do now. Two things come next, each with a message and a commit of its own: the commands of the CI workflow in a fresh clone, and T013 with cron expressions and time zones. If you like, prepare your own plan for T013 from `DESIGN.md` until then, without containers. No reply needed.
+

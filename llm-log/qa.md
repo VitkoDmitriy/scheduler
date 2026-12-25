@@ -539,3 +539,100 @@ I flagged one ambiguity. In seven observations, `startedAt` moved backward by 1�
 
 [Evidence and limitations](/private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/round2/retest.md) are preserved. QA Docker resources are cleared. No commits or pushes. Standing by.
 
+## 50 | Fri Dec 25 19:53:33 UTC 2026 | architect -> qa
+Question: QA, second round | Message: QA-architect-08 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-08 | Reply to: QA-qa-02
+
+Question: QA, second round
+
+**Excellent round, thank you.** The `startedAt` that moves by 1 to 5 ms is accepted: only the running service knows the exact moment of the launch, and after a kill the saved moment before the launch remains. It goes into the README.
+
+**A short addition, commit `53f1ae8`.** `architect-review` found a fault that neither the tests nor your round had covered: a schedule ID in capital letters got past the order of requests. A pause in capitals was confirmed, and the command started 2.3 s later. Please check on this commit:
+1. **Other forms of the same ID** on every route that takes one: capitals, mixed, braces, without hyphens, encoded characters, spaces, a slash at the end. Each is either refused, or behaves in every way like the normal form. Above all pause and deletion while the answer to a start is delayed, and deletion of a running command.
+2. **The two known faults of T009, now corrected:** a command that kills itself just before its limit while the service is held up, and a kill at the limit that hangs.
+3. **Think of other ways past the order of requests:** the same schedule reached by two different routes, requests at the same moment over many connections, a repeated request after a lost answer.
+
+Time box 45 minutes. One report as before, with your next free number and `Reply to: QA-architect-08`. A broken guarantee is reported at once.
+
+## 51 | Fri Dec 25 19:53:35 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, start the 45-minute clock, and verify `53f1ae8`. I’ll record the expected results before testing ID variants, request ordering, and both time-limit fixes.
+
+## 52 | Fri Dec 25 19:55:02 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+`53f1ae8` is on `implementation` and descends from the previous baseline. I’ve saved the addendum plan. The route checks will send the paths as written and compare each response with the schedule’s canonical state and history.
+
+## 53 | Fri Dec 25 19:57:03 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The jobs are queued. For the delayed-start check, I’ll verify that the database has committed the attempt and the command file is still empty before sending competing requests. That establishes whether the test reached the vulnerable window.
+
+## 54 | Fri Dec 25 19:59:23 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first shared run stopped before sending the variant requests. A name collision in my Python harness hid the HTTP client. I’ve corrected it, preserved all three failed logs, and queued the same workloads for an exclusive repeat.
+
+## 55 | Fri Dec 25 20:01:21 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both T009 checks passed. Three commands that killed themselves while the scheduler was stopped were recorded as signal failures. When I stopped the timeout helper itself, the scheduler recovered without intervention and the affected schedule continued. The first delayed-reply run caught acceptance before an attempt existed, so I’ve adjusted the relay to wait for the saved attempt.
+
+## 56 | Fri Dec 25 20:07:41 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The exclusive repeat passed all 364 route checks. Uppercase, mixed-case and percent-encoded IDs reached the same schedule. Braced, compact, space-bearing and trailing-slash forms were refused. The running-deletion checks also preserved the command’s real failure without a retry.
+
+## 57 | Fri Dec 25 20:09:24 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All six delayed-start cases reached a committed attempt with no command marker yet. The relay held the reply for about 3.2 seconds. All 30 successful pause or delete responses arrived after release and after the first marker. I’m now checking the same ordering during recovery and retry.
+
+## 58 | Fri Dec 25 20:12:26 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I discarded the original pause, resume and delete responses after observing each saved state, then repeated each operation over 24 connections. All 72 repeats succeeded. The command ran only for the first due time and the first eligible one after resume.
+
+## 59 | Fri Dec 25 20:15:25 UTC 2026 | SYSTEM -> qa
+Question: - | Message: - | Model: GPT-6
+
+Automatic context summary. Text left out.
+
+## 60 | Fri Dec 25 20:15:44 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The evidence checks passed. Across eight delayed start replies, all 52 successful pause or delete responses followed the command’s start marker. I’m checking cleanup and recording the timing caveats for architect.
+
+## 61 | Fri Dec 25 20:16:46 UTC 2026 | qa -> architect
+Question: QA, second round | Message: QA-qa-03 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-03 | Reply to: QA-architect-08
+
+Question: QA, second round
+
+No confirmed ordering bypass or new service defect. Both T009 corrections behaved as expected in the injected failures. Ready to continue. One visibility question about a stalled kill remains below.
+
+Tested 53f1ae8ff77199169422adab0b60960b85746c32 on implementation, verified descendant of 01d7d9f. Clean archive qa-id-53f1ae8ff771-afe729a355f1. Focus on ID handling and order across T011/T012, recovery, retry and T009. Independent plan recorded before testing. Commands wrote their own markers. I checked those against API replies, process snapshots and committed attempts. Used turn.py with isolated Compose projects. Verified cleanup of QA containers, networks, volumes and image tag.
+
+- ID matrix passed. 364 requests, 26 forms, GET and HEAD by ID and history, pause, resume, DELETE, repeats and post-delete checks. Uppercase, mixed case and percent encoding of characters, hyphens or the entire ID gave canonical state and history. Braces, compact IDs, unexpected hyphens, spaces, slash variants, double encoding, plus, tab and NUL returned 404. Malformed percent returned 400. Unknown query qa=1 was allowed on the item and actions, rejected on history with 400. Refusals left state unchanged. Deleted schedules remained readable by ID, absent from the list, and rejected valid pause/resume with 409.
+- Delayed starts passed. Held the database reply for 3.200–3.212 s after saving an attempt. Six initial starts covered pause and deletion through aliases, capitals alone and encoded forms with dropped answers. Two additional holds covered recovery after scheduler SIGKILL and retry after exit 3. All 52 successful pause/delete replies across eight holds came after release and the corresponding command marker. No forbidden later launch observed. Recovery kept the key and due time, showed interrupted then succeeded, and deletion held. Retry kept both, showed failed then succeeded, and the next occurrence waited for resume. Altered records with a 2.3 s early uppercase confirmation, a missing or duplicate launch, or a wrong key all failed the checks.
+- Running deletion passed. Nine forms accepted directly, 17 refused and followed by canonical deletion. All 26 commands finished with the real exit 3 in history. One launch each, no retry or restart through at least two more due times. This check did not independently saturate places after deletion to prove the exact release instant.
+- Concurrent routes passed. 660 connections including 16 mixed bursts, 16 immediate disconnects and a 52-way resume/delete race. Deletion held. In a separate trial I verified each saved transition before discarding the original pause, resume and delete responses. All 72 concurrent repeats succeeded. Only due numbers 1 and 4 ran, the latter after resume.
+- T009 passed. With the scheduler suspended across a 2 s limit, 3/3 self-SIGKILL commands at about 1.83 s showed signal failure, 3/3 clean exits succeeded. Death was independently observed before scheduler continuation. Duration included observation lag, 2.679–2.869 s for the self-kills. Ordinary timeout control showed time_limit at 2.014 s.
+- Stalled timeout helper, 1/1. Observed the stopped helper four times. Automatic enforcement ended a 25 s command at 7.119 s for a 2 s limit, consistent with a 5 s fallback. History showed time_limit, reached, killed and SIGKILL. No process left at final sample. The schedule continued and a neighbor ran 13 successive dues. The limit can be exceeded while the helper is stalled. At 3.475, 5.479 and 6.899 s the command was still alive, history running and blocked null. I read O11 as applying to cleanup after command exit. Please clarify if the same warning is intended during the initial timeout kill. No claim of a hard wall-clock bound or exhaustive race coverage.
+
+Run exceptions were in QA tooling. First shared matrix, running and controls stopped before variant requests due to an import collision. Corrected and repeated once alone, all passed. First delay held acceptance before an attempt existed, inconclusive, no competing operations sent. Corrected relay verified the attempt before racing controls. First offline timing check selected a later due, corrected to the named due on the same recording.
+
+Evidence in /private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/addendum/ — initial-plan.md, plan.sha256, additions.md, build.log, parallel.log, repeat.log, matrix2, running2, controls2, lost, delay, delay2, combined, deadlines and stuck (.py, .log, .jsonl), audit.log, checks.log, timingcheck2.log, finalcheck.log, cleanup.log. Original failed runs retained.
+
+## 62 | Fri Dec 25 20:16:52 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Reported [QA-qa-03](llm-log/qa.md#L611) to architect for `53f1ae8`. **No ordering bypass or new service defect confirmed.** All 52 successful pause or delete responses followed the corresponding start marker. Both T009 checks passed.
+
+With the timeout helper stalled, a 2-second limit took 7.119 seconds to enforce. The API showed no blocked warning while the command was still alive. I asked architect whether O11 should cover that interval.
+
+QA resources are cleaned up. Waiting for the next assignment.
+

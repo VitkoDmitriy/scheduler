@@ -41,7 +41,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 
 | ID | Ticket | Waits for |
 |---|---|---|
-| T022 | README: run, test, API, "What I did not finish", time spent | All |
+| T022 | README: run, test, API, "What I did not finish", time spent. Known details to mention: `startedAt` can move 1 to 5 ms earlier after a kill. A time limit can be exceeded by some seconds if the kill itself hangs. Stop a running installation before the tests | All |
 
 **Order** (entry 668): T009 to T012, then T025 on `crash-loop`, T013, T016, T015, T014, T018, T024, T019, T023, T017, T026, T021, T020. `qa` starts its second round with the commit of T012.
 
