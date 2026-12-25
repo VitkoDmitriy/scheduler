@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
 
 // Shows that the kill test catches a service that breaks its promise, each time for the reason that
@@ -23,6 +23,9 @@ interface Defect {
   /** What the failed test has to say. Any other failure proves nothing. */
   readonly expected: RegExp;
 }
+
+/** Each one builds an image and needs the machine for its deadlines. A build server can be small. */
+const MOST_AT_ONCE = 2;
 
 const ONE_RUN = 'a run that was killed';
 const RANDOM_KILLS = 'after 20 kills';
@@ -138,6 +141,12 @@ const DEFECTS: readonly Defect[] = [
   },
 ];
 
+/** The test runs in the copy, which is removed. What it keeps as evidence must not go with it. */
+function withLastingEvidence(): NodeJS.ProcessEnv {
+  const folder = process.env['TEST_EVIDENCE'];
+  return folder ? { ...process.env, TEST_EVIDENCE: resolve(folder) } : process.env;
+}
+
 /** Returns what the kill test said, and whether it failed for the right reason. */
 async function runKillTest({ test, file, changes, expected }: Defect) {
   const copy = mkdtempSync(join(tmpdir(), 'scheduler-defect-'));
@@ -155,7 +164,7 @@ async function runKillTest({ test, file, changes, expected }: Defect) {
     const child = spawn(
       process.execPath,
       ['--test', `--test-name-pattern=${test}`, 'test/kill/kill.test.ts'],
-      { cwd: copy, stdio: ['ignore', 'pipe', 'inherit'] },
+      { cwd: copy, stdio: ['ignore', 'pipe', 'inherit'], env: withLastingEvidence() },
     );
     const output = await text(child.stdout);
     const isCaught = output.includes(`code: 'ERR_ASSERTION'`) && expected.test(output);
@@ -166,11 +175,15 @@ async function runKillTest({ test, file, changes, expected }: Defect) {
 }
 
 console.log('The kill test runs against services with a defect. It has to fail for each of them.');
-const results = await Promise.all(
-  DEFECTS.map(async (defect) => ({ defect, ...(await runKillTest(defect)) })),
-);
-for (const { defect, output, isCaught } of results) {
-  console.log(`\nDefect: ${defect.name}\n\n${output}`);
-  console.log(isCaught ? 'The defect was caught.' : 'THE DEFECT WAS NOT CAUGHT.');
-}
-process.exitCode = results.every(({ isCaught }) => isCaught) ? 0 : 1;
+const waiting = [...DEFECTS];
+let areAllCaught = true;
+const runOneByOne = async () => {
+  for (let defect = waiting.shift(); defect; defect = waiting.shift()) {
+    const { output, isCaught } = await runKillTest(defect);
+    console.log(`\nDefect: ${defect.name}\n\n${output}`);
+    console.log(isCaught ? 'The defect was caught.' : 'THE DEFECT WAS NOT CAUGHT.');
+    areAllCaught &&= isCaught;
+  }
+};
+await Promise.all(Array.from({ length: MOST_AT_ONCE }, runOneByOne));
+process.exitCode = areAllCaught ? 0 : 1;

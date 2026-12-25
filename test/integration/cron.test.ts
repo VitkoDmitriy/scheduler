@@ -91,8 +91,13 @@ describe('cron', { concurrency: true }, () => {
     test('nothing waits for the count, which is right in the end, also after a kill', async () => {
       const create = (settings: Record<string, unknown>) =>
         project.createSchedule({ command: NOTE, ...settings });
+      // Early in a minute, so that nothing is due before the stop and soon after the restart.
+      const sinceMinute = Date.now() % MINUTE_MS;
+      if (sinceMinute > MINUTE_MS / 3) await sleep(MINUTE_MS - sinceMinute + 100);
       const long = await create({ cron: '* * * * *', env: { LEDGER: 'long' } });
       await project.compose('stop', '--timeout', '5', 'scheduler');
+      const nextMinute = Math.ceil(Date.parse(long.createdAt) / MINUTE_MS) * MINUTE_MS;
+      assert.ok(Date.now() < nextMinute, 'inconclusive: the stop took too long');
       // Only a preparation: the service has no setting for a long outage.
       await project.sql(
         `update schedules set created_at = created_at - interval '365 days',

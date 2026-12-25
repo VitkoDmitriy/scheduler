@@ -40,12 +40,23 @@ describe('a slow connection to the database', () => {
   };
 
   test('the latest due time counts when the lock is confirmed, not when it was requested', async () => {
-    await waitUntil('three starts', async () => {
-      const { status, body } = await project.get(`/schedules/${id}/history?limit=1`);
-      if (status === 200 && body.entries.length > 0)
-        answers.push({ ...body.entries[0], seenAt: Date.now() });
-      return (await readStarts()).length >= 3;
-    });
+    let isAsking = true;
+    const ask = async () => {
+      while (isAsking) {
+        const { status, body } = await project.get(`/schedules/${id}/history?limit=1`);
+        if (status === 200 && body.entries.length > 0)
+          answers.push({ ...body.entries[0], seenAt: Date.now() });
+        await sleep(100);
+      }
+    };
+    // On its own, because reading the ledger can take longer than what the answers have to show.
+    const asking = ask();
+    try {
+      await waitUntil('three starts', async () => (await readStarts()).length >= 3);
+    } finally {
+      isAsking = false;
+      await asking;
+    }
     const requested = await heldUntil('lock requested');
     const [first] = await readStarts();
     const age = requested - Date.parse(first?.dueTime ?? '');
