@@ -1,0 +1,30 @@
+# The assignment itself is not part of the repository
+Backend Take-Home Brief*
+
+# Local files of the operating system and editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Dependencies, builds, caches
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+__pycache__/
+.npm/
+
+# Temporary files and local backups
+tmp/
+*.tmp
+*.bak
+*.log.gz
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
