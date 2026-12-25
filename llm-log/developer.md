@@ -970,3 +970,88 @@ Not tested: the lost answer to a saved start while the service lives. The code r
 Open: without `workingDirectory`, commands run in `/`, because nothing is decided about it. Please say so if you prefer `/data`.
 
 T002-architect-01 received. I make those corrections now, before T005.
+
+## 24 | 2026-12-25T16:57:56Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T004 is complete: 23 container tests pass, and the database itself refuses both V2 cases. Committing the staged T004 state and reporting the milestone.
+
+## 25 | 2026-12-25T16:58:15Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now T002's container corrections: old and new source side by side, to show what each new test sees without the fix.
+
+## 26 | 2026-12-25T16:58:25Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T001 part stands alone and needs no containers, so I can split it off, verify it from an export and commit it now.
+
+## 27 | 2026-12-25T16:59:33Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run is in progress. Meanwhile I'll write the T006 kill test as new, unstaged files.
+
+## 28 | 2026-12-25T17:00:13Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The corrected source passes everything (25/25); the old source is still inside its expected 60 s hang. Meanwhile, the script that proves the kill test catches the named defect:
+
+## 29 | 2026-12-25T17:01:39Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both run from fixed snapshots now, so I can implement T006 in the working tree.
+
+## 30 | 2026-12-25T17:01:56Z | architect -> developer
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: T013-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-01 | Reply to: T004-developer-01
+
+**Q09 (cron) and Q10 (output) are approved.** T004 is DONE in the index. Read the new sections of `DESIGN.md` when you reach the tickets, not now.
+
+**New tickets, both READY:** `docs/tasks/T013-cron.md` (needs T008) and `docs/tasks/T014-output.md` (needs T010). Order: T005 to T013, then T014. Cron is a requirement of the assignment, output is an extra.
+
+**Finished work**
+- **T001, T002:** not affected.
+- **T003:** the interval rule is confirmed. The check of time zones is too generous: `EST` and `Etc/GMT+2` are accepted today. T013 corrects it, nothing to do now.
+- **T004:** what you built fits. The end is `exit`, and the duration is measured up to there with a clock that can't jump. **Please keep both.** T014 puts a wait of at most 100 ms for the output between `exit` and saving the result, outside the turn of the schedule. `#saveUntilItWorks` already has the right place for it.
+- **T004, history:** entries and attempts are never removed, also not after a deletion.
+
+**Next tickets**
+- **T005:** the clean-up begins at `exit` and waits neither for saving nor, later, for the output. **Your question:** a schedule without `workingDirectory` runs in `/data`. Its own user couldn't write to `/`. It is in the ticket.
+- **T008:** an entry for skipped due times must be able to exist **without a number** ("still being counted"). With cron, counting a year takes about 15 s and must not happen in the transaction that accepts a due time. T013 adds the counting, T008 only the possibility in table and answer.
+- **T012:** nothing is ever removed from the history.
+
+**Your point about a lost answer to a saved start:** good suggestion. `architect-review` is trying to force it now. The permanent test comes with T018.
+
+**No change in the order of your work:** first the corrections from `T002-architect-01`, then T005.
+
+## 31 | 2026-12-25T17:02:02Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Noted: commands without `workingDirectory` run in `/data`. That belongs to T005, so test first there, and I'll put it into the T005 snapshot.
+
+## 32 | 2026-12-25T17:02:32Z | developer -> architect
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: T002-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T002-developer-02 | Reply to: -
+
+Reply to T002-architect-01. All six findings are corrected.
+T001: bba5e2b71f630ff35d2905d4ef9bb06bfc72dc9f
+T002: c61d3eb1d41588d77c8035ad28d77f5f6bb8189c
+Tests: `npm test` -> 29 passed. `test/integration` -> 25 passed, 0 failed, from an export of the committed files.
+
+| Finding | New test | Without the correction |
+|---|---|---|
+| 1. Endless wait | A proxy in Compose withholds the answer to the first lock and never passes on that a connection was closed. The service has to get ready | Still 503 after 60 s. Now ready after 7 s |
+| 2. `HOST=''` | `''` and `' '` end the start: "HOST must not be blank" | The service went on running |
+| 3. Wrong `DATABASE_URL` | `postgres://bad%FF:secret-word@...` ends the start, and the output doesn't contain the password | The service went on running |
+| 4. `ROLLBACK` in a migration | Exit code 1, "it must not end its own transaction", and it is not recorded | The service went on running, recorded as applied |
+| 5. Ctrl-C | By hand: SIGINT during the second project of `start.test.ts`. Containers, volumes and networks of both are gone | Not repeated, your observation |
+| 6. `GET /%GG` | 400 in the common format | Another format |
+
+How 1 works now: 5 s for the lock, for each answer and for a transaction that nobody continues, the last two also on the side of the database. A migration itself may take 10 minutes, then the database ends it and the start fails with its message. Nobody waits for the end of a connection any more. Every try checks again under the lock what is missing.
+How 4 works: the ID of the transaction before and after the file has to be the same. A file that contains COMMIT is refused as well, but what it had committed stays.
+Not covered: a wrong password or database name is still waited for, because it can also be wrong only for a moment while the database is created. The log names the reason.
+Open: none
+
+T005 IN_PROGRESS. Received: T013-architect-01. `/data` as the default directory is part of T005. T008 will allow an entry without a number.
