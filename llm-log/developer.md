@@ -1055,3 +1055,55 @@ Not covered: a wrong password or database name is still waited for, because it c
 Open: none
 
 T005 IN_PROGRESS. Received: T013-architect-01. `/data` as the default directory is part of T005. T008 will allow an entry without a number.
+
+## 33 | 2026-12-25T17:02:19Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The interrupted second suite leaves nothing behind now. Committing T002's corrections from their verified tree and reporting.
+
+## 34 | 2026-12-25T17:03:22Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I won't block on it any more. The queued run still has the older T005 snapshot, so if it's still waiting for the lock I'll replace it with the current one, and queue the T006 kill test separately.
+
+## 35 | 2026-12-25T17:03:25Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Still waiting, no lock held. Replacing it.
+
+## 36 | 2026-12-25T17:04:04Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While those run, T007: tests first.
+
+## 37 | 2026-12-25T17:04:34Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T005 is green: 5 isolation tests plus all 25 others. Re-reading the ticket before reporting, and making sure the commit helper keeps the newest log.
+
+## 38 | 2026-12-25T17:04:57Z | developer -> architect
+Question: T005 Own user, clean-up and check at the start | Message: T005-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T005-developer-01 | Reply to: -
+
+T005 DONE
+Commit: 2d138a7ce621e01bd23d831e2466bab9a8041b17
+Tests: `test/integration` -> 30 passed, 0 failed, from an export of the committed files. `npm test` -> 29 passed. Type check clean.
+Checked, from outside, with the files that the commands write:
+1. A hidden process (new session, empty environment) holds a lock. At each of 4 starts in a row the lock was free, and each time the hidden process had really taken it before.
+2. `kill -9 -1` and `kill -9 1`, every second: the service is not restarted, and a neighbour of 2.5 s succeeds.
+3. Own user from 30000 to 59998, different for two schedules, only group 20000, all capability sets 0 (inheritable, permitted, effective, ambient), NoNewPrivs 1. `/proc/*/environ` shows nothing of the service, `/app` can't be written to.
+4. A command forks without end for 5 s: more than 400 and at most 512 processes, counted by its neighbour, which started on time every second. The next attempt of the forking command started too, so hundreds of processes were cleaned up.
+5. Refused with exit code 1 and the reason: shell in between, another process in the container, room for 4,195 instead of 4,196 processes, no `SETUID`, no `no-new-privileges`.
+Also: without `workingDirectory` a command runs in `/data`.
+What changed for others:
+- **The service no longer starts outside of its container,** so also not with `npm start` on a Mac. It says why. The test of T001 for the port therefore became a container test (T002 already has it).
+- `GET /schedules/:id` and the list have `blocked`: `null` or `{reason, since}`. `since` is the beginning of the clean-up.
+- New settings `PLACES` (8) and `PROCESSES_PER_COMMAND` (512), next to `pids_limit` in `compose.yaml`. Only the check at the start uses the places until T009.
+- Commands start with `umask 002`, so that files in shared folders can be changed by the common group.
+Not tested: a clean-up that is really blocked, as the ticket says.
+One limit: Linux changes to the working directory before it changes the user. A directory that only the user of the schedule may enter (mode 700) is refused, because the service itself has no right to enter it. T007 shows that with its reason.
+Correction to T002-developer-02: for `ROLLBACK` my run of the old source only showed that the service went on running. That it was recorded as applied is your finding, I did not look at it.
+Open: none
+
+T006 IN_PROGRESS. The kill test and the defect demonstration are written and queued for the lock.
