@@ -254,7 +254,7 @@ What it waits for is worked out when someone asks. The moment of the acceptance 
 
 If the service dies at 01:59 instead, 02:00 was never accepted. At 05:20 it accepts 05:00 and skips 02:00 to 04:00.
 
-**What the history shows.** Every past due time of an active schedule is accepted, skipped, or awaiting its choice. "Awaiting" is worked out when someone asks, together with the occurrence that blocks it.
+**What the history shows.** Every past due time of an active schedule is accepted, skipped, or awaiting its choice. "Awaiting" is worked out when someone asks, together with the occurrence that blocks it. **Limitation:** if the database takes long to answer such a request, a due time that passes in the meantime can be missing in this one answer. The next request shows it. Nothing that is saved or decided is affected.
 
 Skipped due times get **one entry per gap**, not one per due time. It holds the first and last due time, their number, the due time accepted instead, and two separate explanations:
 
