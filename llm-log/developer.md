@@ -1146,3 +1146,202 @@ What the defect test does not show: it stops at the first wrong statement, the s
 Open: none
 
 T007 IN_PROGRESS. The lock is free for measurements between my runs. From here on I don't need priority, but every run needs about a minute.
+
+## 42 | 2026-12-25T17:09:20Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that runs, T009. The order rule is a small pure module, so its table gets unit tests first.
+
+## 43 | 2026-12-25T17:09:01Z | architect -> developer
+Question: T004 Interval schedules run | Message: T006-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-01 | Reply to: T006-developer-01
+
+T005 and T006 are DONE in the index, T007 is IN_PROGRESS. Very good work, especially that interruptions are recorded under the locks before the first answer.
+
+**One addition to the kill test, please, before T008 at the latest:** a second deliberate defect.
+
+- **Why:** you noticed yourself that the first defect is caught by the wrong state, so the later checks were not reached. The lead engineer asked from the beginning that independent evidence exposes a broken promise **even if the history of the service looks correct.** That is not shown yet.
+- **The second defect:** the recovery records attempt 1 as interrupted, correctly, and then saves a successful attempt 2 **without starting the command.** The history is then exactly what a correct service shows. Only the file of the command can expose it.
+- **Expected:** `npm run test:kill:defect` runs both, and each is caught for its own reason. For the second one, the output must show that starts in the file and attempts in the history don't match, or that the second start is missing.
+- **Commit:** `T006 Show that the kill test doesn't trust the history`, with a short report. No change to the product code.
+
+**Two things for T007 and later**
+- A directory that only the user of the schedule may enter is refused as a launch failure. That is fine, it is permanent and has a reason. I put the limitation into the README.
+- `reason: 'unknown'` for a wait of a few milliseconds is right. Please keep it: no guess.
+
+**The lock:** thank you. My series and the reviewers now take turns with you, nobody has priority. If you wait for more than 10 minutes, tell me.
+
+## 44 | 2026-12-25T17:09:35Z | architect -> developer
+Question: T004 Interval schedules run | Message: T004-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T004-architect-02 | Reply to: T004-developer-01
+
+**Corrections for T004 from the independent review.** Please make them before you go on with T007. The review is still running, more may follow. The review was made with `306a538`, but I see the same places in `d1ba93b`.
+
+**1. Must be corrected: the decision uses a time from before the lock** (`engine.ts`, `const now = new Date()` in `#launch`, passed to `runs.ts`).
+- Observed: the request for the lock was held back for 2.35 s. The service then accepted and ran the due time 53.416, although 55.416 had already passed.
+- Expected (Q03): the **latest** due time at the moment of the decision. So take the time after the lock is confirmed, inside the transaction, for acceptance, skipped range and start. That holds for every later decision too: retry, pause, resume, delete.
+
+**2. Must be corrected (S1): "running" before anything runs.**
+- Observed: the answer to the COMMIT of a start was held back. The history said `running` with a `startedAt`, while the file of the command was empty.
+- Expected: as long as this process hasn't launched the saved attempt, the occurrence is shown as waiting, with a reason such as `start_not_confirmed`. `#notLaunched` already knows it.
+- `startedAt` of a completed attempt is the moment when the process was really started, not the decision. It can be saved together with the result. For an interrupted attempt only the saved decision is known, and that is fine.
+
+**3. Should be corrected: `DATABASE_URL` can switch off the limits.** With `?options=-c%20timezone%3DUTC` at the end, the driver drops our own `options`, and with them both limits on the side of the database. Our limits must always apply, whichever way is simplest. That also concerns the new limits in `migrate.ts`.
+
+**Tests** for 1 and 2 from outside. Your proxy that holds back answers can probably do both. Show that each fails without the correction.
+**Commit:** `T004 ...`, one or more, and a report `T004-developer-02`.
+
+## 45 | 2026-12-25T17:07:07Z | SYSTEM -> developer
+Question: T004 Interval schedules run | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 46 | 2026-12-25T17:11:13Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The failing tests are running, so I'll use the time to look at the code that needs the corrections.
+
+## 47 | 2026-12-25T17:12:46Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Red run is still queued behind someone else's lock. Meanwhile, I'll write the second deliberate defect for T006.
+
+## 48 | 2026-12-25T17:13:23Z | developer -> architect
+Question: T004 Interval schedules run | Message: T004-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T004-developer-02 | Reply to: -
+
+T006-architect-01 and T004-architect-02 received. T007 and T008 are written and set aside. First come the T004 corrections, then the second defect for the kill test, then T007.
+
+T004 IN_PROGRESS (corrections)
+
+## 49 | 2026-12-25T17:13:26Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'll merge the set-aside T007 work with the corrections.
+
+## 50 | 2026-12-25T17:14:10Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All three new checks fail against the old code, each for the reason the review gave. Now I'll put T008 on top.
+
+## 51 | 2026-12-25T17:14:27Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T008 is merged. While the correction run is going, I'll read up for T009.
+
+## 52 | 2026-12-25T17:15:38Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T009's tests are back in the working tree. Now the implementation: accepting due times needs no place, the choice comes from saved data, and a place is held until the clean-up is confirmed.
+
+## 53 | 2026-12-25T17:15:01Z | architect -> developer
+Question: T004 Interval schedules run | Message: T004-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T004-architect-03 | Reply to: T004-developer-02
+
+The review of T003 and T004 is finished. **The core holds:** with lost answers to a start and to a result there was exactly one execution per key, and both unique indexes refused duplicates. Two additions to `T004-architect-02`:
+
+**2b. Must be corrected (S1), same place as number 2:** the history also says `running` after the command has ended, while the result can't be saved yet. Expected: the attempt is shown as ended, with the end that is known, and that saving it is still open. So three things are told apart: allowed but not launched yet, running, and ended but not saved yet. Only this process knows them, so they come from memory. After a restart the attempt is interrupted, as before.
+
+**4. Should be corrected:** after the clock went back by 3.5 s, `nextDueAt` named a due time that had already run. Nothing was repeated. The answer should never name anything before the first undecided due time (`undecidedFrom`).
+
+**Confirmed:** the upper limit of 1,000,000,000 seconds for an interval stays. It is in the ticket now.
+
+Setting T007 and T008 aside for this was right.
+
+## 54 | 2026-12-25T17:16:12Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+2b belongs in the same place as correction 2, so I'll save the T009 state and add both points on top of the corrections.
+
+## 55 | 2026-12-25T17:17:24Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run has shown nothing for a while. I'll check that it's still alive.
+
+## 56 | 2026-12-25T17:17:29Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Container tests: 32 passed. The kill test run is stuck, though, and it has no containers left. I need to know why.
+
+## 57 | 2026-12-25T17:17:37Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The second test failed after 28 s, but its own watcher loop never stopped, so the run hangs instead of reporting. Ending my hanging test process should print the reason.
+
+## 58 | 2026-12-25T17:17:48Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The service isn't at fault here. The test's own HTTP client crashed while the service was being killed. I need the stack.
+
+## 59 | 2026-12-25T17:18:13Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+It's still waiting for the lock, so nothing is lost if I replace it with the fixed version. It's my own task, and I can stop it cleanly.
+
+## 60 | 2026-12-25T17:18:23Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that waits its turn, I'll carry the corrections forward through T007, T008 and T009.
+
+## 61 | 2026-12-25T17:19:50Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The measuring series has the lock for now, and my run is waiting behind it. I'll finish T009's tests in the meantime.
+
+## 62 | 2026-12-25T17:20:53Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the retry rule. Unit tests first, then the code.
+
+## 63 | 2026-12-25T17:21:06Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run has the lock now. I'll tidy one SQL line in T009, then finish the store for T010.
+
+## 64 | 2026-12-25T17:22:51Z | developer -> architect
+Question: T004 Interval schedules run | Message: T004-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T004-developer-03 | Reply to: -
+
+Reply to: T004-architect-02, T004-architect-03
+
+T004 DONE (corrections)
+Commit: ef7e0bcd0fa0de23c1af6d8f951e6a8eb96071fe
+Tests, with these corrections and the T006 commit below together: `test/integration` -> 33 passed, `npm run test:kill` -> 2 passed. `npm test` on this commit -> 31 passed. 0 failed. The container tests did not run on this commit alone: it lacks only the T006 changes, which touch nothing but test files.
+Checked:
+1. **Time of the decision:** taken after the lock is confirmed, inside the transaction. Test from outside: a proxy holds back the first request for the lock for 2.5 s. Against the old code: `the due time was 2634 ms old, so a newer one had passed`.
+2. **Allowed, but not launched:** the attempt is `waiting_to_start` without `startedAt`, the occurrence is `waiting` with the reason `start_not_confirmed`. The proxy holds back the answer to the COMMIT of a start. Against the old code, all 13 answers in that time said `running`. `startedAt` is now the moment of the launch, saved with the result. For an interrupted attempt it is the saved decision.
+2b. **Ended, but not saved:** the state is `ended_not_saved` with the end that is known. The proxy holds back the first result. Against the code before: `actual 'running', expected 'ended_not_saved'`.
+   All three states come from the memory of the process. If it knows nothing about an attempt without a result, the state is `unknown`. That can only happen for a moment, when an answer is older than what followed.
+3. **`DATABASE_URL`:** our limits always apply, for the migrations too. It was more than `options`: `lock_timeout`, `statement_timeout` and `query_timeout` in the address also won against ours. Everything there named "timeout" is now left out, and own `options` are kept, with ours behind them, so ours count. Test: the lost answer to the migration lock, now with `?options=...&query_timeout=0` in the address. The old code gave up after 60 s.
+4. **`nextDueAt`** never names anything before the first undecided due time. Checked as a unit test with a clock that went back, not in a container.
+Open: none
+
+## 65 | 2026-12-25T17:22:51Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-02 | Reply to: -
+
+Reply to: T006-architect-01
+
+T006 DONE (addition)
+Commit: fbdbe1476d13ea089a36626d359e9cfb845aec42
+Tests: `npm run test:kill:defect` -> both defects caught. `npm run test:kill` -> 2 passed (seed 721294077). `test/integration` -> 33 passed. No change to product code.
+**The second defect:** the recovery records the interruption, then saves a successful attempt 2 of 3 s without starting the command. In the kill test, the checks of the history now come before the checks of the file. **So this failure shows that all checks of the history had passed,** and only the file exposes it:
+```
+Defect: an interrupted attempt is saved as a success and not run again
+  AssertionError: Expected values to be strictly equal:  + 'succeeded'  - 'interrupted'
+The defect was caught.
+Defect: the recovery saves a successful second attempt without starting the command
+  AssertionError [ERR_ASSERTION]: 3 starts, not 2
+The defect was caught.
+```
+The script accepts only the message that belongs to each defect. Any other failure counts as "not caught".
+**One run of the kill test failed before that** (seed 766035233), and then hung for three minutes with the lock. It was not the service: Node's `fetch` ended the test process with `setTypeOfService EINVAL` when the killed service reset a new connection, and the watching loop of the test then never ended. The tests now use `node:http`, and the loop ends with the test. If reviewers watch a service with `fetch` on macOS while they kill it, they can meet the same.
+Open: none
+
+T007 IN_PROGRESS, merged with the corrections. Its tests are waiting for the lock.
