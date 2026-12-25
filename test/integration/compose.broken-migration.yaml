@@ -1,0 +1,6 @@
+# Adds a migration that fails, only for the tests.
+services:
+  scheduler:
+    restart: 'no'
+    volumes:
+      - ./test/integration/migrations/901_broken.sql:/app/migrations/901_broken.sql:ro

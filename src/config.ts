@@ -1,6 +1,7 @@
 export interface Config {
   readonly host: string;
   readonly port: number;
+  readonly databaseUrl: string;
 }
 
 /** A setting with a value that the service cannot work with. */
@@ -11,7 +12,17 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   return {
     host: env['HOST'] ?? '127.0.0.1',
     port: wholeNumber(env, 'PORT', { fallback: 3000, min: 0, max: 65535 }),
+    databaseUrl: databaseUrl(env),
   };
+}
+
+function databaseUrl(env: NodeJS.ProcessEnv): string {
+  const text = env['DATABASE_URL'] ?? '';
+  if (!/^postgres(ql)?:\/\//.test(text) || !URL.canParse(text)) {
+    // The value can contain a password, so the message does not repeat it.
+    throw new ConfigError('DATABASE_URL must be set to a postgres:// address');
+  }
+  return text;
 }
 
 function wholeNumber(

@@ -1,0 +1,38 @@
+services:
+  scheduler:
+    build: .
+    # Docker's init is process 1 and starts the service directly. When one of them dies, Linux ends every command.
+    init: true
+    restart: unless-stopped
+    # Only the start order. The service itself waits for the database, also after a restart.
+    depends_on:
+      - db
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgres://scheduler:scheduler@db:5432/scheduler
+    ports:
+      - '127.0.0.1:${SCHEDULER_PORT:-3000}:3000'
+    volumes:
+      - data:/data
+    # The service runs as root with two rights only: to start and end commands as another user.
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: ['no-new-privileges:true']
+    # 8 commands with up to 512 processes each, and 100 for the service, the init and the clean-up.
+    pids_limit: 4196
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # Not published. Only the service can reach it.
+    environment:
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: scheduler
+      POSTGRES_DB: scheduler
+    volumes:
+      - database:/var/lib/postgresql/data
+
+volumes:
+  data:
+  database:

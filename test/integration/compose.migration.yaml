@@ -1,0 +1,5 @@
+# Adds one migration to the service, only for the tests.
+services:
+  scheduler:
+    volumes:
+      - ./test/integration/migrations/900_test.sql:/app/migrations/900_test.sql:ro
