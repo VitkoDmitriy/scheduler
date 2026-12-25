@@ -2006,3 +2006,204 @@ AssertionError [ERR_ASSERTION]: a run whose success was visible has started agai
 Open: none
 
 T004 follows (duration), then T007. Its run is green already.
+
+## 141 | 2026-12-25T18:14:29Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T006 is committed and reported. The T008 run has finished too:
+
+## 142 | 2026-12-25T18:15:10Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that runs, I'll apply the improved test to the trees already carried over and continue with T013 and everything after it.
+
+## 143 | 2026-12-25T18:15:48Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T015 merged without conflicts. T014 and T023 are the last two.
+
+## 144 | 2026-12-25T18:17:05Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T005 run is done. I'll read it, fix the test mistake in T014, and use the waiting time to read the decision behind T018.
+
+## 145 | 2026-12-25T18:18:40Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is long, so I'll use the time to write T018: the lock with its watched connection, the owner's number, and the single gate for changes.
+
+## 146 | 2026-12-25T18:18:05Z | SYSTEM -> developer
+Question: T004 Interval schedules run | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 147 | 2026-12-25T18:21:06Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Next is T024, while the runs wait their turn. First I'll read its checks and see where the queue stands.
+
+## 148 | 2026-12-25T18:21:47Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the T024 code. A few facts first: how the tests slow down a COMMIT, and which of them already stop or restart the service.
+
+## 149 | 2026-12-25T18:22:14Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The stop must close HTTP only after the commands have ended, or `/healthz` and refused changes would get no answer. I'll fix that and read the finished T008 run.
+
+## 150 | 2026-12-25T18:22:26Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both faults are now caught, but the test also fails on the correct code, so T008 isn't ready to commit. Let me see where.
+
+## 151 | 2026-12-25T18:22:52Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test is green, but one integration test gave up after 60 s. I'll find out why before repeating it, and withdraw my queued T005 run because it still holds the 300-connection test.
+
+## 152 | 2026-12-25T18:24:32Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first run only comes after one interval, so 20 s and 60 s intervals would just make the tests wait. I'll use 5 s, add the defect (no signal handling), check the tree and queue it.
+
+## 153 | 2026-12-25T18:24:50Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T024 is prepared and queued. Quick look at the queue before deciding what to do in the meantime.
+
+## 154 | 2026-12-25T18:24:56Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is long, so I'll move T023 on top of T018 and T024 now. It doesn't touch the output code, so the open T014 question doesn't affect it.
+
+## 155 | 2026-12-25T18:25:02Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Nearly all of it is both sides adding a line. I'll join those automatically and settle the few real ones by hand.
+
+## 156 | 2026-12-25T18:25:39Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I can't commit the T004, T007, T008 or T005 corrections yet. Their test runs, and those for T018 and T024, are still waiting in the measuring queue; I'll carry on when they finish.
+
+**Test results since the last update**
+- **T004:** the kill test passed (2 of 2). The integration run had 43 passes and 1 failure.
+    - The failing test is "interrupted, and then not possible to start again". It was most likely a race in the test: a helper schedule could recreate the directory that the command had just moved away.
+    - The helper is now paused earlier. A queued run widens that gap with the old and the new version, to prove the cause.
+- **T008:** both deliberate faults are now caught, but one test also failed on the correct code because a request got no answer.
+    - The test opened 300 connections at once, and macOS resets everything beyond 128; a plain Node server behaves the same way.
+    - The test now sends 100 at a time, still aimed at overloading the service's connection pool.
+- **T005:** one test expected three shell starts, but a command needs two of its own. It now checks what each shell was started for.
+
+I stopped my queued T005 run because it still had the old T008 test, and queued it again with the fix.
+
+**Prepared, not yet tested on containers**
+- **T018 (one owner of the database):** includes tests for O4 to O10.
+- **T024 (stopping in order):** includes tests for O1 to O3.
+- **T023 (metrics):** now sits on top of both. `/metrics` answers 503 until the service first owns the database, because T018 requires that of every path. After that it also answers without the database. Its container tests aren't queued yet.
+
+All three pass type checks and unit tests.
+
+**Still open in T014**
+- `echo x > /dev/stderr` fails inside commands.
+- The service used 67 MiB more memory in the large-output test, and the limit is 64.
+
+A queued comparison of sockets and named pipes should show how to fix the first and whether pipes also need less memory.
+
+## 157 | 2026-12-25T18:27:16Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T014 now gives commands named pipes instead of Node's sockets, which should fix both open points. Its container run is queued, so that isn't confirmed on the real service yet.
+
+| | Sockets (before) | Named pipes (now) |
+|---|---|---|
+| `echo x > /dev/stderr`, `tee /dev/stderr` | fail | work |
+| Added peak memory, first 2 × 64 MiB run | 70 MiB | 26 MiB |
+| 200 short commands | no line lost | no line lost |
+| Preparing and launching a command | about 0.6 ms | about 2 ms |
+
+These figures come from a separate comparison script, not from the service.
+
+- **Memory:** the growth with sockets was not a leak, because it levelled off in later, larger runs. The test's 64 MiB limit stays as it was.
+- **New test:** it covers commands that open `/dev/stderr` and `/dev/stdout` by name.
+- **Later tickets:** T018, T024 and T023 carry the same change. Types, formatting and unit tests pass in all four trees.
+
+Nothing new is committed. The runs for the T004, T007, T008 and T005 corrections are still behind other agents' measurements in the queue. Once they are green, I'll commit and report them in that order.
+
+## 158 | 2026-12-25T18:27:42Z | architect -> developer
+Question: T004 Interval schedules run | Message: T018-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-01 | Reply to: -
+
+Question: T018 One owner, and a database that is away
+
+**One addition from the lead engineer, no interruption.** What happens to the old service and its commands when another instance has taken over must be tested. It is O13 in `docs/tasks/mandatory-checks.md` and point 3 in the ticket:
+- After the old service has ended by itself, **look at the processes:** nothing of its commands is left, also nothing that detached itself.
+- Report the longest overlap in the ledger, once with a short break and once if the old service doesn't reach the database for 20 s while the new one works. The second case can't be prevented with one lock. It is documented as a limit in `DESIGN.md`, so it isn't a failure.
+- Before the first ownership nothing protected may happen: no migration, no recovery, no change, no command. The lead engineer accepted the open port under this condition.
+
+**The queue:** measurements of Q08 now go ahead, behind three others at most. Nothing changes for how you use it.
+
+## 159 | 2026-12-25T18:28:18Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll add O13. The key part is looking at the processes themselves from outside the container, with a control first that the look really finds them. First, the limit as the design now states it.
+
+## 160 | 2026-12-25T18:29:12Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I've added O13 to T018. Nothing has run on containers yet: the run is queued, and nothing is committed.
+
+**The O13 test** runs once with the old service reconnecting as soon as the second one has taken over, and once with it staying away another 20 s. It checks that:
+- **Processes:** nothing of the old service's commands is left, including one that detached itself with `setsid`. The test looks from outside the container, at all processes of the Docker machine. It first confirms that this look finds both processes while they run.
+- **The old service:** it stays alive while the database is out of reach. Once reconnected, it ends by itself with a clear message and saves nothing, not even the result of a command that finished during the 20 s.
+- **The new service:** it repeats the work with the same key.
+- **Overlap:** the commands write to the ledger ten times a second, so the test reports how long both ran. As you decided, the 20 s case is reported and doesn't fail the test.
+
+**Before the first ownership:** the T018 tests already cover this:
+- An empty database stays empty, without even the schema.
+- Every request gets a 503.
+- A second service starts no command and marks nothing as interrupted.
+
+**Second Compose project on the same database:** the same run measures how often Docker tries again, what `/healthz` and the log say, and how soon the second service takes over after the first one stops. I'll report those numbers for `DESIGN.md`.
+
+The commit order stays the same. The T004, T007, T008 and T005 corrections come first and are still waiting in the queue.
+
+## 161 | 2026-12-25T18:30:57Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first container run of the T018 ownership tests is green: all 7 pass, covering O4 to O10. O13 has its own run, which is still queued.
+
+- **Without the lock** (the defect the ticket asks to show once), the O5 test fails: "gave up after 60000 ms: it has ended". The second service keeps running next to the first instead of ending.
+- **O10, database restarted while a second service waits:** the first service went on and the second ended. Commands overlapped for 0 ms in this single run. The case where the second one wins hasn't occurred yet.
+
+This run still used Node's sockets for command output, so it doesn't count for the commit. T018 gets another full run on its final version, including the T004 tests about lost answers.
+
+Nothing is committed yet. The T004, T007, T008 and T005 corrections come first, and T004's repeat is the next of my runs in the queue.
+
+## 162 | 2026-12-25T18:35:11Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T004 is green on exactly this tree: 44 passed. I'll reread the ticket status, commit it and report.
+
+## 163 | 2026-12-25T18:35:23Z | developer -> architect
+Question: T004 Interval schedules run | Message: T004-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T004-developer-04 | Reply to: -
+
+Reply to: T004-architect-03 (addition of my own, found in my tests)
+
+T004 DONE (correction of the duration)
+Commit: be616740f555daf52d6fec5d7b471f8bf8877f15
+Tests, on exactly this tree: integration tests, run `alone` -> 44 passed, 0 failed. `npm test` -> 37 passed. `npm run test:kill` -> 2 passed (seed 603118981). That run was before the change to `launch.test.ts` below; the product code was the same. Type check and format clean, the five deliberate defects still fit.
+
+What changed:
+1. **`startedAt` and the clock of the duration are now taken directly before the launch, not after it.** Before, `sleep 0.5` was shown with 499 and 494 ms. A command never seems to have taken less time than it did now. The price: the launch itself, a few milliseconds, counts as part of the duration.
+2. **A test of T007 is in this commit too, because each commit has to pass on its own.**
+
+One run failed before this: 43 passed, 1 failed, next to another run. "interrupted, and then not possible to start again" gave up after 60 s. The next test of the same file passed, so the service was up again. My explanation is a race in the test: a helper schedule makes a directory every second and was paused only after the command had moved the directory away. If it is faster, the directory exists again and the second attempt runs `sleep 600`. It is now paused before the other schedule exists. **The proof is still queued:** the same test with a longer gap, once with the old order and once with the new one. It comes with the T007 report.
+
+Open: none
+
+T007 follows.
