@@ -139,6 +139,24 @@ const DEFECTS: readonly Defect[] = [
     ],
     expected: /a run whose success was visible has started again/,
   },
+  {
+    // Its attempts are shown truthfully as interrupted, so only the occurrence is wrong.
+    name: 'the recovery closes an interrupted occurrence of an overdue schedule as succeeded',
+    test: RANDOM_KILLS,
+    file: 'src/runs.ts',
+    changes: [
+      [
+        `// Every other one of them is still owed.`,
+        `await queries.query(
+        \`update occurrences o set outcome = 'succeeded', unfinished_until = now()
+         from schedules s
+         where o.schedule_id = s.id and o.outcome is null and s.next_due_at <= now() and exists (
+           select from attempts a where a.schedule_id = o.schedule_id and a.due_at = o.due_at)\`,
+      );`,
+      ],
+    ],
+    expected: /a success without a complete run in the file/,
+  },
 ];
 
 /** The test runs in the copy, which is removed. What it keeps as evidence must not go with it. */

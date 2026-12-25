@@ -281,8 +281,17 @@ describe('kill', () => {
       let interruptions = 0;
       const occurrences = history.filter(({ type }) => type === 'occurrence');
       for (const [age, { dueAt, state, attempts }] of occurrences.entries()) {
-        // These commands never fail, and a later one was accepted, so this one has to be done.
-        if (age > 0) assert.equal(state, 'succeeded', `given up: ${ledger}, due ${dueAt}`);
+        // These commands never fail. Once a later one was accepted, this one has to be done.
+        if (age > 0 || hasEnded({ state })) {
+          assert.equal(state, 'succeeded', `given up: ${ledger}, due ${dueAt}`);
+          // Whatever the history says about its attempts, the command has to have run to its end.
+          const runs = starts.filter(({ key }) => key === `${id}/${dueAt}`);
+          assert.ok(
+            runs.some((run) => ended.has(run.id)),
+            `a success without a complete run in the file: ${ledger}, due ${dueAt}, ${JSON.stringify({ attempts, runs })}`,
+          );
+          assert.equal(attempts.at(-1)?.state, 'succeeded', `${ledger}, due ${dueAt}: no success`);
+        }
         for (const [index, attempt] of attempts.entries()) {
           const from = Date.parse(attempt.startedAt);
           const until = Date.parse(attempts[index + 1]?.startedAt ?? '9999-01-01');
@@ -295,6 +304,7 @@ describe('kill', () => {
             assert.ok(own.length <= 1, what);
             interruptions += 1;
           } else {
+            if (hasEnded(attempt)) assert.equal(attempt.state, 'succeeded', what);
             assert.equal(own.length, 1, what);
           }
           for (const start of own) {
