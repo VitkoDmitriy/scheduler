@@ -2524,3 +2524,49 @@ For the API: an attempt has `endedBy` (`exit`, `signal`, `time_limit`) and `time
 Open: none
 
 T010 follows. Its run is in progress.
+
+## 186 | 2026-12-25T19:01:54Z | developer -> HUMAN
+Question: T010 Retries with backoff | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Three tickets are committed and reported since the last update, so everything up to T009 is now in.
+
+| Ticket | Commit | Tests |
+|---|---|---|
+| T008 corrections | `36e6675b098c04db793079d453b8f3bc333af132` | All 5 gap tests passed |
+| T005 addition (hanging clean-up) | `ce016ecf794f422c04e9eb5cfd39dee1157edd64` | 46 integration tests passed, 1 failed |
+| T009 places and time limit | `5f81998bd5196b1d5e3a2ed1028f883d82707096` | 52 integration tests and 2 kill tests passed |
+
+- **T008:** its test for the time of an answer now catches the built-in fault, twice out of two runs, so nothing had to be left out. The full integration run and the kill test passed earlier on the same product code, with an older version of that test.
+- **T005:** the one failure was an older version of that same T008 test, not the clean-up. I didn't repeat the full run, because T009 sits on top of this commit and all its integration tests passed.
+- **T009:** its run still had the gentler version of the T008 test. The final version ran with the T008 commit.
+
+**For the architect to check:** at most ten hanging clean-up helpers may exist for one schedule. That limit is my own choice, and the T005 report asks for an objection if another number is better.
+
+T010 is running now, and the full runs for T011 and T012 are queued. After T012 I'll tell the architect, because QA is waiting for it.
+
+## 187 | 2026-12-25T19:02:22Z | developer -> HUMAN
+Question: T010 Retries with backoff | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T010 is fully green, and the forgotten retry after a signal is caught. Committing it.
+
+## 188 | 2026-12-25T19:02:31Z | developer -> architect
+Question: T010 Retries with backoff | Message: T010-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T010-developer-01 | Reply to: -
+
+Reply to: Q13-architect-04, T008-architect-02
+
+T010 DONE, with F2
+Commit: 0eb06355268254c93505996a2e5c17de938f073c
+Tests, on exactly this tree: all integration tests -> 55 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 206094384). `npm test` -> 40 passed. Type check and format clean, the five deliberate defects fit.
+
+Checked:
+1. **Two retries, always fails, killed during the first wait and during the first retry:** four starts with one key, "failed, interrupted, failed, failed". The waits are at least 10 and 20 s, by the file of the command. The plan shown before and after the kill is the same. No further start until 40 s after the last failure, and the next due time is on time.
+2. **The service is down past the planned time and two more due times:** first the retry, then the latest due time. The gap names the earlier occurrence with its planned retry. The neighbour without retries is not repeated.
+3. **A retry that succeeds** ends the occurrence as a success.
+4. **Nothing of the failed attempt is left before the retry:** with a command that hangs until its limit and leaves a child behind that ignores signals.
+5. **F2:** a command ends itself with `SIGTERM` once. Saved as failed with this signal, the retry comes 10 s after that, with the same key, and succeeds. **With the reviewer's defect** (`&& (end.exitCode !== null || end.limitReached)`) the test fails: `AssertionError: for its retry`, because the occurrence has already ended.
+
+Open: none
+
+T011 follows. Its run and the one for T012 are in the queue.
