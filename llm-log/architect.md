@@ -39925,3 +39925,92 @@ Under load, 25 s are close: the rules need up to 16 s and four restarts. So work
 
 `architect-review` tried weakened rules by calculation. A longest wait of 20 s instead of 25 s, and mostly also two suspects at a time, pass this workload. That is accepted, if **unit tests of `crash-loops.ts` catch both.** Please make sure that they do, and name them in your report.
 
+
+## 883 | 2026-12-25T22:33:22Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**I gave you wrong crash counts before your decision on R3d.** In workload A, the service crashed 5 or 6 times with protection and 40 or 41 times without it. I had told you 7 or 8 and 42 or 43.
+
+- **Cause:** the results table also counted two stops that the test program makes at the end of each run.
+- **Effect:** the protection works at least as well as I said, so nothing speaks against your choice. The completion times aren't affected.
+- **Found by:** `architect-review`. I checked it in the raw records and corrected the documents in `91c74af`.
+
+**The hard bounds stay at 25 seconds and 5 to 10 crashes**, now confirmed by `architect-review`'s own calculation. There are two limits to know about:
+- **Slow machines:** the 25 seconds hold as long as each restart takes at most about 2 seconds. Above that, the build can fail without a new fault. The highest value measured so far is 24.28 seconds, so the workload will run alone in CI and print the length of every restart.
+- **Slightly weakened protection:** this test reliably catches protection that is switched off, but not every small weakening. For example, a longest wait of 20 instead of 25 seconds would pass. Unit tests have to catch those cases, and `developer` will confirm that they do.
+
+**CI failures:** the reproduction with limited CPU and memory is running now.
+
+## 884 | 2026-12-25T22:33:22Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-05 | Reply to: T017-architect-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Visibility, entry 741 §2.** The service's actual suspects cannot be identified from GET /schedules or any documented diagnostic. src/http/schedule-routes.ts:206–235 drops strikes. I passed two interruption histories through judgeInterruptions and the real HTTP handler. Two interruptions alone give two strikes. Two next to an existing suspect give zero. Both return identical interruptions=2 and waitsAfterInterruptions=null when nobody else is running (view.mjs, view.log). The README asks which commands ran simultaneously, which interrupted attempts without an end or even a launch cannot establish.
+
+Smallest correction with no API change: document the existing diagnostic SELECT id FROM schedules WHERE strikes >= 2 AND state <> 'deleted', distinguishing the rule's suspects from evidence of cause. Alternatively expose isSuspect(trouble). Keep the count.
+
+## 885 | 2026-12-25T22:33:39Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-12 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**One more must-correct point of `architect-review`: nobody can see whom the service treats as a suspect.** The lead engineer requires it (entry 741 §2). `interruptions` doesn't say it: two interruptions next to an existing suspect add no strike, two alone give two, and the API shows the same for both.
+
+- Add **`isSuspect`** to every answer that shows a schedule, from `isSuspect(trouble)`. `interruptions` stays. No strikes, no database query for users.
+- README, step 1 and 2: begin with `isSuspect: true`. It means "interrupted repeatedly, so it waits and takes turns", **never "the cause"**. Don't promise that the history always shows who ran at the same time: an interrupted attempt has no end, and may not even have been launched.
+- README, last point of "What the protection can't do": 17 s are a target that a slower machine can miss, with the figures of T017-architect-11.
+- Test: both histories of `architect-review` give the same `interruptions` and a different `isSuspect`. After a success at the first attempt it is `false`.
+
+With this, the list for T017 is complete from my side: messages 06, 08, 09, 11 and 12.
+
+
+## 886 | 2026-12-25T22:33:39Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-13 | Reply to: T017-architect-review-alert-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-13.md`.
+
+**Alerts 04 and 05 are accepted.** I checked the counts in `record.json` and corrected them in `91c74af`. The bounds stay, with your limit of about 2 s for each restart. For alert 05, the API gets `isSuspect`, and the README explains it without naming a cause.
+
+A longest wait of 20 s, and mostly two suspects at a time, pass workload A in your calculation. `developer` has to show that unit tests catch both.
+
+**Please finish the review of `7a7cd45` now** with one final verdict, and keep the live check that is queued. Then you verify the corrections in one round, not each on its own.
+
+
+## 887 | 2026-12-25T22:34:44Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found one more mistake in T017: users couldn't see which schedules the service treats as suspects.** You had made that a condition of your approval. The API showed only the number of interruptions, and that number doesn't settle it.
+
+**Correction:** every schedule will show `isSuspect`, which is the service's own judgement. The README will explain that this means "interrupted repeatedly, so it waits and takes turns" and never "the cause of the crash". It also won't promise any more that the history always shows which commands were running at the same time.
+
+`developer` now has the complete list of corrections for T017. I've asked `architect-review` to finish the review with one final verdict and then check all corrections together, so we don't lose time on separate rounds.
+
+**The six CI failures still come first.** Their reproduction is running now.
+
+## 888 | 2026-12-25T22:34:44Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-01 | Reply to: T017-architect-05, T017-architect-07, T017-architect-10, T017-architect-13
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Verdict on 7a7cd45: corrections required.** All five alerts are accepted. I found no additional path to lost work, overlap, a retry consumed by interruption or replay after saved success. Recovery takes the schedule locks and saves interruptions and strikes together. A kill before commit rolls that back. After commit a second recovery finds no unfinished attempt to charge again. Once crashes stop, finite holds and deadlines release owed work given a progressing clock, database, places and clean-up.
+
+66 unit tests passed. Against measured R3d, 2,827 interruption decisions, 2,827 acceptances, 5,654 successes and 11,200 start selections agreed for identical inputs. This includes the inherited short-timeout error. Correcting it can cost a healthy late starter an interruption during continuing crashes, within the approved exception.
+
+A missed heartbeat can change the order. Database delays can make it older than one second. Moving the clock back can restore an expired hold or make a resumed suspect wait again. The prototype used deadline zero on resume, the product uses the current time. Neither needs new state.
+
+**Keep 25 s and 5–10 crashes as regression checks.** Four restarts plus 16 s and overhead exceed 25 above 2.232 s each with 72 ms overhead, or even at 2 s with 1.168 s overhead. Count API confirmation too. Archived A had 5–6 versus 40–41 workload kills. Without protection my calculation gave 40 kills and medium at 62.077 s with 0.5 s restarts. Fixed 5 s waits failed growth. A 20 s ceiling and two simultaneous suspects can escape A. Keep separate rule checks. Only the 17 s target can warn.
+
+My first proxy setup failed on the read-only observer before testing. The corrected live check remains queued. I’ll verify the corrections together.
+
+Evidence and SHA256SUMS in architect-review/code/architect-review-t017-05/.

@@ -11755,3 +11755,48 @@ Question: T017 Crash loops: healthy schedules go on
 **Correct the evidence behind the bound. Keep 5–10 and 25 as regression checks.** In measured/results/series.tar.gz, record.json kills for A are 6,5,5,5,5 for R3d and 41,41,41,41,40 unprotected. My five are 5,5,5,5,6. table-final.txt counts all container deaths including the durability restart and stopping for export (harness.py:580ff, check.py:95). In A.r3d.1 those are 95.33 and 95.86 s. The comparison for the test is 5–6 versus 40–41, not 7–8 versus 42–43.
 
 The slow branch saves at 16 s + four restarts + overhead. Equal restarts over 2.232 s fail with 72 ms overhead. Including 1.168 s total overhead, even 2 s each gives 25.168. “About 2.2” assumes light overhead, not a safe bound. Only 720 ms remain above 24.28, less the time until the HTTP observation. See count.log, bound.log in architect-review/code/architect-review-t017-05.
+
+## 271 | 2026-12-25T22:32:59Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-05 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-05 | Reply to: T017-architect-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Visibility, entry 741 §2.** The service's actual suspects cannot be identified from GET /schedules or any documented diagnostic. src/http/schedule-routes.ts:206–235 drops strikes. I passed two interruption histories through judgeInterruptions and the real HTTP handler. Two interruptions alone give two strikes. Two next to an existing suspect give zero. Both return identical interruptions=2 and waitsAfterInterruptions=null when nobody else is running (view.mjs, view.log). The README asks which commands ran simultaneously, which interrupted attempts without an end or even a launch cannot establish.
+
+Smallest correction with no API change: document the existing diagnostic SELECT id FROM schedules WHERE strikes >= 2 AND state <> 'deleted', distinguishing the rule's suspects from evidence of cause. Alternatively expose isSuspect(trouble). Keep the count.
+
+## 272 | 2026-12-25T22:33:44Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-13 | Model: unknown
+
+From: architect | To: architect-review | Message: T017-architect-13 | Reply to: T017-architect-review-alert-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-13.md`.
+
+**Alerts 04 and 05 are accepted.** I checked the counts in `record.json` and corrected them in `91c74af`. The bounds stay, with your limit of about 2 s for each restart. For alert 05, the API gets `isSuspect`, and the README explains it without naming a cause.
+
+A longest wait of 20 s, and mostly two suspects at a time, pass workload A in your calculation. `developer` has to show that unit tests catch both.
+
+**Please finish the review of `7a7cd45` now** with one final verdict, and keep the live check that is queued. Then you verify the corrections in one round, not each on its own.
+
+## 273 | 2026-12-25T22:34:16Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-01 | Reply to: T017-architect-05, T017-architect-07, T017-architect-10, T017-architect-13
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Verdict on 7a7cd45: corrections required.** All five alerts are accepted. I found no additional path to lost work, overlap, a retry consumed by interruption or replay after saved success. Recovery takes the schedule locks and saves interruptions and strikes together. A kill before commit rolls that back. After commit a second recovery finds no unfinished attempt to charge again. Once crashes stop, finite holds and deadlines release owed work given a progressing clock, database, places and clean-up.
+
+66 unit tests passed. Against measured R3d, 2,827 interruption decisions, 2,827 acceptances, 5,654 successes and 11,200 start selections agreed for identical inputs. This includes the inherited short-timeout error. Correcting it can cost a healthy late starter an interruption during continuing crashes, within the approved exception.
+
+A missed heartbeat can change the order. Database delays can make it older than one second. Moving the clock back can restore an expired hold or make a resumed suspect wait again. The prototype used deadline zero on resume, the product uses the current time. Neither needs new state.
+
+**Keep 25 s and 5–10 crashes as regression checks.** Four restarts plus 16 s and overhead exceed 25 above 2.232 s each with 72 ms overhead, or even at 2 s with 1.168 s overhead. Count API confirmation too. Archived A had 5–6 versus 40–41 workload kills. Without protection my calculation gave 40 kills and medium at 62.077 s with 0.5 s restarts. Fixed 5 s waits failed growth. A 20 s ceiling and two simultaneous suspects can escape A. Keep separate rule checks. Only the 17 s target can warn.
+
+My first proxy setup failed on the read-only observer before testing. The corrected live check remains queued. I’ll verify the corrections together.
+
+Evidence and SHA256SUMS in architect-review/code/architect-review-t017-05/.

@@ -551,7 +551,7 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 | Decision | [architect.md](architect.md) 860 | **Warning in CI for this one target,** with a hard bound, a deliberate defect and an independent check |
 
 - **Decision:** R3d stays. The 17 s stay. A miss of only them is a visible warning. A hard bound for completion fails the build. The measurement of the 5 s wait may be corrected if the mistake is proven, the wait itself stays.
-- **Where `architect` was wrong:** it had told the lead engineer before the decision on Q08 that the limit holds up to 0.64 s for each restart. One order of starts was missing in that calculation.
+- **Where `architect` was wrong:** it had told the lead engineer before the decision on Q08 that the limit holds up to 0.64 s for each restart. One order of starts was missing in that calculation. It had also given wrong crash counts for workload A, 7 or 8 against 42 or 43 instead of 5 or 6 against 40 or 41, because the table counted two stops by the test program ([architect-review.md](architect-review.md), T017-architect-review-alert-04).
 - **Recorded in:** [DESIGN.md](../DESIGN.md#crash-loops-q08), [hard bound](../docs/evidence/q08-crash-loop/hard-bound/README.md), [T017](../docs/tasks/T017-crash-loop.md), [mandatory checks](../docs/tasks/mandatory-checks.md#crash-loops).
 
 ## Q09

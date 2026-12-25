@@ -842,3 +842,23 @@ Question: - | Message: - | Model: GPT-6
 
 Following the README, I paused the likely schedule, saw the healthy job finish, then resumed the paused job on its original key. A planned stop also preserved the wait deadline and interruption count. The first memory test hit the container limit, but my shell returned a surviving child’s status. I’ve corrected the test to collect every worker’s exit status.
 
+## 90 | Fri Dec 25 22:29:02 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With two places occupied, a third accepted job waited and later ran. A manual resume allowed two repeatedly interrupted schedules to run together. After another kill, deletion during the new wait held past its deadline. The retry test also showed that three interruptions used none of the configured retry budget.
+
+## 91 | Fri Dec 25 22:30:06 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The 5-second deadline appeared 5.245 seconds after container start. The service took 257 ms to answer, leaving 4.988 seconds on the countdown. All three timed recoveries started after their advertised deadlines. I’m recording the same timings for one short workload A run.
+
+## 92 | Fri Dec 25 22:31:22 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+In workload A, the two-second job’s latest result was 16.672 seconds after its due time. In the corrected memory test, a worker was killed, the shell reported exit 137, and the retry succeeded. The scheduler and the running neighbor stayed up. The score-zero comparison is underway.
+
+## 93 | Fri Dec 25 22:33:16 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The score-zero comparison produced a container OOM event, one scheduler restart and interruptions to both commands. Both later recovered with their original keys. With the normal score of 1000, the neighbor finished uninterrupted and the failed job retried after 10.039 seconds.
+
