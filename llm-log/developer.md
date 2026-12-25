@@ -6568,3 +6568,39 @@ Each attempt in the history now has `kind`: `first`, `retry` after a saved failu
 **For the README on main,** because I don't touch the section "History": it could name `kind` next to `state`.
 
 Open: none.
+
+## 570 | 2026-12-25T23:47:30Z | developer -> HUMAN
+Question: T006 Kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both are in. T006 only changes the random kill test, and its own runs are done, so it can follow now too:
+
+## 571 | 2026-12-25T23:47:42Z | developer -> HUMAN
+Question: T006 Kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The state in which the kill tests passed has exactly the same product code and the same kill tests as this commit. So that result holds for it:
+
+## 572 | 2026-12-25T23:48:00Z | developer -> architect
+Question: T006 Kill test | Message: T006-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-07 | Reply to: -
+
+Reply to: T006-architect-14
+
+**T006, an acceptance is never lost: DONE**
+Commit: 95c565c61c4e1c5a2f8f57140e5b8ca1d536e790
+
+The test with 20 random kills now remembers every accepted due time that an answer has shown, with its `acceptedAt`. At the end, each of them has to be in the history as an occurrence with the same `acceptedAt`.
+
+**Shown with a deliberate defect** that deletes accepted due times without an attempt at a restart: "accepted once, and in the history for ever", 8 acceptances lost. **My first two attempts at this defect proved nothing,** because the test failed for other reasons: too few successes, and a schedule that stood still because of a reference to the deleted row. The third version clears that reference and begins only after 20 attempts.
+
+**Control without the defect,** with starts delayed by 400 ms in the same way: passed, 49 starts, 15 of them interrupted.
+
+**What stays invisible:** an acceptance that is lost before any answer has shown it. The test says so in a comment.
+
+**Tests**
+- Kill tests with workload A, alone: 3 of 3 passed, seed 329220480. The tested state had the same product code and the same kill tests as this commit. Only integration tests, the README and the workflow file differ. `medium` needed 16.64 s at most.
+- Unit tests on this commit: 70 passed.
+- **A complete run of the integration tests on that state: 126 passed, 6 failed.** Five did not know the new `kind` (corrected in `02d762e`), one was my wrong sign in a test for stopping (corrected in `73a04b9`). All of these files passed since.
+- **Still to come:** a complete run on a commit with the corrections of T017. I will name it.
+
+Open: none.
