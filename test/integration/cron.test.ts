@@ -96,7 +96,7 @@ describe('cron', { concurrency: true }, () => {
       if (sinceMinute > MINUTE_MS / 3) await sleep(MINUTE_MS - sinceMinute + 100);
       const long = await create({ cron: '* * * * *', env: { LEDGER: 'long' } });
       await project.compose('stop', '--timeout', '5', 'scheduler');
-      const nextMinute = Math.ceil(Date.parse(long.createdAt) / MINUTE_MS) * MINUTE_MS;
+      const nextMinute = (Math.floor(Date.parse(long.createdAt) / MINUTE_MS) + 1) * MINUTE_MS;
       assert.ok(Date.now() < nextMinute, 'inconclusive: the stop took too long');
       // Only a preparation: the service has no setting for a long outage.
       await project.sql(

@@ -65,6 +65,9 @@ export type Outcome = 'succeeded' | 'failed' | 'not_started' | 'unknown';
  */
 export type Result = 'succeeded' | 'failed' | 'interrupted' | 'not_started';
 
+/** A schedule whose due times from this one on are neither accepted nor skipped. */
+export type UndecidedWork = Pick<Schedule, 'id' | 'undecidedFrom'>;
+
 /** Every decision about due times and attempts, each in one short transaction (ADR 0004). */
 export class RunStore {
   readonly #database: Database;
@@ -74,14 +77,13 @@ export class RunStore {
   }
 
   /** Active schedules with a due time to accept, because they have no accepted one that is open. */
-  async findDue(now: Date): Promise<string[]> {
-    const due = await this.#database.query<{ id: string }>(
-      `select id from schedules
+  async findDue(now: Date): Promise<UndecidedWork[]> {
+    return this.#database.query<UndecidedWork>(
+      `select id, next_due_at as "undecidedFrom" from schedules
        where state = 'active' and next_due_at <= $1 and not exists (
          select from occurrences where schedule_id = schedules.id and outcome is null)`,
       [now],
     );
-    return due.map(({ id }) => id);
   }
 
   /** Active schedules that owe a start now, whoever has waited longest first. */

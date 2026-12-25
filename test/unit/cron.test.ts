@@ -230,13 +230,15 @@ test('expressions with five fields of numbers, *, lists, ranges and steps are ac
 });
 
 test('everything else is refused and the message says what is allowed', () => {
+  // Nothing of the library, which allows six and seven fields too.
+  const onlyFive = /^must have five fields [^:]*$/;
   const cases: [cron: string, message: RegExp][] = [
     ['0 0 * * 1foo', /five fields/],
     ['0 0 * * MON-FRI', /five fields/],
     ['@daily', /five fields/],
-    ['0 0 0 * * *', /five fields/],
-    ['0 0 * *', /five fields/],
-    ['', /five fields/],
+    ['0 0 0 * * *', onlyFive],
+    ['0 0 * *', onlyFive],
+    ['', onlyFive],
     ['0 0 L * *', /five fields/],
     ['0 0 15W * *', /five fields/],
     ['0 0 * * 1#2', /five fields/],

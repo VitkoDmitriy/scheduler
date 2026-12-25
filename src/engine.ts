@@ -5,7 +5,7 @@ import { cleanUp, type Blocked } from './clean-up.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
 import { DatabaseUnavailable } from './db/database.ts';
 import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
-import type { Launch, LimitResult, ProcessEnd, RunStore } from './runs.ts';
+import type { Launch, LimitResult, ProcessEnd, RunStore, UndecidedWork } from './runs.ts';
 import type { Schedule } from './schedules.ts';
 import { enforceLimit } from './time-limit.ts';
 import { Turns } from './turns.ts';
@@ -26,6 +26,13 @@ export interface WaitingReason {
   readonly reason:
     Obstacle | 'cannot_be_started' | 'decision_refused' | 'start_not_confirmed' | 'unknown';
   readonly detail?: string;
+}
+
+/** A decision that the database refuses to save, again and again. */
+interface Refusal {
+  readonly since: Date;
+  /** The first due time that could not be accepted. Null if it was the start of an accepted one. */
+  readonly undecidedFrom: Date | null;
 }
 
 type Started = { launch: Launch; command: RunningCommand };
@@ -58,8 +65,8 @@ export class Engine {
   readonly #attempts = new Map<string, CurrentAttempt>();
   /** Why the last launch of a schedule failed, until one works. */
   readonly #launchProblems = new Map<string, LaunchFailure>();
-  /** Since when the database refuses the next decision about a schedule, until one is saved. */
-  readonly #refusedSince = new Map<string, Date>();
+  /** The decision about a schedule that the database refused last. Another one may be saved since. */
+  readonly #refusals = new Map<string, Refusal>();
 
   constructor(
     runs: RunStore,
@@ -77,8 +84,13 @@ export class Engine {
   }
 
   /** Since when the database refuses the next decision about a schedule. An outage is no refusal. */
-  findRefusedSince(scheduleId: string): Date | null {
-    return this.#refusedSince.get(scheduleId) ?? null;
+  findRefusedSince({ id, undecidedFrom }: UndecidedWork): Date | null {
+    const refusal = this.#refusals.get(id);
+    if (!refusal) return null;
+    // Whatever has decided about this due time since then, also if its confirmation was lost.
+    const isDecided =
+      refusal.undecidedFrom && refusal.undecidedFrom.getTime() !== undecidedFrom.getTime();
+    return isDecided ? null : refusal.since;
   }
 
   /** Has to end before the service answers or starts anything. Waits for the database if needed. */
@@ -101,7 +113,12 @@ export class Engine {
    * nothing is launched afterwards.
    */
   pause(scheduleId: string): Promise<Schedule | undefined> {
-    return this.#turns.take(scheduleId, () => this.#runs.pause(scheduleId));
+    return this.#turns.take(scheduleId, async () => {
+      const schedule = await this.#runs.pause(scheduleId);
+      // Nothing is tried until the resume, and what stands in the way can be gone by then.
+      this.#refusals.delete(scheduleId);
+      return schedule;
+    });
   }
 
   async resume(scheduleId: string): Promise<Schedule | undefined> {
@@ -124,6 +141,7 @@ export class Engine {
       );
     });
     this.#launchProblems.delete(scheduleId);
+    this.#refusals.delete(scheduleId);
     return schedule;
   }
 
@@ -136,7 +154,7 @@ export class Engine {
         const now = new Date();
         const [due, owed] = await Promise.all([this.#runs.findDue(now), this.#runs.findOwed(now)]);
         // Needs no place, and also happens during the clean-up. Only the start has to wait.
-        for (const id of due) if (!this.#busy.has(id)) void this.#accept(id);
+        for (const work of due) if (!this.#busy.has(work.id)) void this.#accept(work);
         this.#fillPlaces(owed);
       } catch (error) {
         this.#log.warn({ err: error }, 'cannot look for due work');
@@ -170,7 +188,8 @@ export class Engine {
   explainWaiting(scheduleId: string, isStartSaved: boolean): WaitingReason {
     const problem = this.#launchProblems.get(scheduleId);
     if (problem) return { reason: 'cannot_be_started', detail: problem.detail };
-    if (this.#refusedSince.has(scheduleId)) return { reason: 'decision_refused' };
+    const refusal = this.#refusals.get(scheduleId);
+    if (refusal?.undecidedFrom === null) return { reason: 'decision_refused' };
     if (isStartSaved) return { reason: 'start_not_confirmed' };
     return { reason: this.findObstacle(scheduleId) ?? 'unknown' };
   }
@@ -193,23 +212,38 @@ export class Engine {
     return { id, launchedAt, end: end && end.endedAt <= moment ? end : null };
   }
 
-  async #accept(scheduleId: string): Promise<void> {
+  async #accept({ id: scheduleId, undecidedFrom }: UndecidedWork): Promise<void> {
     this.#busy.add(scheduleId);
     try {
-      await this.#turns.take(scheduleId, () => this.#runs.accept(scheduleId));
-      this.#refusedSince.delete(scheduleId);
+      await this.#turns.take(scheduleId, () =>
+        this.#decide({ scheduleId, undecidedFrom }, () => this.#runs.accept(scheduleId)),
+      );
       this.#change.resolve();
     } catch (error) {
-      this.#noteRefusal(scheduleId, error);
       this.#log.warn({ err: error, scheduleId }, 'a due time could not be accepted yet');
     } finally {
       this.#busy.delete(scheduleId);
     }
   }
 
-  #noteRefusal(scheduleId: string, error: unknown): void {
-    if (error instanceof DatabaseUnavailable || this.#refusedSince.has(scheduleId)) return;
-    this.#refusedSince.set(scheduleId, new Date());
+  /** Only within a turn, so that what is remembered always belongs to the latest decision. */
+  async #decide<T>(
+    { scheduleId, undecidedFrom }: { scheduleId: string; undecidedFrom: Date | null },
+    save: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      const result = await save();
+      this.#refusals.delete(scheduleId);
+      return result;
+    } catch (error) {
+      if (!(error instanceof DatabaseUnavailable)) {
+        const earlier = this.#refusals.get(scheduleId);
+        const isSame = earlier?.undecidedFrom?.getTime() === undecidedFrom?.getTime();
+        const since = earlier && isSame ? earlier.since : new Date();
+        this.#refusals.set(scheduleId, { since, undecidedFrom });
+      }
+      throw error;
+    }
   }
 
   /** Takes a place, starts what the schedule owes and sees it to its end. */
@@ -220,7 +254,6 @@ export class Engine {
       const current = this.#attempts.get(scheduleId);
       const attemptId = current?.launchedAt === null ? current.id : randomUUID();
       const outcome = await this.#turns.take(scheduleId, () => this.#launch(scheduleId, attemptId));
-      this.#refusedSince.delete(scheduleId);
       if (!outcome) return;
       if ('permanentReason' in outcome) {
         this.#leavePlace(scheduleId);
@@ -247,7 +280,6 @@ export class Engine {
       this.#change.resolve();
     } catch (error) {
       // Nothing was started. The next look decides again.
-      this.#noteRefusal(scheduleId, error);
       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
     } finally {
       this.#busy.delete(scheduleId);
@@ -265,7 +297,9 @@ export class Engine {
   ): Promise<Started | LaunchFailure | undefined> {
     // Kept until the command runs: if an answer is lost, the next decision finds the same attempt.
     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: null, end: null });
-    const launch = await this.#runs.start(scheduleId, attemptId);
+    const launch = await this.#decide({ scheduleId, undecidedFrom: null }, () =>
+      this.#runs.start(scheduleId, attemptId),
+    );
     if (!launch) return undefined;
     let command: RunningCommand;
     try {

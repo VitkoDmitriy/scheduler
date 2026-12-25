@@ -199,8 +199,8 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 }
 
 /** The database refuses to save the next decision, so the schedule stands still. The log says why. */
-function presentRefusal({ id, state }: Schedule, engine: Engine) {
-  const since = state === 'active' ? engine.findRefusedSince(id) : null;
+function presentRefusal(schedule: Schedule, engine: Engine) {
+  const since = schedule.state === 'active' ? engine.findRefusedSince(schedule) : null;
   return since && { reason: 'decision_refused', since: since.toISOString() };
 }
 
