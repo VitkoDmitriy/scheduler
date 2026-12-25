@@ -18,6 +18,8 @@ export type ScheduleState = 'active' | 'paused' | 'deleted';
 
 export interface Schedule extends ScheduleSettings {
   readonly id: string;
+  /** The operating system user of all its commands. No other schedule ever has it. */
+  readonly userNumber: number;
   readonly state: ScheduleState;
   readonly createdAt: Date;
   /** The first due time that is neither accepted nor skipped. In the past, it is still awaiting. */
@@ -27,7 +29,7 @@ export interface Schedule extends ScheduleSettings {
 /** Every schedule needs a user number of its own, and all of them have been given out. */
 export class NoUserNumberLeft extends Error {}
 
-const COLUMNS = `id, name, command, interval_seconds as "intervalSeconds", timezone, env,
+const COLUMNS = `id, user_number as "userNumber", name, command, interval_seconds as "intervalSeconds", timezone, env,
   working_directory as "workingDirectory", retries, time_limit_seconds as "timeLimitSeconds",
   state, created_at as "createdAt", next_due_at as "undecidedFrom"`;
 

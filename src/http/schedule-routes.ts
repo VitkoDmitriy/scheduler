@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { Blocked } from '../clean-up.ts';
 import { nextDueTime } from '../due-times.ts';
+import type { Engine } from '../engine.ts';
 import {
   dueRule,
   NoUserNumberLeft,
@@ -62,11 +64,18 @@ const historyPage = z.strictObject({
   cursor: z.iso.datetime({ error: 'must be the nextCursor of an earlier page' }).optional(),
 });
 
+export interface ScheduleServices {
+  schedules: ScheduleStore;
+  runs: RunStore;
+  engine: Engine;
+}
+
 export function registerScheduleRoutes(
   app: FastifyInstance,
-  schedules: ScheduleStore,
-  runs: RunStore,
+  { schedules, runs, engine }: ScheduleServices,
 ): void {
+  const present = (schedule: Schedule) =>
+    presentSchedule(schedule, engine.findBlocked(schedule.id));
   const findSchedule = async (id: string): Promise<Schedule> => {
     const schedule = z.guid().safeParse(id).success ? await schedules.find(id) : undefined;
     if (!schedule) throw new RequestError(404, 'not_found', `There is no schedule ${id}`);
@@ -137,13 +146,14 @@ function isTimeZone(name: string): boolean {
   }
 }
 
-function present(schedule: Schedule) {
-  const { createdAt, undecidedFrom: _internal, ...rest } = schedule;
+function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
+  const { userNumber: _user, undecidedFrom: _undecided, createdAt, ...shown } = schedule;
   return {
-    ...rest,
+    ...shown,
     createdAt: createdAt.toISOString(),
     nextDueAt:
       schedule.state === 'active' ? nextDueTime(dueRule(schedule), new Date()).toISOString() : null,
+    blocked: blocked && { reason: blocked.reason, since: blocked.since.toISOString() },
   };
 }
 

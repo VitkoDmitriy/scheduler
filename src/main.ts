@@ -6,17 +6,21 @@ import { Engine } from './engine.ts';
 import { createApp } from './http/app.ts';
 import { RunStore } from './runs.ts';
 import { ScheduleStore } from './schedules.ts';
+import { checkEnvironment, UnsupportedEnvironment } from './start-check.ts';
 
 async function main(): Promise<void> {
   const config = readConfig(process.env);
+  await checkEnvironment(config);
   const log = pino();
   const database = new Database(config.databaseUrl, log);
   const runs = new RunStore(database);
+  const engine = new Engine(runs, { processLimit: config.processesPerCommand, log });
   let ready = false;
 
   const app = createApp({
     schedules: new ScheduleStore(database),
     runs,
+    engine,
     isReady: () => ready,
     isDatabaseReachable: () => database.isReachable(),
     logger: log,
@@ -25,11 +29,13 @@ async function main(): Promise<void> {
 
   await migrateWhenReachable(config.databaseUrl, log);
   ready = true;
-  await new Engine(runs, log).run();
+  await engine.run();
 }
 
 main().catch((error: unknown) => {
-  const expected = error instanceof ConfigError || error instanceof MigrationError;
-  console.error('The service cannot start:', expected ? error.message : error);
+  const expected = [ConfigError, UnsupportedEnvironment, MigrationError].some(
+    (type) => error instanceof type,
+  );
+  console.error('The service cannot start:', expected ? (error as Error).message : error);
   process.exit(1);
 });

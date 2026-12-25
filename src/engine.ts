@@ -1,35 +1,49 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
+import { cleanUp, type Blocked } from './clean-up.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
-import type { RunStore } from './runs.ts';
+import type { CommandEnd, Launch, RunStore } from './runs.ts';
+import type { Schedule } from './schedules.ts';
 import { Turns } from './turns.ts';
 
 /** How often the service looks for due work. Provisional, until Q15. */
 const LOOK_EVERY_MS = 200;
 const SAVE_AGAIN_AFTER_MS = 250;
 
-/** Finds due work, starts it and saves the results. */
+/** Finds due work, starts it, saves the results and cleans up. */
 export class Engine {
   readonly #runs: RunStore;
+  readonly #processLimit: number;
   readonly #log: FastifyBaseLogger;
   readonly #turns = new Turns();
   /** Schedules with a decision in progress, or a command whose result is not saved yet. */
   readonly #busy = new Set<string>();
+  /** Schedules whose last command has ended, but whose clean-up is not confirmed yet. */
+  readonly #cleaning = new Map<string, Blocked | null>();
   /** Attempts of this process that may be saved but were not launched, by schedule. */
   readonly #notLaunched = new Map<string, string>();
 
-  constructor(runs: RunStore, log: FastifyBaseLogger) {
+  constructor(runs: RunStore, options: { processLimit: number; log: FastifyBaseLogger }) {
     this.#runs = runs;
-    this.#log = log;
+    this.#processLimit = options.processLimit;
+    this.#log = options.log;
+  }
+
+  /** Why the clean-up of a schedule cannot be confirmed. Nothing of it is started until then. */
+  findBlocked(scheduleId: string): Blocked | null {
+    return this.#cleaning.get(scheduleId) ?? null;
   }
 
   /** The only place that looks for due work. Never ends. */
   async run(): Promise<never> {
     for (;;) {
       try {
-        for (const id of await this.#runs.findWork(new Date())) {
-          if (!this.#busy.has(id)) void this.#advance(id);
+        for (const { scheduleId, isAccepted } of await this.#runs.findWork(new Date())) {
+          if (this.#busy.has(scheduleId)) continue;
+          // Due times are also accepted during the clean-up. Only the start has to wait.
+          if (isAccepted && !this.#mayStart(scheduleId)) continue;
+          void this.#advance(scheduleId);
         }
       } catch (error) {
         this.#log.warn({ err: error }, 'cannot look for due work');
@@ -38,13 +52,21 @@ export class Engine {
     }
   }
 
+  #mayStart(scheduleId: string): boolean {
+    return !this.#cleaning.has(scheduleId);
+  }
+
   /** One step for a schedule: decide, start the command if there is one, and see it to its end. */
   async #advance(scheduleId: string): Promise<void> {
     this.#busy.add(scheduleId);
     try {
       const attemptId = this.#notLaunched.get(scheduleId) ?? randomUUID();
-      const command = await this.#turns.take(scheduleId, () => this.#launch(scheduleId, attemptId));
-      if (command) await this.#saveUntilItWorks(scheduleId, attemptId, command);
+      const started = await this.#turns.take(scheduleId, () => this.#launch(scheduleId, attemptId));
+      if (!started) return;
+      const end = await started.command.end;
+      // Both begin at once and neither waits for the other.
+      void this.#cleanUp(started.launch.schedule);
+      await this.#saveUntilItWorks(scheduleId, attemptId, end);
     } catch (error) {
       // Nothing was started. The next look decides again.
       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
@@ -57,22 +79,37 @@ export class Engine {
    * Decision and launch are one turn, so that no other request for this schedule comes between them.
    * The command starts after the transaction has ended and its lock is released.
    */
-  async #launch(scheduleId: string, attemptId: string): Promise<RunningCommand | undefined> {
+  async #launch(
+    scheduleId: string,
+    attemptId: string,
+  ): Promise<{ launch: Launch; command: RunningCommand } | undefined> {
+    const now = new Date();
+    if (!this.#mayStart(scheduleId)) {
+      await this.#runs.accept(scheduleId, now);
+      return undefined;
+    }
     // Kept until the command runs: if an answer is lost, the next decision finds the same attempt.
     this.#notLaunched.set(scheduleId, attemptId);
-    const launch = await this.#runs.decide(scheduleId, attemptId, new Date());
-    const command = launch && (await startCommand(launch));
-    if (command) this.#notLaunched.delete(scheduleId);
-    return command;
+    const launch = await this.#runs.acceptAndStart(scheduleId, attemptId, now);
+    if (!launch) return undefined;
+    const command = await startCommand(launch, this.#processLimit);
+    this.#notLaunched.delete(scheduleId);
+    return { launch, command };
+  }
+
+  async #cleanUp({ id, userNumber }: Schedule): Promise<void> {
+    this.#cleaning.set(id, null);
+    await cleanUp(userNumber, (blocked) => {
+      if (this.#cleaning.get(id)?.reason !== blocked.reason) {
+        this.#log.warn({ scheduleId: id, ...blocked }, 'a clean-up cannot be confirmed');
+      }
+      this.#cleaning.set(id, blocked);
+    });
+    this.#cleaning.delete(id);
   }
 
   /** The end is known, so the command is never repeated, however long saving it takes. */
-  async #saveUntilItWorks(
-    scheduleId: string,
-    attemptId: string,
-    command: RunningCommand,
-  ): Promise<void> {
-    const end = await command.end;
+  async #saveUntilItWorks(scheduleId: string, attemptId: string, end: CommandEnd): Promise<void> {
     for (;;) {
       try {
         return await this.#turns.take(scheduleId, () =>

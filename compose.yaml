@@ -11,6 +11,8 @@ services:
       HOST: 0.0.0.0
       PORT: 3000
       DATABASE_URL: postgres://scheduler:scheduler@db:5432/scheduler
+      PLACES: 8
+      PROCESSES_PER_COMMAND: 512
     ports:
       - '127.0.0.1:${SCHEDULER_PORT:-3000}:3000'
     volumes:
@@ -19,7 +21,8 @@ services:
     cap_drop: [ALL]
     cap_add: [SETUID, SETGID]
     security_opt: ['no-new-privileges:true']
-    # 8 commands with up to 512 processes each, and 100 for the service, the init and the clean-up.
+    # PLACES x PROCESSES_PER_COMMAND, and 100 for the service, the init and the clean-up. Whoever
+    # changes one has to change the others. With too little room, the service refuses to start.
     pids_limit: 4196
 
   db:

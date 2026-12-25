@@ -50,17 +50,24 @@ export class RunStore {
     this.#database = database;
   }
 
-  /** Active schedules with a due time to accept or an accepted one that has not ended. */
-  async findWork(now: Date): Promise<string[]> {
-    const rows = await this.#database.query<{ id: string }>(
-      `select id from schedules
-       where state = 'active' and (next_due_at <= $1 or exists (
-         select from occurrences where schedule_id = id and outcome is null
-       ))
+  /** Active schedules with a due time to accept, or with an accepted one that has not ended. */
+  findWork(now: Date): Promise<{ scheduleId: string; isAccepted: boolean }[]> {
+    return this.#database.query(
+      `select id as "scheduleId", open.due_at is not null as "isAccepted"
+       from schedules
+       left join occurrences open on open.schedule_id = id and open.outcome is null
+       where state = 'active' and (open.due_at is not null or next_due_at <= $1)
        order by next_due_at`,
       [now],
     );
-    return rows.map(({ id }) => id);
+  }
+
+  /** Accepts the latest due time if the schedule is free. Nothing is started. */
+  accept(scheduleId: string, now: Date): Promise<void> {
+    return this.#database.transaction(async (queries) => {
+      const schedule = await lockSchedule(queries, scheduleId);
+      if (schedule?.state === 'active') await findOrAccept(queries, schedule, now);
+    });
   }
 
   /**
@@ -68,19 +75,14 @@ export class RunStore {
    * The command may be started if a launch is returned, and only then. The caller chooses the ID of
    * the attempt: if the answer to an earlier decision was lost, the same ID finds its attempt again.
    */
-  decide(scheduleId: string, attemptId: string, now: Date): Promise<Launch | undefined> {
+  acceptAndStart(scheduleId: string, attemptId: string, now: Date): Promise<Launch | undefined> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
       if (schedule?.state !== 'active') return undefined;
-
-      const dueAt =
-        (await findOpenOccurrence(queries, scheduleId)) ??
-        (await acceptLatest(queries, schedule, now));
+      const dueAt = await findOrAccept(queries, schedule, now);
       if (!dueAt) return undefined;
-
-      return (await saveStart(queries, { scheduleId, dueAt, attemptId, now }))
-        ? { schedule, dueAt }
-        : undefined;
+      const isSaved = await saveStart(queries, { scheduleId, dueAt, attemptId, now });
+      return isSaved ? { schedule, dueAt } : undefined;
     });
   }
 
@@ -140,12 +142,17 @@ export class RunStore {
   }
 }
 
-async function findOpenOccurrence(queries: Queries, scheduleId: string): Promise<Date | undefined> {
+/** The due time that this schedule owes. If there is none, the latest one is accepted. */
+async function findOrAccept(
+  queries: Queries,
+  schedule: Schedule,
+  now: Date,
+): Promise<Date | undefined> {
   const [open] = await queries.query<{ dueAt: Date }>(
     'select due_at as "dueAt" from occurrences where schedule_id = $1 and outcome is null',
-    [scheduleId],
+    [schedule.id],
   );
-  return open?.dueAt;
+  return open?.dueAt ?? (await acceptLatest(queries, schedule, now));
 }
 
 /** The latest due time that has passed is accepted, and everything before it is skipped. */

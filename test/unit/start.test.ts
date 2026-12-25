@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { createServer, type AddressInfo } from 'node:net';
 import { test } from 'node:test';
 
 function startService(env: Record<string, string>) {
@@ -31,36 +30,14 @@ async function waitForEnd({
   }
 }
 
-async function findFreePort(): Promise<number> {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
-  server.close();
-  await once(server, 'close');
-  return port;
-}
-
 const UNREACHABLE = 'postgres://nobody:secret-word@127.0.0.1:1/none';
 
-test(
-  'the service listens on the configured port, also before the database is there',
-  { timeout: 20_000 },
-  async () => {
-    const port = await findFreePort();
-    const { child, output } = startService({ PORT: String(port), DATABASE_URL: UNREACHABLE });
-    try {
-      while (!output().includes('listening')) {
-        assert.equal(child.exitCode, null, `the service ended: ${output()}`);
-        await Promise.race([once(child.stdout, 'data'), once(child, 'exit')]);
-      }
-      const response = await fetch(`http://127.0.0.1:${port}/healthz`);
-      assert.equal(response.status, 503);
-      assert.equal(child.exitCode, null, 'the service goes on waiting for the database');
-    } finally {
-      child.kill('SIGKILL');
-    }
-  },
-);
+test('outside of its container the service refuses to start and says why', async () => {
+  const service = startService({ DATABASE_URL: UNREACHABLE });
+
+  assert.equal(await waitForEnd(service), 1);
+  assert.match(service.output(), /The service cannot start: .*container/);
+});
 
 for (const port of ['abc', '-1', '65536', '80.5', '']) {
   test(`PORT="${port}" stops the start with a clear message`, async () => {

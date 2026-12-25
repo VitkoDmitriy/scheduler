@@ -4,6 +4,10 @@ export interface Config {
   readonly host: string;
   readonly port: number;
   readonly databaseUrl: string;
+  /** How many commands run at the same time. */
+  readonly places: number;
+  /** The most processes and threads of one command. */
+  readonly processesPerCommand: number;
 }
 
 /** A setting with a value that the service cannot work with. */
@@ -15,6 +19,12 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     host: host(env),
     port: wholeNumber(env, 'PORT', { fallback: 3000, min: 0, max: 65535 }),
     databaseUrl: databaseUrl(env),
+    places: wholeNumber(env, 'PLACES', { fallback: 8, min: 1, max: 1_000 }),
+    processesPerCommand: wholeNumber(env, 'PROCESSES_PER_COMMAND', {
+      fallback: 512,
+      min: 1,
+      max: 100_000,
+    }),
   };
 }
 

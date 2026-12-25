@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { pino } from 'pino';
 import { Database } from '../../src/db/database.ts';
+import { Engine } from '../../src/engine.ts';
 import { createApp } from '../../src/http/app.ts';
 import { RunStore } from '../../src/runs.ts';
 import { ScheduleStore } from '../../src/schedules.ts';
@@ -10,9 +11,11 @@ let isReady = true;
 let isDatabaseReachable = true;
 const log = pino({ enabled: false });
 const nowhere = new Database('postgres://nobody@127.0.0.1:1/none', log);
+const runs = new RunStore(nowhere);
 const app = createApp({
   schedules: new ScheduleStore(nowhere),
-  runs: new RunStore(nowhere),
+  runs,
+  engine: new Engine(runs, { processLimit: 512, log }),
   isReady: () => isReady,
   isDatabaseReachable: () => Promise.resolve(isDatabaseReachable),
 });
