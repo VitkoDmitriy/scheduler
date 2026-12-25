@@ -24,6 +24,8 @@ jobs:
       - run: npm run check
       # The fixed failures, the restart of the whole installation and the chaos mode are still missing.
       - run: mkdir test-evidence && npm run test:all 2>&1 | tee test-evidence/results.log
+        # Before the limit of the job, which would cancel the upload as well.
+        timeout-minutes: 17
         env:
           TEST_EVIDENCE: test-evidence
       - if: failure()
