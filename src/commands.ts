@@ -60,6 +60,9 @@ export async function startCommand(
   processLimit: number,
 ): Promise<RunningCommand> {
   const dueTime = dueAt.toISOString();
+  // Before the launch, so that a command never seems to have started later or taken less than it did.
+  const startedAt = new Date();
+  const start = performance.now();
   const child = await startShell(schedule.command, {
     userNumber: schedule.userNumber,
     processLimit,
@@ -72,8 +75,6 @@ export async function startCommand(
     // Provisional, until Q10: the output is thrown away.
     stdio: 'ignore',
   });
-  const startedAt = new Date();
-  const start = performance.now();
   return {
     startedAt,
     end: waitForExit(child).then(({ exitCode, signal }) => {
