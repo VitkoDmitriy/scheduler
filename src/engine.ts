@@ -56,7 +56,7 @@ export class Engine {
   /** The latest attempt that this process has decided on, by schedule. */
   readonly #attempts = new Map<string, CurrentAttempt>();
   /** Why the last launch of a schedule failed, until one works. */
-  readonly #launchProblems = new Map<string, string>();
+  readonly #launchProblems = new Map<string, LaunchFailure>();
 
   constructor(
     runs: RunStore,
@@ -106,7 +106,14 @@ export class Engine {
   async delete(scheduleId: string): Promise<Schedule | undefined> {
     const schedule = await this.#turns.take(scheduleId, () => {
       const attempt = this.#attempts.get(scheduleId);
-      return this.#runs.delete(scheduleId, attempt?.launchedAt ? attempt.id : null);
+      return this.#runs.delete(
+        scheduleId,
+        attempt && {
+          id: attempt.id,
+          isLaunched: attempt.launchedAt !== null,
+          failure: this.#launchProblems.get(scheduleId),
+        },
+      );
     });
     this.#launchProblems.delete(scheduleId);
     return schedule;
@@ -153,8 +160,8 @@ export class Engine {
 
   /** `isStartSaved`: there is an attempt for it, but its command has not been launched. */
   explainWaiting(scheduleId: string, isStartSaved: boolean): WaitingReason {
-    const detail = this.#launchProblems.get(scheduleId);
-    if (detail !== undefined) return { reason: 'cannot_be_started', detail };
+    const problem = this.#launchProblems.get(scheduleId);
+    if (problem) return { reason: 'cannot_be_started', detail: problem.detail };
     if (isStartSaved) return { reason: 'start_not_confirmed' };
     return { reason: this.findObstacle(scheduleId) ?? 'unknown' };
   }
@@ -163,6 +170,18 @@ export class Engine {
   findAttempt(scheduleId: string, attemptId: string): CurrentAttempt | undefined {
     const attempt = this.#attempts.get(scheduleId);
     return attempt?.id === attemptId ? attempt : undefined;
+  }
+
+  /** The same without what happened after `moment`. */
+  findAttemptAt(
+    moment: Date,
+    { scheduleId, attemptId }: { scheduleId: string; attemptId: string },
+  ): CurrentAttempt | undefined {
+    const attempt = this.findAttempt(scheduleId, attemptId);
+    if (!attempt) return undefined;
+    const { id, launchedAt, end } = attempt;
+    if (!launchedAt || launchedAt > moment) return { id, launchedAt: null, end: null };
+    return { id, launchedAt, end: end && end.endedAt <= moment ? end : null };
   }
 
   async #accept(scheduleId: string): Promise<void> {
@@ -234,7 +253,10 @@ export class Engine {
     try {
       command = await startCommand(launch, this.#processLimit);
     } catch (error) {
-      return describeLaunchFailure(error);
+      const failure = describeLaunchFailure(error);
+      // Within this turn, because a deletion can have the next one, before the failure is saved.
+      this.#launchProblems.set(scheduleId, failure);
+      return failure;
     }
     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: command.startedAt, end: null });
     this.#places.set(scheduleId, 'launched');
@@ -248,7 +270,6 @@ export class Engine {
     { permanentReason, detail }: LaunchFailure,
   ): Promise<void> {
     this.#log.warn({ scheduleId, permanentReason, detail }, 'a command could not be started');
-    this.#launchProblems.set(scheduleId, detail);
     if (permanentReason) {
       await this.#saveUntilItWorks(scheduleId, () =>
         this.#runs.saveNotStarted(scheduleId, attemptId, permanentReason, detail),

@@ -111,6 +111,17 @@ describe('delete', { concurrency: true }, () => {
       assert.equal(occurrence.reason, 'deleted');
       assert.deepEqual(skipped.rule, { reason: 'deleted' });
       assert.deepEqual(skipped.circumstances.previousOccurrence.plannedRetries, []);
+      // The same if deletion and failure had happened in the same millisecond, which is made so here.
+      await project.sql(
+        `update occurrences set unfinished_until = deleted_at from schedules
+         where schedules.id = schedule_id and schedule_id = '${id}'`,
+      );
+      const { previousOccurrence } = (await project.history(id)).at(-2).circumstances;
+      assert.equal(
+        previousOccurrence.unfinishedUntilAtLeast,
+        (await requestDeletion(project, id)).deletedAt,
+      );
+      assert.deepEqual(previousOccurrence.plannedRetries, []);
       // The retry would have come after 10 seconds.
       await sleep(12_000);
       assert.equal(await countStarts(project, 'fails'), 1);
@@ -256,6 +267,72 @@ describe('delete', { concurrency: true }, () => {
       assert.deepEqual([state, reason, startedAt], ['not_started', 'deleted', null]);
       await sleep(8_500);
       assert.equal(await countStarts(project, 'short'), 0);
+    });
+  });
+
+  // One after the other, because the proxy holds back only the second start of all.
+  describe('while an answer of the database is on its way', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject('test/integration/compose.delaying-proxy.yaml');
+    });
+    after(() => project.remove());
+
+    test('if the command cannot be launched then, the reason is not lost', async () => {
+      const create = 'mkdir --mode=777 /data/work';
+      await project.compose('exec', '-T', 'scheduler', '/bin/sh', '-c', create);
+      const { id } = await project.createSchedule({
+        // Removes its own directory, so the second start fails.
+        command: `${NOTE} rmdir /data/work`,
+        workingDirectory: '/data/work',
+        intervalSeconds: 1,
+        env: { LEDGER: 'removed' },
+      });
+      // The proxy holds back the answer to the second start for 2.5 s.
+      await waitUntil('a start that is not confirmed yet', async () => {
+        if ((await countStarts(project, 'removed')) !== 1) return false;
+        const [newest] = await project.history(id);
+        return newest?.waiting?.reason === 'start_not_confirmed';
+      });
+      await requestDeletion(project, id);
+
+      // Due times that passed during the wait are skipped and come first.
+      const newest = (await project.history(id)).find(({ type }) => type === 'occurrence');
+      assert.deepEqual([newest.state, newest.reason], ['not_started', 'deleted']);
+      const [{ state, reason, detail }] = newest.attempts;
+      assert.deepEqual([state, reason], ['not_started', 'working_directory_or_shell_missing']);
+      assert.match(detail, /ENOENT/);
+      assert.equal(await countStarts(project, 'removed'), 1);
+    });
+
+    test('a history that arrives late shows no due time that never waited', async () => {
+      const pause = async (id: string) => {
+        const { status } = await project.post(`/schedules/${id}/pause`, undefined);
+        assert.equal(status, 200);
+      };
+      // The proxy holds back the first decision of all. That must not be one of those below.
+      const first = await project.createSchedule({ command: 'true', intervalSeconds: 3600 });
+      await pause(first.id);
+
+      const readLate = async (change: (id: string) => Promise<unknown>) => {
+        const { id, createdAt } = await project.createSchedule({
+          command: 'true',
+          intervalSeconds: 3,
+        });
+        const firstDueAt = Date.parse(createdAt) + 3_000;
+        await sleep(firstDueAt - 1_500 - Date.now());
+        const reading = project.get(`/schedules/${id}/history?limit=77`);
+        // Long enough for the database to have read it, and long before the answer.
+        await sleep(500);
+        await change(id);
+        assert.ok(Date.now() < firstDueAt, 'inconclusive: it was confirmed after the due time');
+        const { status, body } = await reading;
+        assert.ok(Date.now() > firstDueAt, 'inconclusive: the answer came before the due time');
+        assert.equal(status, 200);
+        assert.deepEqual([body.awaiting, body.entries], [null, []]);
+      };
+      await readLate((id) => requestDeletion(project, id));
+      await readLate(pause);
     });
   });
 });

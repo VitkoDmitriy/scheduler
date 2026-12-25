@@ -229,34 +229,76 @@ describe('due times that do not run', () => {
     }
   });
 
+  const IS_END = 'old.outcome is null and new.outcome is not null';
+  /** Adds the due times that wait now, each with the occurrence that is said to hold it up. */
+  const noteHeldUp = (heldUpBy: Map<string, string>, { awaiting }: Json, interval: number) => {
+    for (let index = 0; awaiting?.blockedBy && index < awaiting.dueTimes; index += 1) {
+      heldUpBy.set(iso(Date.parse(awaiting.firstDueAt) + index * interval), awaiting.blockedBy);
+    }
+  };
+  /** Returns how many of them are decided by now. Each of those has to name that occurrence. */
+  const countNamedLater = (heldUpBy: Map<string, string>, { entries }: Json): number => {
+    let compared = 0;
+    for (const [dueAt, blockedBy] of heldUpBy) {
+      const entry = entries.find((one: Json) =>
+        one.type === 'occurrence'
+          ? one.dueAt === dueAt
+          : one.firstDueAt <= dueAt && dueAt <= one.lastDueAt,
+      );
+      if (!entry) continue; // Still awaiting.
+      const { previousOccurrence } = entry.circumstances;
+      assert.equal(previousOccurrence?.dueAt, blockedBy, `${dueAt} was held up`);
+      compared += 1;
+    }
+    return compared;
+  };
+
   test('what an unfinished occurrence visibly held up names it later, however long saving takes', async () => {
-    const isEnd = 'old.outcome is null and new.outcome is not null';
-    await project.sql(slowCommit('after update', isEnd, 2.2));
+    await project.sql(slowCommit('after update', IS_END, 2.2));
     try {
       const schedule = await project.createSchedule({ command: 'true', intervalSeconds: 1 });
       const heldUpBy = new Map<string, string>();
       await waitUntil('three results', async () => {
-        const { awaiting } = await read(schedule.id);
-        for (let index = 0; awaiting?.blockedBy && index < awaiting.dueTimes; index += 1) {
-          heldUpBy.set(iso(Date.parse(awaiting.firstDueAt) + index * 1_000), awaiting.blockedBy);
-        }
+        noteHeldUp(heldUpBy, await read(schedule.id), 1_000);
         return (await completed(schedule.id)) >= 3;
       });
       const history = await read(schedule.id);
       assertComplete(history, schedule, 1_000);
-      let compared = 0;
-      for (const [dueAt, blockedBy] of heldUpBy) {
-        const entry = history.entries.find((one: Json) =>
-          one.type === 'occurrence'
-            ? one.dueAt === dueAt
-            : one.firstDueAt <= dueAt && dueAt <= one.lastDueAt,
-        );
-        if (!entry) continue; // Still awaiting.
-        const { previousOccurrence } = entry.circumstances;
-        assert.equal(previousOccurrence?.dueAt, blockedBy, `${dueAt} was held up`);
-        compared += 1;
-      }
+      const compared = countNamedLater(heldUpBy, history);
       assert.ok(compared >= 3, `inconclusive: only ${compared} due times were held up`);
+    } finally {
+      await project.sql('drop function wait_at_commit() cascade');
+    }
+  });
+
+  test('the same after a pause during which the command went on', async () => {
+    const interval = 2_000;
+    await project.sql(slowCommit('after update', IS_END, 2.2));
+    try {
+      const { id, createdAt } = await project.createSchedule({
+        command: 'sleep 3',
+        intervalSeconds: 2,
+      });
+      const due = (number: number) => Date.parse(createdAt) + number * interval;
+      const change = async (name: 'pause' | 'resume') =>
+        assert.equal((await project.post(`/schedules/${id}/${name}`, undefined)).status, 200);
+      await sleep(due(1) + 800 - Date.now());
+      await change('pause');
+      await sleep(due(2) + 400 - Date.now());
+      await change('resume');
+      // It ends before the third due time, but that is saved only afterwards.
+      const { entries } = await read(id);
+      const first = entries.at(-1);
+      assert.equal(first.state, 'running', 'inconclusive: it had already ended');
+      const heldUpBy = new Map<string, string>();
+      await waitUntil('two results', async () => {
+        noteHeldUp(heldUpBy, await read(id), interval);
+        return (await completed(id)) >= 2;
+      });
+      assert.equal(heldUpBy.get(iso(due(3))), first.dueAt, 'inconclusive: nothing was held up');
+      const history = await read(id);
+      assertComplete(history, { createdAt }, interval);
+      assert.ok(countNamedLater(heldUpBy, history) >= 1, 'inconclusive: nothing is decided yet');
     } finally {
       await project.sql('drop function wait_at_commit() cascade');
     }

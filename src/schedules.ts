@@ -137,16 +137,21 @@ export async function readSchedule(queries: Queries, id: string): Promise<Schedu
   return schedule;
 }
 
-/** Every due time up to this one is accepted or skipped. */
+/**
+ * Every due time up to this one is accepted or skipped. Also saves which occurrence is unfinished
+ * now, because the due times that follow have to name it, whenever its end is saved.
+ */
 export async function saveDecidedUpTo(
   queries: Queries,
   schedule: Schedule,
   moment: Date,
 ): Promise<void> {
-  await queries.query('update schedules set next_due_at = $2 where id = $1', [
-    schedule.id,
-    upcomingDueTime(schedule, moment),
-  ]);
+  await queries.query(
+    `update schedules set next_due_at = $2, unfinished_due_at = (
+       select due_at from occurrences where schedule_id = $1 and outcome is null
+     ) where id = $1`,
+    [schedule.id, upcomingDueTime(schedule, moment)],
+  );
 }
 
 export async function saveState(

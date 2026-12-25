@@ -14,6 +14,7 @@ import {
   findAwaiting,
   type Attempt,
   type Awaiting,
+  type History,
   type HistoryEntry,
   type HistoryStore,
   type OccurrenceEntry,
@@ -151,13 +152,13 @@ export function registerScheduleRoutes(
     const found = await history.read(id, page);
     if (!found) throw unknownSchedule(id);
     const { schedule, entries } = found;
-    const awaiting = before === null ? findAwaiting(found, new Date()) : null;
+    const awaiting = before === null ? findAwaiting(found) : null;
     const shown = entries.slice(0, limit);
     const last = entries.length > limit ? shown.at(-1) : undefined;
     return {
       // Newer than all entries, so it belongs to the first page only.
       awaiting: awaiting && presentAwaiting(awaiting, schedule),
-      entries: shown.map((entry) => presentEntry(entry, schedule, engine)),
+      entries: shown.map((entry) => presentEntry(entry, found, engine)),
       nextCursor: last
         ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()
         : null,
@@ -266,7 +267,7 @@ function presentAwaiting(
   };
 }
 
-function presentEntry(entry: HistoryEntry, schedule: Schedule, engine: Engine) {
+function presentEntry(entry: HistoryEntry, history: History, engine: Engine) {
   if (entry.type === 'skipped') {
     return {
       type: entry.type,
@@ -279,7 +280,7 @@ function presentEntry(entry: HistoryEntry, schedule: Schedule, engine: Engine) {
       circumstances: presentCircumstances(entry.previous),
     };
   }
-  const attempts = entry.attempts.map((attempt) => presentAttempt(attempt, schedule, engine));
+  const attempts = entry.attempts.map((attempt) => presentAttempt(attempt, history, engine));
   const last = attempts.at(-1)?.state;
   const isInProgress = last === 'running' || last === 'ended_not_saved' || last === 'outdated';
   const isWaiting = entry.outcome === null && !isInProgress;
@@ -292,19 +293,23 @@ function presentEntry(entry: HistoryEntry, schedule: Schedule, engine: Engine) {
     // Why nothing followed, although another attempt was still possible.
     reason: entry.reason,
     // What comes next and why it has not started.
-    waiting: isWaiting ? presentWaiting(entry, schedule, engine) : null,
+    waiting: isWaiting ? presentWaiting(entry, history, engine) : null,
     attempts,
   };
 }
 
-function presentWaiting({ retry, attempts }: OccurrenceEntry, schedule: Schedule, engine: Engine) {
+function presentWaiting(
+  { retry, attempts }: OccurrenceEntry,
+  { moment, schedule }: History,
+  engine: Engine,
+) {
   // An attempt that could not be launched yet does not change why it is there.
   const before = attempts.findLast(({ result }) => result !== null)?.result;
   const isStartSaved = attempts.at(-1)?.result === null;
   const reason =
     schedule.state === 'paused'
       ? { reason: 'paused' }
-      : retry && retry.plannedAt > new Date()
+      : retry && retry.plannedAt > moment
         ? { reason: 'planned_time_not_reached' }
         : engine.explainWaiting(schedule.id, isStartSaved);
   return {
@@ -315,10 +320,13 @@ function presentWaiting({ retry, attempts }: OccurrenceEntry, schedule: Schedule
   };
 }
 
-function presentAttempt(attempt: Attempt, schedule: Schedule, engine: Engine) {
+function presentAttempt(attempt: Attempt, { moment, schedule }: History, engine: Engine) {
   const { id, number, result, reason, detail } = attempt;
   // A saved attempt without a result says nothing about a process. Only the engine knows that.
-  const current = result === null ? engine.findAttempt(schedule.id, id) : undefined;
+  const current =
+    result === null
+      ? engine.findAttemptAt(moment, { scheduleId: schedule.id, attemptId: id })
+      : undefined;
   const startedAt = current ? current.launchedAt : attempt.startedAt;
   const end = current?.end ?? attempt.end;
   return {

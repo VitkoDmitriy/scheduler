@@ -1,7 +1,7 @@
 import type { Database, Queries } from './db/database.ts';
 import { latestDueTime } from './due-times.ts';
 import { planRetry } from './retries.ts';
-import type { LaunchFailureReason } from './launch-failures.ts';
+import type { LaunchFailure, LaunchFailureReason } from './launch-failures.ts';
 import { dueRule, lockSchedule, saveDecidedUpTo, saveState, type Schedule } from './schedules.ts';
 import { findOpenOccurrence, findPrevious, saveSkipped, type SkipRule } from './skipped.ts';
 import { waitsSince, type OpenOccurrence } from './waiting-order.ts';
@@ -24,6 +24,14 @@ export interface LimitResult {
 }
 
 export interface CommandEnd extends ProcessEnd, LimitResult {}
+
+/** What the engine knows about an attempt before its result is saved. */
+export interface LatestAttempt {
+  readonly id: string;
+  readonly isLaunched: boolean;
+  /** Why its command could not be launched. */
+  readonly failure: LaunchFailure | undefined;
+}
 
 /**
  * The signal alone proves nothing: a command can also be killed by itself, by another process, or
@@ -130,13 +138,13 @@ export class RunStore {
    * may end, and only then its occurrence does. Everything else ends here. Repeating it changes
    * nothing. Undefined if there is no such schedule.
    */
-  delete(scheduleId: string, launchedAttemptId: string | null): Promise<Schedule | undefined> {
+  delete(scheduleId: string, latest: LatestAttempt | undefined): Promise<Schedule | undefined> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
       if (!schedule || schedule.state === 'deleted') return schedule;
       const now = new Date();
       await skipPassed(queries, schedule, now, { reason: 'deleted' });
-      await endUnlessLaunched(queries, scheduleId, { launchedAttemptId, now });
+      await endUnlessLaunched(queries, scheduleId, { latest, now });
       return saveState(queries, scheduleId, { state: 'deleted', pausedAt: null, deletedAt: now });
     });
   }
@@ -214,7 +222,13 @@ export class RunStore {
         // Counted from what is saved, so an interruption in between changes nothing.
         const failures = await countFailures(queries, scheduleId, saved.dueAt);
         if (failures <= schedule.retries) {
-          if (schedule.state !== 'deleted') return;
+          if (schedule.state !== 'deleted') {
+            // For the history only. Whoever starts the retry counts the failures again.
+            await queries.query('update attempts set retry_planned = true where id = $1', [
+              attemptId,
+            ]);
+            return;
+          }
           reason = 'deleted';
         }
       }
@@ -307,7 +321,7 @@ async function countFailures(queries: Queries, scheduleId: string, dueAt: Date):
 async function acceptLatest(queries: Queries, schedule: Schedule, now: Date): Promise<void> {
   const dueAt = latestDueTime(dueRule(schedule), now);
   if (!dueAt || dueAt < schedule.undecidedFrom) return;
-  const previous = await findPrevious(queries, schedule);
+  const previous = await findPrevious(queries, schedule.id);
   const rule = { reason: 'newer_due_time_accepted', acceptedDueAt: dueAt } as const;
   await saveSkipped(queries, schedule, { before: dueAt, decidedAt: now, rule, previous });
   await queries.query(
@@ -325,7 +339,7 @@ async function skipPassed(
   now: Date,
   rule: SkipRule,
 ): Promise<void> {
-  const previous = await findPrevious(queries, schedule);
+  const previous = await findPrevious(queries, schedule.id);
   const before = new Date(now.getTime() + 1);
   await saveSkipped(queries, schedule, { before, decidedAt: now, rule, previous });
   await saveDecidedUpTo(queries, schedule, now);
@@ -355,7 +369,7 @@ async function endWithoutFurtherAttempt(
 async function endUnlessLaunched(
   queries: Queries,
   scheduleId: string,
-  { launchedAttemptId, now }: { launchedAttemptId: string | null; now: Date },
+  { latest, now }: { latest: LatestAttempt | undefined; now: Date },
 ): Promise<void> {
   const dueAt = await findOpenOccurrence(queries, scheduleId);
   if (!dueAt) return;
@@ -363,13 +377,15 @@ async function endUnlessLaunched(
     'select id from attempts where schedule_id = $1 and due_at = $2 and result is null',
     [scheduleId, dueAt],
   );
-  if (open && open.id === launchedAttemptId) return;
+  const known = open && open.id === latest?.id ? latest : undefined;
+  if (known?.isLaunched) return;
   if (open) {
+    const { permanentReason, detail } = known?.failure ?? {};
     await queries.query(
-      `update attempts set result = 'not_started', reason = 'deleted',
-         detail = 'the schedule was deleted before the command was started'
-       where id = $1`,
-      [open.id],
+      `update attempts set result = 'not_started', reason = $2, detail = $3 where id = $1`,
+      permanentReason
+        ? [open.id, permanentReason, detail]
+        : [open.id, 'deleted', 'the schedule was deleted before the command was started'],
     );
   }
   await endWithoutFurtherAttempt(queries, { scheduleId, dueAt, reason: 'deleted', now });
