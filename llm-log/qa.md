@@ -1085,3 +1085,8 @@ Question: - | Message: - | Model: GPT-6
 
 The O1–O3 programs are saved for T024 and haven’t been run. The result-saving case requires a database writer to be visibly blocked on the attempt row before the stop. The control build is still waiting in the measurement queue.
 
+## 121 | Fri Dec 25 23:42:32 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The control failed as required. On `cfd772e`, two containers started the same due time and key while the first still held its file lock. The second answered HTTP 200 and changed the database. The probe reported the overlap and exited 42.
+

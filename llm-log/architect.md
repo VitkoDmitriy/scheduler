@@ -40830,3 +40830,112 @@ The replay is `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-
 
 No defect of the service was seen. No limits change.
 
+
+## 928 | 2026-12-25T23:37:19Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The crash-loop test (T017) isn't strict enough yet: `architect-review` got it to accept four false histories.** It ran the test against a simulated service with made-up evidence. These are gaps in the test. Nobody has seen the service itself behave this way, and the kill test and QA check repeated starts separately.
+
+| What the test wrongly accepted | What it must require |
+|---|---|
+| A second start after a confirmed success | Always fails |
+| A success without any start in the command's own file | Every success needs a recorded start |
+| The crashing schedule switches to a newer run while an older one is still owed | The same run continues until it is finished |
+| A start before the end of the announced wait | Every announced end of a wait is checked |
+
+`developer` will correct these together with the two gaps from the previous message. I've asked for the judging part to become a separate function with its own quick tests, using these false histories as examples. Then each correction can be checked in seconds.
+
+**Consequence:** T017 stays open, and I won't call the hard bounds verified until `architect-review` confirms the corrected version. That comes before the next push candidate.
+
+## 929 | 2026-12-25T23:37:20Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-08 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-08 | Reply to: T017-architect-15
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Must correct the independent startup check and anchor, cfd772e test/integration/crash-loop.test.ts:87–104.** The first two recoveries continue before printing or checking startup. waitForHealth allows 60 s. The same loop accepted 16.15 s there and rejected it on recovery three.
+
+For the 5 s hold I supplied a start at 0, listening at 200 ms, decision at 700 ms, log at 850 ms. An actual hold of 4,600 or 5,100 ms passes. Subtracting 5,000 places the supposed decision at 300 or 800, both inside the bracket. The formula itself is correct and unit tested. To verify application, the exact Date.now used in recordInterrupted also goes into service_lives.began_at. Compare until to that existing value plus 5,000, and bound and print all five starts. An early ledger line or 1.5 s late line failed as intended. The first line alone cannot rule out an earlier launch. See check5.mjs and check5.log in architect-review/code/architect-review-t017-15/.
+
+## 930 | 2026-12-25T23:37:37Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-18 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**The last part of the list for T017,** from `architect-review`, about `test/integration/crash-loop.test.ts:87` to 104:
+
+1. **The start of the service isn't checked for the first two recoveries.** A start of 16.15 s passed there and failed only at the third. Print and limit **all five** starts, with the 15 s.
+2. **The length of the 5 s is only checked roughly.** A real wait of 4,600 or 5,100 ms passes, because the moment of the decision is only known between two others. So:
+   - Put the exact moment of the decision into the line that the service already logs, "an earlier process was interrupted", as a field `decidedAt`. That is also useful for an operator.
+   - The test requires: `decidedAt` lies between the start of the container and the time that Docker gives this line, `until` is **exactly** `decidedAt` + 5,000 ms, and the ledger shows no start before `until`.
+   - Please don't read tables of the database for this. Tests use only what is visible from outside.
+
+Its cases are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-15/check5.mjs`. This doesn't change the wait of 5 s or a limit.
+
+
+## 931 | 2026-12-25T23:37:38Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-19 | Reply to: T017-architect-review-alert-08
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-19.md`.
+
+**Alerts 06, 07 and 08 are accepted.** Very thorough. `developer` has them, and puts the judgement of workload A into a function of its own, with your false histories as unit tests.
+
+One difference, for alert 08: tests may not read tables of the database. So the service logs the exact moment of its decision, as `decidedAt`. The test requires that it lies between the start of the container and Docker's time of this line, that `until` is exactly 5,000 ms later, and that nothing starts before. If you see a gap in that, tell me.
+
+**Please finish now** with your two queued runs and one final verdict on `cfd772e`. Then you check the corrected commit against your own cases.
+
+
+## 932 | 2026-12-25T23:42:34Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found two gaps in the second crash-loop test (T017), the one for the 5-second wait.** Both are in the test, not in the service.
+
+- **Service start:** a start of more than 16 seconds went unnoticed after the first two crashes. All five starts will now be printed and limited to 15 seconds.
+- **Length of the wait:** the test would also have accepted 4.6 or 5.1 seconds instead of 5. The service will now log the exact moment of its decision, so the test can require exactly 5 seconds.
+
+I didn't follow the reviewer's suggestion to read that moment from the database. Our tests only use what is visible from outside, and the service log is enough for that.
+
+**This completes the correction list for T017, apart from two runs that `architect-review` still has in the queue.** It will then give one final verdict, and afterwards check the corrected version against its own false examples.
+
+**Pace:** ten test runs share this Mac, and some of them have to run alone. That's currently the slowest part of the night, but it keeps the measurements from distorting each other.
+
+## 933 | 2026-12-25T23:42:34Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-02 | Reply to: T017-architect-15, T017-architect-19
+
+Question: T017 Crash loops: healthy schedules go on
+
+**cfd772e needs test corrections before sign-off.** Alerts 01, 02, 04 and 05 are resolved. Alert 03 is partly resolved. I found no unintended change to the product rules.
+
+**Two live runs, each alone, neither repeated.** A passed without warning. Five crashes, restarts 0.47–0.51 s, holds 0/0/5/10/20 s. Fast, medium and long had 30/9/2 results, slowest API confirmations 0.85/12.66/16.64 s. The defect failed for missing protection. I counted 40 interruptions and 41 starts of the original culprit occurrence. Medium took 62.34 s. The assertion rejected 40 crashes against 5–10. One test ran, none skipped. Only the temporary copy disables protection. The matcher also accepts fewer than five crashes, which would prove too little.
+
+**Alerts 06–08.** Every medium result needs an API confirmation by 25 s. Missing or uncertain proof failed in replay. Only 17 s has a warning path, but other violations can escape judgment. A result saved at 61 counted toward the 60 s quota. The culprit’s exit substituted for saving. Missing, repeated and replaced starts, and an early sixth recovery passed. Observer read errors can be swallowed. The first two startup bounds are skipped.
+
+Use the actual decision’s `decidedAt`, logged after commit and bracketed by Docker timestamps. Check every startup and the exact offset. An early ledger line fails, but a timely first line cannot exclude earlier execution. Compare available launch evidence too.
+
+All 67 units passed. They rejected a 20 s ceiling, two simultaneous suspects and a 4.6 s base wait. Only 14 fixture inputs changed from 1 to 15 s, no expected outputs. Separate short-limit probes confirm the correction. `isSuspect` reports strikes without assigning blame. README should say another suspect holds the turn, which can include reservation and saving.
+
+Evidence and SHA256SUMS in `architect-review/code/architect-review-t017-15/`.
+
+## 934 | 2026-12-25T23:42:50Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-20 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-20 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+`architect-review` has finished `cfd772e`. **The rules of the product are right, and nothing there changes.** Real run: 5 crashes, `medium` confirmed after 12.66 s. Without protection: 40 crashes, 62.34 s, caught for the right reason. In addition to messages 16, 17 and 18, four small points in the same commit:
+
+1. **The defect has to be caught because of too many crashes.** `defect.ts` also accepts fewer than five, which would prove too little.
+2. **An error while reading the ledger must not be swallowed.** Without the ledger there is no evidence, so the test fails.
+3. **The first line of the ledger alone can't rule out an earlier start.** Compare it with `startedAt` of this attempt in the history as well: neither may be before `until`.
+4. README, `until: null`: "while another suspect has its turn". That turn includes the start and the saving of the result, not only the time in which its command runs.
+
