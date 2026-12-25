@@ -42,7 +42,8 @@ describe('commands that cannot be started', () => {
 
     test('a permanent failure ends the occurrence as not started, with the reason', async () => {
       const helper = await project.createSchedule({
-        command: 'mkdir --mode=700 /data/private',
+        // The second one belongs to the group of all commands, but the service is not in it.
+        command: 'mkdir --mode=700 /data/private; mkdir --mode=770 /data/group-only',
         intervalSeconds: 1,
       });
       await historyOnce(helper.id, 'the private folder', (all) => ended(all).length > 0);
@@ -59,6 +60,11 @@ describe('commands that cannot be started', () => {
         },
         {
           workingDirectory: '/data/private',
+          reason: 'no_permission',
+          detail: /permission.*EACCES/,
+        },
+        {
+          workingDirectory: '/data/group-only',
           reason: 'no_permission',
           detail: /permission.*EACCES/,
         },
@@ -116,8 +122,9 @@ describe('commands that cannot be started', () => {
     await waitUntil('the start', async () => {
       return (await project.readLedger('unknown').catch(() => [])).length === 1;
     });
-    await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
-    await project.compose('start', 'scheduler');
+    await project.killService(async () => {
+      assert.equal((await project.readLedger('unknown')).length, 1, 'one start before the kill');
+    });
     await project.waitForHealth(200);
 
     const [entry] = ended(
@@ -128,6 +135,8 @@ describe('commands that cannot be started', () => {
       entry.attempts.map(({ state }: Json) => state),
       ['interrupted', 'not_started'],
     );
+    const starts = (await project.readLedger('unknown')).filter(([, due]) => due === entry.dueAt);
+    assert.equal(starts.length, 1, 'the second attempt has not started');
   });
 
   test('while processes are short, a start waits, and then the command runs once', async () => {
@@ -163,10 +172,25 @@ describe('commands that cannot be started', () => {
     assert.equal(starts.length, 1);
   });
 
+  test('a directory that the command itself may not enter can be its working directory', async () => {
+    // The service enters it before it changes the user, so the rights of the service count.
+    const { id } = await project.createSchedule({
+      command: `(cd /root) 2> /dev/null && entered=yes || entered=no
+        echo "$(id -u) $(id -g) $(readlink /proc/self/cwd) $entered" >> /data/entered`,
+      workingDirectory: '/root',
+      intervalSeconds: 1,
+    });
+    const [first] = ended(await historyOnce(id, 'an end', (all) => ended(all).length > 0));
+    assert.equal(first.state, 'succeeded');
+    const [[user, group, directory, entered] = []] = await project.readLedger('entered');
+    assert.ok(Number(user) >= 30_000, `as its own user, not as ${user}`);
+    assert.deepEqual([group, directory, entered], ['20000', '/root', 'no']);
+  });
+
   test('nothing that started is ever shown as not started, also after kills', async () => {
     // The directory of the first one comes and goes: each run removes it, the other one makes it.
     const flipping = await project.createSchedule({
-      command: `${NOTE}flipping; mv /data/flip "/data/flip-$(date +%s%N)"; sleep 0.3`,
+      command: `${NOTE}flipping; sleep 1; mv /data/flip "/data/flip-$(date +%s%N)"`,
       workingDirectory: '/data/flip',
       intervalSeconds: 1,
     });
@@ -174,28 +198,50 @@ describe('commands that cannot be started', () => {
       command: 'mkdir --mode=777 /data/flip || true',
       intervalSeconds: 3,
     });
+
+    // The due times of all starts, one list for each life of the service.
+    const lives: string[][] = [];
+    const readNewStarts = async () =>
+      (await project.readLedger('flipping')).slice(lives.flat().length).map(([, due = '']) => due);
+    // In which lives an attempt was interrupted. The first answer after each restart tells it.
+    const interruptedIn = new Map<string, number[]>();
+    for (let life = 0; life < 3; life += 1) {
+      await waitUntil('a start in this life', async () => {
+        return (await readNewStarts().catch(() => [])).length > 0;
+      });
+      // Nothing can write to the file while the service is down.
+      await project.killService(async () => void lives.push(await readNewStarts()));
+      await project.waitForHealth(200);
+      for (const { dueAt, attempts = [] } of await project.history(flipping.id)) {
+        const known = interruptedIn.get(dueAt) ?? [];
+        const interrupted = attempts.filter(({ state }: Json) => state === 'interrupted').length;
+        assert.ok(interrupted <= known.length + 1, 'at most one attempt in each life');
+        if (interrupted > known.length) interruptedIn.set(dueAt, [...known, life]);
+      }
+    }
     const isMixed = (entries: Json[]) =>
       entries.filter(({ state }) => state === 'succeeded').length >= 3 &&
       entries.filter(({ state }) => state === 'not_started').length >= 3;
-    for (let kill = 0; kill < 3; kill += 1) {
-      await sleep(1_100);
-      await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
-      await project.compose('start', 'scheduler');
-      await project.waitForHealth(200);
-    }
     const history = await historyOnce(flipping.id, 'both kinds of ends', isMixed);
+    // Read after the history, so the starts of everything that has ended there are in it.
+    lives.push(await readNewStarts());
 
-    const startedDueTimes = (await project.readLedger('flipping')).map(([, due]) => due);
-    for (const { dueAt, attempts = [] } of history) {
+    let cutOff = 0;
+    for (const { dueAt, attempts } of ended(history)) {
       const states: string[] = attempts.map(({ state }: Json) => state);
-      const starts = startedDueTimes.filter((due) => due === dueAt).length;
-      const completed = states.filter(
-        (state) => state === 'succeeded' || state === 'failed',
-      ).length;
-      const interrupted = states.filter((state) => state === 'interrupted').length;
-      const isRunning = states.includes('running') ? 1 : 0;
-      const what = `due ${dueAt}: ${states.join(', ')}, but ${starts} starts`;
-      assert.ok(starts >= completed && starts <= completed + interrupted + isRunning, what);
+      const interrupted = interruptedIn.get(dueAt) ?? [];
+      const startedIn = lives.flatMap((starts, life) =>
+        starts.filter((due) => due === dueAt).map(() => life),
+      );
+      const what = `due ${dueAt}: ${states.join(', ')}, interrupted in lives [${interrupted}], but started in lives [${startedIn}]`;
+      assert.equal(new Set(startedIn).size, startedIn.length, `twice in one life, ${what}`);
+      assert.equal(states.filter((state) => state === 'interrupted').length, interrupted.length);
+      // A start of an interrupted attempt has to come from the life in which that one was cut off.
+      const others = startedIn.filter((life) => !interrupted.includes(life));
+      const completed = states.filter((state) => state === 'succeeded' || state === 'failed');
+      assert.equal(others.length, completed.length, what);
+      cutOff += startedIn.length - others.length;
     }
+    assert.ok(cutOff > 0, 'inconclusive: no kill has cut off a command');
   });
 });

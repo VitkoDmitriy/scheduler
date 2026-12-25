@@ -146,7 +146,7 @@ export class ComposeProject {
   /** Kills the whole container of the service and starts it again. */
   async killService(whileItIsDown?: () => Promise<void>): Promise<void> {
     const before = await this.serviceStart();
-    await this.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await this.kill();
     await whileItIsDown?.();
     await this.compose('start', 'scheduler');
     await this.#waitForNewStart(before);
@@ -184,10 +184,20 @@ export class ComposeProject {
   }
 
   async waitForServiceEnd(): Promise<number> {
-    await waitUntil('the service ends', async () => {
+    await this.#waitForStop();
+    return Number(await this.#inspectService('{{.State.ExitCode}}'));
+  }
+
+  /** Kills the container and leaves it down. Compose would not start what still seems to run. */
+  async kill(): Promise<void> {
+    await this.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await this.#waitForStop();
+  }
+
+  #waitForStop(): Promise<void> {
+    return waitUntil('the service ends', async () => {
       return (await this.#inspectService('{{.State.Status}}')) === 'exited';
     });
-    return Number(await this.#inspectService('{{.State.ExitCode}}'));
   }
 
   /** Changes how many processes the running container of the service may have. */
