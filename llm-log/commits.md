@@ -514,6 +514,35 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Evidence:** [overview](../docs/evidence/q09-cron/README.md).
 - **Recorded in:** [DESIGN.md](../DESIGN.md#cron-intervals-and-time-zones-q09), [README.md](../README.md#when-a-schedule-is-due), [T013](../docs/tasks/T013-cron.md).
 
+## Q10
+
+**Run evidence: recorded fields, captured output, retention.** Decision ID: Q10. Approved version: v2, with the conditions of entry 538. Status: approved. The messages also carry [Q07-R1](#q07-r1).
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| First position of `architect`, before the research was read | [architect.md](architect.md) 434 | Input to v1 |
+| Q10-architect-01, output and saving, and the reply | [architect.md](architect.md) 435, 437, [architect-review.md](architect-review.md) 153, 154 | The last lines can be missing at `exit`. Recommends to save without waiting |
+| Q10-architect-02, growth of the history, and the reply | [architect.md](architect.md) 445, 447, [architect-review.md](architect-review.md) 157, 158 | Keep the history, limit the output |
+| Q10-architect-03, experiment about waiting and review of v1, and the reply | [architect.md](architect.md) 498, 499, [architect-audit.md](architect-audit.md) 150, 151 | Waiting loses nothing. Approve with small corrections |
+| Own check by `architect` | [architect.md](architect.md) 500 | Confirms the effect, with other shares |
+| Version v2 | [architect.md](architect.md) 502 | |
+| Question for the lead engineer, and its correction | [architect.md](architect.md) 503, 507 | 507: `architect-review` had recommended the opposite on waiting |
+| Lead engineer's decision | [architect.md](architect.md) 538 | **Approved,** with conditions |
+
+- **Decision:** the history stays as long as the database. The last 8 KiB of stdout and stderr each, for the latest 100 completed attempts of a schedule.
+- **Conditions of the lead engineer:** bounded memory. Truncated, incomplete, expired, unavailable and empty are told apart. Growth and its limits in DESIGN.md, what it means for operation in README.md.
+- **Evidence:** [end of the output](../docs/evidence/q10-output/README.md), [growth](../docs/evidence/review-archive/q10/growth/README.md), measured once.
+- **Recorded in:** [DESIGN.md](../DESIGN.md#history-and-output-q10), [README.md](../README.md#history-and-output), [GLOSSARY.md](../GLOSSARY.md), [T014](../docs/tasks/T014-output.md).
+
+## Q07-R1
+
+**After the end of a command, the service waits up to 100 ms for the rest of its output.** Decision ID: Q07-R1, in the same commit as Q10. Reopens one step of [Q07](#q07), commit `b69a83e7bae83ebb2d492921a0ad7b1119ec25a9`. Status: approved in [architect.md](architect.md) 538.
+
+- **Before:** the result was saved at `exit`, without regard to the output.
+- **Conditions of the lead engineer:** clean-up at once and independent. One limit for both streams, from `exit`, with a monotonic clock. No fixed delay. No transaction or lock meanwhile. Save at the limit and mark what is unconfirmed as incomplete. Output never prevents a result or decides about success or a retry. Duration up to `exit`. The guarantees of Q02, Q04 and Q07 stay. The longer moment in which a crash repeats a finished command is documented.
+- **Disagreement:** `architect-review` had recommended to save without waiting, and has not seen the newer measurements.
+- **Recorded in:** [DESIGN.md](../DESIGN.md#the-end-of-the-output-q07-r1). The commit and the log entries of Q07 are unchanged.
+
 ## Delivery
 
 **How the rest of the assignment is built in less than 24 hours.** Decided in [architect.md](architect.md) 488, after the request in 480 and the plan. No decision ID, because it changes no behavior of the service.
@@ -536,6 +565,7 @@ What we have to build, and which engine could take it over. Looked at again afte
 | Starting commands | Q02 | None |
 | User numbers and rights, clean-up, blocked state, process limit, cause of an end, check at the start | Q07 | None. The worker of an engine would need them too |
 | Refusing unwanted cron syntax, counting long gaps in pieces. The library does the rest | Q09 | None |
+| Keeping the end of the output, waiting for it briefly | Q10 | None |
 | Number of places, who is next, timer of the limit | Q07 | pg-boss, DBOS, Temporal, each with its own order |
 
 | After | Added | Measured cost | Result |
@@ -550,7 +580,6 @@ Provisional titles in dependency order. Since entry 416, preliminary research ma
 | ID | Title |
 |---|---|
 | Q08 | Crash recovery, shutdown and database outage, for both restart scopes. Step 1 is decided, see [Q08-1](#q08-1) |
-| Q10 | Run evidence: recorded fields, captured output, retention |
 | Q11 | HTTP contract, exposure, health and metrics |
 | Q12 | Export and import |
 | Q15 | Finding due work: polling, notifications or timers. Added with Q06, to be decided before Q13 |

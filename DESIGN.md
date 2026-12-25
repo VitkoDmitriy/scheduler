@@ -711,10 +711,12 @@ Both are the same for every attempt of an occurrence: first attempt, retry, reco
 
 **From the end of a command to the next start**
 
-1. The command ends. Processes that hold its output open do not delay this.
-2. Two things begin at once and do not wait for each other: saving the result, and the clean-up. So the clean-up works without the database.
+1. The command ends. That is the `exit` of its process, and the duration is measured up to here.
+2. Two things begin at once and do not wait for each other: **the clean-up,** and **collecting the rest of the output, for at most 100 ms, followed by saving the result.** So the clean-up works without the database and without the output.
 3. The clean-up is **confirmed** when a kill has worked and no process of this user is left. Only then the place is free, and the next attempt of this schedule can start.
 4. If that takes longer than a second, the schedule is shown as **blocked**, with the reason and since when. It keeps its place until the clean-up is confirmed.
+
+*Changed in Q07-R1:* the first version saved the result at `exit` without waiting for the output. The reason for the change and its rules are in [the end of the output](#the-end-of-the-output-q07-r1).
 
 **Time limit.** 1 hour, or 1 second to 24 hours if the schedule says so.
 
@@ -894,6 +896,90 @@ Evidence: [comparison and edge cases](docs/evidence/q09-cron/README.md).
 
 The expected times are written into the tests by hand, not calculated with Croner: spring gap, repeated hour, Lord Howe with its 30 minutes, the exact millisecond of a due time and the ones next to it, and an outage across a clock change, where forwards and backwards must agree. On the real service: what is refused, and that a long count delays no start.
 
+## History and output (Q10)
+
+### What was proposed
+
+- **History:** keep everything (chosen), or a number of runs or days.
+- **Output:** all of it, none, or the last part of the latest runs (chosen).
+- **End of the output:** save at `exit`, wait for the end without a limit, or wait for a short time (chosen).
+
+### What we will do
+
+**Every occurrence, attempt and skipped range stays as long as the database exists,** also after the schedule is deleted.
+
+**For each attempt,** each as a fact of its own: kind (first, retry, recovery), start, end, duration, exit code or signal, time limit and whether it was reached, outcome and reason. Unknown stays unknown: an interrupted attempt has no end.
+
+**Output:** the last 8 KiB of stdout and of stderr, separately, as raw bytes. They are saved in the same transaction as the result. They are kept for the latest 100 [completed](GLOSSARY.md) attempts of a schedule, and the transaction that adds a new one clears everything beyond.
+
+**What the API says about the output of an attempt**
+
+| State | Meaning | For |
+|---|---|---|
+| Available, and possibly **empty** | Everything was read. Empty means that the command wrote nothing | Each stream |
+| **Truncated** | There was more, and only the last 8 KiB are kept | Each stream |
+| **Incomplete** | The end of the stream was not seen, or reading failed. Something at the end may be missing | Each stream, also together with truncated |
+| **Expired** | No longer kept, because 100 newer attempts have completed | The attempt |
+| **Unavailable** | The attempt still runs, was interrupted, or never started a command | The attempt, with the reason |
+
+**Memory is bounded.** The service reads both streams all the time and keeps only the last 8 KiB of each, so a command that writes without end neither fills the memory nor hangs. A result that can't be saved yet holds at most 16 KiB. There is at most one per schedule.
+
+#### The end of the output (Q07-R1)
+
+A command can end before the service has read its last lines. After `exit` the service therefore waits for the end of both streams:
+
+- **At most 100 ms for both together,** measured from `exit` with a clock that can't jump. If both have ended, it goes on immediately. There is no fixed delay.
+- **The clean-up starts at `exit` and doesn't wait.** It also ends the processes that still hold a stream open.
+- **No transaction and no lock is open** during the wait.
+- **At the limit** the service closes its side of the streams and saves what it has, marked as incomplete.
+- **What is saved is fixed at that moment,** also if saving has to be repeated.
+- **Output decides nothing.** An error while reading never prevents the result from being saved and has no influence on success, failure or a retry.
+- The duration ends at `exit`. The next attempt of this schedule can start only after the result is saved, so up to 100 ms later than before. Other schedules don't wait.
+
+**What it costs: a longer moment in which a finished command is repeated.** Between the end of a command and the saved result, a crash has always meant that the attempt counts as interrupted and is repeated with the same key. That is at-least-once ([Q02](#execution-guarantee-q02)). This moment is now longer by the wait: usually a few milliseconds, at most 100. The history then shows an interrupted attempt without end or output, although the command had finished. Nothing else changes in the guarantee, the COMMIT in doubt, the clean-up or the protection from overlap.
+
+#### How much space the history needs
+
+| One schedule | Per year |
+|---|---|
+| Every hour, one retry and one recovery a day | 2.8 MiB |
+| Every second, each run ends before the next | **9.3 GiB** |
+| Every second, but each run takes 3 seconds | 4.7 GiB |
+
+Output adds at most about 1.7 MiB for each schedule in total, measured with full streams that hardly compress.
+
+These are **calculations** from one measurement: 100,000 occurrences in PostgreSQL 17, 118 bytes for an occurrence, 199 for an attempt and 158 for a gap, with their indexes. They don't contain the write-ahead log, backups, space of old row versions until PostgreSQL reuses it, longer error messages, or what Q08 may add. The measurement was not reproduced. Our final tables will differ a little.
+
+**When the disk is full,** PostgreSQL refuses to save. Nothing new starts then, and a known result is saved once there is space again. Nothing deletes old history automatically, so whoever runs frequent schedules has to watch the disk.
+
+### Why
+
+The lead engineer approved the permanent history, the limits for the output and the wait, and set its rules.
+
+The team's analysis:
+
+- Whoever removes old runs can no longer explain a repeat or a gap. That would weaken promise 3 of Q02.
+- The last line of an error message usually explains the failure. Without the wait it was missing in 0 to 83 % of the runs, depending on timing. With it, never, and the longest wait was 7.89 ms.
+- 100 attempts cover 16 occurrences that used all 5 retries.
+- `architect-review` recommended to save without waiting, before the newer measurements, which it hasn't seen.
+
+**Limitations we accept:** nothing deletes old history. The output of an interrupted attempt is lost. The 100 ms are a judgment, and no experiment has reached them. Commands should not print secrets, because the output is readable through the API.
+
+Evidence: [end of the output](docs/evidence/q10-output/README.md), [growth of the history](docs/evidence/review-archive/q10/growth/README.md).
+
+### How it will be checked
+
+On the real service, with commands whose last line is known:
+
+| Scenario | Expected |
+|---|---|
+| Fails with a last line on stderr, many times | The line is always there |
+| 64 MiB on both streams | The last 8 KiB, truncated. The memory of the service stays bounded |
+| Leaves a process that holds the streams open | Result in time, the process is gone, the last line is there |
+| Something outside the clean-up holds a stream open | Saved after about 100 ms, incomplete. Success and retry unchanged |
+| The service is killed during the wait | Attempt interrupted, output unavailable, a new attempt with the same key |
+| 101 completed attempts | The oldest is expired, all others and the whole history are there |
+
 ## Project constraints
 
 Set by the lead engineer, not by the brief: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose, as one local application instance. An existing engine may add its own services; their operating cost then counts in the comparison.
@@ -916,6 +1002,7 @@ Things the brief does not say, and how we read them.
 | Callers are trusted. Commands are protected from each other's mistakes, not from attacks. | Q07 |
 | One installation runs on a machine, and nobody else there uses the numbers 30000 to 59999. | Q07 |
 | Callers can write cron expressions with numbers instead of names. | Q09 |
+| Whoever operates the service watches the disk, because the history only grows. | Q10 |
 
 ## Requirements for later decisions
 

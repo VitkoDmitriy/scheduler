@@ -8,7 +8,8 @@
 
 **Constraints**
 - The command runs with the user number of its schedule and the only group 20000, and with at most 512 processes. The shell that starts it sets the limit. The clean-up has no such limit.
-- After the end, saving the result and the clean-up begin at once and don't wait for each other.
+- At `exit` the clean-up begins at once. It waits neither for saving the result nor, from T014 on, for the output.
+- A schedule without `workingDirectory` runs in `/data`, because its user can't write to `/`. *Added after T004.*
 - The clean-up is confirmed when a kill has worked **and** no process of this user is left. Only then can the next attempt start. After one second without confirmation the schedule is shown as blocked, with the reason and since when.
 - At the start the service checks: it is process 1 or directly under Docker's init, no other process exists, the container has room for places × limit + 100 processes, and a trial command as user 59999 has no rights. Otherwise it doesn't start and says why.
 - `docs/evidence/q07-places/app/engine.mjs` is a tested prototype of the kill, the search for remaining processes and the check. Use what it shows about Linux. It is dense and not a template for product code.

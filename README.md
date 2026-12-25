@@ -25,6 +25,12 @@ A command runs in a shell, as its own operating system user without special righ
 
 **When the clocks change,** a fixed time such as `30 2 * * *` still runs once that day. If 02:30 doesn't exist, it runs at 03:00. Expressions with `*` or a step in minute or hour follow the clock: they skip the missing hour and run in both copies of a repeated one. So `0,30 2 * * *` and `*/30 2 * * *` are not the same on those days. One exception: if the missing hour ends at midnight, as in Nuuk, a fixed time in it has no run on that day.
 
+## History and output
+
+- **The history is never deleted.** An hourly schedule needs roughly 3 MiB a year, one that runs every second roughly 9 GiB, plus the overhead and backups of PostgreSQL. **Watch the disk.** When it is full, nothing new starts until there is space again.
+- **Output:** the last 8 KiB each of stdout and stderr, for the latest 100 completed runs of a schedule. The service says whether output was cut off, may be incomplete, is no longer kept or is unavailable, for example after a crash.
+- **Don't print secrets.** Whoever can use the API can read the output.
+
 ## Pause, resume and delete
 
 | Request | Once it is confirmed |

@@ -1,0 +1,4 @@
+ends at once                       runs 60 missing at exit 0, after end 0, wait median 1.6 max 3.7 ms
+12 ms before the last line         runs 60 missing at exit 5, after end 0, wait median 0.0 max 5.3 ms
+works 200 ms, then fails           runs 60 missing at exit 15, after end 0, wait median 0.5 max 3.3 ms
+node script that throws            runs 60 missing at exit 1, after end 0, wait median 0.0 max 1.6 ms

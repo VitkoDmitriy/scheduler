@@ -22,6 +22,6 @@
 
 **Tests:** criteria from outside, each watched past the next two due times.
 
-**Not included:** removing old history (Q10).
+The history of a deleted schedule is never removed (Q10).
 
 **Definition of Done:** as in T002.

@@ -100,6 +100,26 @@ _Avoid_: Pending attempt, queued retry
 Said of an **Occurrence** that ended after at least one saved failure and gets no further **Attempt**.
 _Avoid_: Interrupted, not started
 
+**Output**:
+What the command of an **Attempt** wrote to stdout and stderr, or the last part of it.
+_Avoid_: Log
+
+**Truncated**:
+Said of **Output** of which only the last part is kept.
+_Avoid_: Incomplete
+
+**Incomplete**:
+Said of **Output** whose end was not seen, so that something at the end may be missing.
+_Avoid_: Truncated
+
+**Expired**:
+Said of **Output** that is no longer kept, because enough newer attempts are **Completed**. The **Attempt** itself stays in the history.
+_Avoid_: Deleted, unavailable
+
+**Unavailable**:
+Said of **Output** that was never saved, for example because the **Attempt** was **Interrupted**.
+_Avoid_: Empty, expired
+
 **Idempotency key**:
 A value that is the same for every **Attempt** of one **Occurrence** and different for every other occurrence, so that a repeat can be recognized.
 _Avoid_: Run ID, attempt ID

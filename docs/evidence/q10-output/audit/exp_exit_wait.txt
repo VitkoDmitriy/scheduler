@@ -1,0 +1,15 @@
+# Q10 Step 2 Experiment Output (architect-audit)
+# Command: docker run --rm --init --network none --cpus 2 --memory 384m --memory-swap 384m \
+#   -v .../exp_exit_wait.mjs:/exp.mjs:ro node:24-bookworm-slim node /exp.mjs
+# Date (UTC): 2026-12-25T15:52Z | Lock held: measuring.lock (released)
+
+Node v24.24.0 | platform=linux arm64 | concurrency=8 | runs_per_cell=48
+short_fail       no_wait     n=48 missing=40/48 timedOut= 0 wait_ms(p50/p95/max)=0.00/0.00/0.04 min_B=0 elapsed=0.03s
+short_fail       wait_100ms  n=48 missing= 0/48 timedOut= 0 wait_ms(p50/p95/max)=1.40/3.62/3.76 min_B=25 elapsed=0.02s
+flood_64m_sh     no_wait     n=48 missing= 1/48 timedOut= 0 wait_ms(p50/p95/max)=0.00/0.00/0.00 min_B=67014336 elapsed=1.39s
+flood_64m_sh     wait_100ms  n=48 missing= 0/48 timedOut= 0 wait_ms(p50/p95/max)=0.04/0.13/0.23 min_B=67108889 elapsed=1.29s
+flood_64m_bin    no_wait     n=48 missing= 0/48 timedOut= 0 wait_ms(p50/p95/max)=0.00/0.00/0.00 min_B=67108889 elapsed=1.43s
+flood_64m_bin    wait_100ms  n=48 missing= 0/48 timedOut= 0 wait_ms(p50/p95/max)=0.00/0.37/2.60 min_B=67108889 elapsed=1.41s
+detached_holder  no_wait     n=48 missing=40/48 timedOut= 0 wait_ms(p50/p95/max)=0.01/0.03/0.71 min_B=0 elapsed=0.04s
+detached_holder  wait_100ms  n=48 missing= 0/48 timedOut= 0 wait_ms(p50/p95/max)=3.74/6.98/7.89 min_B=25 elapsed=0.05s
+Total elapsed: 5.67s

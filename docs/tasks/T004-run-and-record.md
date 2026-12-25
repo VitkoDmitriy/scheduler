@@ -18,7 +18,7 @@
 - **One turn at a time per schedule** in memory, for decisions, launches, results and later requests.
 - **V2:** the database refuses a second open occurrence of a schedule and a second attempt without a result.
 - Saving a result changes nothing if one is already saved. If saving fails while the service lives, it is repeated until it works. **The command is not repeated.**
-- The end is the `exit` of the process, not `close`: a child process that keeps the output open must not delay it. The output is thrown away until Q10.
+- The end is the `exit` of the process, not `close`: a child process that keeps the output open must not delay it. The output is thrown away until T014, which adds a wait of at most 100 ms before saving. The duration ends at `exit` in any case.
 - How the service looks for due work is in one place. A simple loop with a fixed interval is enough until Q15.
 
 **Acceptance criteria**

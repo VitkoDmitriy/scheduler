@@ -8,8 +8,8 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 |---|---|---|---|
 | [T001](T001-project.md) | TypeScript project with HTTP service and tests | – | DONE |
 | [T002](T002-compose-postgres.md) | Docker Compose, PostgreSQL and migrations | T001 | DONE |
-| [T003](T003-schedules.md) | Create, read and list interval schedules | T002 | IN_PROGRESS |
-| [T004](T004-run-and-record.md) | Run due commands and record the result | T003 | READY |
+| [T003](T003-schedules.md) | Create, read and list interval schedules | T002 | DONE |
+| [T004](T004-run-and-record.md) | Run due commands and record the result | T003 | DONE |
 | [T005](T005-process-boundary.md) | Own user, clean-up and check at the start | T004 | READY |
 | [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | READY |
 | [T007](T007-launch-failures.md) | Commands that cannot be started | T006 | READY |
@@ -18,13 +18,13 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T010](T010-retries.md) | Retries with backoff | T007, T009 | READY |
 | [T011](T011-pause-resume.md) | Pause and resume | T010 | READY |
 | [T012](T012-delete.md) | Delete | T011 | READY |
+| [T013](T013-cron.md) | Cron expressions and time zones | T008 | READY |
+| [T014](T014-output.md) | Output of commands | T010 | READY |
 
 **Planned, waiting for a decision.** These get a ticket as soon as the question is decided.
 
 | ID | Ticket | Waits for |
 |---|---|---|
-| T013 | Cron expressions and time zones | Q09 |
-| T014 | Captured output, limits of the history | Q10 |
 | T015 | Export and import | Q12 |
 | T016 | Final HTTP contract, safe repetition of a creation, health and metrics | Q11 |
 | T017 | Crash-loop protection | Q08 |
