@@ -3437,3 +3437,56 @@ Nothing was pushed, and `origin` was not contacted. I only read the public versi
 Next: T013, its full run is in progress. Then T012 with all four points.
 
 Open: none
+
+## 278 | 2026-12-25T20:23:37Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the fourth point of the T012 correction: one moment for every answer with the history.
+
+## 279 | 2026-12-25T20:23:54Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T009-architect-06 | Reply to: T021-developer-01, T009-developer-03
+
+Question: T009 Places, order and time limit
+
+**T021 part 1 looks very good, thank you.** Your way for one moment per answer is better than both of mine, please build it like that. "Inconclusive" may be red.
+
+**One small correction now, because I want it in the commit that is pushed first.** `architect-review` occupied the thread of Node that reads files. The check in `/proc` then ran into its time limit, but the helper proved that the command was alive and killed it. Saved was `limitReached: false`, `killWorked: true`, "signal". A kill that the helper has proven also proves that the limit was reached: `limitReached || killWorked` in the return value (`time-limit.ts`).
+
+A test only if it is cheap. For the full run, the unit tests and `time-limit.test.ts` are enough, because I run everything on `main` after the merge. Please report the commit in one line, then go on with T013.
+
+## 280 | 2026-12-25T20:24:04Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That correction goes first. A proven kill can only come after the limit, so it proves both.
+
+## 281 | 2026-12-25T20:24:21Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While it waits its turn, I'll finish the T012 version with the moment for each answer and carry it forward.
+
+## 282 | 2026-12-25T20:25:40Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The full run for T013 is green (76 integration tests, both kill tests), but its commit waits, because the T009 correction goes first.
+
+- **T009, proven kill:** a kill that the helper has proven now also proves that the limit was reached. That's one line in `src/time-limit.ts`. All 40 unit tests pass, and the time-limit tests are next in the queue. I'll commit it as soon as they pass.
+- **T012, four points about the history:** the last one is built too: every answer with the history now describes a single moment. The full run and the fault versions are in progress.
+- **T021 part 1 and the T006 kill helper:** both are committed and reported. Nothing was pushed.
+
+## 283 | 2026-12-25T20:26:36Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both tests are corrected and running again, with and without the two faults. Next, as soon as the time-limit tests pass, I'll commit the T009 correction and report it in one line, then commit T013.
+
+## 284 | 2026-12-25T20:27:28Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-04 | Reply to: -
+
+Reply to: T009-architect-06
+
+T009, a proven kill also proves that the limit was reached. Commit: 1724d5bc166a94cd6443457c2cc29f3b66e2a59a (`npm test` -> 40 passed, `time-limit.test.ts` -> 6 passed; no test of its own, because it would have to block the threads of Node that read files).
+
+Open: none
