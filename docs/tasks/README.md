@@ -28,7 +28,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T018](T018-ownership-outage.md) | One owner, and a database that is away | T012 | DONE |
 | [T019](T019-finding-work.md) | Finding due work: prompt, and no busy loop | T018 | READY |
 | [T023](T023-health-metrics.md) | Health and metrics | T011 | READY |
-| [T024](T024-shutdown.md) | Stopping in order | T014, T018 | READY |
+| [T024](T024-shutdown.md) | Stopping in order | T014, T018 | DONE |
 | [T027](T027-development-databases.md) | Refuse the database of a development version | T013 to T019, T023 to T025 | READY |
 | [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | READY |
 | [T020](T020-chaos.md) | Chaos mode | T012, T014, T018, T026 | READY |

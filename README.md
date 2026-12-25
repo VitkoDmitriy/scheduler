@@ -71,7 +71,7 @@ All requests and answers are JSON. All times are in UTC, with milliseconds.
 | 400, 413, 415 | `invalid_request` | No |
 | 404 | `not_found` | No |
 | 409 | `schedule_deleted`, `request_key_reused`, `no_user_number_left` | No |
-| 503 | `starting`, `another_owner`, `ownership_uncertain` | No |
+| 503 | `starting`, `stopping`, `another_owner`, `ownership_uncertain` | No |
 | 503 | `database_unavailable` | **Unknown.** Repeat the request |
 | 500 | `internal_error` | Unknown |
 

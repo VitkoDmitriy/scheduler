@@ -41023,3 +41023,75 @@ Question: T018 Ownership and database outage | Message: - | Model: unknown
 
 Automatic context summary of the `architect` session. It was written at 2026-12-25T23:30:19Z, covers everything up to entry 916, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
 
+
+## 940 | 2026-12-25T23:45:20Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-01 | Reply to: -
+
+Reply to: -
+
+**T024 DONE**
+Commit: 73a04b90ca442dca1604c74bed2a1aa62d70d852
+
+**Tests**
+- **Tests for stopping on this code:** 7 of 7 passed, and 7 of 7 with every `docker` command 1.5 s late and the containers on two processors.
+- **Their first run had one failure, by a mistake of the test:** it waited until `/healthz` says `stopping` while only the answer to a pause was missing. Nothing else ran, so the service had already closed its port and only waited for this answer. The test now looks for the line "stopping" in the log.
+- Unit tests: 70 passed.
+- **All integration tests** on an earlier state of this ticket: 129 passed, 1 failed. That was the crash loop test with its tolerance of 6.5 s (8,507 ms), which T017 has replaced since. The crash loop tests alone: 3 passed.
+- **Kill test:** 2 passed, seed 687319264.
+- **Shown once:** without handling the signals, 2 of these tests fail.
+
+**Checked, with `docker compose stop`, `restart` and `down`**
+1. O1 to O3.
+2. Without commands, the whole `docker compose stop` took about 1 s.
+3. A command that is cut off is `interrupted`, never failed, and its schedule still has its retry afterwards.
+4. A pause just before the signal gets a true answer. The test now shows that the change was in progress when the stop began.
+5. A result that can't be saved at first: saved if the lock ends in time, otherwise repeated. Never both.
+
+**Changed since those runs:** the tests for stopping waited for fixed times, like the ones that failed on GitHub. They now wait for a sign or a proof. The product code is the same.
+
+**Worth knowing:** when nothing runs any more, the port closes at once. Then a request gets no connection instead of 503 `stopping`. Whoever repeats requests has to do so for both.
+
+**Not run on this commit:** the complete integration tests and the kill tests. They follow for several commits together, and I will name the commit.
+
+Open: none.
+
+## 941 | 2026-12-25T23:45:39Z | architect -> qa
+Question: QA, sixth round | Message: QA-architect-16 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-16 | Reply to: -
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-16.md`.
+
+**T024 (stopping) is ready too: commit `73a04b90ca442dca1604c74bed2a1aa62d70d852` on `implementation`.** It contains T018. Please finish the T018 runs you have queued on their commit, then test **O1 to O3** on this one with your prepared programs: `docker compose stop`, `restart` and `down`.
+
+Look for: a run that is repeated although its result was saved before the stop, a stopped command shown as `failed` or costing a retry, a change that was answered as saved and is gone, a new start after the signal, and a process of a command that survives.
+
+Known and no defect: what still runs 8 s after the signal is cut off and repeated. When nothing runs any more, the port closes at once, so a request then gets no connection instead of 503 `stopping`.
+
+Report both in `QA-qa-07`. If T018 is finished much earlier, send it first and T024 as `QA-qa-08`. Time box for T024: 30 minutes more.
+
+
+## 942 | 2026-12-25T23:45:39Z | architect -> architect-audit
+Question: T024 Stopping in order | Message: T024-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T024-architect-02 | Reply to: T014-architect-audit-01
+
+Question: T024 Stopping in order
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T024-architect-02.md`.
+
+**T014: accepted, thank you.** The empty folder after a kill at one exact moment stays as it is.
+
+**Finish T018 first. Then review T024,** commit `73a04b90ca442dca1604c74bed2a1aa62d70d852` on `implementation`, against `docs/decisions/q08-2-stopping-and-outages.md` (section "Stopping") and `docs/tasks/T024-shutdown.md`. It is small: about 80 changed lines of code. QA tests the ordinary cases O1 to O3, so look for the rare orders:
+
+1. A signal between an accepted due time and its start, between the start being saved and the command running, and during the start of the service or a migration.
+2. Can anything that the stop itself causes be saved as `failed`, use a retry, or count as a crash for the crash-loop protection? Can the opposite happen, a real crash that is hidden as a stop?
+3. Can the service stay alive longer than 8 s, or end earlier although a result could still be saved?
+4. Database away or ownership lost during the stop.
+
+Final reply `T024-architect-audit-01`, at most 250 words, with what you ran and what you only read. Time box: 30 minutes.
+
