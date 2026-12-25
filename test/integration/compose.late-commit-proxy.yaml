@@ -1,0 +1,16 @@
+# A database with another default than usual, and a proxy that delivers one COMMIT only after the
+# death of its sender. Only for the tests.
+services:
+  scheduler:
+    depends_on:
+      - proxy
+    environment:
+      DATABASE_URL: postgres://scheduler:scheduler@proxy:5432/scheduler
+  db:
+    command: ['postgres', '-c', 'default_transaction_isolation=repeatable read']
+  proxy:
+    image: node:24-bookworm-slim
+    init: true
+    command: ['node', '/late-commit-proxy.ts']
+    volumes:
+      - ./test/integration/late-commit-proxy.ts:/late-commit-proxy.ts:ro

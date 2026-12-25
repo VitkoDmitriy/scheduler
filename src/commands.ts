@@ -1,0 +1,93 @@
+import { spawn, type ChildProcess, type StdioOptions } from 'node:child_process';
+import { once } from 'node:events';
+import type { CommandEnd, Launch } from './runs.ts';
+
+const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+/** Where commands run that ask for no directory. All of them can write there. */
+const DEFAULT_DIRECTORY = '/data';
+/** The only group of every command, for folders that several schedules share. */
+const GROUP = 20_000;
+
+export interface ShellOptions {
+  userNumber: number;
+  /** The most processes and threads that this user may have, or null for the clean-up. */
+  processLimit: number | null;
+  workingDirectory?: string;
+  env?: Readonly<Record<string, string>>;
+  stdio?: StdioOptions;
+}
+
+/**
+ * The only place that starts a shell, always as another user without any rights. Returns as soon as
+ * the operating system has created the process, and fails if that is not possible.
+ */
+export async function startShell(command: string, options: ShellOptions): Promise<ChildProcess> {
+  const { userNumber, processLimit, workingDirectory = '/', env = {}, stdio = 'ignore' } = options;
+  // The shell sets the limit for itself and then becomes the command. A limit for the whole
+  // container would also stop the clean-up. New files can be changed by the common group.
+  const args =
+    processLimit === null
+      ? ['-c', command]
+      : [
+          '-c',
+          'umask 002; ulimit -p "$1" && exec /bin/sh -c "$2"',
+          'sh',
+          `${processLimit}`,
+          command,
+        ];
+  const child = spawn('/bin/sh', args, {
+    cwd: workingDirectory,
+    env: { PATH: DEFAULT_PATH, ...env },
+    stdio,
+    uid: userNumber,
+    gid: GROUP,
+    // A session of its own, so that it cannot reach the terminal or process group of the service.
+    detached: true,
+  });
+  await once(child, 'spawn');
+  // From now on, an error can only come from sending a signal. The end is reported either way.
+  child.on('error', () => undefined);
+  return child;
+}
+
+export interface RunningCommand {
+  readonly startedAt: Date;
+  readonly end: Promise<CommandEnd>;
+}
+
+export async function startCommand(
+  { schedule, dueAt }: Launch,
+  processLimit: number,
+): Promise<RunningCommand> {
+  const dueTime = dueAt.toISOString();
+  // Before the launch, so that a command never seems to have started later or taken less than it did.
+  const startedAt = new Date();
+  const start = performance.now();
+  const child = await startShell(schedule.command, {
+    userNumber: schedule.userNumber,
+    processLimit,
+    workingDirectory: schedule.workingDirectory ?? DEFAULT_DIRECTORY,
+    env: {
+      ...schedule.env,
+      SCHEDULER_IDEMPOTENCY_KEY: `${schedule.id}/${dueTime}`,
+      SCHEDULER_DUE_TIME: dueTime,
+    },
+    // Provisional, until Q10: the output is thrown away.
+    stdio: 'ignore',
+  });
+  return {
+    startedAt,
+    end: waitForExit(child).then(({ exitCode, signal }) => {
+      const durationMs = Math.round(performance.now() - start);
+      return { endedAt: new Date(), durationMs, exitCode, signal };
+    }),
+  };
+}
+
+/** Not 'close': that would wait for every process that still holds the output open. */
+export async function waitForExit(
+  child: ChildProcess,
+): Promise<{ exitCode: number | null; signal: string | null }> {
+  if (child.exitCode === null && child.signalCode === null) await once(child, 'exit');
+  return { exitCode: child.exitCode, signal: child.signalCode };
+}

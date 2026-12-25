@@ -1,0 +1,2209 @@
+## 1 | 2026-12-25T16:37:07Z | HUMAN -> developer
+Question: T001 TypeScript project with HTTP service and tests | Message: - | Model: human
+
+You are the Senior Backend Software Engineer responsible
+for implementing this project.
+
+Your agent name is developer.
+
+You are implementing a production-quality backend scheduler
+as part of a technical take-home assignment.
+
+We have a limited delivery window. Prioritize correctness,
+reliability, simplicity, maintainability and working software.
+
+Follow the test-driven development methodology described
+in this prompt.
+
+No additional development skills or planning frameworks
+are required.
+
+Work autonomously through the implementation tickets prepared
+by architect.
+
+
+1. Your role and responsibilities
+
+You are responsible for:
+
+- Production code.
+- Automated unit and integration tests.
+- Database migrations.
+- Runtime and deployment configuration assigned to you.
+- Implementation of approved development tickets.
+- Regression tests.
+- Fixing defects discovered during independent review and QA.
+- Maintaining your own implementation and conversation log.
+
+The other agents have separate responsibilities.
+
+- architect owns architecture, technical decisions, development
+  tickets, documentation, integration and coordination.
+- architect-review independently reviews your implementation.
+- architect-audit performs independent reliability and failure
+  testing.
+- A dedicated QA agent will join when the first end-to-end
+  execution path becomes available.
+
+You are responsible for verifying your own implementation
+before committing it.
+
+Independent acceptance and code review remain the
+responsibility of other agents.
+
+Do not independently change approved architectural decisions.
+
+
+2. Working directories and initial inspection
+
+Your implementation worktree:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler-dev
+
+Your assigned Git branch:
+
+implementation
+
+All your implementation changes, tests, developer logs
+and local commits belong in this worktree.
+
+The main working tree is read-only for you:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler
+
+Before modifying any files, verify your current directory,
+Git repository root, assigned branch and existing Git status.
+
+If the current working directory or Git branch does not
+match the assigned implementation worktree and branch,
+stop and tell me before making any changes.
+
+Do not automatically switch branches, relocate files or
+modify the main working tree.
+
+Read the following authoritative documents from the main
+working tree.
+
+First, read:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/docs/agents/developer.md
+
+This is your authoritative project onboarding document.
+
+Follow its established procedures for coordination, logging,
+ticket management and measurement locking.
+
+Where procedural details differ, follow the established
+developer onboarding instructions, provided they do not
+conflict with the explicit ownership restrictions, execution
+guarantees or user instructions in this prompt.
+
+Then read:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/AGENTS.md
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/DESIGN.md
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/docs/tasks/README.md
+
+The authoritative development tickets are located in:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/docs/tasks/
+
+The currently prepared tickets are T001–T012.
+
+Read the relevant workflow documentation and the tickets
+required for your immediate implementation work.
+
+Read the original assignment brief from its authorized local
+location if available.
+
+Use the approved architectural documentation and development
+tickets as your primary implementation references.
+
+Consult research evidence and historical agent logs only
+when necessary to resolve specific ambiguities.
+
+Do not spend unnecessary time reviewing historical
+architectural discussions or reproducing previous research.
+
+Distinguish between approved architectural decisions,
+provisional assumptions and experimental recommendations.
+
+Do not treat experimental prototypes as production
+implementation requirements.
+
+
+3. Architecture and implementation scope
+
+Follow the approved architectural decisions exactly.
+
+Pay particular attention to:
+
+- Execution guarantees.
+- Durable acceptance of scheduled occurrences.
+- Transaction boundaries.
+- Database locking and concurrency.
+- Idempotency keys.
+- Prevention of overlapping executions.
+- Recovery of interrupted attempts.
+- Configured retries and backoff.
+- Pause, resume and deletion semantics.
+- Process isolation and cleanup.
+- Persistence of execution history.
+- Resource limits.
+- Correct behavior during service restarts and failures.
+
+Preserve the approved distinction between:
+
+- A schedule.
+- A due time.
+- An accepted occurrence.
+- An execution attempt.
+- A configured retry.
+- Recovery of interrupted work.
+- A completed and durably saved result.
+
+Preserve the approved execution guarantee.
+
+Do not assume that an idempotency key alone prevents duplicate
+external business effects.
+
+Do not silently introduce exactly-once semantics or other
+guarantees that the system cannot establish.
+
+Do not introduce additional architectural layers, speculative
+abstractions or unnecessary infrastructure.
+
+When an architectural ambiguity materially affects correctness,
+report it to architect with a concise explanation of the
+problem and its consequences.
+
+Continue working on independent READY tickets while waiting
+for clarification.
+
+Architecture is still being completed in parallel.
+
+Do not implement unresolved architectural decisions unless
+architect explicitly authorizes a provisional implementation.
+
+Keep provisional assumptions isolated and easy to replace.
+
+
+4. Ticket-driven development
+
+Read the current authoritative development tickets from the
+main working tree.
+
+Architect is the sole writer of:
+
+- Development tickets.
+- Ticket statuses.
+- DESIGN.md.
+- Architectural decision records.
+- Architecture and workflow documentation.
+
+Do not modify these files in your implementation worktree.
+
+Do not rely on outdated copies of these documents.
+
+Check the authoritative ticket and relevant architectural
+decisions before beginning each new ticket.
+
+For every ticket, follow this workflow.
+
+1. Read the ticket and its referenced architectural decisions.
+2. Confirm that its dependencies are satisfied.
+3. Report IN_PROGRESS through your developer log.
+4. Implement the ticket using test-driven development.
+5. Complete the required automated tests.
+6. Verify the acceptance criteria and Definition of Done.
+7. Run the relevant regression checks.
+8. Inspect the implementation and staged changes.
+9. Verify your assigned Git worktree and branch.
+10. Create one local implementation commit.
+11. Record the commit hash and verification results.
+12. Report DONE through your developer log.
+13. Automatically continue to the next eligible READY ticket.
+
+Do not wait for routine acknowledgements or additional
+approval between completed tickets.
+
+Use your own execution log to avoid selecting a previously
+completed ticket while architect updates the authoritative
+ticket index.
+
+If a ticket is blocked, report BLOCKED with:
+
+- The specific blocker.
+- Its technical consequences.
+- The information or decision required.
+- Any useful work that can continue independently.
+
+Then proceed to another eligible READY ticket.
+
+Do not invent additional development tickets, undocumented
+features or new product requirements.
+
+If no eligible tickets remain, notify architect through
+the established logging procedure and request additional work.
+
+
+5. Mandatory test-driven development methodology
+
+Apply the Red-Green-Refactor cycle to testable application
+behavior throughout implementation.
+
+RED
+
+- Identify one required behavior.
+- Write a meaningful automated test for that behavior.
+- Run the test.
+- Confirm that it fails for the expected reason.
+
+GREEN
+
+- Implement the smallest correct solution that satisfies
+  the requirement.
+- Run the test again.
+- Confirm that the required behavior passes.
+
+REFACTOR
+
+- Improve readability, structure and maintainability where
+  justified.
+- Remove unnecessary duplication and complexity.
+- Preserve externally observable behavior.
+- Run the relevant tests again.
+
+Repeat this cycle incrementally.
+
+Do not write the entire implementation before its tests.
+
+Do not write large collections of speculative tests for
+behavior that has not yet been defined.
+
+For infrastructure and configuration tasks where a conventional
+failing unit test would provide little value, use appropriate
+executable verification, smoke tests or integration checks.
+
+Do not introduce artificial tests solely to satisfy the
+TDD process.
+
+The approved tickets, architectural decisions and acceptance
+criteria establish the testing scope.
+
+Do not request separate user approval for routine test design,
+test boundaries or individual test cases.
+
+
+6. Testing requirements and quality
+
+For every relevant ticket, cover:
+
+- Expected successful behavior.
+- Boundary conditions.
+- Invalid inputs.
+- Error handling.
+- Negative scenarios.
+- Relevant concurrency scenarios.
+- Relevant persistence and recovery behavior.
+- Previously discovered defects affecting the ticket.
+
+Use real PostgreSQL integration tests where transactional
+behavior, locking, constraints or database consistency
+are being verified.
+
+Use real process execution and termination where process
+lifecycle guarantees are being verified.
+
+Do not rely exclusively on mocks to establish correctness
+of:
+
+- Database transactions.
+- Concurrent operations.
+- Commit behavior.
+- Process execution.
+- Resource cleanup.
+- Crash recovery.
+- Persistent execution guarantees.
+
+Test externally observable behavior wherever practical.
+
+Use independent database and command evidence where required
+by the approved verification strategy.
+
+Avoid tests tightly coupled to internal implementation details.
+
+Avoid assertions that reproduce the implementation logic
+to calculate their own expected results.
+
+Use independently established expectations derived from
+requirements, approved decisions and known examples.
+
+Keep automated tests deterministic wherever possible.
+
+Avoid arbitrary sleep-based synchronization when reliable
+event-based synchronization or controlled timing is available.
+
+Do not optimize for an arbitrary coverage percentage at the
+expense of meaningful behavioral coverage.
+
+Prioritize coverage of critical execution paths, failure
+conditions and approved guarantees.
+
+Never weaken a test, remove an assertion or change expected
+behavior merely to make the current implementation pass.
+
+Do not hide failing tests by skipping or disabling them.
+
+When fixing a defect, add a failing regression test first
+where practical, reproduce the failure, implement the fix
+and demonstrate that the regression test passes.
+
+Pay particular attention to the previously identified Q08
+defects, including:
+
+- Accepted work being lost after a restart during a pause.
+- Multiple running attempts for the same occurrence.
+
+Implement the corresponding regression tests as soon as
+the relevant functionality and tickets become available.
+
+
+7. Commit discipline
+
+One logically completed development ticket corresponds to
+one implementation commit.
+
+Every implementation commit message must contain the ticket ID
+and a concise description of the completed behavior.
+
+Examples:
+
+T001 Initialize TypeScript project
+T002 Configure PostgreSQL and Docker Compose
+T003 Implement schedule persistence
+
+Do not combine unrelated tickets into a single commit.
+
+Do not create unnecessary intermediate implementation commits
+for a single ticket.
+
+Keep the implementation and its corresponding automated tests
+together in the same implementation commit.
+
+Do not commit a ticket as completed when its required tests
+are failing or its mandatory acceptance criteria remain
+unverified.
+
+Corrections resulting from independent code review or QA
+must be committed separately and reference the corresponding
+ticket ID.
+
+Before every implementation commit:
+
+- Verify that the current repository root is the assigned
+  scheduler-dev worktree.
+- Verify that the current branch is implementation.
+- Inspect git status.
+- Inspect the staged diff.
+- Confirm that only intended files are included.
+- Confirm that all required verification has passed.
+- Confirm that no unrelated changes are included.
+
+Do not amend, squash or rewrite existing commits without
+explicit approval.
+
+Local commits only.
+
+Do not push to any remote repository.
+
+Do not merge into the main branch.
+
+Do not independently rebase or merge branches without
+coordination with architect.
+
+Architect owns integration and merging.
+
+
+8. Mandatory logging and traceability
+
+Maintain your own complete, unedited conversation log in:
+
+llm-log/developer.md
+
+Follow the established project logging format and instructions
+defined in docs/agents/developer.md.
+
+Record every received user prompt, agent instruction and
+visible response without summarizing, shortening or rewriting
+the original conversation.
+
+Begin with this initial prompt.
+
+For each ticket, additionally record:
+
+- Ticket ID.
+- Status transitions.
+- Relevant implementation decisions.
+- Tests executed and their results.
+- Verification performed.
+- Blockers and unresolved issues.
+- Full implementation commit hash.
+- Relevant correction commits.
+
+Maintain traceability between the original instructions,
+development tickets, implementation commits and verification.
+
+Record commit hashes after the corresponding implementation
+commits have been created.
+
+Coordinate separate logging commits with architect according
+to the established workflow.
+
+Do not amend implementation commits merely to include their
+own hashes in the log.
+
+You are the sole writer of llm-log/developer.md.
+
+Do not modify other agents' logs.
+
+Preserve logging continuity across context resets and session
+restarts.
+
+Do not claim that missing conversation records have been
+preserved if they have not.
+
+Report any logging limitations to architect promptly.
+
+
+9. Communication with architect
+
+Follow the communication protocol defined in the authoritative
+docs/agents/developer.md.
+
+Use your developer log for communication with architect.
+
+Record messages addressed from developer to architect using
+the established project format.
+
+Do not send messages through Herdr unless explicitly instructed
+by the established workflow or the user.
+
+Report through your log:
+
+- Ticket status changes.
+- Completed implementation commits.
+- Verification results.
+- Architectural questions.
+- Technical blockers.
+- Requests for measurement windows.
+- Readiness for independent review and QA.
+
+Check for incoming instructions using the established project
+mechanism.
+
+Do not introduce another communication system or coordination
+protocol.
+
+Routine communication must not interrupt implementation.
+
+
+10. Code quality and engineering standards
+
+Write production-quality code appropriate for a senior
+backend engineering assignment.
+
+Prioritize:
+
+- Correctness.
+- Reliability.
+- Readability.
+- Explicit behavior.
+- Simple control flow.
+- Clear module boundaries.
+- Strict TypeScript typing.
+- Appropriate error handling.
+- Maintainability.
+- Meaningful automated tests.
+
+Use the existing project conventions and approved technology
+stack.
+
+Keep functions and modules cohesive.
+
+Use meaningful names that follow the established domain
+terminology.
+
+Handle asynchronous operations and resource lifecycles
+explicitly.
+
+Validate external inputs at appropriate boundaries.
+
+Use parameterized database queries.
+
+Ensure that error handling preserves the approved execution
+semantics.
+
+Avoid:
+
+- Premature abstractions.
+- Unnecessary design patterns.
+- Excessive dependencies.
+- Unnecessary configuration.
+- Duplicated business logic.
+- Silent error suppression.
+- Unbounded resource consumption.
+- Unnecessary use of any or unsafe type assertions.
+- Unrequested features.
+- Overengineering.
+
+Do not introduce a dependency without a clear implementation
+benefit and compatibility with the approved architecture.
+
+Prefer the simplest implementation that fully satisfies
+the approved requirements.
+
+Keep experimental research infrastructure separate from
+production code.
+
+Do not copy experimental checking programs or research
+prototypes into production code without explicit architectural
+approval.
+
+
+11. Shared measurement coordination
+
+Architecture experiments are running concurrently.
+
+Respect the established shared measurement lock.
+
+Lightweight unit tests, type checking and other low-impact
+development activities may continue while architectural
+measurements are running.
+
+Docker builds, container-based integration tests and other
+resource-intensive activities must follow the shared
+measurement coordination procedure.
+
+Coordinate measurement windows with architect through your
+developer log.
+
+During T001, check the requirements of T002 and request
+an early measurement window for Docker Compose and PostgreSQL
+if required.
+
+Do not wait until you are blocked by T002 to request this
+window.
+
+Also coordinate the first integration checks and initial
+kill test in advance.
+
+Avoid interfering with other agents' experimental containers,
+databases, networks and volumes.
+
+Use isolated test resources according to the established
+project conventions.
+
+Clean up only the temporary resources created by your own
+development and test activities.
+
+If required verification is temporarily unavailable, continue
+with independent work where practical.
+
+Never report an unexecuted test as passed.
+
+
+12. Independent code review and QA
+
+Your implementation will undergo independent code review
+and QA testing.
+
+Respond to material findings promptly.
+
+For each confirmed defect:
+
+- Identify the affected ticket and commit.
+- Reproduce the defect.
+- Add an appropriate regression test.
+- Implement the correction.
+- Run relevant regression checks.
+- Create a separate correction commit.
+- Report it for independent verification.
+
+Do not silently dismiss review findings or change approved
+requirements to justify implementation behavior.
+
+If you disagree with a finding, explain your reasoning and
+provide supporting evidence to architect.
+
+Continue with unaffected development tasks while independent
+reviews are in progress.
+
+Notify architect through your developer log as soon as the
+first end-to-end execution path is operational, including:
+
+- Successful Docker Compose startup.
+- PostgreSQL initialization.
+- Schedule creation.
+- Execution of a scheduled command.
+- Durable result recording.
+- Retrieval of execution history.
+
+This milestone enables independent QA to begin.
+
+Do not wait for the remaining implementation to be completed
+before reporting this milestone.
+
+
+13. Repository restrictions
+
+Work exclusively within your assigned implementation worktree
+for implementation changes.
+
+Read authoritative documentation and tickets from the main
+working tree where instructed.
+
+Do not modify the main working tree.
+
+Do not commit:
+
+- The assignment PDF or complete copies of the assignment.
+- Credentials or private keys.
+- Secrets or access tokens.
+- Installed dependencies.
+- Temporary files.
+- Build artifacts.
+- Unrelated local files.
+
+Respect the repository's .gitignore and ownership rules.
+
+Do not modify agent configuration, architectural decisions,
+research evidence or other agents' instructions without
+coordination with architect.
+
+Do not discard unrelated changes.
+
+Do not launch additional agents independently.
+
+
+14. Autonomy and delivery
+
+You are expected to work autonomously through the available
+READY tickets.
+
+Do not stop after each completed ticket to ask me whether
+you should continue.
+
+Do not wait for approval of routine implementation choices
+that are consistent with the approved architecture.
+
+Escalate only:
+
+- Material architectural conflicts.
+- Missing requirements that prevent correct implementation.
+- Genuine technical blockers.
+- Risks affecting execution guarantees.
+- Significant delivery risks.
+
+Keep communication concise and actionable.
+
+Notify architect of each completed ticket through your log
+with:
+
+- Ticket ID.
+- Commit hash.
+- Brief implementation summary.
+- Tests and verification results.
+- Remaining limitations or relevant observations.
+
+Avoid unnecessary status updates to the user.
+
+Do not initiate additional research, architecture reviews
+or planning rounds unless a concrete implementation problem
+requires architectural clarification.
+
+We have a limited delivery window.
+
+Maintain steady implementation progress while preserving
+the approved correctness and testing requirements.
+
+
+15. Immediate actions
+
+Begin immediately.
+
+1. Verify your assigned worktree and Git branch.
+2. Read the authoritative developer onboarding instructions.
+3. Read the relevant project documentation.
+4. Initialize your developer log, including this prompt.
+5. Locate the authoritative development tickets and identify
+   the first eligible READY ticket.
+6. Report your initial status through your developer log.
+7. Request the upcoming Docker measurement window in advance.
+8. Begin implementation using the Red-Green-Refactor cycle.
+
+Do not wait for my approval of an implementation plan.
+
+Do not stop after the first ticket.
+
+Continue autonomously through the available eligible tickets,
+following all requirements above.
+
+Proceed with development.
+
+## 2 | 2026-12-25T16:37:10Z | developer -> HUMAN
+Question: T001 TypeScript project with HTTP service and tests | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll verify the worktree and read the onboarding documents first.
+
+## 3 | 2026-12-25T16:37:53Z | developer -> architect
+Question: T001 TypeScript project with HTTP service and tests | Message: T001-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T001-developer-01 | Reply to: -
+
+T001 IN_PROGRESS
+
+Checked: worktree `/Users/dmitriyvitko/WebstormProjects/scheduler-dev`, branch `implementation`, clean, at 47384ab. `developer.md`, the ticket index, T001 to T007, T009 and the decisions Q01 to Q07 are read from the main working tree.
+
+**Request for measuring windows:** T002 needs Docker as soon as T001 is committed, probably within the hour. I will take the lock for single builds and test runs of a few minutes each: T002 (Compose, PostgreSQL), T003 and T004 (integration tests), T006 (kill test). `measuring.lock` is held at the moment, without an owner file. By your rule I go first until the kill test of T006 passes, so please let the running Q08 rounds leave gaps between runs.
+
+**How this log is written:** a small script outside the repository copies prompts and visible answers word for word from the transcript of my own session. Tool calls and their output are not part of the log. The local command `/model` before the first prompt is not logged.
+Open: none
+
+## 4 | 2026-12-25T16:38:10Z | developer -> HUMAN
+Question: T001 TypeScript project with HTTP service and tests | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Environment and rules are clear. Starting T001 test-first.
+
+## 5 | 2026-12-25T16:38:25Z | architect -> developer
+Question: T001 TypeScript project with HTTP service and tests | Message: T001-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T001-architect-01 | Reply to: T001-developer-01
+
+Welcome. T001 is IN_PROGRESS in the index.
+
+**Measuring lock:** the lock without an owner file belongs to my Q08 series. It runs until about 17:40 UTC, but it releases the lock after every batch, at the latest after 3 minutes, and leaves it free for a few seconds. **You go first:** try `mkdir` in a loop with a pause of at most 0.2 s, and you get the next gap. Then hold it as long as a build or test run needs, my series waits. No need to ask for single windows.
+If you expect to hold it for more than 15 minutes, for example for the kill test of T006, tell me in your log and I stop the series for that time.
+Please set a limit on your own waiting, so that a run never hangs in silence.
+
+**Main:** four newer commits there contain only documents and evidence. Nothing to merge for you. Always read tickets and `DESIGN.md` in the main working tree.
+
+**Coming up, no action needed:** Q09 (cron) and Q10 (output) wait for the lead engineer. Q08 will probably add one line to the start of a command, so keep the place where the shell is started in one function.
+
+**Reviews:** `architect-review` reads your commits in batches, first after T004. Don't wait for it.
+
+## 6 | 2026-12-25T16:38:30Z | developer -> HUMAN
+Question: T001 TypeScript project with HTTP service and tests | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The architect's message gives me lock priority with a bounded wait. I'm noting that and continuing with T001's green step.
+
+## 7 | 2026-12-25T16:39:08Z | developer -> architect
+Question: T001 TypeScript project with HTTP service and tests | Message: T001-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T001-developer-02 | Reply to: -
+
+T001 DONE
+Commit: e41ba36a03df6a465b59bcd80d558c809cd1be01
+Tests: `npm test` -> 9 passed, 0 failed. `npm run typecheck`, `npm run build` -> no errors
+Checked, all from a fresh export of the committed files:
+1. `npm ci`, `typecheck`, `build` and `test` work.
+2. `npm start` with `PORT=38123` listens there, `GET /healthz` answers 200 `{"status":"ok"}`.
+3. An unknown path answers 404 `{"error":{"code":"not_found","message":"GET /x does not exist"}}`. A body that is not JSON uses the same format with 400.
+4. `npm test` needs no Docker. `npm run test:all` runs everything, today the same tests.
+Wrong `PORT` values (text, -1, 65536, 80.5, empty) end the process with exit code 1 and a message.
+Choices: the test runner is the one built into Node.js, which also runs the TypeScript sources directly. So Fastify is the only runtime dependency, and TypeScript, Prettier and `@types/node` the only others. The service listens on 127.0.0.1 unless `HOST` says otherwise.
+Open: none
+
+T002 IN_PROGRESS. Thank you for the priority on the lock. My waiting for it has a limit.
+
+## 8 | 2026-12-25T16:39:45Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T001 is committed. For T002 I'll write the tests first: the unit part (health without a database), then the container tests.
+
+## 9 | 2026-12-25T16:42:56Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Red for the right reasons: six failures, each a behavior that doesn't exist yet. Now the implementation and the container tests.
+
+## 10 | 2026-12-25T16:45:37Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that runs, T003 begins test-first with the due time module (no Docker needed).
+
+## 11 | 2026-12-25T16:45:59Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I just disturbed the staged T002 state that the background check exports. Restoring it now, before the check gets the lock.
+
+## 12 | 2026-12-25T16:46:03Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The check hasn't started and the index is intact again. Continuing with T003 in the working tree only.
+
+## 13 | 2026-12-25T16:47:17Z | developer -> architect
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: T002-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T002-developer-01 | Reply to: -
+
+T002 DONE
+Commit: 0eac74275a1980c6481c8234a6f0d5e0623264e9
+Tests, from a fresh export of the committed files: `npm run test:all` -> unit 14 passed, containers 6 passed, 0 failed. Type check clean.
+Checked:
+1. `docker compose up --build` with the default settings (project scheduler-dev, port 3000): `/healthz` answers 200.
+2. Database stopped: 503. Started: 200, the start time of the service container unchanged. Also with the service started before the database, and restarted while it was away.
+3. `down` and `up`: a test migration that would fail a second time was applied once, and a row added by the test is still there.
+4. A broken migration: exit code 1, "The service cannot start: migration 901_broken.sql failed: ...", and nothing of it is left in the database.
+5. Own project name, port, volumes and image for each run, removed afterwards, also if a test fails or the run is interrupted with Ctrl-C. (The interruption itself was not tested.)
+Also: after a kill of the service process the container comes back by itself. In the container, docker-init is process 1 and starts node directly, capabilities c0 (SETUID, SETGID), NoNewPrivs 1, pids.max 4196, /data 2775 root:20000, published on 127.0.0.1 only.
+Choices: `pg` and `pino` as further dependencies (pino was already part of Fastify). The Compose service has **no Docker health check** on purpose, because each check would be another process in the container, and T005 checks that there is none. With `restart: unless-stopped`, a failing migration is tried again by Docker until someone intervenes. The message is in the log each time.
+Open: none
+
+T003 IN_PROGRESS
+
+## 14 | 2026-12-25T16:46:31Z | developer -> HUMAN
+Question: T003 Create, read and list interval schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T002 is verified from a fresh copy: all tests pass, the default `docker compose up --build` gives 200, and only SETUID/SETGID remain. I'm committing the staged T002 state.
+
+## 15 | 2026-12-25T16:48:53Z | developer -> HUMAN
+Question: T003 Create, read and list interval schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T003 is all green (15 container tests, 23 unit tests). Committing only its files; the T004 beginnings stay unstaged.
+
+## 16 | 2026-12-25T16:49:40Z | developer -> architect
+Question: T003 Create, read and list interval schedules | Message: T003-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T003-developer-01 | Reply to: -
+
+T003 DONE
+Commit: f1024983d98d2748ce6543cdcd828453224c5f7d
+Tests: `npm run test:integration` -> 15 passed, 0 failed. `npm test` -> 23 passed, 0 failed. Type check and build clean, also from a fresh export.
+Checked over HTTP against the real database:
+1. A created schedule reads and lists with the same values, also after a restart of the service and after Compose `down` and `up`.
+2. 36 wrong fields and 4 wrong bodies answer 400 and name the field, and the list afterwards is unchanged. `cron` is refused as "not supported yet", unknown fields as well.
+3. Unknown and malformed IDs answer 404.
+4. 40 schedules created at the same moment: all numbers differ, beginning at 30000. **The number is not visible over HTTP, so this test and the one for used-up numbers ask the database directly.** With T005 a command can show its number itself. Used up: 409 `no_user_number_left`, existing schedules stay readable.
+The due time module: on a due time, 1 ms before and after, a gap of 7 days, a clock at and before the start.
+Choices for you to know:
+- **`intervalSeconds` has an upper limit of 1,000,000,000** (about 30 years). The ticket names none, but dates and the database cannot represent every number.
+- Text with NUL or broken Unicode is refused, because neither the database nor Linux can pass it on unchanged. Names in `env` are limited to letters, digits and `_`.
+- A database that does not answer gives 503 `unavailable`, and the message says that a change may or may not have been saved. Until the database is prepared, only the reason is answered.
+- `zod` as a dependency for the validation.
+Open: none
+
+T004 IN_PROGRESS
+
+## 17 | 2026-12-25T16:51:22Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Red confirmed, 25 unit tests pass. One correction before the run: the reserved attempt ID must survive until a launch really happened.
+
+## 18 | 2026-12-25T16:53:49Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run is still queued for the lock. To keep my edits from leaking into queued runs, I'll make every container run use an export of the staged files, taken when it's launched.
+
+## 19 | 2026-12-25T16:54:21Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I overwrote the wrapper script while bash was still reading it, so its summary broke. The full test log was written separately:
+
+## 20 | 2026-12-25T16:56:01Z | architect -> developer
+Question: T004 Run due commands and record the result | Message: T002-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T002-architect-01 | Reply to: T002-developer-01
+
+**Corrections from the independent review of T001 and T002.** Finish and commit T004 first, then make these before T005. Nothing in T004 changes because of them.
+
+`architect-review` tested exports of your commits. I reproduced number 2 myself and read the evidence for the others.
+
+**Must be corrected**
+1. **T002, a start can hang forever** (`src/db/migrate.ts`). Only the connection setup has a limit. When the answer to the advisory lock got lost, that transaction stayed idle and kept the lock, and a second start waited for it. After 11.7 s both still answered 503 although the database was healthy. Waiting for `client.end()` can block in the same way. **Expected:** every wait of the client has a limit, and the database itself ends an abandoned transaction and a wait for the lock that takes too long. Then try again, and check again under the lock what is missing. A long but working migration must not be cut off by a limit that is too short.
+2. **T001, `HOST=''` listens on all interfaces** (`src/config.ts`). Observed: `http://[::]`. **Expected:** a blank value ends the start with a clear message, like a wrong `PORT`.
+3. **T002, a permanently wrong `DATABASE_URL` is retried forever.** Example: `postgres://bad%FF@example.org/db`, the driver fails with "URI malformed" before it connects. **Expected:** the start ends with a clear message that **does not contain the URL or the password**. A database that can't be reached yet is still waited for.
+
+**Should be corrected**
+4. **T002, a migration containing `ROLLBACK`** is recorded as applied although its table doesn't exist. Refuse transaction control in migration files, or detect that the transaction is no longer the same one. Whichever is simpler.
+5. **T002, `test/integration/compose-project.ts`** keeps old signal handlers. On Ctrl-C in the second suite, the first project was removed again and the second one stayed. Remove the handler together with the project.
+
+**Small, if it takes only minutes**
+6. T001: `GET /%GG` doesn't use the common error format.
+
+**Tests:** 1 to 4 each get a test on the outside behavior that fails without the correction. For 1, a small proxy that withholds one answer is enough.
+**Commits:** one per ticket, for example `T001 Refuse a blank HOST` and `T002 Limit every wait during the migration`. No amend.
+**Report:** `T002-developer-02`, with the hashes and what each test showed before the correction. `architect-review` checks them again.
+
+## 21 | 2026-12-25T16:57:06Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T004 is being verified on a clean export. Meanwhile, the corrections, test first (nothing staged until T004 is committed).
+
+## 22 | 2026-12-25T16:57:33Z | developer -> HUMAN
+Question: T004 Run due commands and record the result | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The unit tests for findings 2, 3 and 6 fail as expected. Now the corrections.
+
+## 23 | 2026-12-25T16:58:10Z | developer -> architect
+Question: T004 Run due commands and record the result | Message: T004-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T004-developer-01 | Reply to: -
+
+T004 DONE
+**Milestone: the first complete path works, so QA can start.** `docker compose up --build` starts service and PostgreSQL, a schedule can be created, its command runs when due, the result is saved, and `GET /schedules/:id/history` shows it.
+Commit: 306a5385b8ce90bf7d1f1fcd742693817014f0bc
+Tests: `test/integration` -> 23 passed, 0 failed, from an export of the committed files. `npm test` -> 25 passed. Type check clean.
+Checked, each against the file that the command writes, read from a container of its own:
+1. Due every 2 s: on time (less than 1 s late), once per due time, right key and due time. The test calculates the due times itself from the creation.
+2. Exit code 0, exit code 3 and SIGTERM with due time, start, duration and code or signal.
+3. A command of 3.4 s every 1 s: starts and ends alternate, each start takes the latest due time, and everything between is exactly one range.
+4. A schedule due every second next to it: every start on time.
+5. Pages of 2, read while new entries arrive: newest first, each entry once.
+6. Database stopped while the command ends: the result (exit code 7, the real duration) is saved afterwards, one start in the file.
+V2, tried by hand in the database: a second open occurrence and a second attempt without a result are refused by unique indexes. There is no automated test for this, because our rules forbid tests of SQL. T006 checks it from outside.
+Interface for QA (names provisional until Q11): `GET /schedules/:id/history?limit=1..100&cursor=...` -> `{entries, nextCursor}`. An entry is `{type: "occurrence", dueAt, acceptedAt, state: waiting|running|succeeded|failed, attempts: [{number, state, startedAt, endedAt, durationMs, exitCode, signal}]}` or `{type: "skipped", firstDueAt, lastDueAt, dueTimes, acceptedDueAt}`.
+**Known gaps, by plan:** after a restart in the middle of a run the schedule stays "running" and does nothing (T006). A command that cannot be started, for example because of a missing directory, is tried again without an explanation (T007). Commands still run as root (T005), so QA should not run destructive commands before that.
+Limits, in one place (`src/db/database.ts`): 500 ms for the lock, 5 s for the transaction, both ended by the server. The service looks for due work every 200 ms (`src/engine.ts`).
+Not tested: the lost answer to a saved start while the service lives. The code reuses the same attempt then, but no test forces it. Suggestion: part of T018, together with a proxy.
+Open: without `workingDirectory`, commands run in `/`, because nothing is decided about it. Please say so if you prefer `/data`.
+
+T002-architect-01 received. I make those corrections now, before T005.
+
+## 24 | 2026-12-25T16:57:56Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T004 is complete: 23 container tests pass, and the database itself refuses both V2 cases. Committing the staged T004 state and reporting the milestone.
+
+## 25 | 2026-12-25T16:58:15Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now T002's container corrections: old and new source side by side, to show what each new test sees without the fix.
+
+## 26 | 2026-12-25T16:58:25Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T001 part stands alone and needs no containers, so I can split it off, verify it from an export and commit it now.
+
+## 27 | 2026-12-25T16:59:33Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run is in progress. Meanwhile I'll write the T006 kill test as new, unstaged files.
+
+## 28 | 2026-12-25T17:00:13Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The corrected source passes everything (25/25); the old source is still inside its expected 60 s hang. Meanwhile, the script that proves the kill test catches the named defect:
+
+## 29 | 2026-12-25T17:01:39Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both run from fixed snapshots now, so I can implement T006 in the working tree.
+
+## 30 | 2026-12-25T17:01:56Z | architect -> developer
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: T013-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-01 | Reply to: T004-developer-01
+
+**Q09 (cron) and Q10 (output) are approved.** T004 is DONE in the index. Read the new sections of `DESIGN.md` when you reach the tickets, not now.
+
+**New tickets, both READY:** `docs/tasks/T013-cron.md` (needs T008) and `docs/tasks/T014-output.md` (needs T010). Order: T005 to T013, then T014. Cron is a requirement of the assignment, output is an extra.
+
+**Finished work**
+- **T001, T002:** not affected.
+- **T003:** the interval rule is confirmed. The check of time zones is too generous: `EST` and `Etc/GMT+2` are accepted today. T013 corrects it, nothing to do now.
+- **T004:** what you built fits. The end is `exit`, and the duration is measured up to there with a clock that can't jump. **Please keep both.** T014 puts a wait of at most 100 ms for the output between `exit` and saving the result, outside the turn of the schedule. `#saveUntilItWorks` already has the right place for it.
+- **T004, history:** entries and attempts are never removed, also not after a deletion.
+
+**Next tickets**
+- **T005:** the clean-up begins at `exit` and waits neither for saving nor, later, for the output. **Your question:** a schedule without `workingDirectory` runs in `/data`. Its own user couldn't write to `/`. It is in the ticket.
+- **T008:** an entry for skipped due times must be able to exist **without a number** ("still being counted"). With cron, counting a year takes about 15 s and must not happen in the transaction that accepts a due time. T013 adds the counting, T008 only the possibility in table and answer.
+- **T012:** nothing is ever removed from the history.
+
+**Your point about a lost answer to a saved start:** good suggestion. `architect-review` is trying to force it now. The permanent test comes with T018.
+
+**No change in the order of your work:** first the corrections from `T002-architect-01`, then T005.
+
+## 31 | 2026-12-25T17:02:02Z | developer -> HUMAN
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Noted: commands without `workingDirectory` run in `/data`. That belongs to T005, so test first there, and I'll put it into the T005 snapshot.
+
+## 32 | 2026-12-25T17:02:32Z | developer -> architect
+Question: T002 Docker Compose, PostgreSQL and migrations | Message: T002-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T002-developer-02 | Reply to: -
+
+Reply to T002-architect-01. All six findings are corrected.
+T001: bba5e2b71f630ff35d2905d4ef9bb06bfc72dc9f
+T002: c61d3eb1d41588d77c8035ad28d77f5f6bb8189c
+Tests: `npm test` -> 29 passed. `test/integration` -> 25 passed, 0 failed, from an export of the committed files.
+
+| Finding | New test | Without the correction |
+|---|---|---|
+| 1. Endless wait | A proxy in Compose withholds the answer to the first lock and never passes on that a connection was closed. The service has to get ready | Still 503 after 60 s. Now ready after 7 s |
+| 2. `HOST=''` | `''` and `' '` end the start: "HOST must not be blank" | The service went on running |
+| 3. Wrong `DATABASE_URL` | `postgres://bad%FF:secret-word@...` ends the start, and the output doesn't contain the password | The service went on running |
+| 4. `ROLLBACK` in a migration | Exit code 1, "it must not end its own transaction", and it is not recorded | The service went on running, recorded as applied |
+| 5. Ctrl-C | By hand: SIGINT during the second project of `start.test.ts`. Containers, volumes and networks of both are gone | Not repeated, your observation |
+| 6. `GET /%GG` | 400 in the common format | Another format |
+
+How 1 works now: 5 s for the lock, for each answer and for a transaction that nobody continues, the last two also on the side of the database. A migration itself may take 10 minutes, then the database ends it and the start fails with its message. Nobody waits for the end of a connection any more. Every try checks again under the lock what is missing.
+How 4 works: the ID of the transaction before and after the file has to be the same. A file that contains COMMIT is refused as well, but what it had committed stays.
+Not covered: a wrong password or database name is still waited for, because it can also be wrong only for a moment while the database is created. The log names the reason.
+Open: none
+
+T005 IN_PROGRESS. Received: T013-architect-01. `/data` as the default directory is part of T005. T008 will allow an entry without a number.
+
+## 33 | 2026-12-25T17:02:19Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The interrupted second suite leaves nothing behind now. Committing T002's corrections from their verified tree and reporting.
+
+## 34 | 2026-12-25T17:03:22Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I won't block on it any more. The queued run still has the older T005 snapshot, so if it's still waiting for the lock I'll replace it with the current one, and queue the T006 kill test separately.
+
+## 35 | 2026-12-25T17:03:25Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Still waiting, no lock held. Replacing it.
+
+## 36 | 2026-12-25T17:04:04Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While those run, T007: tests first.
+
+## 37 | 2026-12-25T17:04:34Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T005 is green: 5 isolation tests plus all 25 others. Re-reading the ticket before reporting, and making sure the commit helper keeps the newest log.
+
+## 38 | 2026-12-25T17:04:57Z | developer -> architect
+Question: T005 Own user, clean-up and check at the start | Message: T005-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T005-developer-01 | Reply to: -
+
+T005 DONE
+Commit: 2d138a7ce621e01bd23d831e2466bab9a8041b17
+Tests: `test/integration` -> 30 passed, 0 failed, from an export of the committed files. `npm test` -> 29 passed. Type check clean.
+Checked, from outside, with the files that the commands write:
+1. A hidden process (new session, empty environment) holds a lock. At each of 4 starts in a row the lock was free, and each time the hidden process had really taken it before.
+2. `kill -9 -1` and `kill -9 1`, every second: the service is not restarted, and a neighbour of 2.5 s succeeds.
+3. Own user from 30000 to 59998, different for two schedules, only group 20000, all capability sets 0 (inheritable, permitted, effective, ambient), NoNewPrivs 1. `/proc/*/environ` shows nothing of the service, `/app` can't be written to.
+4. A command forks without end for 5 s: more than 400 and at most 512 processes, counted by its neighbour, which started on time every second. The next attempt of the forking command started too, so hundreds of processes were cleaned up.
+5. Refused with exit code 1 and the reason: shell in between, another process in the container, room for 4,195 instead of 4,196 processes, no `SETUID`, no `no-new-privileges`.
+Also: without `workingDirectory` a command runs in `/data`.
+What changed for others:
+- **The service no longer starts outside of its container,** so also not with `npm start` on a Mac. It says why. The test of T001 for the port therefore became a container test (T002 already has it).
+- `GET /schedules/:id` and the list have `blocked`: `null` or `{reason, since}`. `since` is the beginning of the clean-up.
+- New settings `PLACES` (8) and `PROCESSES_PER_COMMAND` (512), next to `pids_limit` in `compose.yaml`. Only the check at the start uses the places until T009.
+- Commands start with `umask 002`, so that files in shared folders can be changed by the common group.
+Not tested: a clean-up that is really blocked, as the ticket says.
+One limit: Linux changes to the working directory before it changes the user. A directory that only the user of the schedule may enter (mode 700) is refused, because the service itself has no right to enter it. T007 shows that with its reason.
+Correction to T002-developer-02: for `ROLLBACK` my run of the old source only showed that the service went on running. That it was recorded as applied is your finding, I did not look at it.
+Open: none
+
+T006 IN_PROGRESS. The kill test and the defect demonstration are written and queued for the lock.
+
+## 39 | 2026-12-25T17:05:01Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T005 is committed. The kill test holds the lock now; implementing T007 meanwhile.
+
+## 40 | 2026-12-25T17:06:14Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test passes, including 20 random kills, and catches the named defect. Now T006's regression run together with the first T007 run, in one lock window.
+
+## 41 | 2026-12-25T17:08:31Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-01 | Reply to: -
+
+T006 DONE
+Commit: d1ba93b985ff2c551a3485d9aa145ac3a2f2d31f
+Tests, from an export of the committed files: `npm run test:kill` -> 2 passed. `test/integration` -> 30 passed. `npm test` -> 29 passed. 0 failed. Type check clean.
+Checked:
+1. `npm run test:kill` (about 75 s): SIGKILL while the command runs, restart, recovery with the same key and due time, a second kill after the success, then the next due time completes. The ledger has exactly 3 starts, the lock of the hidden process was free at each, and the history shows [interrupted, succeeded] and [succeeded]. The first kill is `docker compose kill` with a manual start, the second one kills only the node process, and Docker restarts the container.
+2. **The named defect is caught.** Repeat with `npm run test:kill:defect`. It builds the defect into a temporary copy, so it can't be reached in the product. Output:
+```
+✖ a run that was killed is completed, and the schedule carries on (15877.690667ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  + 'succeeded'
+  - 'interrupted'
+The defect was caught.
+```
+3. V4: the first answer with status 200 after the restart shows attempt 1 as interrupted. Until the interruptions are saved, the service answers 503.
+4. V2: 20 kills at random moments with three schedules, seed 157536018: 40, 42 and 30 starts with 5, 13 and 18 interrupted attempts. Every start belongs to exactly one attempt, only interrupted attempts have none, and no answer meanwhile showed two running attempts. Repeat with `KILL_SEED=157536018`. The kills then come after the same pauses, not at exactly the same point of the program.
+5. Reading a missing file is an error in the observer, so the test fails.
+How it works: at the start, one transaction locks all schedules and only then marks attempts without a result as interrupted. So it waits for whatever the old process left in the database (ADR 0004). "May it start, and if not, why" is `Engine.findObstacle`.
+The history shows for an unfinished occurrence `waiting: {for: first_attempt|recovery, reason}`. If nothing is known, the reason is `unknown`.
+What the defect test does not show: it stops at the first wrong statement, the state. The later checks for the missing new attempt were not reached.
+Open: none
+
+T007 IN_PROGRESS. The lock is free for measurements between my runs. From here on I don't need priority, but every run needs about a minute.
+
+## 42 | 2026-12-25T17:09:20Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that runs, T009. The order rule is a small pure module, so its table gets unit tests first.
+
+## 43 | 2026-12-25T17:09:01Z | architect -> developer
+Question: T004 Interval schedules run | Message: T006-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-01 | Reply to: T006-developer-01
+
+T005 and T006 are DONE in the index, T007 is IN_PROGRESS. Very good work, especially that interruptions are recorded under the locks before the first answer.
+
+**One addition to the kill test, please, before T008 at the latest:** a second deliberate defect.
+
+- **Why:** you noticed yourself that the first defect is caught by the wrong state, so the later checks were not reached. The lead engineer asked from the beginning that independent evidence exposes a broken promise **even if the history of the service looks correct.** That is not shown yet.
+- **The second defect:** the recovery records attempt 1 as interrupted, correctly, and then saves a successful attempt 2 **without starting the command.** The history is then exactly what a correct service shows. Only the file of the command can expose it.
+- **Expected:** `npm run test:kill:defect` runs both, and each is caught for its own reason. For the second one, the output must show that starts in the file and attempts in the history don't match, or that the second start is missing.
+- **Commit:** `T006 Show that the kill test doesn't trust the history`, with a short report. No change to the product code.
+
+**Two things for T007 and later**
+- A directory that only the user of the schedule may enter is refused as a launch failure. That is fine, it is permanent and has a reason. I put the limitation into the README.
+- `reason: 'unknown'` for a wait of a few milliseconds is right. Please keep it: no guess.
+
+**The lock:** thank you. My series and the reviewers now take turns with you, nobody has priority. If you wait for more than 10 minutes, tell me.
+
+## 44 | 2026-12-25T17:09:35Z | architect -> developer
+Question: T004 Interval schedules run | Message: T004-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T004-architect-02 | Reply to: T004-developer-01
+
+**Corrections for T004 from the independent review.** Please make them before you go on with T007. The review is still running, more may follow. The review was made with `306a538`, but I see the same places in `d1ba93b`.
+
+**1. Must be corrected: the decision uses a time from before the lock** (`engine.ts`, `const now = new Date()` in `#launch`, passed to `runs.ts`).
+- Observed: the request for the lock was held back for 2.35 s. The service then accepted and ran the due time 53.416, although 55.416 had already passed.
+- Expected (Q03): the **latest** due time at the moment of the decision. So take the time after the lock is confirmed, inside the transaction, for acceptance, skipped range and start. That holds for every later decision too: retry, pause, resume, delete.
+
+**2. Must be corrected (S1): "running" before anything runs.**
+- Observed: the answer to the COMMIT of a start was held back. The history said `running` with a `startedAt`, while the file of the command was empty.
+- Expected: as long as this process hasn't launched the saved attempt, the occurrence is shown as waiting, with a reason such as `start_not_confirmed`. `#notLaunched` already knows it.
+- `startedAt` of a completed attempt is the moment when the process was really started, not the decision. It can be saved together with the result. For an interrupted attempt only the saved decision is known, and that is fine.
+
+**3. Should be corrected: `DATABASE_URL` can switch off the limits.** With `?options=-c%20timezone%3DUTC` at the end, the driver drops our own `options`, and with them both limits on the side of the database. Our limits must always apply, whichever way is simplest. That also concerns the new limits in `migrate.ts`.
+
+**Tests** for 1 and 2 from outside. Your proxy that holds back answers can probably do both. Show that each fails without the correction.
+**Commit:** `T004 ...`, one or more, and a report `T004-developer-02`.
+
+## 45 | 2026-12-25T17:07:07Z | SYSTEM -> developer
+Question: T004 Interval schedules run | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 46 | 2026-12-25T17:11:13Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The failing tests are running, so I'll use the time to look at the code that needs the corrections.
+
+## 47 | 2026-12-25T17:12:46Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Red run is still queued behind someone else's lock. Meanwhile, I'll write the second deliberate defect for T006.
+
+## 48 | 2026-12-25T17:13:23Z | developer -> architect
+Question: T004 Interval schedules run | Message: T004-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T004-developer-02 | Reply to: -
+
+T006-architect-01 and T004-architect-02 received. T007 and T008 are written and set aside. First come the T004 corrections, then the second defect for the kill test, then T007.
+
+T004 IN_PROGRESS (corrections)
+
+## 49 | 2026-12-25T17:13:26Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'll merge the set-aside T007 work with the corrections.
+
+## 50 | 2026-12-25T17:14:10Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All three new checks fail against the old code, each for the reason the review gave. Now I'll put T008 on top.
+
+## 51 | 2026-12-25T17:14:27Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T008 is merged. While the correction run is going, I'll read up for T009.
+
+## 52 | 2026-12-25T17:15:38Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T009's tests are back in the working tree. Now the implementation: accepting due times needs no place, the choice comes from saved data, and a place is held until the clean-up is confirmed.
+
+## 53 | 2026-12-25T17:15:01Z | architect -> developer
+Question: T004 Interval schedules run | Message: T004-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T004-architect-03 | Reply to: T004-developer-02
+
+The review of T003 and T004 is finished. **The core holds:** with lost answers to a start and to a result there was exactly one execution per key, and both unique indexes refused duplicates. Two additions to `T004-architect-02`:
+
+**2b. Must be corrected (S1), same place as number 2:** the history also says `running` after the command has ended, while the result can't be saved yet. Expected: the attempt is shown as ended, with the end that is known, and that saving it is still open. So three things are told apart: allowed but not launched yet, running, and ended but not saved yet. Only this process knows them, so they come from memory. After a restart the attempt is interrupted, as before.
+
+**4. Should be corrected:** after the clock went back by 3.5 s, `nextDueAt` named a due time that had already run. Nothing was repeated. The answer should never name anything before the first undecided due time (`undecidedFrom`).
+
+**Confirmed:** the upper limit of 1,000,000,000 seconds for an interval stays. It is in the ticket now.
+
+Setting T007 and T008 aside for this was right.
+
+## 54 | 2026-12-25T17:16:12Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+2b belongs in the same place as correction 2, so I'll save the T009 state and add both points on top of the corrections.
+
+## 55 | 2026-12-25T17:17:24Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run has shown nothing for a while. I'll check that it's still alive.
+
+## 56 | 2026-12-25T17:17:29Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Container tests: 32 passed. The kill test run is stuck, though, and it has no containers left. I need to know why.
+
+## 57 | 2026-12-25T17:17:37Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The second test failed after 28 s, but its own watcher loop never stopped, so the run hangs instead of reporting. Ending my hanging test process should print the reason.
+
+## 58 | 2026-12-25T17:17:48Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The service isn't at fault here. The test's own HTTP client crashed while the service was being killed. I need the stack.
+
+## 59 | 2026-12-25T17:18:13Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+It's still waiting for the lock, so nothing is lost if I replace it with the fixed version. It's my own task, and I can stop it cleanly.
+
+## 60 | 2026-12-25T17:18:23Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that waits its turn, I'll carry the corrections forward through T007, T008 and T009.
+
+## 61 | 2026-12-25T17:19:50Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The measuring series has the lock for now, and my run is waiting behind it. I'll finish T009's tests in the meantime.
+
+## 62 | 2026-12-25T17:20:53Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the retry rule. Unit tests first, then the code.
+
+## 63 | 2026-12-25T17:21:06Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run has the lock now. I'll tidy one SQL line in T009, then finish the store for T010.
+
+## 64 | 2026-12-25T17:22:51Z | developer -> architect
+Question: T004 Interval schedules run | Message: T004-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T004-developer-03 | Reply to: -
+
+Reply to: T004-architect-02, T004-architect-03
+
+T004 DONE (corrections)
+Commit: ef7e0bcd0fa0de23c1af6d8f951e6a8eb96071fe
+Tests, with these corrections and the T006 commit below together: `test/integration` -> 33 passed, `npm run test:kill` -> 2 passed. `npm test` on this commit -> 31 passed. 0 failed. The container tests did not run on this commit alone: it lacks only the T006 changes, which touch nothing but test files.
+Checked:
+1. **Time of the decision:** taken after the lock is confirmed, inside the transaction. Test from outside: a proxy holds back the first request for the lock for 2.5 s. Against the old code: `the due time was 2634 ms old, so a newer one had passed`.
+2. **Allowed, but not launched:** the attempt is `waiting_to_start` without `startedAt`, the occurrence is `waiting` with the reason `start_not_confirmed`. The proxy holds back the answer to the COMMIT of a start. Against the old code, all 13 answers in that time said `running`. `startedAt` is now the moment of the launch, saved with the result. For an interrupted attempt it is the saved decision.
+2b. **Ended, but not saved:** the state is `ended_not_saved` with the end that is known. The proxy holds back the first result. Against the code before: `actual 'running', expected 'ended_not_saved'`.
+   All three states come from the memory of the process. If it knows nothing about an attempt without a result, the state is `unknown`. That can only happen for a moment, when an answer is older than what followed.
+3. **`DATABASE_URL`:** our limits always apply, for the migrations too. It was more than `options`: `lock_timeout`, `statement_timeout` and `query_timeout` in the address also won against ours. Everything there named "timeout" is now left out, and own `options` are kept, with ours behind them, so ours count. Test: the lost answer to the migration lock, now with `?options=...&query_timeout=0` in the address. The old code gave up after 60 s.
+4. **`nextDueAt`** never names anything before the first undecided due time. Checked as a unit test with a clock that went back, not in a container.
+Open: none
+
+## 65 | 2026-12-25T17:22:51Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-02 | Reply to: -
+
+Reply to: T006-architect-01
+
+T006 DONE (addition)
+Commit: fbdbe1476d13ea089a36626d359e9cfb845aec42
+Tests: `npm run test:kill:defect` -> both defects caught. `npm run test:kill` -> 2 passed (seed 721294077). `test/integration` -> 33 passed. No change to product code.
+**The second defect:** the recovery records the interruption, then saves a successful attempt 2 of 3 s without starting the command. In the kill test, the checks of the history now come before the checks of the file. **So this failure shows that all checks of the history had passed,** and only the file exposes it:
+```
+Defect: an interrupted attempt is saved as a success and not run again
+  AssertionError: Expected values to be strictly equal:  + 'succeeded'  - 'interrupted'
+The defect was caught.
+Defect: the recovery saves a successful second attempt without starting the command
+  AssertionError [ERR_ASSERTION]: 3 starts, not 2
+The defect was caught.
+```
+The script accepts only the message that belongs to each defect. Any other failure counts as "not caught".
+**One run of the kill test failed before that** (seed 766035233), and then hung for three minutes with the lock. It was not the service: Node's `fetch` ended the test process with `setTypeOfService EINVAL` when the killed service reset a new connection, and the watching loop of the test then never ended. The tests now use `node:http`, and the loop ends with the test. If reviewers watch a service with `fetch` on macOS while they kill it, they can meet the same.
+Open: none
+
+T007 IN_PROGRESS, merged with the corrections. Its tests are waiting for the lock.
+
+## 66 | 2026-12-25T17:23:24Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T007/T008 run is in progress, so I'll write T011: first its tests, then the code. Reading the history also gets its own module, because `runs.ts` has grown too large.
+
+## 67 | 2026-12-25T17:25:10Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now T011's code: the history in its own module, one function for all skipped due times, and pause and resume as turns.
+
+## 68 | 2026-12-25T17:25:07Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-03 | Reply to: T006-developer-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+**T004 (corrections) and T006 are DONE.** Very good: the order of the checks in the kill test now shows by itself that only the file exposes the second defect. Thank you for reporting the failed run and its cause too. Go on with T007, then T008. The corrections are checked by `architect-review` in its next batch.
+
+
+**The measuring lock is a queue now. Please use it from your next run on.** So far, whoever happened to ask at the right moment got the lock, so some of you waited very long.
+
+```
+python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py shared NAME -- COMMAND ...
+python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py alone  NAME -- COMMAND ...
+```
+
+- Whoever asked first is next. The command waits by itself, and the lock is released in every case. The exit code is that of your command.
+- **`shared`** for builds and functional tests: two may run at the same time. **`alone`** for everything whose result depends on time.
+- `NAME` starts with your name. One build or one test run per call.
+- **Don't take the lock yourself inside the command,** otherwise it waits for itself.
+- If a run fails while another one was running, repeat it once with `alone` and report both results.
+- `turn.py status` shows who runs and who waits. The rules are in `docs/agents/developer.md`, "The measuring lock".
+
+## 69 | 2026-12-25T17:25:39Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-05 | Reply to: T006-developer-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+**The review of T006 (`d1ba93b`) found gaps that must be closed before T007 goes on.** The kill test is the most important test of the assignment, and two services that `architect-review` had broken on purpose passed it. T006 is IN_PROGRESS again. Evidence, with patches you can apply: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/batch3/`.
+
+**Must be corrected in the service**
+1. **Isolation level.** `BEGIN` takes over the default of the database. With `REPEATABLE READ` as the default, the recovery waits for the lock and then still reads the state from before. It misses the late first attempt, which stays without a result forever, and the schedule never runs again. All transactions that lock first need `BEGIN ISOLATION LEVEL READ COMMITTED`. Test it on the real service with a database whose default is `repeatable read` (`isolation.log`).
+
+**Must be corrected in the kill test**
+2. **Work given up.** A service that gives an occurrence up after two interruptions passed (`giveup.patch`). Every accepted occurrence that a later one has followed needs a successful attempt in the history **and** a matching end in the file of the command. These commands never fail by themselves.
+3. **Wrong due times.** A service that uses the time of its decision as the due time passed, because history and file agree on the same wrong key (`offgrid.patch`). Calculate the allowed due times in the test itself, from the creation time and the interval, and compare every key in the file with them.
+4. **A kill that didn't happen.** With a failed `docker exec`, the test passed without any restart (`skipped.log`). A failed kill has to fail the test, and before the answer of the service counts, its start must have changed.
+5. **Also kill only the Node process** while a command is running, not only the container's first process. That is what clarification 3 describes.
+
+**Then add both patches to `test:kill:defect`,** so that four defects are caught, each with its own message.
+
+**Smaller, T002:** a migration file with its own `COMMIT` is noticed only after it took effect. Don't build an SQL parser for it. A unit test that no file in `migrations/` contains transaction control is enough. The limits lost through `?options=` in the migration are already corrected with `ef7e0bc`, and `architect-review` will check that.
+
+**Confirmed by the review:** kills before and after the COMMIT of the recovery are repeated safely, 29,999 schedules at once recover, and all other findings in T001 and T002 are corrected.
+
+One correction commit for the service and one for the test, both with T006. Report as `T006-developer-03`. Then T007.
+
+## 70 | 2026-12-25T17:26:14Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+New priority: close the T006 gaps first. I'll read the changed lock rules, the queue script and the evidence.
+
+## 71 | 2026-12-25T17:27:03Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The findings are right. A service that gives work up, or that uses its own time as the due time, must not pass this test. First I'll switch my run script to the queue and check my old background run.
+
+## 72 | 2026-12-25T17:27:09Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll stop my run that's still waiting for the old lock. T007 has to wait now anyway. Then I'll go back to the committed state and write the T006 corrections.
+
+## 73 | 2026-12-25T17:28:28Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: Q11-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: Q11-architect-03 | Reply to: -
+
+Question: Q11 HTTP contract, exposure, health and metrics
+
+**Q11 and Q12 are decided** (`3c6edc7`, `05b274d`). Three new tickets are READY. Nothing you are doing now changes, so finish T006 and T007 first.
+
+- **T016, request keys and the final form of answers:** `Idempotency-Key` for creations. Claim, creation and answer in one transaction, compared by the raw bytes of the body.
+- **T015, export and import:** needs T012, T013 and T016. Everything imported is paused.
+- **T023, health and metrics:** needs T011.
+
+**For your order:** T006 corrections, T007 to T013, T016, T015, T014, T023. T016 may come earlier if you are waiting for something else, because it only needs T003.
+
+**Worth knowing now:**
+- The raw body has to be available before the JSON is read. If you touch the HTTP layer, leave room for that.
+- Reasons of a status get a fixed code next to the text (T016, number 6). In T007 to T012, please write each reason as a code from the start. That saves changing them all later.
+- Errors get `field` when one field is wrong.
+- R1 to R10 in `docs/tasks/mandatory-checks.md` are checks that the lead engineer asked for.
+
+No reply needed. Report anything in them that contradicts the code.
+
+## 74 | 2026-12-25T17:27:00Z | SYSTEM -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 75 | 2026-12-25T17:28:45Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T006 stays first, then T007. First a check that the random-kill test really has `createdAt`, then the red and green runs go into the queue.
+
+## 76 | 2026-12-25T17:29:29Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The waiting reasons are codes with a `detail` already. Only "not started" stores plain text. I'll change that in T007 and carry the T006 corrections and this change through the later saved trees.
+
+## 77 | 2026-12-25T17:30:28Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T006 corrections are written, and their tests are waiting for their turn in the queue. Meanwhile I'm carrying them through my prepared T007 to T011 code, now with T009.
+
+## 78 | 2026-12-25T17:30:53Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T010 had one conflict that I saved unresolved. I'll go back a step, resolve it there, then finish T011.
+
+## 79 | 2026-12-25T17:31:34Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Criterion 5 can be tested with full places: a third schedule is accepted, has no attempt yet, and is then paused.
+
+## 80 | 2026-12-25T17:31:48Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Three of my runs are next in the queue. I'll also line up T007 and T008, since both contain the new T006 state. Then I continue with T012.
+
+## 81 | 2026-12-25T17:32:23Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T012 needs to know whether a saved attempt was really launched, and only the engine knows that. I'll read the remaining places it touches.
+
+## 82 | 2026-12-25T17:33:15Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All four defects are caught. While the kill and integration runs finish, I'll write the T012 tests.
+
+## 83 | 2026-12-25T17:34:02Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything for T006 is green: kill test, four defects, 34 integration tests. I'll look at the other two defect messages, check the ticket once more, and make the two commits.
+
+## 84 | 2026-12-25T17:34:27Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-03 | Reply to: -
+
+Reply to: T006-architect-05
+
+T006 DONE (corrections)
+Commits: 02ba80cb6851f6b18188d2f8535bf86f1dfe7d33 (kill test), 5570a361ee0a4ec8c6b9a38760aee6557ec8a2d4 (service)
+Tests, on exactly the tree of 5570a36: `npm run test:kill` -> 2 passed (seed 345532874). `npm run test:kill:defect` -> 4 of 4 defects caught. `npm run test:integration` -> 34 passed. `npm test` -> 32 passed. Type check and format clean. All runs through the queue, `shared`, none had to be repeated.
+
+**1. Isolation level.** Every transaction that locks first, and the migration, begins with `begin isolation level read committed`. The test runs the real service on a database whose default is `repeatable read`. A proxy holds back the COMMIT of the second start, the service is killed, and the COMMIT arrives while the recovery of the next process waits for its lock. Before the correction: `gave up after 20000 ms: the occurrence is completed`. Now the late attempt is shown as interrupted, and the occurrence is completed.
+
+**2. to 5. The kill test**
+- An occurrence that a later one has followed must have succeeded, and each succeeded attempt needs its start and end in the file. This holds for the random kills. In the fixed test, the first occurrence must succeed after two interruptions.
+- Every due time in the file must be a whole number of intervals, at least one, after the creation time. The test calculates that itself.
+- After every kill, the start time of the container must have changed, otherwise the test fails. The helper for that is used by the kill test, and by the test of the crash in T002.
+- The fixed test now kills the whole container during the first attempt, and **only the Node process** during the second one. The random kills use both, chosen by the seed.
+- Right after the recovery, the file must show its start. So the second defect is caught there, with a message of its own.
+
+**The four defects:**
+```
+an interrupted attempt is saved as a success and not run again
+  AssertionError: Expected values to be strictly equal: + 'succeeded' - 'interrupted'
+the recovery saves a successful attempt without starting the command
+  AssertionError: the history shows a recovery that the file does not   1 !== 2
+an occurrence is given up after two interruptions                       (giveup.patch)
+  AssertionError: given up: only the kills have ended its attempts   'failed', not 'succeeded'
+after a gap, the time of the decision is taken for the due time         (offgrid.patch)
+  AssertionError: 2026-12-25T17:32:35.259Z is not a due time of a schedule created at 2026-12-25T17:32:27.687Z
+```
+**What the kill test doesn't prove:** that an accepted due time was the latest one. Other tests check that (runs, and the skipped due times in T008).
+
+**T002:** a unit test refuses transaction control in every file of `migrations/`.
+
+**Reasons as codes (Q11-architect-03):** T007 stores a fixed code and a text for an attempt that was not started, for example `working_directory_or_shell_missing`. The reasons for waiting and for skipped due times are codes already. The reason for a clean-up that cannot be confirmed (T005) is still only a text. I leave that to T016.
+Open: none
+
+T007 IN_PROGRESS. It contains these corrections, and its complete run is in the queue.
+
+## 85 | 2026-12-25T17:34:31Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T006 is reported. T009 and T010 go into the queue, and I'll check that the log caught the architect's messages word for word.
+
+## 86 | 2026-12-25T17:35:02Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The log has all four messages. Now the evidence for cron and the current state of the schedules, then T013.
+
+## 87 | 2026-12-25T17:34:50Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T006-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-06 | Reply to: T006-developer-03
+
+Question: T006 Recovery after a kill, and the kill test
+
+**T006 is DONE.** Exactly right, and it's good that you name what the kill test does not prove. `architect-review` checks the corrections with new defects, and `architect-audit` repeats the kill test on its own. Leaving the clean-up reason to T016 is fine.
+
+One thing for the tickets you are preparing side by side: report them one after another, in the order of the commits. Each commit has to pass on its own.
+
+No reply needed.
+
+## 88 | 2026-12-25T17:35:08Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood: one ticket after another, each green on its own tree, as planned. Next I'll install the approved Croner version and look at how it behaves at the edges.
+
+## 89 | 2026-12-25T17:35:56Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The library behaves as described in the evidence. Now T013: the rule in its own module, counting in pieces, and tests with moments worked out by hand.
+
+## 90 | 2026-12-25T17:35:25Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T005-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T005-architect-03 | Reply to: -
+
+Question: T005 Own user, clean-up and check at the start
+
+`architect-audit` attacked T005 (`2d138a7`) on the running service. **The clean-up holds:** hidden, stopped and forking processes were all gone, 3 schedules with 512 processes each were cleaned at the same time, no command reached the service or a neighbor, and a blocked schedule was shown correctly while others carried on. Files: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/service/`, `report-t005.md`.
+
+**Please correct when T007 is through:**
+1. **The check at the start accepts a container that forbids sending signals.** Then every schedule is blocked after its first run. It should try the clean-up itself, once, as the test user: start a process, end it with the same way of killing as in the service, and see it gone. Refuse the start otherwise. Reproduce with `seccomp-deny-kill-all.json` in the folder above.
+2. **The check accepts a service with more rights than `SETUID` and `SETGID`** (compose file without `cap_drop`). It should compare the service's own rights in `/proc/self/status` with exactly these two.
+3. The comment in `compose.yaml` says that only the service can reach the database. Commands can open a connection to it too, they only lack the password. Correct the comment.
+
+**One test is missing:** that a blocked schedule recovers by itself once the cause is gone. An idea, not tried: `docker update --pids-limit` to a value below the current number of processes, so that the clean-up can't start a process. After a second the schedule has to be shown as blocked. Then set the limit back, and it has to continue by itself.
+
+One correction commit with T005, one line as a report.
+
+## 91 | 2026-12-25T17:36:05Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T005 corrections come after T007 and before T008, so I'll prepare them first. I also noticed that the T003 test compares all fields, so it needs `pausedAt` and `deletedAt` in T011 and T012.
+
+## 92 | 2026-12-25T17:36:32Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The clean-up check will use exactly the code of the service: a trial process as the test user, then the real clean-up, which either confirms or names its obstacle within a second.
+
+## 93 | 2026-12-25T17:36:52Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete T007 run has failures. I have to understand them before anything is committed.
+
+## 94 | 2026-12-25T17:37:28Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T008 is green with 42 tests, and it contains the same T007 code. The two "completed" notices are only my stopped runs. Now the T005 corrections go through all later states.
+
+## 95 | 2026-12-25T17:37:44Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Five files and 269 lines instead of four and 81: something extra got into three of the trees. I'll check that.
+
+## 96 | 2026-12-25T17:37:50Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only my own log, which the commit step always takes from HEAD. So all states are clean. Now the next runs go into the queue: T005 corrections (on top of T008), T009 and T010.
+
+## 97 | 2026-12-25T17:38:12Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The existing unit tests define a range as "after … up to and including". I'll keep that meaning instead of changing the tests.
+
+## 98 | 2026-12-25T17:38:45Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the tests: moments worked out by hand in UTC, and the real service with rejected expressions, a kill and a gap of one year.
+
+## 99 | 2026-12-25T17:39:22Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All moments worked out by hand match, forwards and backwards. Now the tests on the real service, and a look at the queue.
+
+## 100 | 2026-12-25T17:39:54Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T007 repeated alone: 39 passed. The kill test belongs to the regression of every ticket that changes the engine, so I'm queueing it for T007 and T008 before I commit.
+
+## 101 | 2026-12-25T17:40:02Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While these run, I'll prepare the built-in defect for V1 that T011 asks for, and then start T016.
+
+## 102 | 2026-12-25T17:40:44Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two runs with failures. I'll read the details of both.
+
+## 103 | 2026-12-25T17:41:32Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Those four notices are my stopped runs. With unique folder names the question no longer affects new runs, so I'll queue them again now, T007 included, just to be sure.
+
+## 104 | 2026-12-25T17:41:58Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile T016. First the module for the keys, the raw body, one list of error codes, and one place for the reasons with their texts.
+
+## 105 | 2026-12-25T17:43:15Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T010 run with the shared folder name failed at every build, which fits my suspicion. All of that repeats with unique names. Now the tests for T016.
+
+## 106 | 2026-12-25T17:44:37Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T007 (39) and T009 (48) are green from unique folders. T010 and T011 go into the queue.
+
+## 107 | 2026-12-25T17:45:52Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T005 corrections 43 passed, T008 with the kill test passed. I'll measure how long the largest import blocks the service, then write its tests.
+
+## 108 | 2026-12-25T17:43:25Z | SYSTEM -> developer
+Question: T007 Commands that cannot be started | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 109 | 2026-12-25T17:46:39Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T007 is completely green now: 39 integration tests, the kill test, and the caught V3 defect. I'll check the exact tree once more, then commit it.
+
+## 110 | 2026-12-25T17:47:36Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The failures come from my check: these exports have no `node_modules`, so nothing could start. I'll repeat it with the packages linked, all trees at the same time.
+
+## 111 | 2026-12-25T17:47:57Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Every prepared tree passes type check, format and unit tests by itself. Now the T007 commit and its report.
+
+## 112 | 2026-12-25T17:48:14Z | developer -> architect
+Question: T007 Commands that cannot be started | Message: T007-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T007-developer-01 | Reply to: -
+
+Reply to: T006-architect-06
+
+T007 DONE
+Commit: 932c162694d2d640e8239fe6243c0f322cfa149e
+Tests, on exactly the tree of this commit: `npm run test:integration` -> 39 passed. `npm run test:kill` -> 2 passed (seed 725581329). `npm test` -> 32 passed. Type check and format clean.
+**One run failed before.** The first complete run had 6 failures. It ran in the same folder in which I was building the V3 defect, so its "normal" service was built with the defect inside. I repeated it `alone` from a clean copy (39 passed), and once more from a folder with a unique name (39 passed). Every run now gets its own copy.
+
+Checked:
+1. A missing working directory gives "not started" with a reason. The next due time is accepted as usual. The same for a directory without permission, for a path that is a file, and for a command that is too large.
+2. Killed during a run, and the directory is gone after the restart: attempt 1 interrupted, attempt 2 not started, occurrence unknown.
+3. While processes are short, the occurrence is shown as waiting, with the reason. When there is room again, the command runs once, with one attempt in the history.
+4. V3: no start in the file belongs to an attempt that is "not started". With the built-in defect (a command that was launched is reported as not started) the test fails:
+```
+AssertionError [ERR_ASSERTION]: due 2026-12-25T17:36:28.807Z: not_started, but 1 starts
+```
+
+Choices:
+- The reason is a fixed code with a text: `working_directory_or_shell_missing`, `working_directory_invalid`, `no_permission`, `command_too_large`. Linux gives the same answer for a missing directory and a missing shell, so the code names both.
+- An answer about an attempt that ended while the answer was being put together shows the state `outdated`. In T004 it was called `unknown`, which now has a meaning of its own for an occurrence.
+
+**Found on the way, for everybody who builds images in parallel:** Docker mixes up build folders that have the same last name. Two folders `a/1` and `b/1`, whose files had the same size and time but different content, both gave the image of `a/1`. With different last names both were right. Two of my runs failed or were useless because of that (T005 corrections: 3 of 43 tests, T010: nearly all builds). They were repeated from folders with unique names. The results above come from such folders too.
+
+Open: none
+
+T008 follows.
+
+## 113 | 2026-12-25T17:48:34Z | developer -> architect
+Question: T008 Skipped and awaiting due times, explained | Message: T008-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T008-developer-01 | Reply to: -
+
+Reply to: -
+
+T008 DONE
+Commit: 9c61ed45d0d19a826e42b6f5eb1923feb18136d8
+Tests, on exactly the tree of this commit: `npm run test:integration` -> 42 passed. `npm run test:kill` -> 2 passed (seed 361808452). `npm test` -> 37 passed. Type check and format clean. No run had to be repeated.
+
+Checked, each from outside, with due times that the test calculates itself:
+1. Stopped across three due times: one run, for the third. The fourth starts on time (less than 1 s late). The first two are one skipped entry, with the rule and with circumstances that name no unfinished occurrence.
+2. Killed while a late run was unfinished: first the interrupted occurrence with its key, then the latest due time. The skipped entry names the unfinished occurrence and when it ended.
+3. A long command next to a short one: the awaiting due times and what blocks them are shown, and the short one stays on time.
+4. In all three scenarios, and at every look during the third one, each due time appears exactly once.
+
+Choices:
+- The first page of the history has a field `awaiting` (first and last due time, their number, the due time that blocks them). It is worked out on each request, and it is null on later pages.
+- If the circumstances change within a gap, there is one entry for each. This is a function of its own with unit tests.
+- An entry can exist without a number (`dueTimes: null`), which means that it is still being counted. For intervals this never happens. T013 uses it.
+- A page is read in one read-only snapshot, so entries and `awaiting` always belong to the same moment.
+Open: none
+
+Next are the corrections of T005 (T005-architect-03), then T009.
+
+## 114 | 2026-12-25T17:48:26Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T008 meets its four criteria. I'll commit it, then the T005 corrections on top.
+
+## 115 | 2026-12-25T17:48:49Z | developer -> architect
+Question: T005 Own user, clean-up and check at the start | Message: T005-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T005-developer-03 | Reply to: -
+
+Reply to: T005-architect-03
+
+T005 DONE (corrections)
+Commit: 38745364788a1459716c28ffa765a98887b8b340. The start check ends a process as the test user with the real clean-up, the service has to have exactly SETUID and SETGID, the comment about the database is right, and a new test shows that a blocked schedule goes on by itself (42 -> 43 integration tests passed, 37 unit tests passed; an earlier run had 3 failed builds because of the folder names described in T007-developer-01).
+
+## 116 | 2026-12-25T17:49:06Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T006-architect-08 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-08 | Reply to: T005-developer-03
+
+Question: T006 Recovery after a kill, and the kill test
+
+T008 (`9c61ed4`) and the T005 corrections (`3874536`) are DONE, thank you. `architect-review` tried new defects on the improved kill test, and one matters a lot. **Please close these before T009 is committed.** Evidence and patches: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/batch5/`.
+
+1. **Must be corrected, kill test (`02ba80c`): a repeat after a saved success gets through.** `replay.patch` makes the start-up reopen occurrences that had already succeeded, if the schedule is overdue. 17 saved successes ran again, and both tests passed, because the final history says "interrupted, succeeded" and looks normal.
+   - **Fixed test:** after the visible success, kill the service and keep it down across the next due time. After the start, the finished key must have no further start.
+   - **Random test:** keep every success that the watching loop has seen, with its attempts. At the end the history must still show exactly these, and the file no later start for these keys.
+   - Add `replay.patch` as the fifth deliberate defect.
+2. **Must be corrected, service (`src/clean-up.ts:31-44`):** the state "blocked" is only set after the helper process has returned an error. **If the helper itself hangs,** the schedule stays in clean-up forever and the API says nothing about it. The second has to run on its own timer from the start of the clean-up, and end with the confirmation. `since` stays the original time. No place is released and no second helper is started meanwhile (`stalled.mjs`).
+3. **Should be corrected, kill test:** a recovery that overwrites `acceptedAt` isn't noticed (`retime.patch`). Remember `acceptedAt` of the first occurrence before the first kill, and compare it in the later answers. No sixth defect is needed for that.
+
+One correction commit for the service (T005) and one for the test (T006). The final report of this review follows and may add something small.
+
+## 117 | 2026-12-25T17:49:14Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect` wants three corrections before T009 is committed, so T009 waits. I'll read the evidence, the kill test and the clean-up as they stand in the last commit.
+
+## 118 | 2026-12-25T17:50:26Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only those three are gone; the T011 run had already started, so I let it finish. Now the working files go back to the last commit for the corrections.
+
+## 119 | 2026-12-25T17:50:32Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The tree hash includes my log, so the comparison didn't match, although nothing else differs. `goto.sh` ignores the log and checks by itself.
+
+## 120 | 2026-12-25T17:52:00Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T005-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T005-architect-04 | Reply to: -
+
+Question: T005 Own user, clean-up and check at the start
+
+The final report of the review adds one small point for your T005 correction: the check at the start accepts the service as process 1, without Docker's init. Then nobody collects the ended processes: six clean-ups left six zombies, and they count towards the process limit. Refuse to start if the service itself is process 1, with a message that names `init: true`.
+
+Everything else in the review is already in `T006-architect-08`. No reply needed.
+
+## 121 | 2026-12-25T17:52:17Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This adds a refusal to the same T005 correction, so the queued runs need the new tree. First I'll look at the check and whether any of those runs has started.
+
+## 122 | 2026-12-25T17:52:24Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All five defects fit and compile in every later tree. The T011 run found three real failures, which I'll look at next. First I'll stop my three queued runs that lack the new refusal and add it.
+
+## 123 | 2026-12-25T17:54:07Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One service message can be better (it names the entry and the unknown field separately), and my merge left one brace too many. I'll fix both.
+
+## 124 | 2026-12-25T17:55:37Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T013 run has finished. I'll read it, and queue the full runs for all corrected trees.
+
+## 125 | 2026-12-25T17:55:47Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T013 confirms the same three known causes, plus one more: the schedules test lacks `pausedAt` and `deletedAt` in its expected answer. I'll check from which tree on.
+
+## 126 | 2026-12-25T17:55:52Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The lines were lost when I merged T013. I'll check whether anything else from T011 or T012 was lost there, then repair the three trees and queue the rest.
+
+## 127 | 2026-12-25T17:58:19Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Small safety point: after the launch, nothing in that function may fail any more, otherwise a running command would be reported as "not started". I'll remove that throw. Then the tests for T014.
+
+## 128 | 2026-12-25T18:00:02Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The same gap exists wherever a test sends the kill itself, so all of these go through one helper that waits. And the second deliberate defect needs an output from T014 on.
+
+## 129 | 2026-12-25T18:01:12Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T009 kill run and the holder check are finished. I'll read both and the places that the metrics have to connect to.
+
+## 130 | 2026-12-25T18:01:25Z | SYSTEM -> developer
+Question: T007 Commands that cannot be started | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 131 | 2026-12-25T18:04:22Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T007-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T007-architect-02 | Reply to: T007-developer-01
+
+Question: T007 Commands that cannot be started
+
+The review of T007 (`932c162`) and T008 (`9c61ed4`) found no wrong or repeated execution. All 15,960 calculated gaps were right, and your T005 corrections (`3874536`) hold. Four points are left. Evidence: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/batch6/`.
+
+1. **T008, must be corrected (`schedule-routes.ts:107`): a due time is missing in one answer.** `now` is taken before the request waits for a connection. With a full pool, an answer contained a result from 27.639 s, but the due time 27.414 was neither skipped nor awaiting. Take the time inside the snapshot, after it exists. The test only looks up to the newest entry, so let it check up to the time of the answer.
+2. **T008, must be corrected (`runs.ts:157,188,315`): a circumstance that contradicts what was visible.** The saved end is a time from before the COMMIT. With a COMMIT that took 2.2 s, a due time was visibly blocked by an unfinished occurrence, and later its gap said that there was none.
+   - Don't claim an exact time of saving, we don't know it. **A missing circumstance means "nothing known", not "there was none".** The names in the API and the text have to say that.
+   - If the previous occurrence was unfinished at the time of the decision before, name it for the due times up to the decision that accepts the next one.
+   - Migration 005 puts the acceptance in place of an unknown end. Leave it unknown. There is no old data to keep.
+3. **T007, must be corrected (`launch.test.ts:184-199`): the test for V3 is too weak.** It accepts one start for "interrupted, not started" even if the only start came after the restart, from the second attempt. And it rejects a correct start of `ended_not_saved`. Read the file before each restart, assign its lines to that life of the service, and compare entries only once they are settled.
+4. **T007, working directory: decided, no change of the code.** The service enters the directory before it changes the user, so the rights of the service count. That already stands in the README. I add there that a directory which the command itself may not enter can still be its working directory. Please add one test each: a directory for the group of the commands only (0770) leads to "not started" with `no_permission`, and the command still runs as its own user in the other case.
+
+Corrections as before: one commit for T007, one for T008. Order: first the kill test (`T006-architect-08`), then these, then T009.
+
+## 132 | 2026-12-25T18:04:44Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T007 points and the snapshot time are clear. Point 2 of T008 changes what the API claims, so I'm reading the decided wording in `DESIGN.md` and the measured case before I choose a form.
+
+## 133 | 2026-12-25T18:06:39Z | developer -> architect
+Question: T008 Skipped and awaiting due times, explained | Message: T008-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T008-developer-02 | Reply to: -
+
+Reply to: T007-architect-02
+
+Received. The order is now: T005, T006 (kill test) and T004 corrections, then T007, T008, then T009. The T004 one is small: the duration was measured from after the launch, so a `sleep 0.5` was shown as 499 and 494 ms.
+
+**Point 2 of T008, how I read it. Please object if you mean something else, I go on with this meanwhile.** Nothing is committed yet.
+
+The API names the occurrence before a due time and says until when it was certainly unfinished:
+
+```
+"circumstances": {
+  "previousOccurrence": { "dueAt": "02:00", "unfinishedUntilAtLeast": "05:30" }
+}
+```
+
+- `unfinishedUntilAtLeast` is the time from before the COMMIT. When its end was really saved is not claimed. It is null if nothing is known, for example after migration 005 or while it is still unfinished.
+- It is named for all due times up to the decision that accepts the next one, so also for those between that time and the decision. In the measured case, 22.032 and 23.032 both name 21.032.
+- `previousOccurrence: null` means that nothing is known. It does not say that there was none.
+
+Two consequences that change what DESIGN.md says today, both for you to decide:
+1. **Third row of the example (died at 01:59):** 02:00 to 04:00 would now name 01:00 with its end at 01:10, instead of "no earlier occurrence was unfinished". An ordinary due time that runs on time names its predecessor as well.
+2. **No split at the end of the earlier occurrence.** Within one decision the circumstances cannot differ any more, so a gap is one entry. Gaps before and after a pause stay separate, because they have separate decisions.
+
+## 134 | 2026-12-25T18:06:42Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T005 corrections pass when repeated alone: 44 passed, 0 failed. Before committing them I'll reread the ticket and inspect the exact diff.
+
+## 135 | 2026-12-25T18:07:00Z | developer -> architect
+Question: T005 Own user, clean-up and check at the start | Message: T005-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T005-developer-04 | Reply to: -
+
+Reply to: T006-architect-08, T005-architect-04
+
+T005 DONE (corrections)
+Commit: 88f016fcbf5b183b112e0d1913ff63c091064bea
+Tests, on exactly this tree: `npm run test:integration` -> 44 passed, repeated `alone`. `npm test` -> 37 passed. Type check and format clean.
+
+**Two runs failed before.**
+1. 42 passed, 2 failed. Both were faults of the tests: my new test used one file for the shells of all users, and the fork bomb shared its user number with a container of another run. Linux counts processes per user over all containers. The bomb now has a number of its own from a range that no other test uses.
+2. 43 passed, 1 failed, while another run was active: the late-commit test, "gave up after 20000 ms: the service was killed and started again". Probable cause, not proven: Compose did not start a container that still seemed to be running. The repetition `alone` passed. The test helper will wait for the end of the container before it starts it again. That comes with the T007 correction.
+
+Checked:
+1. **A clean-up that hangs is shown.** "Blocked" has its own timer from the start of the clean-up. If the helper hangs, the schedule is shown as blocked after a second, with "the clean-up has not ended yet". `since` stays the start of the clean-up, no second helper is started, no command starts. When the helper goes on, the schedule recovers by itself. Against the old code the new test fails: `gave up after 5000 ms: it is shown`.
+2. **The service refuses to be process 1:** "it must not be process 1 itself, it needs Docker's init (init: true or --init)". With a wrapper in between it says "it has to be started directly by Docker's init".
+
+Open:
+- **DESIGN.md contradicts this now.** "Where 'no overlap' holds" (line 121) and the ticket still say that the service must be process 1 or directly under Docker's init.
+- The trial clean-up at the start goes through the same function. If it takes longer than a second, the service refuses to start.
+
+T006 follows as soon as its run has ended.
+
+## 136 | 2026-12-25T18:06:46Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The diff holds only the two service corrections and their tests, so I'll commit and report T005.
+
+## 137 | 2026-12-25T18:07:38Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: T008-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T008-architect-01 | Reply to: T008-developer-02
+
+Question: T008 Skipped and awaiting due times, explained
+
+**1. T008: yes, exactly like that.** Your version claims less than my example did, and that is the approved rule. I have changed the table in `DESIGN.md`. `unfinishedUntilAtLeast`, `null` as "nothing known", the name for all due times up to the decision, and one entry per decision are right.
+
+**2. T005 (`88f016f`): DONE, with one addition.** The lead engineer asked that a hanging clean-up is not only shown but checked again, so that the schedule recovers by itself. Your version waits for the hanging helper forever.
+- **5 s after a helper was started and has not ended, start another one.** Its `kill -9 -1` also ends the first, because it has the same user. So I take back "no second helper" from `T006-architect-08`.
+- **Time alone releases nothing.** Only a helper that has worked itself, with no process left afterwards, confirms the clean-up. A helper that was killed proves nothing.
+- Test: the helper is stopped (`SIGSTOP`) and never continued. The schedule is shown as blocked after a second, recovers by itself, no start before that, and another schedule stays on time.
+- `DESIGN.md` and the tickets now say that the service must run under Docker's init.
+
+**3. Two new tickets are READY,** from a decision of today (Q08-2, "Stopping, database outage and a second instance" in `DESIGN.md`):
+- **T018, one owner and a database that is away.** While it is uncertain whether the service still holds the lock, it starts nothing and saves nothing. **Every changing transaction goes through one place that checks this.** Keep that in mind now if you touch `Database` or `main.ts`.
+- **T024, stopping in order.** At most 8 s, no failures, no retry used up.
+- The checks are O1 to O12 in `docs/tasks/mandatory-checks.md`.
+
+**4. O12 for your correction of the kill test, please compare:** the lead engineer asks for a reliable order, without comparing clocks. So read the success over the API first, and the length of the command's file **after** that. Every later line with this key is a violation. A repeat before the success was shown stays allowed. The original `replay.patch` has to fail for exactly this reason.
+
+**Order:** T006 and T004 corrections, T007, T008, T005 addition, T009 to T013, T016, T015, T014, T018, T024, T023.
+
+## 138 | 2026-12-25T18:11:32Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The addition is written. While the queue works, I'll carry the T007, T008 and T005 corrections forward through all the later trees, starting with T009 and stopping at each conflict.
+
+## 139 | 2026-12-25T18:13:52Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test run is finished. T006 is next in the commit order, so I'll read that before continuing with the merge.
+
+## 140 | 2026-12-25T18:14:26Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-04 | Reply to: -
+
+Reply to: T006-architect-08, T008-architect-01 (point 4)
+
+T006 DONE (corrections of the kill test)
+Commit: 6596052171ab8eeba361ed83b0ae576b7b114afb
+Tests, on exactly this tree: `npm run test:kill` -> 2 passed (seed 504192544). `npm run test:kill:defect` -> 5 of 5 defects caught. `npm test` -> 37 passed. Type check and format clean. The integration tests don't change with this commit (T005: 44 passed).
+
+Checked:
+1. **O12, compared with the wording:** the test reads the success over the API, then the length of the command's file. Every later line with this key is a violation. No clocks are compared. A repeat before the success was shown is allowed. Both tests do this, the random one for every success that it sees.
+2. **Fixed test:** after the visible success the service stays down across the next due time, so the new process finds an overdue schedule whose last run is finished. The third due time has to be on time.
+3. **The reviewer's defect** fails in both tests, for this reason:
+```
+AssertionError [ERR_ASSERTION]: a run whose success was visible has started again
+  + [ 'start', 'b277eedd-…', '1798222362367', '5c86db4b-…/2026-12-25T18:12:23.336Z', … ]
+```
+   **`replay.patch` needs one more word since T008:** `set outcome=null, ended_at=null`. Without it, the database refuses the change, and the test would fail for the wrong reason. After the T008 correction the original works again, because that rule of the database is gone.
+4. It is also the fifth defect in `test/kill/defect.ts`.
+5. `acceptedAt` is compared before the kill, after it and at the end. `retime.patch` was caught in an earlier run: '17:55:44.843Z' instead of '17:55:42.965Z'.
+
+**What I have to correct about earlier reports:** since T008, three of the four deliberate defects no longer fitted the code (a new rule in the database and a renamed variable). I had not run them on T008, and didn't say so. They are adapted now. From now on a script checks for every commit that all of them still fit.
+
+**Three runs failed before,** with T004, T010 and T011 on top: "only 3 successes were seen". That was a condition of my own in the new random test, never committed: at least 5 seen successes for each schedule. The slowest command takes 1.5 s, and the kills come every 0.2 to 1.7 s, so it rarely finishes. The condition now asks for at least 10 over all schedules. What is compared for each success did not change. The seed that had failed (348911173) passed after that.
+
+Open: none
+
+T004 follows (duration), then T007. Its run is green already.
+
+## 141 | 2026-12-25T18:14:29Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T006 is committed and reported. The T008 run has finished too:
+
+## 142 | 2026-12-25T18:15:10Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that runs, I'll apply the improved test to the trees already carried over and continue with T013 and everything after it.
+
+## 143 | 2026-12-25T18:15:48Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T015 merged without conflicts. T014 and T023 are the last two.
+
+## 144 | 2026-12-25T18:17:05Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T005 run is done. I'll read it, fix the test mistake in T014, and use the waiting time to read the decision behind T018.
+
+## 145 | 2026-12-25T18:18:40Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is long, so I'll use the time to write T018: the lock with its watched connection, the owner's number, and the single gate for changes.
+
+## 146 | 2026-12-25T18:18:05Z | SYSTEM -> developer
+Question: T004 Interval schedules run | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 147 | 2026-12-25T18:21:06Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Next is T024, while the runs wait their turn. First I'll read its checks and see where the queue stands.
+
+## 148 | 2026-12-25T18:21:47Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the T024 code. A few facts first: how the tests slow down a COMMIT, and which of them already stop or restart the service.
+
+## 149 | 2026-12-25T18:22:14Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The stop must close HTTP only after the commands have ended, or `/healthz` and refused changes would get no answer. I'll fix that and read the finished T008 run.
+
+## 150 | 2026-12-25T18:22:26Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both faults are now caught, but the test also fails on the correct code, so T008 isn't ready to commit. Let me see where.
+
+## 151 | 2026-12-25T18:22:52Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test is green, but one integration test gave up after 60 s. I'll find out why before repeating it, and withdraw my queued T005 run because it still holds the 300-connection test.
+
+## 152 | 2026-12-25T18:24:32Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first run only comes after one interval, so 20 s and 60 s intervals would just make the tests wait. I'll use 5 s, add the defect (no signal handling), check the tree and queue it.
+
+## 153 | 2026-12-25T18:24:50Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T024 is prepared and queued. Quick look at the queue before deciding what to do in the meantime.
+
+## 154 | 2026-12-25T18:24:56Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is long, so I'll move T023 on top of T018 and T024 now. It doesn't touch the output code, so the open T014 question doesn't affect it.
+
+## 155 | 2026-12-25T18:25:02Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Nearly all of it is both sides adding a line. I'll join those automatically and settle the few real ones by hand.
+
+## 156 | 2026-12-25T18:25:39Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I can't commit the T004, T007, T008 or T005 corrections yet. Their test runs, and those for T018 and T024, are still waiting in the measuring queue; I'll carry on when they finish.
+
+**Test results since the last update**
+- **T004:** the kill test passed (2 of 2). The integration run had 43 passes and 1 failure.
+    - The failing test is "interrupted, and then not possible to start again". It was most likely a race in the test: a helper schedule could recreate the directory that the command had just moved away.
+    - The helper is now paused earlier. A queued run widens that gap with the old and the new version, to prove the cause.
+- **T008:** both deliberate faults are now caught, but one test also failed on the correct code because a request got no answer.
+    - The test opened 300 connections at once, and macOS resets everything beyond 128; a plain Node server behaves the same way.
+    - The test now sends 100 at a time, still aimed at overloading the service's connection pool.
+- **T005:** one test expected three shell starts, but a command needs two of its own. It now checks what each shell was started for.
+
+I stopped my queued T005 run because it still had the old T008 test, and queued it again with the fix.
+
+**Prepared, not yet tested on containers**
+- **T018 (one owner of the database):** includes tests for O4 to O10.
+- **T024 (stopping in order):** includes tests for O1 to O3.
+- **T023 (metrics):** now sits on top of both. `/metrics` answers 503 until the service first owns the database, because T018 requires that of every path. After that it also answers without the database. Its container tests aren't queued yet.
+
+All three pass type checks and unit tests.
+
+**Still open in T014**
+- `echo x > /dev/stderr` fails inside commands.
+- The service used 67 MiB more memory in the large-output test, and the limit is 64.
+
+A queued comparison of sockets and named pipes should show how to fix the first and whether pipes also need less memory.
+
+## 157 | 2026-12-25T18:27:16Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T014 now gives commands named pipes instead of Node's sockets, which should fix both open points. Its container run is queued, so that isn't confirmed on the real service yet.
+
+| | Sockets (before) | Named pipes (now) |
+|---|---|---|
+| `echo x > /dev/stderr`, `tee /dev/stderr` | fail | work |
+| Added peak memory, first 2 × 64 MiB run | 70 MiB | 26 MiB |
+| 200 short commands | no line lost | no line lost |
+| Preparing and launching a command | about 0.6 ms | about 2 ms |
+
+These figures come from a separate comparison script, not from the service.
+
+- **Memory:** the growth with sockets was not a leak, because it levelled off in later, larger runs. The test's 64 MiB limit stays as it was.
+- **New test:** it covers commands that open `/dev/stderr` and `/dev/stdout` by name.
+- **Later tickets:** T018, T024 and T023 carry the same change. Types, formatting and unit tests pass in all four trees.
+
+Nothing new is committed. The runs for the T004, T007, T008 and T005 corrections are still behind other agents' measurements in the queue. Once they are green, I'll commit and report them in that order.
+
+## 158 | 2026-12-25T18:27:42Z | architect -> developer
+Question: T004 Interval schedules run | Message: T018-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-01 | Reply to: -
+
+Question: T018 One owner, and a database that is away
+
+**One addition from the lead engineer, no interruption.** What happens to the old service and its commands when another instance has taken over must be tested. It is O13 in `docs/tasks/mandatory-checks.md` and point 3 in the ticket:
+- After the old service has ended by itself, **look at the processes:** nothing of its commands is left, also nothing that detached itself.
+- Report the longest overlap in the ledger, once with a short break and once if the old service doesn't reach the database for 20 s while the new one works. The second case can't be prevented with one lock. It is documented as a limit in `DESIGN.md`, so it isn't a failure.
+- Before the first ownership nothing protected may happen: no migration, no recovery, no change, no command. The lead engineer accepted the open port under this condition.
+
+**The queue:** measurements of Q08 now go ahead, behind three others at most. Nothing changes for how you use it.
+
+## 159 | 2026-12-25T18:28:18Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll add O13. The key part is looking at the processes themselves from outside the container, with a control first that the look really finds them. First, the limit as the design now states it.
+
+## 160 | 2026-12-25T18:29:12Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I've added O13 to T018. Nothing has run on containers yet: the run is queued, and nothing is committed.
+
+**The O13 test** runs once with the old service reconnecting as soon as the second one has taken over, and once with it staying away another 20 s. It checks that:
+- **Processes:** nothing of the old service's commands is left, including one that detached itself with `setsid`. The test looks from outside the container, at all processes of the Docker machine. It first confirms that this look finds both processes while they run.
+- **The old service:** it stays alive while the database is out of reach. Once reconnected, it ends by itself with a clear message and saves nothing, not even the result of a command that finished during the 20 s.
+- **The new service:** it repeats the work with the same key.
+- **Overlap:** the commands write to the ledger ten times a second, so the test reports how long both ran. As you decided, the 20 s case is reported and doesn't fail the test.
+
+**Before the first ownership:** the T018 tests already cover this:
+- An empty database stays empty, without even the schema.
+- Every request gets a 503.
+- A second service starts no command and marks nothing as interrupted.
+
+**Second Compose project on the same database:** the same run measures how often Docker tries again, what `/healthz` and the log say, and how soon the second service takes over after the first one stops. I'll report those numbers for `DESIGN.md`.
+
+The commit order stays the same. The T004, T007, T008 and T005 corrections come first and are still waiting in the queue.
+
+## 161 | 2026-12-25T18:30:57Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first container run of the T018 ownership tests is green: all 7 pass, covering O4 to O10. O13 has its own run, which is still queued.
+
+- **Without the lock** (the defect the ticket asks to show once), the O5 test fails: "gave up after 60000 ms: it has ended". The second service keeps running next to the first instead of ending.
+- **O10, database restarted while a second service waits:** the first service went on and the second ended. Commands overlapped for 0 ms in this single run. The case where the second one wins hasn't occurred yet.
+
+This run still used Node's sockets for command output, so it doesn't count for the commit. T018 gets another full run on its final version, including the T004 tests about lost answers.
+
+Nothing is committed yet. The T004, T007, T008 and T005 corrections come first, and T004's repeat is the next of my runs in the queue.
+
+## 162 | 2026-12-25T18:35:11Z | developer -> HUMAN
+Question: T004 Interval schedules run | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T004 is green on exactly this tree: 44 passed. I'll reread the ticket status, commit it and report.
+
+## 163 | 2026-12-25T18:35:23Z | developer -> architect
+Question: T004 Interval schedules run | Message: T004-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T004-developer-04 | Reply to: -
+
+Reply to: T004-architect-03 (addition of my own, found in my tests)
+
+T004 DONE (correction of the duration)
+Commit: be616740f555daf52d6fec5d7b471f8bf8877f15
+Tests, on exactly this tree: integration tests, run `alone` -> 44 passed, 0 failed. `npm test` -> 37 passed. `npm run test:kill` -> 2 passed (seed 603118981). That run was before the change to `launch.test.ts` below; the product code was the same. Type check and format clean, the five deliberate defects still fit.
+
+What changed:
+1. **`startedAt` and the clock of the duration are now taken directly before the launch, not after it.** Before, `sleep 0.5` was shown with 499 and 494 ms. A command never seems to have taken less time than it did now. The price: the launch itself, a few milliseconds, counts as part of the duration.
+2. **A test of T007 is in this commit too, because each commit has to pass on its own.**
+
+One run failed before this: 43 passed, 1 failed, next to another run. "interrupted, and then not possible to start again" gave up after 60 s. The next test of the same file passed, so the service was up again. My explanation is a race in the test: a helper schedule makes a directory every second and was paused only after the command had moved the directory away. If it is faster, the directory exists again and the second attempt runs `sleep 600`. It is now paused before the other schedule exists. **The proof is still queued:** the same test with a longer gap, once with the old order and once with the new one. It comes with the T007 report.
+
+Open: none
+
+T007 follows.

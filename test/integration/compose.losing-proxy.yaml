@@ -1,0 +1,14 @@
+# Puts a proxy that loses answers between the service and its database, only for the tests.
+services:
+  scheduler:
+    depends_on:
+      - proxy
+    environment:
+      # Settings in the address must not replace the limits of the service.
+      DATABASE_URL: postgres://scheduler:scheduler@proxy:5432/scheduler?options=-c%20timezone%3DUTC&query_timeout=0
+  proxy:
+    image: node:24-bookworm-slim
+    init: true
+    command: ['node', '/losing-proxy.ts']
+    volumes:
+      - ./test/integration/losing-proxy.ts:/losing-proxy.ts:ro

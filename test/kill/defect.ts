@@ -1,0 +1,174 @@
+import { spawn } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { text } from 'node:stream/consumers';
+
+// Shows that the kill test catches a service that breaks its promise, each time for the reason that
+// belongs to the defect. The defects exist only in temporary copies of the project, with images of
+// their own that are removed afterwards. Run it with: npm run test:kill:defect
+
+const NEEDED = [
+  ...['src', 'migrations', 'test', 'compose.yaml', 'Dockerfile', '.dockerignore'],
+  ...['package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.build.json'],
+];
+
+interface Defect {
+  readonly name: string;
+  /** The one test that has to catch it. */
+  readonly test: string;
+  readonly file: string;
+  /** Correct code and what replaces it. */
+  readonly changes: readonly (readonly [correct: string, defect: string])[];
+  /** What the failed test has to say. Any other failure proves nothing. */
+  readonly expected: RegExp;
+}
+
+const ONE_RUN = 'a run that was killed';
+const RANDOM_KILLS = 'after 20 kills';
+
+const DEFECTS: readonly Defect[] = [
+  {
+    name: 'an interrupted attempt is saved as a success and not run again',
+    test: ONE_RUN,
+    file: 'src/runs.ts',
+    changes: [
+      [
+        `set result = 'interrupted' where result is null`,
+        `set result = 'succeeded', ended_at = now(), duration_ms = 0, exit_code = 0
+         where result is null`,
+      ],
+      [
+        `// Every one of them is still owed.`,
+        `await queries.query(
+        \`update occurrences set outcome = 'succeeded', ended_at = now()
+         where outcome is null and exists (
+           select from attempts
+           where attempts.schedule_id = occurrences.schedule_id
+             and attempts.due_at = occurrences.due_at)\`,
+      );`,
+      ],
+    ],
+    expected: /\+ 'succeeded'\s+- 'interrupted'/,
+  },
+  {
+    // The history is then exactly the one of a correct service. Only the file of the command is not.
+    name: 'the recovery saves a successful attempt without starting the command',
+    test: ONE_RUN,
+    file: 'src/engine.ts',
+    changes: [
+      [
+        `if (interrupted > 0) `,
+        `this.isPretending = interrupted > 0;\n        if (interrupted > 0) `,
+      ],
+      [`export class Engine {`, `export class Engine {\n  isPretending = false;`],
+      [
+        `await startCommand(launch, this.#processLimit);`,
+        `this.isPretending
+      ? {
+          startedAt: new Date(),
+          end: sleep(3_000).then(() => {
+            return { endedAt: new Date(), durationMs: 3_000, exitCode: 0, signal: null };
+          }),
+        }
+      : await startCommand(launch, this.#processLimit);
+    this.isPretending = false;`,
+      ],
+    ],
+    expected: /the history shows a recovery that the file does not/,
+  },
+  {
+    // From the review of T006, like the next one.
+    name: 'an occurrence is given up after two interruptions',
+    test: ONE_RUN,
+    file: 'src/runs.ts',
+    changes: [
+      [
+        `// Every one of them is still owed.`,
+        `await queries.query(
+        \`update occurrences o set outcome = 'failed', ended_at = now() where outcome is null and
+         2 <= (select count(*) from attempts a where a.schedule_id = o.schedule_id
+           and a.due_at = o.due_at and a.result = 'interrupted')\`,
+      );`,
+      ],
+    ],
+    expected: /given up: only the kills have ended its attempts/,
+  },
+  {
+    // History and file then agree on the wrong due time and key.
+    name: 'after a gap, the time of the decision is taken for the due time',
+    test: RANDOM_KILLS,
+    file: 'src/runs.ts',
+    changes: [
+      [
+        `const accepted = latestDueTime(rule, now);`,
+        `const nominal = latestDueTime(rule, now);
+  const accepted = nominal && from < nominal ? now : nominal;`,
+      ],
+    ],
+    expected: /is not a due time of a schedule created at/,
+  },
+  {
+    // The history looks normal afterwards: interrupted, then succeeded.
+    name: 'a restart opens the last successful run of an overdue schedule again',
+    test: ONE_RUN,
+    file: 'src/runs.ts',
+    changes: [
+      [
+        `// Every one of them is still owed.`,
+        `await queries.query(
+        \`with latest as (
+           select distinct on (schedule_id) id, schedule_id, due_at from attempts
+           order by schedule_id, due_at desc, number desc
+         ), opened as (
+           update attempts a
+           set result = 'interrupted', exit_code = null, ended_at = null, duration_ms = null
+           from latest join schedules s on s.id = latest.schedule_id
+           where a.id = latest.id and s.next_due_at <= now() and a.result = 'succeeded'
+           returning a.schedule_id, a.due_at
+         )
+         update occurrences o set outcome = null, ended_at = null from opened
+         where o.schedule_id = opened.schedule_id and o.due_at = opened.due_at\`,
+      );`,
+      ],
+    ],
+    expected: /a run whose success was visible has started again/,
+  },
+];
+
+/** Returns what the kill test said, and whether it failed for the right reason. */
+async function runKillTest({ test, file, changes, expected }: Defect) {
+  const copy = mkdtempSync(join(tmpdir(), 'scheduler-defect-'));
+  try {
+    for (const name of NEEDED) cpSync(name, join(copy, name), { recursive: true });
+    const path = join(copy, file);
+    let source = readFileSync(path, 'utf8');
+    for (const [correct, defect] of changes) {
+      if (!source.includes(correct))
+        throw new Error(`${file} has changed, the defect does not fit`);
+      source = source.replace(correct, () => defect);
+    }
+    writeFileSync(path, source);
+
+    const child = spawn(
+      process.execPath,
+      ['--test', `--test-name-pattern=${test}`, 'test/kill/kill.test.ts'],
+      { cwd: copy, stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    const output = await text(child.stdout);
+    const isCaught = output.includes(`code: 'ERR_ASSERTION'`) && expected.test(output);
+    return { output, isCaught };
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+}
+
+console.log('The kill test runs against services with a defect. It has to fail for each of them.');
+const results = await Promise.all(
+  DEFECTS.map(async (defect) => ({ defect, ...(await runKillTest(defect)) })),
+);
+for (const { defect, output, isCaught } of results) {
+  console.log(`\nDefect: ${defect.name}\n\n${output}`);
+  console.log(isCaught ? 'The defect was caught.' : 'THE DEFECT WAS NOT CAUGHT.');
+}
+process.exitCode = results.every(({ isCaught }) => isCaught) ? 0 : 1;

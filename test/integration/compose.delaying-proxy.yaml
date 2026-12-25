@@ -1,0 +1,13 @@
+# Puts a proxy that holds back two messages between the service and its database, only for the tests.
+services:
+  scheduler:
+    depends_on:
+      - proxy
+    environment:
+      DATABASE_URL: postgres://scheduler:scheduler@proxy:5432/scheduler
+  proxy:
+    image: node:24-bookworm-slim
+    init: true
+    command: ['node', '/delaying-proxy.ts']
+    volumes:
+      - ./test/integration/delaying-proxy.ts:/delaying-proxy.ts:ro

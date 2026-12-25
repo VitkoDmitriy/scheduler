@@ -1,0 +1,8 @@
+# Reads the files that commands write, independently of the service and its database. Only for the tests.
+services:
+  observer:
+    image: postgres:17-alpine
+    entrypoint: ['sleep', 'infinity']
+    init: true
+    volumes:
+      - data:/data:ro

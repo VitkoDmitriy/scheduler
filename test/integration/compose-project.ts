@@ -1,0 +1,228 @@
+import { execFile, execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import http from 'node:http';
+import { createServer, type AddressInfo } from 'node:net';
+import { json } from 'node:stream/consumers';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const SIGNALS = ['SIGINT', 'SIGTERM'] as const;
+const REMOVE = ['down', '--volumes', '--remove-orphans', '--rmi', 'local', '--timeout', '1'];
+
+// The tests assert the content of an answer, so the compiler does not have to know its shape.
+export type Json = any;
+
+export interface Answer {
+  status: number;
+  body: Json;
+}
+
+/** The real service in containers of its own, with its own name, port and volumes. */
+export class ComposeProject {
+  readonly name = `scheduler-test-${randomBytes(4).toString('hex')}`;
+  readonly #port: number;
+  readonly #files: string[];
+
+  private constructor(port: number, extraFiles: string[]) {
+    this.#port = port;
+    this.#files = ['compose.yaml', ...extraFiles].flatMap((file) => ['--file', file]);
+    for (const signal of SIGNALS) process.on(signal, this.#removeAndExit);
+  }
+
+  /** An interrupted test run cleans up too. */
+  readonly #removeAndExit = (): void => {
+    execFileSync('docker', this.#arguments(REMOVE), { env: this.#env(), stdio: 'ignore' });
+    process.exit(1);
+  };
+
+  static async create(...extraFiles: string[]): Promise<ComposeProject> {
+    const server = createServer().listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+    server.close();
+    await once(server, 'close');
+    return new ComposeProject(port, extraFiles);
+  }
+
+  async compose(...args: string[]): Promise<string> {
+    const { stdout } = await run('docker', this.#arguments(args), { env: this.#env() });
+    return stdout;
+  }
+
+  async remove(): Promise<void> {
+    await this.compose(...REMOVE);
+    for (const signal of SIGNALS) process.off(signal, this.#removeAndExit);
+  }
+
+  get(path: string): Promise<Answer> {
+    return this.request('GET', path);
+  }
+
+  post(path: string, body: unknown): Promise<Answer> {
+    return this.request('POST', path, body);
+  }
+
+  /** Status 0 stands for no usable answer, for example because the service was killed meanwhile. */
+  async request(method: string, path: string, body?: unknown): Promise<Answer> {
+    try {
+      // Not fetch: on macOS it ends the whole test if a new connection is reset at once.
+      const request = http.request({
+        host: '127.0.0.1',
+        port: this.#port,
+        method,
+        path,
+        agent: false,
+        signal: AbortSignal.timeout(15_000),
+        ...(body !== undefined && { headers: { 'content-type': 'application/json' } }),
+      });
+      // Without a listener, an error after the answer would end the test.
+      request.on('error', () => undefined);
+      request.end(body === undefined ? undefined : JSON.stringify(body));
+      const [response] = (await once(request, 'response')) as [http.IncomingMessage];
+      return { status: response.statusCode ?? 0, body: (await json(response)) as Json };
+    } catch {
+      return { status: 0, body: undefined };
+    }
+  }
+
+  /** All entries of the history, newest first, read in pages. */
+  async history(scheduleId: string, pageSize = 100): Promise<Json[]> {
+    const entries = [];
+    let cursor: string | null = null;
+    do {
+      const query: string = cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+      const path = `/schedules/${scheduleId}/history?limit=${pageSize}${query}`;
+      const { status, body } = await this.get(path);
+      if (status !== 200) throw new Error(`${path} answered ${status} ${JSON.stringify(body)}`);
+      entries.push(...body.entries);
+      cursor = body.nextCursor;
+    } while (cursor !== null);
+    return entries;
+  }
+
+  /** Creates a schedule and fails if that is refused. */
+  async createSchedule(
+    settings: Record<string, unknown>,
+  ): Promise<{ id: string; createdAt: string }> {
+    const { status, body } = await this.post('/schedules', settings);
+    if (status !== 201) throw new Error(`creating answered ${status} ${JSON.stringify(body)}`);
+    return body;
+  }
+
+  /**
+   * The lines that a command has written, read from a container of its own. A file that is missing
+   * or cannot be read is an error, never proof that nothing has happened.
+   */
+  async readLedger(file: string): Promise<string[][]> {
+    const content = await this.compose('exec', '-T', 'observer', 'cat', `/data/${file}`);
+    return content
+      .split('\n')
+      .filter((line) => line !== '')
+      .map((line) => line.split(' '));
+  }
+
+  async waitForHealth(expected: number): Promise<void> {
+    await waitUntil(`GET /healthz answers ${expected}`, async () => {
+      return (await this.get('/healthz')).status === expected;
+    });
+  }
+
+  async sql(statement: string): Promise<string> {
+    const psql = ['psql', '--username=scheduler', '--no-align', '--tuples-only', '--quiet'];
+    return (await this.compose('exec', '-T', 'db', ...psql, `--command=${statement}`)).trim();
+  }
+
+  /** Kills the process of the service from the inside, so that Docker takes it for a crash. */
+  async crashService(): Promise<void> {
+    const before = await this.serviceStart();
+    const kill = 'kill -9 $(cat /proc/1/task/1/children)';
+    // The container ends under this command, so its own result says nothing.
+    await this.compose('exec', '-T', 'scheduler', 'sh', '-c', kill).catch(() => undefined);
+    await this.#waitForNewStart(before);
+  }
+
+  /** Kills the whole container of the service and starts it again. */
+  async killService(whileItIsDown?: () => Promise<void>): Promise<void> {
+    const before = await this.serviceStart();
+    await this.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await whileItIsDown?.();
+    await this.compose('start', 'scheduler');
+    await this.#waitForNewStart(before);
+  }
+
+  /** A kill that did not happen must never look like a service that has survived one. */
+  async #waitForNewStart(before: string): Promise<void> {
+    await waitUntil(
+      'the service was killed and started again',
+      async () => (await this.serviceStart()) !== before,
+      20_000,
+    );
+  }
+
+  /** Starts the image of the service alone, with other Docker options, and waits until it ends. */
+  async runImage(
+    options: string[],
+    command: string[],
+  ): Promise<{ exitCode: number; output: string }> {
+    const image = `${this.name}-scheduler`;
+    const database = '--env=DATABASE_URL=postgres://nobody@127.0.0.1:1/none';
+    const args = ['run', '--rm', '--network=none', database, ...options, image, ...command];
+    try {
+      const { stdout, stderr } = await run('docker', args, { timeout: 30_000 });
+      return { exitCode: 0, output: stdout + stderr };
+    } catch (error) {
+      const { code, stdout, stderr } = error as { code: number; stdout: string; stderr: string };
+      return { exitCode: code, output: stdout + stderr };
+    }
+  }
+
+  /** Changes whenever the process of the service is started again. */
+  serviceStart(): Promise<string> {
+    return this.#inspectService('{{.State.StartedAt}}');
+  }
+
+  async waitForServiceEnd(): Promise<number> {
+    await waitUntil('the service ends', async () => {
+      return (await this.#inspectService('{{.State.Status}}')) === 'exited';
+    });
+    return Number(await this.#inspectService('{{.State.ExitCode}}'));
+  }
+
+  /** Changes how many processes the running container of the service may have. */
+  async limitProcesses(limit: number): Promise<void> {
+    const id = (await this.compose('ps', '--quiet', 'scheduler')).trim();
+    await run('docker', ['update', '--pids-limit', String(limit), id]);
+  }
+
+  async #inspectService(format: string): Promise<string> {
+    const id = (await this.compose('ps', '--all', '--quiet', 'scheduler')).trim();
+    return (await run('docker', ['inspect', '--format', format, id])).stdout.trim();
+  }
+
+  #arguments(args: string[]): string[] {
+    return ['compose', '--project-name', this.name, ...this.#files, ...args];
+  }
+
+  #env(): NodeJS.ProcessEnv {
+    return { ...process.env, SCHEDULER_PORT: String(this.#port) };
+  }
+}
+
+/** Whether nothing follows for this occurrence any more. */
+export function hasEnded(entry: Json): boolean {
+  return ['succeeded', 'failed', 'not_started', 'unknown'].includes(entry?.state);
+}
+
+export async function waitUntil(
+  what: string,
+  isTrue: () => Promise<boolean>,
+  limitMs = 60_000,
+): Promise<void> {
+  const deadline = Date.now() + limitMs;
+  while (!(await isTrue())) {
+    if (Date.now() > deadline) throw new Error(`gave up after ${limitMs} ms: ${what}`);
+    await sleep(100);
+  }
+}

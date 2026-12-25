@@ -1,0 +1,215 @@
+import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { FastifyBaseLogger } from 'fastify';
+import { cleanUp, type Blocked } from './clean-up.ts';
+import { startCommand, type RunningCommand } from './commands.ts';
+import { DatabaseUnavailable } from './db/database.ts';
+import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
+import type { CommandEnd, Launch, RunStore } from './runs.ts';
+import type { Schedule } from './schedules.ts';
+import { Turns } from './turns.ts';
+
+/** How often the service looks for due work. Provisional, until Q15. */
+const LOOK_EVERY_MS = 200;
+const SAVE_AGAIN_AFTER_MS = 250;
+/** After a launch that failed for lack of resources or for an unknown reason. */
+const LAUNCH_AGAIN_AFTER_MS = 1_000;
+
+/** What keeps an accepted occurrence from starting. */
+export type Obstacle = 'last_run_not_cleaned_up';
+
+/** Why an accepted occurrence is not running. An unknown reason is never replaced by a guess. */
+export interface WaitingReason {
+  readonly reason: Obstacle | 'cannot_be_started' | 'start_not_confirmed' | 'unknown';
+  readonly detail?: string;
+}
+
+type Started = { launch: Launch; command: RunningCommand };
+
+/** What only this process knows about an attempt, because it is not saved. */
+export interface CurrentAttempt {
+  readonly id: string;
+  /** Null as long as the command has not been launched, even if the attempt is already saved. */
+  readonly launchedAt: Date | null;
+  /** Null as long as the command runs. Known before the result is saved. */
+  readonly end: CommandEnd | null;
+}
+
+/** Finds due work, starts it, saves the results and cleans up. */
+export class Engine {
+  readonly #runs: RunStore;
+  readonly #processLimit: number;
+  readonly #log: FastifyBaseLogger;
+  readonly #turns = new Turns();
+  /** Schedules with a decision in progress, or a command whose result is not saved yet. */
+  readonly #busy = new Set<string>();
+  /** Schedules whose last command has ended, but whose clean-up is not confirmed yet. */
+  readonly #cleaning = new Map<string, Blocked | null>();
+  /** The latest attempt that this process has decided on, by schedule. */
+  readonly #attempts = new Map<string, CurrentAttempt>();
+  /** Why the last launch of a schedule failed, until one works. */
+  readonly #launchProblems = new Map<string, string>();
+
+  constructor(runs: RunStore, options: { processLimit: number; log: FastifyBaseLogger }) {
+    this.#runs = runs;
+    this.#processLimit = options.processLimit;
+    this.#log = options.log;
+  }
+
+  /** Why the clean-up of a schedule cannot be confirmed. Nothing of it is started until then. */
+  findBlocked(scheduleId: string): Blocked | null {
+    return this.#cleaning.get(scheduleId) ?? null;
+  }
+
+  /** Has to end before the service answers or starts anything. Waits for the database if needed. */
+  async recover(): Promise<void> {
+    for (;;) {
+      try {
+        const interrupted = await this.#runs.recordInterruptions();
+        if (interrupted > 0) this.#log.warn({ interrupted }, 'an earlier process was interrupted');
+        return;
+      } catch (error) {
+        if (!(error instanceof DatabaseUnavailable)) throw error;
+        this.#log.warn({ err: error }, 'cannot record interruptions yet');
+        await sleep(LOOK_EVERY_MS);
+      }
+    }
+  }
+
+  /** The only place that looks for due work. Never ends. */
+  async run(): Promise<never> {
+    for (;;) {
+      try {
+        for (const { scheduleId, isAccepted } of await this.#runs.findWork(new Date())) {
+          if (this.#busy.has(scheduleId)) continue;
+          // Due times are also accepted during the clean-up. Only the start has to wait.
+          if (isAccepted && this.findObstacle(scheduleId)) continue;
+          void this.#advance(scheduleId);
+        }
+      } catch (error) {
+        this.#log.warn({ err: error }, 'cannot look for due work');
+      }
+      await sleep(LOOK_EVERY_MS);
+    }
+  }
+
+  /**
+   * Whether the occurrence that a schedule owes may start now, and if not, why. Undefined means that
+   * nothing is known to stand in the way.
+   */
+  findObstacle(scheduleId: string): Obstacle | undefined {
+    return this.#cleaning.has(scheduleId) ? 'last_run_not_cleaned_up' : undefined;
+  }
+
+  /** `isStartSaved`: there is an attempt for it, but its command has not been launched. */
+  explainWaiting(scheduleId: string, isStartSaved: boolean): WaitingReason {
+    const detail = this.#launchProblems.get(scheduleId);
+    if (detail !== undefined) return { reason: 'cannot_be_started', detail };
+    if (isStartSaved) return { reason: 'start_not_confirmed' };
+    return { reason: this.findObstacle(scheduleId) ?? 'unknown' };
+  }
+
+  /** Undefined if this process knows nothing about the attempt. */
+  findAttempt(scheduleId: string, attemptId: string): CurrentAttempt | undefined {
+    const attempt = this.#attempts.get(scheduleId);
+    return attempt?.id === attemptId ? attempt : undefined;
+  }
+
+  /** One step for a schedule: decide, start the command if there is one, and see it to its end. */
+  async #advance(scheduleId: string): Promise<void> {
+    this.#busy.add(scheduleId);
+    try {
+      const current = this.#attempts.get(scheduleId);
+      const attemptId = current?.launchedAt === null ? current.id : randomUUID();
+      const outcome = await this.#turns.take(scheduleId, () => this.#launch(scheduleId, attemptId));
+      if (!outcome) return;
+      if ('permanentReason' in outcome) {
+        await this.#handleLaunchFailure(scheduleId, attemptId, outcome);
+        return;
+      }
+      const { launch, command } = outcome;
+      const { startedAt } = command;
+      const end = await command.end;
+      this.#attempts.set(scheduleId, { id: attemptId, launchedAt: startedAt, end });
+      // Both begin at once and neither waits for the other.
+      void this.#cleanUp(launch.schedule);
+      await this.#saveUntilItWorks(scheduleId, () =>
+        this.#runs.saveResult(scheduleId, attemptId, startedAt, end),
+      );
+    } catch (error) {
+      // Nothing was started. The next look decides again.
+      this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
+    } finally {
+      this.#busy.delete(scheduleId);
+    }
+  }
+
+  /**
+   * Decision and launch are one turn, so that no other request for this schedule comes between them.
+   * The command starts after the transaction has ended and its lock is released.
+   */
+  async #launch(
+    scheduleId: string,
+    attemptId: string,
+  ): Promise<Started | LaunchFailure | undefined> {
+    if (this.findObstacle(scheduleId)) {
+      await this.#runs.accept(scheduleId);
+      return undefined;
+    }
+    // Kept until the command runs: if an answer is lost, the next decision finds the same attempt.
+    this.#attempts.set(scheduleId, { id: attemptId, launchedAt: null, end: null });
+    const launch = await this.#runs.acceptAndStart(scheduleId, attemptId);
+    if (!launch) return undefined;
+    let command: RunningCommand;
+    try {
+      command = await startCommand(launch, this.#processLimit);
+    } catch (error) {
+      return describeLaunchFailure(error);
+    }
+    this.#attempts.set(scheduleId, { id: attemptId, launchedAt: command.startedAt, end: null });
+    this.#launchProblems.delete(scheduleId);
+    return { launch, command };
+  }
+
+  async #handleLaunchFailure(
+    scheduleId: string,
+    attemptId: string,
+    { permanentReason, detail }: LaunchFailure,
+  ): Promise<void> {
+    this.#log.warn({ scheduleId, permanentReason, detail }, 'a command could not be started');
+    this.#launchProblems.set(scheduleId, detail);
+    if (permanentReason) {
+      await this.#saveUntilItWorks(scheduleId, () =>
+        this.#runs.saveNotStarted(scheduleId, attemptId, permanentReason, detail),
+      );
+      this.#attempts.delete(scheduleId);
+      this.#launchProblems.delete(scheduleId);
+    } else {
+      // The next decision reads the state again and finds the same attempt.
+      await sleep(LAUNCH_AGAIN_AFTER_MS);
+    }
+  }
+
+  async #cleanUp({ id, userNumber }: Schedule): Promise<void> {
+    this.#cleaning.set(id, null);
+    await cleanUp(userNumber, (blocked) => {
+      if (this.#cleaning.get(id)?.reason !== blocked.reason) {
+        this.#log.warn({ scheduleId: id, ...blocked }, 'a clean-up cannot be confirmed');
+      }
+      this.#cleaning.set(id, blocked);
+    });
+    this.#cleaning.delete(id);
+  }
+
+  /** What happened is known, so the command is never repeated, however long saving it takes. */
+  async #saveUntilItWorks(scheduleId: string, save: () => Promise<void>): Promise<void> {
+    for (;;) {
+      try {
+        return await this.#turns.take(scheduleId, save);
+      } catch (error) {
+        this.#log.warn({ err: error, scheduleId }, 'a result could not be saved yet');
+        await sleep(SAVE_AGAIN_AFTER_MS);
+      }
+    }
+  }
+}
