@@ -118,7 +118,7 @@ Progress needs all of the following. If one does not hold, the occurrence stays 
 
 Example: a nightly job is interrupted, and its working directory is gone after the restart. The history shows attempt 1 as interrupted, attempt 2 as not started, and the occurrence as unknown. The promises stay the same. A permanent launch failure ends promise 1 as before, only its name in the history is now honest.
 
-**Where "no overlap" holds.** The service must be started directly by Docker's init. As process 1 itself it would not collect the ended processes of the commands, and they would use up the process limit. Linux then ends every command when the service dies. Under a wrapper that restarts the service, the old command keeps running next to the new attempt. The service therefore checks its position at startup, and that no other process exists in the container. Otherwise it refuses to run commands. This assumes one service container per database and commands that do their work inside the container.
+**Where "no overlap" holds.** The service must be started directly by Docker's init. Linux then ends every command when the service dies. As process 1 itself, the service would not collect ended processes, and they would use up the process limit. Under a wrapper that restarts the service, the old command keeps running next to the new attempt. The service therefore checks its position at startup, and that no other process exists in the container. Otherwise it refuses to run commands. This assumes one service container per database and commands that do their work inside the container.
 
 ### Why
 
