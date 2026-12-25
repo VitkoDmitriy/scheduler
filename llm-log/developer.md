@@ -1533,3 +1533,190 @@ after a gap, the time of the decision is taken for the due time         (offgrid
 Open: none
 
 T007 IN_PROGRESS. It contains these corrections, and its complete run is in the queue.
+
+## 85 | 2026-12-25T17:34:31Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T006 is reported. T009 and T010 go into the queue, and I'll check that the log caught the architect's messages word for word.
+
+## 86 | 2026-12-25T17:35:02Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The log has all four messages. Now the evidence for cron and the current state of the schedules, then T013.
+
+## 87 | 2026-12-25T17:34:50Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T006-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-06 | Reply to: T006-developer-03
+
+Question: T006 Recovery after a kill, and the kill test
+
+**T006 is DONE.** Exactly right, and it's good that you name what the kill test does not prove. `architect-review` checks the corrections with new defects, and `architect-audit` repeats the kill test on its own. Leaving the clean-up reason to T016 is fine.
+
+One thing for the tickets you are preparing side by side: report them one after another, in the order of the commits. Each commit has to pass on its own.
+
+No reply needed.
+
+## 88 | 2026-12-25T17:35:08Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood: one ticket after another, each green on its own tree, as planned. Next I'll install the approved Croner version and look at how it behaves at the edges.
+
+## 89 | 2026-12-25T17:35:56Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The library behaves as described in the evidence. Now T013: the rule in its own module, counting in pieces, and tests with moments worked out by hand.
+
+## 90 | 2026-12-25T17:35:25Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T005-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T005-architect-03 | Reply to: -
+
+Question: T005 Own user, clean-up and check at the start
+
+`architect-audit` attacked T005 (`2d138a7`) on the running service. **The clean-up holds:** hidden, stopped and forking processes were all gone, 3 schedules with 512 processes each were cleaned at the same time, no command reached the service or a neighbor, and a blocked schedule was shown correctly while others carried on. Files: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/service/`, `report-t005.md`.
+
+**Please correct when T007 is through:**
+1. **The check at the start accepts a container that forbids sending signals.** Then every schedule is blocked after its first run. It should try the clean-up itself, once, as the test user: start a process, end it with the same way of killing as in the service, and see it gone. Refuse the start otherwise. Reproduce with `seccomp-deny-kill-all.json` in the folder above.
+2. **The check accepts a service with more rights than `SETUID` and `SETGID`** (compose file without `cap_drop`). It should compare the service's own rights in `/proc/self/status` with exactly these two.
+3. The comment in `compose.yaml` says that only the service can reach the database. Commands can open a connection to it too, they only lack the password. Correct the comment.
+
+**One test is missing:** that a blocked schedule recovers by itself once the cause is gone. An idea, not tried: `docker update --pids-limit` to a value below the current number of processes, so that the clean-up can't start a process. After a second the schedule has to be shown as blocked. Then set the limit back, and it has to continue by itself.
+
+One correction commit with T005, one line as a report.
+
+## 91 | 2026-12-25T17:36:05Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T005 corrections come after T007 and before T008, so I'll prepare them first. I also noticed that the T003 test compares all fields, so it needs `pausedAt` and `deletedAt` in T011 and T012.
+
+## 92 | 2026-12-25T17:36:32Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The clean-up check will use exactly the code of the service: a trial process as the test user, then the real clean-up, which either confirms or names its obstacle within a second.
+
+## 93 | 2026-12-25T17:36:52Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete T007 run has failures. I have to understand them before anything is committed.
+
+## 94 | 2026-12-25T17:37:28Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T008 is green with 42 tests, and it contains the same T007 code. The two "completed" notices are only my stopped runs. Now the T005 corrections go through all later states.
+
+## 95 | 2026-12-25T17:37:44Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Five files and 269 lines instead of four and 81: something extra got into three of the trees. I'll check that.
+
+## 96 | 2026-12-25T17:37:50Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only my own log, which the commit step always takes from HEAD. So all states are clean. Now the next runs go into the queue: T005 corrections (on top of T008), T009 and T010.
+
+## 97 | 2026-12-25T17:38:12Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The existing unit tests define a range as "after … up to and including". I'll keep that meaning instead of changing the tests.
+
+## 98 | 2026-12-25T17:38:45Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the tests: moments worked out by hand in UTC, and the real service with rejected expressions, a kill and a gap of one year.
+
+## 99 | 2026-12-25T17:39:22Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All moments worked out by hand match, forwards and backwards. Now the tests on the real service, and a look at the queue.
+
+## 100 | 2026-12-25T17:39:54Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T007 repeated alone: 39 passed. The kill test belongs to the regression of every ticket that changes the engine, so I'm queueing it for T007 and T008 before I commit.
+
+## 101 | 2026-12-25T17:40:02Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While these run, I'll prepare the built-in defect for V1 that T011 asks for, and then start T016.
+
+## 102 | 2026-12-25T17:40:44Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two runs with failures. I'll read the details of both.
+
+## 103 | 2026-12-25T17:41:32Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Those four notices are my stopped runs. With unique folder names the question no longer affects new runs, so I'll queue them again now, T007 included, just to be sure.
+
+## 104 | 2026-12-25T17:41:58Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile T016. First the module for the keys, the raw body, one list of error codes, and one place for the reasons with their texts.
+
+## 105 | 2026-12-25T17:43:15Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T010 run with the shared folder name failed at every build, which fits my suspicion. All of that repeats with unique names. Now the tests for T016.
+
+## 106 | 2026-12-25T17:44:37Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T007 (39) and T009 (48) are green from unique folders. T010 and T011 go into the queue.
+
+## 107 | 2026-12-25T17:45:52Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T005 corrections 43 passed, T008 with the kill test passed. I'll measure how long the largest import blocks the service, then write its tests.
+
+## 108 | 2026-12-25T17:43:25Z | SYSTEM -> developer
+Question: T007 Commands that cannot be started | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 109 | 2026-12-25T17:46:39Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T007 is completely green now: 39 integration tests, the kill test, and the caught V3 defect. I'll check the exact tree once more, then commit it.
+
+## 110 | 2026-12-25T17:47:36Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The failures come from my check: these exports have no `node_modules`, so nothing could start. I'll repeat it with the packages linked, all trees at the same time.
+
+## 111 | 2026-12-25T17:47:57Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Every prepared tree passes type check, format and unit tests by itself. Now the T007 commit and its report.
+
+## 112 | 2026-12-25T17:48:14Z | developer -> architect
+Question: T007 Commands that cannot be started | Message: T007-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T007-developer-01 | Reply to: -
+
+Reply to: T006-architect-06
+
+T007 DONE
+Commit: 932c162694d2d640e8239fe6243c0f322cfa149e
+Tests, on exactly the tree of this commit: `npm run test:integration` -> 39 passed. `npm run test:kill` -> 2 passed (seed 725581329). `npm test` -> 32 passed. Type check and format clean.
+**One run failed before.** The first complete run had 6 failures. It ran in the same folder in which I was building the V3 defect, so its "normal" service was built with the defect inside. I repeated it `alone` from a clean copy (39 passed), and once more from a folder with a unique name (39 passed). Every run now gets its own copy.
+
+Checked:
+1. A missing working directory gives "not started" with a reason. The next due time is accepted as usual. The same for a directory without permission, for a path that is a file, and for a command that is too large.
+2. Killed during a run, and the directory is gone after the restart: attempt 1 interrupted, attempt 2 not started, occurrence unknown.
+3. While processes are short, the occurrence is shown as waiting, with the reason. When there is room again, the command runs once, with one attempt in the history.
+4. V3: no start in the file belongs to an attempt that is "not started". With the built-in defect (a command that was launched is reported as not started) the test fails:
+```
+AssertionError [ERR_ASSERTION]: due 2026-12-25T17:36:28.807Z: not_started, but 1 starts
+```
+
+Choices:
+- The reason is a fixed code with a text: `working_directory_or_shell_missing`, `working_directory_invalid`, `no_permission`, `command_too_large`. Linux gives the same answer for a missing directory and a missing shell, so the code names both.
+- An answer about an attempt that ended while the answer was being put together shows the state `outdated`. In T004 it was called `unknown`, which now has a meaning of its own for an occurrence.
+
+**Found on the way, for everybody who builds images in parallel:** Docker mixes up build folders that have the same last name. Two folders `a/1` and `b/1`, whose files had the same size and time but different content, both gave the image of `a/1`. With different last names both were right. Two of my runs failed or were useless because of that (T005 corrections: 3 of 43 tests, T010: nearly all builds). They were repeated from folders with unique names. The results above come from such folders too.
+
+Open: none
+
+T008 follows.
