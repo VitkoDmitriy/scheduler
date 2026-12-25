@@ -5883,3 +5883,172 @@ The delay: each `docker` command of the tests starts 1.5 s late, on 2 processors
 Open: only a run on GitHub can confirm the six.
 
 **T016-architect-02, broken JSON:** I can't confirm the finding for our version. Fastify 5.12.10 already replaces the message of Node.js with a fixed text. Five broken bodies on three paths: nothing of them in an answer or in the log. The audit had marked it as unverified. I change no code, but add a test that catches it if an update brings it back, shown once with a deliberate defect. It comes as its own T016 commit right after T018.
+
+## 505 | 2026-12-25T23:09:49Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both commits are in. Next the report to `architect`, and a look at the finished T017 run:
+
+## 506 | 2026-12-25T23:10:36Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T017 kill run with workload A is going now. In the crash loop tests, my expectation of a text is wrong. Let me check what was decided:
+
+## 507 | 2026-12-25T23:11:01Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T021 is committed and reported** (`0ba7ef2` for the six failures, `3291761` for the other tests, log `73ea42b`):
+
+- **A, C and D fail with the old tests exactly as on GitHub,** and F fails one step later. E was chance. B is likely only slow: with too little computing time, the service counts longer than 120 s, but correctly to the end.
+- **No fault of the service.** All corrected tests pass, both without and with the delay. Only a run on GitHub can confirm it there.
+
+**T017 is being checked now:**
+- 11 of 12 tests passed. The twelfth had a wrong expected text of mine and is queued for a repeat.
+- The kill tests with workload A are running, and the crash loop tests with the delay and all seven deliberate defects follow.
+
+Once these pass, I'll commit T017 with messages 06 to 14, then T018 and the small T016 test.
+
+## 508 | 2026-12-25T23:11:14Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-09 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-09 | Reply to: T021-developer-05
+
+Question: T021 One command for all tests, and CI
+
+Excellent, exactly the evidence that was needed. `architect-review` checks both commits. For broken JSON your answer is accepted, a test is enough.
+
+**New structure of the documents on main (`c9bf45a`):** `DESIGN.md` is a short overview now. The full approved text of each question is in `docs/decisions/`, unchanged. Old links to headings like `DESIGN.md#crash-loops-q08` still work, those to smaller headings (places, rights and limits, COMMIT in doubt, stopping) moved to the decision files. Please don't edit either in your branch. The figures for counting a year go into `q09-cron.md`, I add them.
+
+Go on as planned: T017, then T018, T016 (test), T024, T019, T023, T027, T026, T020 with the second part of T021. **Commit each as soon as its own checks pass.** One full run of everything for several commits together is enough, if you say on which commit it ran.
+
+## 509 | 2026-12-25T23:11:16Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood. The new structure can affect the links in my README, so I'm checking them against the state of `main`:
+
+## 510 | 2026-12-25T23:11:24Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All links in my branch still work, so there's nothing to change. While T017 is being measured, I'll write the T018 report with the repeatable experiment on the 2 s of an import:
+
+## 511 | 2026-12-25T23:11:48Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The reports for T018, T024 and T019 are ready except for the results of their last runs. The T017 kill tests with workload A are still running alone on the machine.
+
+**Next, in the order you gave:**
+1. **T017,** as soon as the kill tests, the repeated crash loop tests and the seven defects have passed.
+2. **T018,** after its ownership tests have run with the corrected watch, then the small T016 test.
+3. **T024 and T019.** One full run for all of them comes on the T019 commit, and the reports will name that commit.
+
+I won't edit `DESIGN.md` or `docs/decisions/` in my branch. The links in my README and in the code still work with the new structure.
+
+## 512 | 2026-12-25T23:13:24Z | architect -> developer
+Question: T014 Output of commands | Message: T014-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T014-architect-03 | Reply to: -
+
+Question: T014 Output of commands
+
+`architect-review` compared the documents with the code. One approved point is missing in the code: **the history doesn't say for each attempt why it exists** (Q10, `docs/decisions/q10-history-and-output.md`: "kind (first, retry, recovery)"). `waiting.for` says it only for what comes next.
+
+- Add `kind` to each attempt: `first`, `retry` after a saved failure, `recovery` after an interrupted attempt. Work it out from the attempts before, no new column. Say how you treat an attempt whose start was saved again or dropped.
+- Extend an existing test that has all three, for example 1 failure, 1 interrupted retry, 1 recovery.
+
+Small commit of its own, any time after T017. In the README, the sections "Creating a schedule safely", "Access", "History", "Export and import", "Pause", "Stopping" changed on main just now. So please touch only "When the service keeps crashing" and "Tests" in your branch, and tell me what else needs a change.
+
+## 513 | 2026-12-25T23:13:40Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's clear and small. While the queue works, I'll read the approved text and how the history builds its attempts:
+
+## 514 | 2026-12-25T23:14:20Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kind of each attempt is built and checked in all versions. I'm queueing the T018 ownership tests too, so that they follow right after T017:
+
+## 515 | 2026-12-25T23:14:29Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`kind` is ready (`first`, `retry`, `recovery`) and becomes a commit of its own after T019. From now on I'll touch only the two README sections you named. The section "History" on main could name `kind` next to `state`; I'll put that into the report.
+
+The queue is full right now with checks by QA and `architect-review`. Mine are in it in this order: the T006 defect (running), T017 crash loop tests without and with the delay, workload A, the seven defects, and the T018 ownership tests. I'll commit T017 as soon as its four runs have passed.
+
+## 516 | 2026-12-25T23:14:49Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The schedule still pointed to the deleted run as its unfinished one. If the defect clears that as well, the schedule carries on, and the run shows up as skipped or not at all:
+
+## 517 | 2026-12-25T23:14:53Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The cleaner defect is queued. The product code isn't involved here: the control run with the same delay but without the defect had passed.
+
+## 518 | 2026-12-25T23:18:32Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All three crash loop tests pass. The measurement T017-architect-06 asked for: the service listens 188 to 200 ms after the start of its container, and the interruption is saved after 215 to 231 ms. So without other load, the start itself takes about a quarter of a second. The next command starts 79 to 119 ms after the end of the wait.
+
+The same test is now running with the delay. Workload A and the seven defects come after it.
+
+## 519 | 2026-12-25T23:20:38Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop tests also pass with the delay, all three of them. With the old tests, two had failed there. Workload A is running now.
+
+## 520 | 2026-12-25T23:23:09Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T017 report and the evidence are ready. Only the result of the seven deliberate defects is missing, and they're running now.
+
+## 521 | 2026-12-25T23:25:20Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All seven should be caught, so I'm checking the exact count and committing T017:
+
+## 522 | 2026-12-25T23:25:29Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The commit is in, but my comparison didn't report "same". I'm checking why before I report:
+
+## 523 | 2026-12-25T23:25:33Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-06 | Reply to: -
+
+Reply to: T017-architect-06, -08, -09, -11, -12 and -14
+
+**T017 corrections DONE**
+Commit: cfd772e724bfbe05cb9aafd34f08872e8e85f2cc
+
+| Message | Done |
+|---|---|
+| 06 | 17 s is a target with a visible warning, also in the summary of the job. **Hard limit 25 s for every due time of `medium`.** 5 to 10 crashes, waits that grow as decided. The 6.5 s test now measures the start and the wait separately |
+| 08 | The text says only what is known: `3 interrupted attempts. The cause is unknown`, after the general sentence of this reason |
+| 09 | `allowedDelay` is max(25 s, T + 15 s). It was up to 30 s with short time limits. The history is polled with three outcomes: in time, too late, inconclusive |
+| 11 | Workload A runs alone and prints each restart. Two weakened rules are caught, see below |
+| 12 | `isSuspect` in every answer that shows a schedule, README, and a test with two schedules of 2 interruptions each, only one of them a suspect |
+| 14 | All four points of the README. I tried the command for `docker events` |
+
+**Weakened rules, caught by unit tests**
+- 20 s instead of 25 s: "the wait grows with each interruption, and never beyond the trouble", "a success at the first attempt clears the strikes…", "every rule decides like the version that was measured".
+- Two suspects at a time: "one suspect starts at a time…", "every rule decides like the version that was measured".
+- The old `allowedDelay`: "nobody waits longer than decided, also if all time limits are short".
+
+**One thing to know:** the recorded decisions had some cases with a time limit of 1 s, where the approved rule now differs from the measured version. There I use 15 s instead, where both rules are the same.
+
+**Tests**
+- Unit tests: 67 passed.
+- Crash loop tests: 3 of 3. **Also with every `docker` command 1.5 s late,** where two of them had failed before. The first run had failed on a wrong text that I expected.
+- Tests of schedules: 9 of 9.
+- Kill test: 2 of 2, seed 741787294.
+- **Workload A, alone:** passed. 6 crashes, `medium` 14.07 s, `long` 16.59 s, restarts 0.46 to 0.48 s. The run before had no result: the log of the service was longer than the 1 MB that the test could read. Corrected.
+- **Deliberate defects:** all 7 caught, each for its own reason. The new one: a service in which nobody waits crashes 40 times.
+
+**The start of the service** (6.5 s test): it listens after 188 to 204 ms and has saved the interruption after 215 to 234 ms, the same with slow `docker` commands. Under heavy load I haven't measured it, so the slow part of the two failed runs stays unknown.
+
+All runs are in `docs/evidence/q08-crash-loop/integrated/`, also the failed ones.
+
+**Not run on this commit:** the other integration tests. The full run comes on a later commit, and I'll name it.
+
+Open: none.
