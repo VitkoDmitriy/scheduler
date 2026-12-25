@@ -165,6 +165,15 @@ export class ComposeProject {
       .map((line) => line.split(' '));
   }
 
+  /**
+   * Creates an empty file in /data. A command that waits for it is certainly still running until
+   * then, however slow the machine is. The service has to be healthy: it refuses to start next to
+   * another process.
+   */
+  async giveSign(file: string): Promise<void> {
+    await this.compose('exec', '-T', 'scheduler', 'touch', `/data/${file}`);
+  }
+
   async waitForHealth(expected: number): Promise<void> {
     await waitUntil(`GET /healthz answers ${expected}`, async () => {
       return (await this.get('/healthz')).status === expected;

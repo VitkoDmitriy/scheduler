@@ -45,7 +45,7 @@ describe('pause and resume', { concurrency: true }, () => {
     test('the interrupted run is held, and runs again after the resume (V1, V4)', async () => {
       const INTERVAL_MS = 4_000;
       const { id, createdAt } = await project.createSchedule({
-        command: `${NOTE} note start; sleep 3; note end`,
+        command: `${NOTE} note start; until [ -e /data/held-end ]; do sleep 0.1; done; note end`,
         intervalSeconds: INTERVAL_MS / 1_000,
         env: { LEDGER: 'held' },
       });
@@ -82,13 +82,19 @@ describe('pause and resume', { concurrency: true }, () => {
       };
       isHeld(answer.body.entries[0]);
 
-      await sleep(due(3) + 500 - Date.now());
+      // At least one more due time passes after the restart.
+      const passed = Math.max(3, Math.ceil((Date.now() - due(0)) / INTERVAL_MS));
+      await sleep(due(passed) + 500 - Date.now());
       assert.equal((await readStarts(project, 'held')).length, 1, 'nothing starts while paused');
       isHeld((await readHistory(project, id)).entries[0]);
 
+      await project.giveSign('held-end');
       const { schedule: resumed, confirmedAt } = await request(project, id, 'resume');
       const upcoming = Date.parse(resumed.nextDueAt);
-      assert.ok(upcoming >= due(4) && (upcoming - due(0)) % INTERVAL_MS === 0, 'the old rhythm');
+      assert.ok(
+        upcoming >= due(passed + 1) && (upcoming - due(0)) % INTERVAL_MS === 0,
+        'the old rhythm',
+      );
       await waitUntil('two starts more', async () => {
         return (await readStarts(project, 'held')).length >= 3;
       });

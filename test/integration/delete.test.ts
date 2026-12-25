@@ -96,7 +96,7 @@ describe('delete', { concurrency: true }, () => {
 
     test('a command that fails after the deletion is recorded and not retried', async () => {
       const { id } = await project.createSchedule({
-        command: `${NOTE} sleep 3; exit 7`,
+        command: `${NOTE} until [ -e /data/deleted ]; do sleep 0.1; done; exit 7`,
         intervalSeconds: 2,
         retries: 2,
         env: { LEDGER: 'fails' },
@@ -105,6 +105,8 @@ describe('delete', { concurrency: true }, () => {
       // Two due times pass meanwhile. The skipped ones must not claim that a retry was planned.
       await sleep(2_300);
       await requestDeletion(project, id);
+      assert.equal((await findOldest(project, id)).state, 'running');
+      await project.giveSign('deleted');
       await waitUntil('the end', async () => {
         return (await findOldest(project, id)).state !== 'running';
       });
@@ -157,7 +159,7 @@ describe('delete', { concurrency: true }, () => {
 
     test('an ID in capital letters is the same schedule, also for a command that runs', async () => {
       const { id } = await project.createSchedule({
-        command: `${NOTE} sleep 3`,
+        command: `${NOTE} until [ -e /data/capitals-end ]; do sleep 0.1; done`,
         intervalSeconds: 1,
         env: { LEDGER: 'capitals' },
       });
@@ -170,6 +172,7 @@ describe('delete', { concurrency: true }, () => {
       assert.equal((await requestDeletion(project, capitals)).id, id);
       assert.equal((await findOldest(project, id)).state, 'running', 'its command has started');
       assert.equal((await findOldest(project, capitals)).state, 'running');
+      await project.giveSign('capitals-end');
 
       await waitUntil('its end', async () => (await findOldest(project, id)).state !== 'running');
       const entry = await findOldest(project, id);

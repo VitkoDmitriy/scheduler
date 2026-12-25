@@ -126,33 +126,37 @@ describe('places', { concurrency: true }, () => {
         project.createSchedule({ command, intervalSeconds, retries });
       const newest = async (id: string) =>
         (await project.history(id)).find(({ state }) => state === 'waiting')?.waiting.reason;
-      const failed = await create('exit 1', 1, 1);
       await create('sleep 600', 2);
-      await create('while ! [ -e /data/leave ]; do sleep 0.05; done', 2);
+      const leaving = await create('while ! [ -e /data/leave ]; do sleep 0.05; done; exit 1', 2, 1);
       const [next, waiting] = await Promise.all([create('sleep 600', 3), create('true', 4)]);
       const readBoth = () => Promise.all([newest(next.id), newest(waiting.id)]);
       await waitUntil('both wait for a place', async () => {
         return (await readBoth()).every((reason) => reason === 'no_place');
       });
 
-      // The next one gets the free place, but its start cannot be saved for a while.
-      const heldMs = 4_000;
+      // The next one gets the free place, but its start cannot be saved until the test allows it.
       const held = project.sql(
-        `begin; select from schedules where id = '${next.id}' for update;
-         select pg_sleep(${heldMs / 1_000}); commit`,
+        `begin; select from schedules where id = '${next.id}' for update; select pg_sleep(60)`,
       );
-      const heldUntil = Date.now() + heldMs;
-      await sleep(300);
-      await project.compose('exec', '-T', 'scheduler', 'touch', '/data/leave');
-      await sleep(500);
+      const isHeld = `from pg_stat_activity where state = 'active' and query like '%pg_sleep(60)%'
+         and pid <> pg_backend_pid()`;
+      await waitUntil('the lock is held', async () => {
+        return (await project.sql(`select count(*) ${isHeld}`)) === '1';
+      });
+      await project.giveSign('leave');
+      await waitUntil('its place is free', async () => {
+        return (await newest(leaving.id)) === 'planned_time_not_reached';
+      });
       const reasons: string[] = [];
-      while (Date.now() < heldUntil - 500) {
+      for (let answer = 0; answer < 20; answer += 1) {
         reasons.push(await newest(waiting.id));
-        assert.equal(await newest(failed.id), 'planned_time_not_reached');
+        assert.equal(await newest(leaving.id), 'planned_time_not_reached');
         await sleep(50);
       }
-      await held;
-      assert.ok(reasons.length >= 10, `only ${reasons.length} answers`);
+      await Promise.all([
+        assert.rejects(held),
+        project.sql(`select pg_terminate_backend(pid) ${isHeld}`),
+      ]);
       assert.deepEqual([...new Set(reasons)], ['unknown'], 'only one command was running');
       await waitUntil('both places are taken again', async () => {
         return (await newest(waiting.id)) === 'no_place';

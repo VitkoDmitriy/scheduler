@@ -33,8 +33,6 @@ describe('crash loop', { concurrency: true }, () => {
     waitUntil(`start ${count} of ${ledger}`, async () => {
       return (await readStarts(project, ledger)).length >= count;
     });
-  const touch = (project: ComposeProject, file: string) =>
-    project.compose('exec', '-T', 'scheduler', 'touch', `/data/${file}`);
   const read = async (project: ComposeProject, path: string): Promise<Json> => {
     const { status, body } = await project.get(path);
     assert.equal(status, 200, path);
@@ -88,7 +86,7 @@ describe('crash loop', { concurrency: true }, () => {
       }
 
       // Nobody crashes it any more, and nobody does anything else.
-      await touch(project, 'repaired');
+      await project.giveSign('repaired');
       await waitUntil('the result', async () => (await readFirst()).state === 'succeeded');
       const { attempts } = await readFirst();
       assert.deepEqual(
@@ -220,7 +218,7 @@ describe('crash loop', { concurrency: true }, () => {
       await project.killService();
       await waitForStarts(project, 'healthy', healthyStarts + 1);
       const paused = (await countStarts()).slice(0, 2);
-      await touch(project, 'done');
+      await project.giveSign('done');
       const readOldest = async (id: string) => (await project.history(id)).at(-1);
       await waitUntil('the healthy result', async () => {
         return (await readOldest(healthy.id)).state === 'succeeded';
@@ -228,7 +226,7 @@ describe('crash loop', { concurrency: true }, () => {
       await sleep(3_000);
       assert.deepEqual((await countStarts()).slice(0, 2), paused, 'nothing of the paused ones');
 
-      await touch(project, 'repaired');
+      await project.giveSign('repaired');
       for (const [index, { id, ledger }] of likely.entries()) {
         const resumedAt = Date.now();
         assert.equal((await project.post(`/schedules/${id}/resume`, undefined)).status, 200);

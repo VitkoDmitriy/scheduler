@@ -3,13 +3,25 @@ import { connect, createServer } from 'node:net';
 // Stands for a COMMIT that is still on its way when the service dies. It holds back the COMMIT of
 // the second start, also after its sender is gone. It lets it go when the recovery of the next
 // process has asked for the locks, so that it arrives while the recovery waits for them.
+//
+// It also holds back the fourth start, but changes nothing for that one: the database gives up.
 const RECOVERY = 'from schedules order by id for update';
 let starts = 0;
+
+/** As the protocol of PostgreSQL wants it: type, length without the type, text, end. */
+function simpleQuery(statement: string): Buffer {
+  const message = Buffer.from(`Q\0\0\0\0${statement}\0`);
+  message.writeInt32BE(message.length - 1, 1);
+  return message;
+}
+
 let releaseCommit: (() => void) | undefined;
 
 createServer({ allowHalfOpen: true }, (client) => {
   const database = connect({ host: 'db', port: 5432 });
   let isSavingSecondStart = false;
+  let isSavingFourthStart = false;
+  let heldSince: number | undefined;
   let isHolding = false;
   let isReleased = false;
 
@@ -17,6 +29,11 @@ createServer({ allowHalfOpen: true }, (client) => {
     if (data.includes('insert into attempts')) {
       starts += 1;
       isSavingSecondStart = starts === 2;
+      isSavingFourthStart = starts === 4;
+    } else if (isSavingFourthStart && data.includes('commit')) {
+      isSavingFourthStart = false;
+      heldSince = Date.now();
+      return;
     } else if (isSavingSecondStart && data.includes('commit')) {
       isSavingSecondStart = false;
       isHolding = true;
@@ -26,6 +43,9 @@ createServer({ allowHalfOpen: true }, (client) => {
         console.log('commit released');
       };
       console.log('commit held');
+      // Otherwise the database gives up after some seconds, before a slow machine has restarted
+      // the service. From now on, only the next recovery decides when the COMMIT arrives.
+      database.write(simpleQuery('set local transaction_timeout = 0'));
       return;
     }
     if (releaseCommit && data.includes(RECOVERY)) {
@@ -35,11 +55,15 @@ createServer({ allowHalfOpen: true }, (client) => {
     database.write(data);
   });
   client.on('close', () => {
-    if (!isHolding) database.destroy();
+    if (isHolding) console.log('sender gone');
+    else database.destroy();
   });
-  database.on('data', (data) => client.write(data));
+  // While the COMMIT is held, the only answer is the one to the proxy.
+  database.on('data', (data) => {
+    if (!isHolding) client.write(data);
+  });
   database.on('close', () => {
-    // The database gives up a transaction that waits for too long.
+    if (heldSince) console.log(`database gave up after ${Date.now() - heldSince} ms`);
     if (isHolding && !isReleased) console.log('commit lost');
     client.destroy();
   });
