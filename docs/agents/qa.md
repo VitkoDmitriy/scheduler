@@ -35,7 +35,7 @@ One finding per problem: ticket and commit, what you did, what you expected and 
 ## Messages, log and lock
 
 - Messages from `architect` start with `From: architect` and arrive in your session. Your answers go into `llm-log/qa.md`, as `From: qa | To: architect | Message: QA-qa-01 | Reply to: QA-architect-01`. `architect` watches the log, so send nothing through Herdr.
-- The [format of the log](developer.md#your-log) and the rules for [the measuring lock](developer.md#the-measuring-lock) are the same as for `developer`, except that you never go first. Only `developer` has priority until the kill test of T006 passes.
+- The [format of the log](developer.md#your-log) and the rules for [the measuring lock](developer.md#the-measuring-lock) are the same as for `developer`.
 - Divide the failure tests with `architect-audit` through `architect`, so that nobody repeats the same work without wanting to.
 - Own Compose project names (`scheduler-qa-…`), free ports, own volumes, synthetic data. Remove only what you created. Never restart Docker, never touch other containers.
 - Keep credentials and personal data out of the log.

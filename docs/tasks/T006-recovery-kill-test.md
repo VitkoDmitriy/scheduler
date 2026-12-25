@@ -30,6 +30,8 @@ The observer reads the file of the command from its own container, never through
 4. V2: with 20 kills at random moments, starts and attempts match one to one, except for attempts that were interrupted before their command started. Never two attempts without a result. Print the seed.
 5. A missing or unreadable file of the command fails the test.
 
+6. **It doesn't trust the history** (added after the first report): recovery saves a successful second attempt without starting the command, so the history looks right. The test must fail because of the file of the command.
+
 **Not included:** protection against crash loops, orderly shutdown and database outage (Q08), chaos mode and Compose restart (Q13).
 
 **Definition of Done:** as in T002, plus the output of criterion 2. After this ticket the reviewers measure too, so the lock will be taken more often.

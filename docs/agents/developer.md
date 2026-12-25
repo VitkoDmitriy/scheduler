@@ -94,6 +94,6 @@ Timing experiments for Q08 run on the same machine. The lock is a directory that
 - **Release it:** `rmdir <lock>`, as soon as the run ends, also after a failure.
 - Hold it for one build or one test run, about 15 minutes at most, not for a whole ticket. If it is taken, go on with work that doesn't need it and try again every minute or so.
 - Never remove a lock of someone else. If it seems abandoned, report it.
-- **Until the kill test of T006 passes, you go first.** The reviewers start no measurements in that time unless `architect` agrees it with you.
+- Nobody has priority since the kill test of T006 passes.
 
 Use your own Compose project names (`scheduler-dev`, `scheduler-test-…`), free ports and own volumes. Remove only what you created. Never restart Docker and never touch other containers.
