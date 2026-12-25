@@ -118,7 +118,7 @@ Progress needs all of the following. If one does not hold, the occurrence stays 
 
 Example: a nightly job is interrupted, and its working directory is gone after the restart. The history shows attempt 1 as interrupted, attempt 2 as not started, and the occurrence as unknown. The promises stay the same. A permanent launch failure ends promise 1 as before, only its name in the history is now honest.
 
-**Where "no overlap" holds.** The service must be process 1 of its container, or be started directly by Docker's init. Linux then ends every command when the service dies. Under a wrapper that restarts the service, the old command keeps running next to the new attempt. The service therefore checks its position at startup, and that no other process exists in the container. Otherwise it refuses to run commands. This assumes one service container per database and commands that do their work inside the container.
+**Where "no overlap" holds.** The service must be started directly by Docker's init. As process 1 itself it would not collect the ended processes of the commands, and they would use up the process limit. Linux then ends every command when the service dies. Under a wrapper that restarts the service, the old command keeps running next to the new attempt. The service therefore checks its position at startup, and that no other process exists in the container. Otherwise it refuses to run commands. This assumes one service container per database and commands that do their work inside the container.
 
 ### Why
 
@@ -263,11 +263,11 @@ Skipped due times get **one entry per gap**, not one per due time. It holds the 
 
 | In the example | Rule | Circumstances |
 |---|---|---|
-| 03:00 to 04:00, 2 due times, skipped | 05:00 was accepted instead, because it was the latest | 02:00 was unfinished when they passed. It completed at 05:30 |
-| 05:00, accepted | It was the latest due time that had passed | It passed while 02:00 was unfinished, and was accepted at 05:30 |
-| Died at 01:59: 02:00 to 04:00, 3 due times, skipped | 05:00 was accepted instead, because it was the latest | No earlier occurrence was unfinished. The service did not get to them before 05:20 |
+| 03:00 to 04:00, 2 due times, skipped | 05:00 was accepted instead, because it was the latest | The one before was 02:00, unfinished at least until 05:30 |
+| 05:00, accepted at 05:30 | It was the latest due time that had passed | The one before was 02:00, unfinished at least until 05:30 |
+| Died at 01:59: 02:00 to 04:00, 3 due times, skipped | 05:00 was accepted instead, because it was the latest | The one before was 01:00, unfinished at least until 01:10. They were decided at 05:20 |
 
-The service cannot tell whether it was down or only slow at a given due time, so it does not say "the service was down". If the circumstances differ within a gap, there is one entry for each. We add nothing just to reconstruct the exact downtime. Q10 decides whether to show when the service last started.
+The service cannot tell whether it was down or only slow at a given due time, so it does not say "the service was down". It also doesn't know when exactly a result was saved, only a time shortly before. So it says "at least until", and if nothing is saved about the occurrence before, it says that nothing is known, not that there was none. If the circumstances differ within a gap, for example because of a pause, there is one entry for each. We add nothing just to reconstruct the exact downtime. Q10 decides whether to show when the service last started.
 
 Counting must not delay a start or block the service. Range and explanations are saved together with the acceptance. A count that takes long follows later. Until then the entry says that it is still being counted, and after a crash it is counted again.
 

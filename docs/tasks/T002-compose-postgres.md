@@ -8,7 +8,7 @@
 
 **Constraints**
 - Image based on `node:24-bookworm-slim`. All experiments used it, and its `/bin/sh` supports `ulimit -p`, which T005 needs.
-- The service is process 1 or runs under Docker's init (`init: true`). No `npm start` or shell in between.
+- The service is started directly by Docker's init (`init: true`). No `npm start` or shell in between.
 - `cap_drop: ALL`, `cap_add: SETUID, SETGID`, `no-new-privileges`, `pids_limit: 4196`. The service runs as root inside the container, as decided in Q07.
 - Named volumes for the database and for a folder `/data` that commands can write to (group 20000, mode 2775).
 - Published only on `127.0.0.1`. The host port can be changed, so that tests can run next to normal use.
