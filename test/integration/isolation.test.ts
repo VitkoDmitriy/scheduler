@@ -121,6 +121,46 @@ describe('commands are kept apart', () => {
     await waitForLines('blocked', starts + 2);
   });
 
+  test('a clean-up that hangs is shown as well, and is not started a second time', async () => {
+    const { id } = await project.createSchedule({
+      command: 'echo "$(id -u) start" >> /data/hanging; sleep 3; date +%s%3N >> /data/hanging-end',
+      intervalSeconds: 1,
+    });
+    const readBlocked = async () => (await project.get(`/schedules/${id}`)).body.blocked;
+    await waitForLines('hanging', 1);
+    const [[user = ''] = []] = await project.readLedger('hanging');
+    // From now on, every new shell notes its user and then hangs. The command has its own already.
+    const shell = `#!/bin/dash
+echo started >> "/data/shells-$(id -u)"
+while test -e /tmp/hanging; do sleep 0.1; done
+exec /bin/dash "$@"
+`;
+    const replace = `touch /tmp/hanging && printf %s "$0" > /bin/sh.new &&
+      chmod 755 /bin/sh.new && mv /bin/sh.new /bin/sh`;
+    await project.compose('exec', '-T', 'scheduler', '/bin/dash', '-c', replace, shell);
+    try {
+      await waitForLines('hanging-end', 1);
+      const [[endedAt = ''] = []] = await project.readLedger('hanging-end');
+      await waitUntil('it is shown', async () => (await readBlocked()) !== null, 5_000);
+      const shownAfter = Date.now() - Number(endedAt);
+      assert.ok(shownAfter >= 1_000 && shownAfter < 3_000, `shown after ${shownAfter} ms`);
+      const { reason, since } = await readBlocked();
+      assert.match(reason, /has not ended yet/);
+      assert.ok(Math.abs(Date.parse(since) - Number(endedAt)) < TOLERANCE_MS, 'since its start');
+
+      await sleep(2_500);
+      assert.deepEqual(await readBlocked(), { reason, since });
+      const shells = await project.readLedger(`shells-${user}`);
+      assert.equal(shells.length, 1, 'one shell for the clean-up, none for a command');
+      const [newest] = await project.history(id);
+      assert.equal(newest.waiting.reason, 'last_run_not_cleaned_up');
+    } finally {
+      await project.compose('exec', '-T', 'scheduler', 'rm', '-f', '/tmp/hanging');
+    }
+    await waitUntil('the clean-up is confirmed', async () => (await readBlocked()) === null);
+    await waitForLines('hanging', 2);
+  });
+
   test('a command that kills everything it can reach harms nobody else', async () => {
     const started = await project.serviceStart();
     const [neighbour, killer] = await Promise.all([
@@ -140,6 +180,10 @@ describe('commands are kept apart', () => {
   });
 
   test('a command that starts processes without end stays within its limit', async () => {
+    // Linux counts the processes of a user over all containers. So the user gets a number that no
+    // other test uses at the same time.
+    const number = 40_000 + Math.floor(Math.random() * 15_000);
+    await project.sql(`select setval('schedule_user_numbers', ${number})`);
     // Forks for 5 s and goes on trying at the limit. The neighbour counts the processes of its user.
     const bomb = `id -u > /data/bomb-user; echo start >> /data/bomb
       exec perl -e '$end = time + 5; while (time < $end) {
@@ -172,7 +216,12 @@ describe('commands are kept apart', () => {
     const noNew = '--security-opt=no-new-privileges';
     const service = ['node', 'dist/main.js'];
     const cases: [reason: RegExp, options: string[], command: string[]][] = [
-      [/process 1/, ['--init', ...rights, noNew], ['sh', '-c', 'node dist/main.js; exit $?']],
+      [/must not be process 1 itself.*init: true/, [...rights, noNew], service],
+      [
+        /started directly by Docker's init/,
+        ['--init', ...rights, noNew],
+        ['sh', '-c', 'node dist/main.js; exit $?'],
+      ],
       [
         /other processes/,
         ['--init', ...rights, noNew],

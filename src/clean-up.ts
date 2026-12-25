@@ -20,20 +20,30 @@ export interface Blocked {
 
 /**
  * Ends every process that a command has left behind. Returns only when that is confirmed: a kill has
- * worked, and no process of this user is left. After a second, `onBlocked` is told what is missing.
+ * worked, and no process of this user is left. After a second, `onBlocked` is told what is missing,
+ * even if the process that has to end the others hangs itself.
  */
 export async function cleanUp(
   userNumber: number,
   onBlocked: (blocked: Blocked) => void,
 ): Promise<void> {
   const since = new Date();
-  const startedAt = performance.now();
-  for (;;) {
-    const obstacle = await findObstacle(userNumber);
-    if (obstacle === undefined) return;
-    const isBlocked = performance.now() - startedAt > BLOCKED_AFTER_MS;
-    if (isBlocked) onBlocked({ reason: obstacle, since });
-    await sleep(isBlocked ? TRY_AGAIN_WHEN_BLOCKED_MS : TRY_AGAIN_AFTER_MS);
+  let reason = 'the clean-up has not ended yet';
+  let isBlocked = false;
+  const timer = setTimeout(() => {
+    isBlocked = true;
+    onBlocked({ reason, since });
+  }, BLOCKED_AFTER_MS);
+  try {
+    for (;;) {
+      const obstacle = await findObstacle(userNumber);
+      if (obstacle === undefined) return;
+      reason = obstacle;
+      if (isBlocked) onBlocked({ reason, since });
+      await sleep(isBlocked ? TRY_AGAIN_WHEN_BLOCKED_MS : TRY_AGAIN_AFTER_MS);
+    }
+  } finally {
+    clearTimeout(timer);
   }
 }
 

@@ -34,13 +34,14 @@ export async function checkEnvironment(limits: Limits): Promise<void> {
 
 function checkPosition(): string | undefined {
   if (process.platform !== 'linux') return 'it only runs in its Linux container';
-  const isFirst = process.pid === 1;
+  if (process.pid === 1) {
+    // Nobody would collect ended processes, and they count towards the limit of the container.
+    return "it must not be process 1 itself, it needs Docker's init (init: true or --init)";
+  }
   const isUnderInit =
     process.ppid === 1 &&
     ['docker-init', 'tini'].includes(readFileSync('/proc/1/comm', 'utf8').trim());
-  if (!isFirst && !isUnderInit) {
-    return "it has to be process 1 of its container or be started directly by Docker's init";
-  }
+  if (!isUnderInit) return "it has to be started directly by Docker's init";
   const others = listProcesses().filter((id) => id !== process.pid && id !== 1);
   if (others.length > 0) return `other processes run in its container: ${others.join(', ')}`;
   return undefined;
