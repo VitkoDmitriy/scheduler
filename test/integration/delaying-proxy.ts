@@ -3,8 +3,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 // Stands for a slow network between service and database. It holds back three messages, once each:
 // the request for the lock of the first decision, the first result, and the answer to the COMMIT of
-// the second start.
+// the second start. It also holds back what every request for a history with limit=77 reads.
 const HOLD_MS = 2_500;
+/** The service asks for one more. A parameter arrives as text, after its length in four bytes. */
+const HELD_LIMIT = '\0\0\0\u000278';
 let decisions = 0;
 let starts = 0;
 let results = 0;
@@ -35,6 +37,9 @@ createServer((client) => {
             console.log(`result sent ${Date.now()}`);
           });
       }
+    }
+    if (data.includes('from occurrences') && data.includes(HELD_LIMIT)) {
+      answersFrom = answersFrom.then(() => sleep(HOLD_MS));
     }
     if (data.includes('insert into attempts')) {
       starts += 1;

@@ -1,0 +1,5 @@
+# Little memory for the service and all of its commands together, only for the tests.
+services:
+  scheduler:
+    mem_limit: 256m
+    memswap_limit: 256m

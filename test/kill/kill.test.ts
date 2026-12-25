@@ -7,6 +7,8 @@ import { ComposeProject, hasEnded, waitUntil, type Json } from '../integration/c
 // and the ledger that only the commands write to and that it reads from a container of its own.
 
 const TOLERANCE_MS = 1_500;
+/** Docker waits twice as long after each quick crash, up to a minute. A killed container resets that. */
+const CRASHES_IN_A_ROW = 5;
 
 interface Start {
   /** Random, made by the command. Two lines with the same number are the same start. */
@@ -226,10 +228,13 @@ describe('kill', () => {
       }
     })();
     const killing = (async () => {
+      let crashes = 0;
       for (let kill = 0; kill < 20 && isWatching; kill += 1) {
         await sleep(200 + random() * 1_500);
         // Either the whole container or only the process of the service. Both check that it died.
-        await (random() < 0.5 ? project.killService() : project.crashService());
+        const isWholeContainer = random() < 0.5 || crashes === CRASHES_IN_A_ROW;
+        crashes = isWholeContainer ? 0 : crashes + 1;
+        await (isWholeContainer ? project.killService() : project.crashService());
         await project.waitForHealth(200);
       }
     })();

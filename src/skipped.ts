@@ -1,5 +1,5 @@
 import type { Queries } from './db/database.ts';
-import { countDueTimes, nextDueTime } from './due-times.ts';
+import { countDueTimes } from './due-times.ts';
 import { findSkippedRange } from './gaps.ts';
 import { dueRule, type Schedule } from './schedules.ts';
 
@@ -29,40 +29,23 @@ export async function findOpenOccurrence(
   queries: Queries,
   scheduleId: string,
 ): Promise<Date | undefined> {
-  const occurrence = await findLatestOccurrence(queries, scheduleId);
-  return occurrence?.isOpen ? occurrence.dueAt : undefined;
+  const [occurrence] = await queries.query<{ dueAt: Date }>(
+    'select due_at as "dueAt" from occurrences where schedule_id = $1 and outcome is null',
+    [scheduleId],
+  );
+  return occurrence?.dueAt;
 }
 
 /**
- * The occurrence to name for all due times that the next decision is about: the latest one, if it
- * was unfinished at the decision before. Otherwise nothing is known about these due times.
+ * The occurrence to name for all due times that the next decision is about: the one that was
+ * unfinished at the decision before. Otherwise nothing is known about these due times.
  */
-export async function findPrevious(
-  queries: Queries,
-  schedule: Schedule,
-): Promise<Date | undefined> {
-  const latest = await findLatestOccurrence(queries, schedule.id);
-  if (!latest) return undefined;
-  const { dueAt, unfinishedUntil, isOpen } = latest;
-  if (isOpen) return dueAt;
-  // Directly after its acceptance, it was unfinished in any case.
-  const isNext =
-    nextDueTime(dueRule(schedule), dueAt).getTime() === schedule.undecidedFrom.getTime();
-  if (!schedule.pausedAt && isNext) return dueAt;
-  const decidedBefore = schedule.pausedAt ?? schedule.undecidedFrom;
-  return unfinishedUntil && unfinishedUntil >= decidedBefore ? dueAt : undefined;
-}
-
-async function findLatestOccurrence(
-  queries: Queries,
-  scheduleId: string,
-): Promise<(PreviousOccurrence & { isOpen: boolean }) | undefined> {
-  const [occurrence] = await queries.query<PreviousOccurrence & { isOpen: boolean }>(
-    `select due_at as "dueAt", unfinished_until as "unfinishedUntil", outcome is null as "isOpen"
-     from occurrences where schedule_id = $1 order by due_at desc limit 1`,
+export async function findPrevious(queries: Queries, scheduleId: string): Promise<Date | null> {
+  const [schedule] = await queries.query<{ dueAt: Date | null }>(
+    'select unfinished_due_at as "dueAt" from schedules where id = $1',
     [scheduleId],
   );
-  return occurrence;
+  return schedule?.dueAt ?? null;
 }
 
 /** Saves all undecided due times before a moment as skipped, one entry for each decision. */
@@ -74,7 +57,7 @@ export async function saveSkipped(
     decidedAt: Date;
     rule: SkipRule;
     /** The due time of the occurrence to name. */
-    previous: Date | undefined;
+    previous: Date | null;
   },
 ): Promise<void> {
   const { before, decidedAt, rule, previous } = skip;

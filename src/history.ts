@@ -43,7 +43,7 @@ export interface SkippedEntry {
   readonly type: 'skipped';
   readonly firstDueAt: Date;
   readonly lastDueAt: Date;
-  /** Null while they are still being counted. */
+  /** Null while they are not counted yet, or if they cannot be counted. */
   readonly dueTimes: number | null;
   readonly decidedAt: Date;
   readonly rule: SkipRule;
@@ -64,6 +64,8 @@ export interface Awaiting {
 }
 
 export interface History {
+  /** The moment that all of this describes. Whatever is known from later does not fit to it. */
+  readonly moment: Date;
   readonly schedule: Schedule;
   readonly entries: HistoryEntry[];
   /** The occurrence that is not finished. New due times wait for it. */
@@ -87,16 +89,37 @@ export class HistoryStore {
     page: { limit: number; before: Date | null },
   ): Promise<History | undefined> {
     return this.#database.snapshot(async (queries) => {
+      // The first query decides which state is read. Its answer can take long to arrive.
+      const askedAt = new Date();
       const schedule = await readSchedule(queries, scheduleId);
       if (!schedule) return undefined;
       const entries = await readEntries(queries, schedule, page.limit, page.before);
       return {
+        moment: findMoment(askedAt, entries),
         schedule,
         entries,
         unfinished: (await findOpenOccurrence(queries, scheduleId)) ?? null,
       };
     });
   }
+}
+
+/**
+ * What was read is at least as new as the request for it, and as everything that it shows. With an
+ * earlier moment, the end of a command could be shown without a due time that passed before it.
+ */
+function findMoment(askedAt: Date, entries: HistoryEntry[]): Date {
+  const shown = entries.flatMap((entry) =>
+    entry.type === 'skipped'
+      ? [entry.decidedAt]
+      : [
+          entry.acceptedAt,
+          ...entry.attempts.map(({ startedAt, end }) => end?.endedAt ?? startedAt),
+        ],
+  );
+  const latest = Math.max(askedAt.getTime(), ...shown.map((time) => time.getTime()));
+  // If the clock was set back, what was saved before can be in the future.
+  return new Date(Math.min(latest, Date.now()));
 }
 
 async function readEntries(
@@ -128,11 +151,7 @@ async function readEntries(
        on previous.schedule_id = $1 and previous.due_at = entry."previousDueAt"
      left join lateral (
        select json_agg(ended_at order by number) as ends from attempts
-       where schedule_id = $1 and due_at = entry."previousDueAt" and result = 'failed'
-         -- After the deletion, a failure plans no retry.
-         and (previous.reason is null or previous.unfinished_until = $4 or number < (
-           select max(number) from attempts
-           where schedule_id = $1 and due_at = entry."previousDueAt"))
+       where schedule_id = $1 and due_at = entry."previousDueAt" and retry_planned
      ) failures on true
      left join lateral (
        select json_agg(json_build_object(
@@ -146,22 +165,19 @@ async function readEntries(
      ) attempts on true
      order by position desc
      limit $2`,
-    [schedule.id, limit, before, schedule.deletedAt],
+    [schedule.id, limit, before],
   );
-  return rows.map((row) => toEntry(row, schedule.retries));
+  return rows.map(toEntry);
 }
 
 /**
- * The due times up to `now` that are neither accepted nor skipped. Nothing about them is saved.
+ * The due times that had passed and were neither accepted nor skipped. Nothing about them is saved.
  * While the schedule is paused, they wait for the resume, which skips them.
- *
- * `now` has to be the moment of the answer. If it is earlier, the answer can show the end of a
- * command, but not a due time that had passed before that end.
  */
-export function findAwaiting({ schedule, unfinished }: History, now: Date): Awaiting | null {
+export function findAwaiting({ moment, schedule, unfinished }: History): Awaiting | null {
   const rule = dueRule(schedule);
   const firstDueAt = schedule.undecidedFrom;
-  const lastDueAt = latestDueTime(rule, now);
+  const lastDueAt = latestDueTime(rule, moment);
   if (schedule.state === 'deleted' || !lastDueAt || lastDueAt < firstDueAt) return null;
   return {
     firstDueAt,
@@ -200,12 +216,12 @@ interface AttemptRow {
   killWorked: boolean;
 }
 
-function toEntry(row: HistoryRow, retries: number): HistoryEntry {
+function toEntry(row: HistoryRow): HistoryEntry {
   const { position, previousDueAt, previousUnfinishedUntil, previousFailures } = row;
   const previous = previousDueAt && {
     dueAt: previousDueAt,
     unfinishedUntil: previousUnfinishedUntil,
-    plannedRetries: planRetries(previousFailures).slice(0, retries),
+    plannedRetries: planRetries(previousFailures),
   };
   if (row.type === 'skipped') {
     const { type, firstDueAt, dueTimes, decidedAt } = row;

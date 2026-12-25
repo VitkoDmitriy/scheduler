@@ -25,12 +25,14 @@ export async function startShell(command: string, options: ShellOptions): Promis
   const { userNumber, processLimit, workingDirectory = '/', env = {}, stdio = 'ignore' } = options;
   // The shell sets the limit for itself and then becomes the command. A limit for the whole
   // container would also stop the clean-up. New files can be changed by the common group.
+  // If memory runs out, Linux should rather end a command than the service. That only makes it more
+  // likely: a command can lower its score again, and a healthy one can be ended for another.
   const args =
     processLimit === null
       ? ['-c', command]
       : [
           '-c',
-          'umask 002; ulimit -p "$1" && exec /bin/sh -c "$2"',
+          'umask 002; echo 1000 > /proc/self/oom_score_adj; ulimit -p "$1" && exec /bin/sh -c "$2"',
           'sh',
           `${processLimit}`,
           command,

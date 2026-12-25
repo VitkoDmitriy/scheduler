@@ -37,6 +37,12 @@ test('outside of its container the service refuses to start and says why', async
 
   assert.equal(await waitForEnd(service), 1);
   assert.match(service.output(), /The service cannot start: .*container/);
+  // On Linux it is not its system that is wrong, but its place: the parent here is this test.
+  const reason =
+    process.platform === 'linux'
+      ? "it has to be started directly by Docker's init, inside its container"
+      : 'it only runs in its Linux container';
+  assert.ok(service.output().includes(`The service cannot start: ${reason}`), service.output());
 });
 
 for (const port of ['abc', '-1', '65536', '80.5', '']) {

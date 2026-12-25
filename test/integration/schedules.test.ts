@@ -42,6 +42,7 @@ describe('schedules', () => {
       pausedAt: null,
       deletedAt: null,
       blocked: null,
+      refusedDecision: null,
     });
   });
 

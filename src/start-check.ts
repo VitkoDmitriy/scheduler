@@ -41,7 +41,9 @@ function checkPosition(): string | undefined {
   const isUnderInit =
     process.ppid === 1 &&
     ['docker-init', 'tini'].includes(readFileSync('/proc/1/comm', 'utf8').trim());
-  if (!isUnderInit) return "it has to be started directly by Docker's init";
+  if (!isUnderInit) {
+    return "it has to be started directly by Docker's init, inside its container";
+  }
   const others = listProcesses().filter((id) => id !== process.pid && id !== 1);
   if (others.length > 0) return `other processes run in its container: ${others.join(', ')}`;
   return undefined;

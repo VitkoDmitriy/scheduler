@@ -175,4 +175,4 @@ They need Docker and Node.js 24 or newer.
 
 A test that says `inconclusive` has not found an error. The machine was too slow for the situation that it wanted to check. It still counts as failed, because nothing was shown.
 
-GitHub runs the same commands on every push, see [ci.yml](.github/workflows/ci.yml).
+GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). There, all suites run even if one of them fails, so that one run shows everything.

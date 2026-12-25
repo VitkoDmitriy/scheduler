@@ -294,6 +294,7 @@ describe('pause and resume', { concurrency: true }, () => {
         dueTimes: 3,
         blockedBy: null,
         pausedAt: schedule.pausedAt,
+        refusedDecision: null,
       });
       await request(project, id, 'resume');
       await waitUntil('the next start', async () => {
