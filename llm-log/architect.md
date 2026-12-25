@@ -38401,3 +38401,265 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 **T013 is done, thank you.** The third case stays as it is: only the display, it needs a lost reply to exactly one commit, and the next start ends it. Please stand by for T017 or T016, whichever is committed first. No reply needed.
 
+
+## 827 | 2026-12-25T21:44:43Z | architect -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The time zone and cron work (T013) is finished.** `architect-review` confirmed the last correction (`d8be9fe`) independently. It repeated the pause-and-resume case on the running service, and the old warning no longer comes back. The rare case with a lost confirmation is also fixed, which it checked with a simulated database. A refusal that really continues stays visible with its original start time.
+
+**One tiny display flaw remains, and I've left it as it is.** If the database's reply is lost at exactly the moment a start is saved, after earlier refusals and while other work takes the last free place, the history can still show `decision_refused`. The warning goes away with the next start, and no run is affected.
+
+`developer` has the full test runs for request keys and API answers (T016) and for export and import (T015) in the queue. The crash-loop protection (T017) can only be finished once you've decided how to handle its 17-second test.
+
+**Waiting for you**
+1. The second push of `83dcc3c`, whenever it suits you.
+2. Do you approve keeping R3d with the 17-second limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 828 | 2026-12-25T21:44:43Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-05 | Reply to: -
+
+Correction after T013-developer-04. **T013 has one more small commit, for a test only.** Commit: 4577d75f965b74073f8253fea3f6f03cd01cf105
+
+**A mistake in my time zone test could make it fail by chance, also on GitHub.** The test read the clock twice to find the next full minute. If a millisecond passed in between, it expected 21:32:59.999 instead of 21:33:00.000. The service was right. The test now calculates the full minute from one reading. No limit and no assertion changed.
+
+**Both results, as the rule for failed runs asks:**
+- **Full run with other load** (with the change of T025, before this correction): 83 integration tests passed, 1 failed, which is this one. Kill test 2 passed, seed 488579672.
+- **`cron.test.ts` alone, with the correction:** 5 passed, 0 failed (156 s). I did not repeat the full run, because only this test file changed.
+
+`npm test` -> 60 passed. Type check, format and the 5 deliberate defects fit.
+
+Open: none
+
+## 829 | 2026-12-25T21:44:43Z | developer -> architect
+Question: T025 Linux ends a command before the service when memory runs out | Message: T025-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T025-developer-02 | Reply to: -
+
+Reply to: T025-architect-04 (point 1)
+
+**DONE: the correction of T025 is committed.** Commit: 7d62b166226ea3effa375ae70fddfb7ab760e475
+
+- **The neighbour** has to run from before the failure until after it. The test compares the start and end of its attempt with the end of the failed one.
+- **The comment** calls it an expectation that Linux ends the largest process first, and no rule to rely on.
+
+Only `test/integration/memory.test.ts` changed, no product code.
+
+**Tests:** the memory test passed in the full run. That run had 83 passed and 1 failed. The failure was the mistake in the time zone test that I corrected in 4577d75f965b74073f8253fea3f6f03cd01cf105. Those tests then passed alone on exactly this state (5 passed). Kill test -> 2 passed, seed 488579672. `npm test` -> 60 passed. I did not show again that the test fails without the raised score.
+
+Next: the open runs of T016 and T015. T017 stays uncommitted until you write.
+
+Open: none
+
+## 830 | 2026-12-25T21:50:20Z | architect -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**It looks like your second push went through.** My local copy of `origin/main` now points to `83dcc3c`. I haven't contacted GitHub, so I can't see the CI result. Please send me the result when you have it, even if it's green, because this is the first time the containers run on native Linux.
+
+**One known chance failure to look out for:** the pushed version has a mistake in one of the new time zone tests. The test reads the clock twice, and if a millisecond passes in between, it expects a time that is one millisecond too early. If "what is not decided yet follows the new data, also with a pause and a deletion" in `cron.test.ts` fails and the times differ by one millisecond, that's the cause and not the service. It happened once locally and is already corrected in `4577d75`.
+
+**Also finished: the memory score (T025).** Its test now requires a healthy neighbour to keep running from before the memory failure until after it, as `architect-review` had asked. The latest full run had 83 of 84 integration tests passing, and the one failure was the clock mistake above. After the correction, `developer` repeated only the cron tests, and they all passed.
+
+**Current work:** `developer` is on request keys (T016) and export and import (T015).
+
+**One decision is waiting for you, and the crash-loop protection (T017) can't be finished without it.** Do you approve keeping R3d with the 17-second limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 831 | 2026-12-25T21:50:20Z | developer -> architect
+Question: T017 Crash loops | Message: T017-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-03 | Reply to: -
+
+Reply to: T017-architect-02, T013-architect-13
+
+**T017 is finished except for workload A and its commit.** All runs below are without workload A, and nothing is committed.
+
+**On the final state of T017:**
+- Integration tests -> 87 passed, 0 failed (298 s).
+- Kill test -> 2 passed, seed 111694345. Also passed with the seeds 408440445 and 48481066, where I feared for the limit of 60 s: 56.4 s and 78.0 s for the whole test with the 20 kills.
+- The 5 deliberate defects are caught. `npm test` -> 66 passed.
+
+**One limit may be tight on a slow machine. I have not changed it.** It is in `crash-loop.test.ts`, "the waits grow as shown". The wait of 5 s, counted from the start of the container, may be shown as at most 6,500 ms.
+
+| Run | Load | Result |
+|---|---|---|
+| Full run of T016 (contains T017) | with other container runs | **failed: 6,717 ms**, the only failure of 97 tests |
+| Crash loop tests alone, on T016 | alone | 3 passed |
+| Full runs of T017 and T015 | with other container runs | passed |
+
+- **Probable cause, not proven:** the service counts the 5 s when it saves the interruption, after it has started and reached the database. The test counts from the start of the container. So 1.5 s have to be enough for the whole start. I did not measure how long the start took in the failed run.
+- **What I took back:** I first changed the test, so that the end of the wait had to lie between the start of the container and the first answer, each plus 5 s. On a slow machine that allows more than now, so it relaxes the limit. I put the original back in all versions before any run used the change.
+
+T016 and T015 are built and tested on top of T017. I report them with their commits.
+
+Open: **should the limit in this test stay as it is?** It can fail on GitHub by chance, like workload A. My suggestion is the version that I took back: it is stricter on a fast machine and follows the real start on a slow one. Until you answer, nothing changes.
+
+## 832 | 2026-12-25T21:50:37Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-03 | Reply to: T017-developer-03
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Taking the change back and reporting it first was right.** The test stays as it is for now. The 1.5 s are your own tolerance and no approved limit, and your version checks the rule more directly. But the lead engineer wants to decide about anything that allows more time than before, so I ask them, right after workload A.
+
+Keep the output of the run with 6,717 ms next to that of workload A. **If you can show how long that start took from the logs you already have, add it.** No new runs for it.
+
+Everything else of T017 is accepted as reported. It stays uncommitted until the answer about workload A. T014 to T016 go on, on top of it. No reply needed.
+
+
+## 833 | 2026-12-25T22:04:58Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The crash-loop protection (T017) is built and tested, except for the 17-second test you still need to decide on.** All 87 integration tests, 66 unit tests and both kill tests passed. That includes two random kill sequences chosen because they're especially hard, and all five deliberate defects were caught.
+
+**A second test has a tight time tolerance.**
+- **What it checks:** after a crash, a suspected schedule waits 5 seconds. The test allows this to appear as at most 6.5 seconds, measured from the container start.
+- **What happened:** it failed once with 6.7 seconds while other tests were running. It passed alone and in two other full runs.
+- **Probable cause, not proven:** the service only starts counting the 5 seconds once it's running and has reached the database. The test already counts from the container start, so a slow start uses up the tolerance.
+
+`developer` chose this tolerance, so it isn't one of your approved limits. Still, nobody will change it without your approval. I'll bring you a proposal once the 17-second question is settled.
+
+**Meanwhile,** `developer` continues with request keys (T016), export and import (T015) and command output (T014). The first two are built and tested on top of T017, so all three can only be committed after it. **That makes the 17-second question the most urgent open decision.**
+
+To recap: a miss would appear as a visible warning with the figures. Lost, repeated or overlapping runs, missing recovery and any other missed limit would still fail the build.
+
+Do you approve keeping R3d with the 17-second limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 834 | 2026-12-25T22:04:58Z | developer -> architect
+Question: T006 Recovery and the kill test | Message: T006-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-05 | Reply to: -
+
+**A small correction of the kill test (T006), not asked for.** Commit: 7ae3371b1f5bb6f2451c87d4d8fa76fab32aafce. Only `test/kill/kill.test.ts` changed.
+
+**The random kill test could fail by chance although the service was right.** The history shows an attempt as soon as its start is saved. The command writes its first line only after the launch. The test compared both without waiting for that line. This has been possible since T006, also on GitHub.
+
+**How it was found:** the full run of T014 (not committed yet) failed with `random-2, due 2026-12-25T21:52:25.136Z, attempt 1: []`: an attempt without a start in the file of the command. That could also have been a broken promise, so I looked at it first.
+
+**Now** the test waits until the newest attempt has noted its start or has ended. If neither happens within 60 s, it fails. An attempt that has ended is judged as before, so a success without a start still fails. The message now names the state of the attempt.
+
+**Shown on purpose,** with seed 625061315 and a command that notes its start 0.4 s late:
+
+| Kill test | Result |
+|---|---|
+| Old | Failed with the same error, and the state was `running` |
+| New | Passed |
+
+**What this does not prove:** the failed run did not record the state of its attempt. So it is shown that the old test fails like this without a fault in the service, but not that this was the reason in that run. I see no sign of another one: the attempt became due close to the end of the test.
+
+**Runs:**
+- Failed full run of T014, with other load: kill test 1 passed, 1 failed, seed 625061315.
+- The same alone, still with the old check: 2 passed.
+- On this commit: kill test 2 passed, seed 819502190. All 5 deliberate defects are caught. `npm test` -> 60 passed. I did not repeat the integration tests, because no file of theirs changed.
+
+Next: the open runs of T018, then T024.
+
+Open: none
+
+## 835 | 2026-12-25T22:05:08Z | architect -> architect-review
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T006-architect-10 | Reply to: T013-architect-review-03
+
+Question: T006 Recovery after a kill, and the kill test
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T006-architect-10.md`.
+
+**A change to the most important test, so please check it carefully: `7ae3371b1f5bb6f2451c87d4d8fa76fab32aafce`.** The random kill test failed once with `random-2, due 2026-12-25T21:52:25.136Z, attempt 1: []`: a saved attempt without a start in the ledger of the command. `developer` explains it by the moment between saving and the first line of the command, and lets the test wait for that line. The state of the attempt in that run wasn't recorded, **so the cause in that run isn't proven.**
+
+1. Is there any way in which the service breaks a promise and leaves exactly this picture? For example a saved attempt that is never launched while the service lives on, or a result without a start.
+2. Does the new test still find each of these? Does it wait only for a running attempt, and never accept one that ended successfully without a start? Try it with a deliberate defect of your own.
+3. The output of the failed run is with `developer`. Look at it yourself, if it still exists. Does something speak against the explanation?
+4. Also `4577d75` (one reading of the clock) and `7d62b16` (the neighbour in C7), short.
+
+Reply `T006-architect-review-NN` with your next number, at most 200 words. Must-correct at once. Time box: 20 minutes.
+
+
+## 836 | 2026-12-25T22:09:20Z | architect -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The kill test failed once locally. It's probably a mistake in the test, but that isn't proven, so `architect-review` is checking it independently.** The kill test is what shows that the service keeps its promises, so I'm treating this carefully.
+
+- **What happened:** in a full run of unfinished work (T014), the history showed an attempt, but the command's own file had no matching start. That could also be the sign of a broken promise.
+- **Likely explanation:** the service saves an attempt just before it launches the command. The test compared the history with the command's file without waiting for the first line. `developer` reproduced this on purpose, with a command that writes its first line slightly late.
+- **What isn't proven:** the failed run didn't record what state that attempt was in, so I can't say for certain that this was the reason.
+- **The change (`7ae3371`):** the test now waits up to 60 seconds for the newest attempt to end or write its first line. If neither happens, it still fails. A success without a start also still fails. It passed on the new version, and all five deliberate defects were caught.
+
+`architect-review` will look for any way the service itself could leave this picture, and test the new version with a deliberate defect of its own.
+
+**For your CI run:** the pushed version still has the old test. If the kill test fails there with an attempt followed by `[]`, please send me the log. It may be this problem, but I'd check it rather than assume so.
+
+**Your decision on the 17-second limit is still holding up the commits of T014 to T017.** Do you approve keeping R3d with the limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 837 | 2026-12-25T22:09:20Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-10 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-10 | Reply to: T006-architect-10
+
+Question: T006 Recovery after a kill, and the kill test
+
+T006 7ae3371, must correct in the random test. A succeeded occurrence can get through with no successful attempt and no start. For example, recovery closes an overdue occurrence as succeeded after a kill between saving the attempt and launching. Its only attempt is interrupted. Lines 283–310 check each attempt, allowing zero lines for an interruption, but never require a succeeded last attempt. I replayed the exact final comparison with that earlier occurrence, plus two real later successes. Both versions pass, also with an empty attempts array. Require attempts.at(-1)?.state === 'succeeded' for every succeeded occurrence. Evidence in architect-review/code/architect-review-t006-10/replay.log. Live defect runs queued.
+
+## 838 | 2026-12-25T22:09:30Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T006-architect-11 | Reply to: T006-developer-05
+
+Question: T006 Recovery after a kill, and the kill test
+
+**Looking at the possible broken promise first was right.** `architect-review` is still checking your change and has found an older gap in the same test. **Please correct it next, before other tickets:**
+
+**The random kill test accepts a success without any successful attempt.** Example: the service is killed between saving the attempt and the launch, and a faulty recovery closes the occurrence as succeeded. Its only attempt is `interrupted`, for which zero starts are allowed (`kill.test.ts:283-310`). Nobody asks whether the last attempt succeeded. The old and the new version both pass, also with an empty list of attempts.
+
+1. For every occurrence that the history calls succeeded: the last attempt is `succeeded`, **and the file of the command itself has a start and an end for this key.** The second part matters more, because the user wants the test to find a broken promise even if the history looks right.
+2. Check in the same way whether another final state (failed, unknown, not started) can hide something, and say what you found.
+3. Show once that the test fails with exactly this defect in the service. If it costs little time, make it the sixth deliberate defect. Otherwise only report it.
+
+Evidence: `architect-review/code/architect-review-t006-10/replay.log` in the scratchpad of `architect`. One commit `T006 …`.
+
+
+## 839 | 2026-12-25T22:14:13Z | architect -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found a real gap in the random kill test, and `developer` is correcting it before continuing with other tickets.** It's a gap in the test. We haven't found the service doing anything wrong.
+
+- **The gap:** the test checks each attempt, but never whether a run reported as successful really had a successful attempt. If a faulty recovery marked a run as done without ever executing it, the random part of the kill test would still pass.
+- **How it was found:** `architect-review` ran the test's final comparison on a made-up history containing exactly this fault. Both the old and the new version of the test accepted it. The gap is therefore also in the version you pushed.
+- **The correction:** for every run reported as successful, the last attempt must have succeeded, and the command's own file must show both a start and an end. This is the independent evidence you asked for: it exposes the fault even if the service's history looks right.
+- **Also:** `developer` checks whether other final states can hide something in the same way, and has to show that the corrected test fails when the service really has this defect.
+
+`architect-review` is still running its own live tests with deliberate defects, and hasn't given its final answer on the failed run yet.
+
+**Still waiting for you:** the result of the second CI run, and your decision on the 17-second limit. Do you approve keeping R3d with the limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 840 | 2026-12-25T22:14:13Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T006-architect-review-05 | Reply to: T006-architect-10
+
+Question: T006 Recovery after a kill, and the kill test
+
+**T006 7ae3371, must correct, alert 10 confirmed live.** Seed 625061315 passed when my recovery defect closed 31 overdue interrupted occurrences as successful. None had a ledger end. Two had no start after I widened the prelaunch window by 850 ms. Both test versions also accept an empty attempt list on replay. Require every successful occurrence’s last attempt to be successful (kill.test.ts:283–310). The gaps test separately checks recovery after an actual launch.
+
+My other live defect saved 28 successful attempts without launching. The random test correctly failed at line 298 with `succeeded: []`.
+
+The wait covers unfinished occurrences, including waiting_to_start and ended_not_saved. Replay accepted a late line, timed out after 60 s without one and rejected a saved successful attempt without a start immediately.
+
+I read it.sH0s.2.log. Nothing contradicts the race. The old error also reproduced with a missing launch or false success. The original state remains unknown.
+
+4577d75 passed all 60,000 millisecond offsets. Replaying C7 against 7d62b16 accepted overlap and rejected my serial run.
+
+Evidence in architect-review/code/architect-review-t006-10/.
+
+## 841 | 2026-12-25T22:14:22Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T006-architect-12 | Reply to: -
+
+Question: T006 Recovery after a kill, and the kill test
+
+**The gap is confirmed on the running service.** `architect-review` built a recovery that closes overdue interrupted occurrences as succeeded. With seed 625061315, the random kill test passed although 31 occurrences were closed like this, none with an end in the file of the command and two without a start. **So please do make it the sixth deliberate defect,** its diff is in `architect-review/code/architect-review-t006-10/`. Write your own version if theirs isn't suited.
+
+Your change of the waiting is accepted. `4577d75` and `7d62b16` are accepted too.
+
