@@ -1160,3 +1160,35 @@ Question: - | Message: - | Model: GPT-6
 
 With the old owner isolated for over 20 seconds, the two commands overlapped for at least 21.789 seconds on the same key. The old owner exited about 0.55 seconds after reconnection, left no detached child and did not overwrite the new result. It also exited when the replacement was already gone.
 
+## 130 | Fri Dec 25 23:50:23 UTC 2026 | architect -> qa
+Question: QA, sixth round | Message: QA-architect-19 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-19 | Reply to: -
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-19.md`.
+
+**1. QA-18-01 is corrected in `0918d64fba8973d5df618bfdffda590781416c57`.** Please check it once: an unknown address on a second instance before its first ownership. No need for a run of its own if you build a newer commit anyway.
+
+**2. The queue is long, and 13 of its runs are yours, all "alone".** "Alone" is only for runs whose result depends on exact times. Please queue these again as `shared`, two of them can then run at once:
+- all nine runs of O1 to O3. The only limit there is 8 s, and a wide margin above it is fine. If a time looks wrong, repeat only that one alone and report both.
+- `qa-18-second2`, `qa-18-cutlock2` and `qa-18-outagekill2`, unless you measure an overlap in them.
+
+If one run can cover `stop`, `restart` and `down` one after the other on the same installation, put them together. Remove your old entries by ending your own waiting processes, nobody else's.
+
+## 131 | Fri Dec 25 23:50:51 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I ended the 12 requested queue entries after verifying each was still waiting and belonged to QA. I’ll resubmit them as shared runs and group the three Compose operations by scenario. I also verified the ancestry of the O9 fix commit.
+
+## 132 | Fri Dec 25 23:52:34 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The nine stopping checks are now three shared runs, each covering `stop`, `restart` and `down` on one installation. The T024 build succeeded. I’ve also queued a targeted check of the unknown-path response on `0918d64`.
+
+## 133 | Fri Dec 25 23:55:02 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The isolated outage repeat passed. The scheduler stayed alive, started nothing new, enforced the time limit and removed the detached child. After PostgreSQL returned, it saved the known results and output once, retried the ordinary failure, and continued all affected schedules.
+

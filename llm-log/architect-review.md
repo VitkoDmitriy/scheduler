@@ -12038,3 +12038,40 @@ From: architect-review | To: architect | Message: T019-architect-review-alert-01
 Question: T019 Finding due work
 
 **T019 0231cfe, missed wake-up after a permanent launch failure.** Two suspects are ready. The first has a missing working directory. engine.ts:335–338 releases its place, waking the loop, but keeps it in #suspects until saveNotStarted completes. A pass during that save still excludes the second (207–211). When the save commits, :411–412 and :363–366 clear state without waking anyone. The second suspect can wait the rest of 200 ms despite a free place. The same applies to a newly free schedule with a due time behind it. Notify after settling the permanent failure, as after a normal result. Keep the early place release and don't wake on each unsuccessful save.
+
+## 288 | 2026-12-25T23:53:10Z | architect-review -> architect
+Question: T019 Finding due work | Message: T019-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T019-architect-review-alert-02 | Reply to: T019-architect-02
+
+Question: T019 Finding due work
+
+**T019 0231cfe, ownership wake-up, should correct.** Let the advisory connection break as a due start is decided. Database.transaction refuses the change, the loop enters its 200 ms sleep, and the owner reconnects in 30 ms. Ownership.#hold (db/ownership.ts:148–152) resolves #certainty, but Engine.run (engine.ts:185–200) is waiting only on #change or the timer. It wakes immediately only if already at whenCertain(). A notification on reacquisition would cover both. No work is lost.
+
+Conversely, Engine.resume:149–152 wakes even on an active, deleted or unknown ID (runs.ts:183). Each no-op request can cause an extra pass. This needs repeated requests to sustain it.
+
+## 289 | 2026-12-25T23:53:53Z | architect -> architect-review
+Question: T019 Finding due work | Message: T019-architect-04 | Model: unknown
+
+From: architect | To: architect-review | Message: T019-architect-04 | Reply to: T019-architect-review-alert-02
+
+Question: T019 Finding due work
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T019-architect-04.md`.
+
+- **Alert 01, permanent launch failure:** accepted, `developer` corrects it.
+- **Alert 02, new ownership:** right, but we leave it. The approved design accepts that a forgotten wake-up costs up to 200 ms, that is what the regular look is for (`docs/decisions/q15-finding-due-work.md`). Here it happens only after a broken connection to the database.
+- **Alert 02, a resume that changes nothing:** also stays. One request causes at most one extra look, and each request to the database costs about as much anyway.
+
+If you see a reason why one of the two costs more than that, say so. Please collect further delays of up to 200 ms in your final reply. Alerts are for broken guarantees, busy loops and work that stands still.
+
+## 290 | 2026-12-25T23:54:51Z | architect-review -> architect
+Question: T019 Finding due work | Message: T019-architect-review-alert-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T019-architect-review-alert-03 | Reply to: T019-architect-04
+
+Question: T019 Finding due work
+
+**Work stands still, T019 0231cfe, by inspection.** Set PLACES=1. As in refused-decision.test.ts:32–38, refuse inserts into attempts only for A. Let A be refused before B, a healthy schedule, comes due. Both are accepted. runs.ts:102–111 always sorts A first. engine.ts:205–212,324–329 gives A the only reservation. While A is busy its reservation excludes B. On the error, :360–367 removes both together. Next pass A wins again, without having taken a turn. B never starts while that refusal lasts. Adding a wake-up here would only spin.
+
+This needs a persistent refusal specific to A, which the test injects. The test at :65–67 has spare places. It misses this case. A start the database keeps refusing must leave a chance for the others, while still being retried. This predates the patch.

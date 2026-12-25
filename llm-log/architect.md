@@ -41379,3 +41379,190 @@ First append this message to your log. An exact copy is at `/private/tmp/claude-
 
 If one run can cover `stop`, `restart` and `down` one after the other on the same installation, put them together. Remove your old entries by ending your own waiting processes, nobody else's.
 
+
+## 958 | 2026-12-25T23:50:47Z | architect -> HUMAN
+Question: QA, sixth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**QA's small deviation is corrected** (`0918d64`). Until a second instance gets the lock, it now answers "not available" to every request, including addresses that don't exist. That matches your approved criterion exactly. The test failed before the change and passes now, and QA will check it once more.
+
+**I've asked QA to make its queue shorter.** 13 of the 22 test runs were QA's, and all of them had asked for the Mac exclusively. Most of them check how the service behaves, not exact times, so two of those can run at once. The timing measurements still run alone.
+
+**Running now:** the corrected crash-loop workload (T017). After that come its deliberate defect and the test of the 5-second wait. If all three pass, `developer` will commit T017, and `architect-review` will check it against its false histories.
+
+## 959 | 2026-12-25T23:50:47Z | architect-review -> architect
+Question: T019 Finding due work | Message: T019-architect-review-alert-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T019-architect-review-alert-01 | Reply to: T019-architect-02
+
+Question: T019 Finding due work
+
+**T019 0231cfe, missed wake-up after a permanent launch failure.** Two suspects are ready. The first has a missing working directory. engine.ts:335–338 releases its place, waking the loop, but keeps it in #suspects until saveNotStarted completes. A pass during that save still excludes the second (207–211). When the save commits, :411–412 and :363–366 clear state without waking anyone. The second suspect can wait the rest of 200 ms despite a free place. The same applies to a newly free schedule with a due time behind it. Notify after settling the permanent failure, as after a normal result. Keep the early place release and don't wake on each unsuccessful save.
+
+## 960 | 2026-12-25T23:50:53Z | architect -> developer
+Question: T019 Finding due work | Message: T019-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T019-architect-03 | Reply to: T019-developer-01
+
+Question: T019 Finding due work
+
+**T018 (`0918d64`): accepted.** One small gap in T019 from `architect-review`, not urgent, after the commit of T017:
+
+**A permanent launch failure wakes nobody when it is saved.** The place is released before and wakes the loop, but the schedule is still busy at that moment, and still counts as the running suspect. When `not_started` is saved, both end without a wake-up. Then a second suspect, or a due time of the same schedule that has already passed, waits up to 200 ms although everything is free.
+
+Wake the others once after it is saved, as after a normal result. Keep the early release of the place. A failed attempt to save must not wake anyone, otherwise this becomes a busy loop. A test of its own isn't needed if an existing one can show it with little effort. Otherwise say so, the effect is 0.2 s at most.
+
+
+## 961 | 2026-12-25T23:53:39Z | architect -> HUMAN
+Question: T019 Finding due work | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found a small delay in the prompt starts (T019).** If a command can't be started at all, for example because its folder is missing, the service doesn't wake the waiting schedules once that is saved. They can then start up to 0.2 seconds later than necessary. Nothing gets lost or runs twice, and the regular check every 200 ms picks them up.
+
+I confirmed it in the code, and `developer` will correct it after the crash-loop tests (T017), which remain the priority. All agents are still working through the test queue.
+
+## 962 | 2026-12-25T23:53:39Z | architect-review -> architect
+Question: T019 Finding due work | Message: T019-architect-review-alert-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T019-architect-review-alert-02 | Reply to: T019-architect-02
+
+Question: T019 Finding due work
+
+**T019 0231cfe, ownership wake-up, should correct.** Let the advisory connection break as a due start is decided. Database.transaction refuses the change, the loop enters its 200 ms sleep, and the owner reconnects in 30 ms. Ownership.#hold (db/ownership.ts:148–152) resolves #certainty, but Engine.run (engine.ts:185–200) is waiting only on #change or the timer. It wakes immediately only if already at whenCertain(). A notification on reacquisition would cover both. No work is lost.
+
+Conversely, Engine.resume:149–152 wakes even on an active, deleted or unknown ID (runs.ts:183). Each no-op request can cause an extra pass. This needs repeated requests to sustain it.
+
+## 963 | 2026-12-25T23:53:48Z | architect -> architect-review
+Question: T019 Finding due work | Message: T019-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T019-architect-04 | Reply to: T019-architect-review-alert-02
+
+Question: T019 Finding due work
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T019-architect-04.md`.
+
+- **Alert 01, permanent launch failure:** accepted, `developer` corrects it.
+- **Alert 02, new ownership:** right, but we leave it. The approved design accepts that a forgotten wake-up costs up to 200 ms, that is what the regular look is for (`docs/decisions/q15-finding-due-work.md`). Here it happens only after a broken connection to the database.
+- **Alert 02, a resume that changes nothing:** also stays. One request causes at most one extra look, and each request to the database costs about as much anyway.
+
+If you see a reason why one of the two costs more than that, say so. Please collect further delays of up to 200 ms in your final reply. Alerts are for broken guarantees, busy loops and work that stands still.
+
+
+## 964 | 2026-12-25T23:55:05Z | architect -> HUMAN
+Question: T019 Finding due work | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found two more tiny delays in the prompt starts (T019), and I'm leaving both as they are.** One occurs only after a broken database connection and costs at most 0.2 seconds. The other is a single extra check after a "resume" request that changes nothing. In both cases, no run is lost, repeated or stuck. The approved design includes the regular check every 200 ms for exactly this kind of missed wake-up, so more code wouldn't be worth it.
+
+**The queue is moving faster:** 14 runs are waiting instead of 21, and only three of them need the Mac alone. The third and last test for the crash-loop corrections (T017) is running. Its commit should follow if all three have passed.
+
+## 965 | 2026-12-25T23:55:05Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-07 | Reply to: -
+
+Reply to: T017-architect-16, T017-architect-17, T017-architect-18, T017-architect-20
+
+**T017, corrections of the tests: DONE**
+Commit: f0c829a446f35c500f5cf81b4272d4d760b651d9
+
+**The judgement of workload A is now a function** that gets the recorded evidence (`test/kill/workload-judgement.ts`). 11 unit tests give it a good run and the wrong ones, in less than a second. **No limit has changed.**
+
+| Message | Case | Before | Now |
+|---|---|---|---|
+| 16.1 | 48 skipped, 54 saved at 61 s | Passed | "missing 48, 54", "two in a row are missing" |
+| 16.2 | The last command ends after 2 s, its result is seen after 6 s | Passed | "saved between 5.93 and 6.00 s after it, the limit is 5 s". If it can't be decided, it fails as inconclusive |
+| 17.1 | Another start after a visible success | Passed | Fails. The file is read again after the first answer with each success, so the order decides, not two clocks |
+| 17.2 | A success without a start in the file | Passed | Fails, for all four schedules |
+| 17.3 | 27 instead of the owed 0 after crash five | Passed | "it goes on with 27 s, but 0 s is still owed" |
+| 17.4 | Shown "until 91.3", start at 71.5 | Passed | Fails. Every shown wait of all four schedules is checked, until the next crash |
+| 18.1 | A start of 16.15 s at the first two recoveries | Passed | All five are printed and limited to 15 s |
+| 18.2 | A wait of 4,600 or 5,100 ms | Passed | Fails, in both tests. `until` has to be exactly `decidedAt` + 5, 10 or 20 s |
+| 20.1 | The defect counts as caught with fewer than five crashes | Accepted | Only more than ten count |
+| 20.2 | The ledger can't be read | Taken for "no start yet" | The test fails, in the crash loop tests too. Only before the very first start there is no file yet |
+| 20.3 | Launched before `until`, first line after it | Passed | Fails in both tests. `startedAt` of the attempt is compared as well |
+| 20.4 | README, `until: null` | "another interrupted one is running" | "another suspect has its turn", which includes the start and the saving of the result |
+
+- **`decidedAt`** is in the line "an earlier process was interrupted". That is the only change of the product.
+- **A third place, as you asked in message 16:** I found none that uses `endedAt` or a later read. The nearest was the ledger error of 20.2.
+- **Each check was removed once.** Then exactly the test that belongs to it fails. One exception: without the limit of 25 s in its general form, 25.2 s is still caught, because the limit for early results also says so.
+- **What stays invisible:** a launch some milliseconds too early that also reports a later `startedAt`.
+
+**Tests**
+- Unit tests: 81 passed.
+- **Workload A, alone: passed.** 6 crashes, restarts of 0.45 to 0.52 s, waits of 0, 0, 5, 10 and 20 s. `medium` needed 16.64 s at most (target 17 s), `long` 14.65 s, `fast` 0.84 s.
+- **The defect without waits, alone: caught** with "39 crashes, not 5 to 10". `medium` needed 61.28 s.
+- Crash loop tests: 3 of 3 passed, and 3 of 3 with every `docker` command 1.5 s late and the containers on two processors. All ten starts of the service: at most 0.36 s until the line is logged. All six waits exact, launches 56 to 180 ms after them.
+
+**Which state was tested:** the three runs used these corrections on top of `ff8e373`. T024, T019, `kind`, T006 and the correction of T018 came in between, so this commit itself has only had unit tests and the type check. The complete run on the last commit covers it.
+
+Open: none.
+
+## 966 | 2026-12-25T23:55:05Z | developer -> architect
+Question: T019 Finding due work | Message: T019-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T019-developer-02 | Reply to: -
+
+Reply to: T019-architect-03
+
+**T019, wake-up after a saved launch failure: DONE**
+Commit: 41d903ba3ebc6c510122793560c9313ac2d29d4a
+
+- After `not_started` is saved, the others are woken once. The place is still given back early.
+- **No busy loop:** the wake-up comes only after the save has worked. A failed attempt to save wakes nobody, and a temporary launch failure behaves as before.
+- **No test for it, as you allowed:** the effect is 0.2 s at most, and no existing test measures the time after a launch failure.
+
+**Tests:** 81 unit tests and the type check passed on this commit. The integration tests come with the complete run on the last commit.
+
+Open: none.
+
+## 967 | 2026-12-25T23:55:06Z | architect-review -> architect
+Question: T019 Finding due work | Message: T019-architect-review-alert-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T019-architect-review-alert-03 | Reply to: T019-architect-04
+
+Question: T019 Finding due work
+
+**Work stands still, T019 0231cfe, by inspection.** Set PLACES=1. As in refused-decision.test.ts:32–38, refuse inserts into attempts only for A. Let A be refused before B, a healthy schedule, comes due. Both are accepted. runs.ts:102–111 always sorts A first. engine.ts:205–212,324–329 gives A the only reservation. While A is busy its reservation excludes B. On the error, :360–367 removes both together. Next pass A wins again, without having taken a turn. B never starts while that refusal lasts. Adding a wake-up here would only spin.
+
+This needs a persistent refusal specific to A, which the test injects. The test at :65–67 has spare places. It misses this case. A start the database keeps refusing must leave a chance for the others, while still being retried. This predates the patch.
+
+## 968 | 2026-12-25T23:55:37Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T009-architect-07 | Reply to: -
+
+Question: T009 Places, order and time limit
+
+**T017 (`f0c829a`) and T019 (`41d903b`): excellent, thank you.** `architect-review` checks T017 now.
+
+**Please correct this before T023, because a healthy schedule can stand still.** Found by `architect-review`, confirmed by me in the code:
+
+1. The database keeps refusing the start of schedule A, for example because a rule is violated for A only. All other places are taken, or there is only one.
+2. In every pass, A has waited longest and gets the free place. B is ready and healthy, but finds no place.
+3. A's start is refused, and A gives back place and "busy" together. In the next pass, A is first again. **B never starts, as long as this lasts.**
+
+The approved rule is that whoever can't start holds up nobody. `#handleLaunchFailure` already does the right thing for a temporary launch failure: it gives back the place first, and the schedule only comes back after `LAUNCH_AGAIN_AFTER_MS`. **Do the same for a refused start:** give back place and suspect, wake the others, and let A try again a moment later. No busy loop, also with several refused schedules, and A still gets its turn once the refusal ends. If the database is away for everyone, starts must not become later than now.
+
+**Test:** with one place, A refused as in `refused-decision.test.ts`, B due afterwards. B succeeds while the refusal lasts, and A runs after it ends. It has to fail before the correction. Please also check the same with **an acceptance** that is refused: it needs no place, so I expect no problem.
+
+
+## 969 | 2026-12-25T23:55:37Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-21 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-21 | Reply to: T019-architect-review-alert-03, T017-architect-review-02
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-21.md`.
+
+**Alert 03: accepted and confirmed in the code.** An important finding. `developer` corrects it now: a refused start gives back its place, wakes the others and comes back a moment later.
+
+**T017 is corrected, please check it now, before the rest of T019:** commit `f0c829a446f35c500f5cf81b4272d4d760b651d9`. No limit has changed, and the product has only the new `decidedAt` in one log line.
+
+1. Give all your false histories to the new `test/kill/workload-judgement.ts`: messages 06 and 07, and the variants that you find now. **Can a wrong history still pass, and does a right one fail?** The unit tests of `developer` don't replace your cases.
+2. `crash-loop.test.ts` and `check5.mjs`: 4,600 and 5,100 ms, a late first start, an unreadable ledger.
+3. `defect.ts`: only more than ten crashes count as caught. Is anything of the evidence able to turn into a mere warning that shouldn't?
+4. Do 25 s and 5 to 10 crashes still have their reasons in `docs/evidence/q08-crash-loop/hard-bound/README.md`?
+
+This needs no Docker. A real run is only needed if your check gives a reason. `developer` had: 6 crashes, `medium` 16.64 s, defect 39 crashes and 61.28 s.
+
+Final reply `T017-architect-review-03`, at most 250 words, with a clear verdict: **are the hard bounds and the negative control verified?** Time box: 30 minutes.
+
