@@ -121,44 +121,63 @@ describe('commands are kept apart', () => {
     await waitForLines('blocked', starts + 2);
   });
 
-  test('a clean-up that hangs is shown as well, and is not started a second time', async () => {
-    const { id } = await project.createSchedule({
-      command: 'echo "$(id -u) start" >> /data/hanging; sleep 3; date +%s%3N >> /data/hanging-end',
-      intervalSeconds: 1,
-    });
+  test('a clean-up that hangs is shown, and tried again until it has really worked', async () => {
+    const [{ id }, neighbour] = await Promise.all([
+      project.createSchedule({
+        command:
+          'echo "$(id -u) $(date +%s%3N)" >> /data/hung; sleep 3; date +%s%3N >> /data/hung-end',
+        intervalSeconds: 1,
+      }),
+      project.createSchedule({
+        command: 'echo "$(date +%s%3N) $SCHEDULER_DUE_TIME" >> /data/hung-neighbour',
+        intervalSeconds: 1,
+      }),
+    ]);
     const readBlocked = async () => (await project.get(`/schedules/${id}`)).body.blocked;
-    await waitForLines('hanging', 1);
-    const [[user = ''] = []] = await project.readLedger('hanging');
-    // From now on, every new shell notes its user and then hangs. The command has its own already.
+    await waitForLines('hung', 1);
+    const [[user = ''] = []] = await project.readLedger('hung');
+    // The next shell of this user has to end its processes. It stops itself, and nobody continues it.
     const shell = `#!/bin/dash
-echo started >> "/data/shells-$(id -u)"
-while test -e /tmp/hanging; do sleep 0.1; done
+if test "$(id -u)" = ${user}; then
+  case "$*" in *'kill -9 -1'*) echo clean-up;; *) echo command;; esac >> /data/hung-shells
+  test -e /data/hung-once || { touch /data/hung-once; kill -STOP $$; }
+fi
 exec /bin/dash "$@"
 `;
-    const replace = `touch /tmp/hanging && printf %s "$0" > /bin/sh.new &&
-      chmod 755 /bin/sh.new && mv /bin/sh.new /bin/sh`;
+    const replace = `printf %s "$0" > /bin/sh.new && chmod 755 /bin/sh.new && mv /bin/sh.new /bin/sh`;
     await project.compose('exec', '-T', 'scheduler', '/bin/dash', '-c', replace, shell);
-    try {
-      await waitForLines('hanging-end', 1);
-      const [[endedAt = ''] = []] = await project.readLedger('hanging-end');
-      await waitUntil('it is shown', async () => (await readBlocked()) !== null, 5_000);
-      const shownAfter = Date.now() - Number(endedAt);
-      assert.ok(shownAfter >= 1_000 && shownAfter < 3_000, `shown after ${shownAfter} ms`);
-      const { reason, since } = await readBlocked();
-      assert.match(reason, /has not ended yet/);
-      assert.ok(Math.abs(Date.parse(since) - Number(endedAt)) < TOLERANCE_MS, 'since its start');
 
-      await sleep(2_500);
-      assert.deepEqual(await readBlocked(), { reason, since });
-      const shells = await project.readLedger(`shells-${user}`);
-      assert.equal(shells.length, 1, 'one shell for the clean-up, none for a command');
-      const [newest] = await project.history(id);
-      assert.equal(newest.waiting.reason, 'last_run_not_cleaned_up');
-    } finally {
-      await project.compose('exec', '-T', 'scheduler', 'rm', '-f', '/tmp/hanging');
+    await waitForLines('hung-end', 1);
+    const [[endedAt = ''] = []] = await project.readLedger('hung-end');
+    await waitUntil('it is shown', async () => (await readBlocked()) !== null, 5_000);
+    const shownAfter = Date.now() - Number(endedAt);
+    assert.ok(shownAfter >= 1_000 && shownAfter < 3_000, `shown after ${shownAfter} ms`);
+    const { reason, since } = await readBlocked();
+    assert.match(reason, /has not ended yet/);
+    assert.ok(Math.abs(Date.parse(since) - Number(endedAt)) < TOLERANCE_MS, 'since its start');
+    const [newest] = await project.history(id);
+    assert.equal(newest.waiting.reason, 'last_run_not_cleaned_up');
+    assert.deepEqual(await project.readLedger('hung-shells'), [['clean-up']], 'and it hangs');
+
+    await waitForLines('hung', 2);
+    const [, [, startedAt = ''] = []] = await project.readLedger('hung');
+    const waited = Number(startedAt) - Number(endedAt);
+    assert.ok(waited >= 5_000 && waited < 8_000, `started again after ${waited} ms`);
+    assert.equal(await readBlocked(), null);
+    // A command needs two shells: the first one sets its limit of processes.
+    assert.deepEqual(
+      (await project.readLedger('hung-shells')).flat(),
+      ['clean-up', 'clean-up', 'command', 'command'],
+      'nothing was started before a second clean-up had worked',
+    );
+
+    const starts = await project.readLedger('hung-neighbour');
+    assert.ok(starts.length >= 8);
+    for (const [index, [time, dueTime = '']] of starts.entries()) {
+      const due = Date.parse(neighbour.createdAt) + (index + 1) * 1_000;
+      assert.equal(Date.parse(dueTime), due, 'no due time of the other schedule is missing');
+      assert.ok(Number(time) - due < TOLERANCE_MS, `${Number(time) - due} ms late`);
     }
-    await waitUntil('the clean-up is confirmed', async () => (await readBlocked()) === null);
-    await waitForLines('hanging', 2);
   });
 
   test('a command that kills everything it can reach harms nobody else', async () => {

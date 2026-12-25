@@ -5,6 +5,10 @@ import { startShell, waitForExit } from './commands.ts';
 const BLOCKED_AFTER_MS = 1_000;
 const TRY_AGAIN_AFTER_MS = 20;
 const TRY_AGAIN_WHEN_BLOCKED_MS = 500;
+/** Then another helper is started. It also ends the one that hangs, because both have one user. */
+const HELPER_HANGS_AFTER_MS = 5_000;
+/** If the others hang as well, they must not use up the processes that all schedules share. */
+const MOST_HANGING_HELPERS = 10;
 
 /**
  * As the user itself, one call reaches every process of this user and no other, also hidden ones.
@@ -21,7 +25,7 @@ export interface Blocked {
 /**
  * Ends every process that a command has left behind. Returns only when that is confirmed: a kill has
  * worked, and no process of this user is left. After a second, `onBlocked` is told what is missing,
- * even if the process that has to end the others hangs itself.
+ * even if the helper that has to end the others hangs itself. Time alone never confirms anything.
  */
 export async function cleanUp(
   userNumber: number,
@@ -30,13 +34,14 @@ export async function cleanUp(
   const since = new Date();
   let reason = 'the clean-up has not ended yet';
   let isBlocked = false;
+  const hanging = new Set<Promise<unknown>>();
   const timer = setTimeout(() => {
     isBlocked = true;
     onBlocked({ reason, since });
   }, BLOCKED_AFTER_MS);
   try {
     for (;;) {
-      const obstacle = await findObstacle(userNumber);
+      const obstacle = await findObstacle(userNumber, hanging);
       if (obstacle === undefined) return;
       reason = obstacle;
       if (isBlocked) onBlocked({ reason, since });
@@ -47,11 +52,23 @@ export async function cleanUp(
   }
 }
 
-async function findObstacle(userNumber: number): Promise<string | undefined> {
+async function findObstacle(
+  userNumber: number,
+  hanging: Set<Promise<unknown>>,
+): Promise<string | undefined> {
   try {
     // Without a limit on processes, so that it also works for a user who has reached the limit.
     const child = await startShell(KILL_EVERYTHING, { userNumber, processLimit: null });
-    if ((await waitForExit(child)).exitCode !== 0) return 'the processes could not be ended';
+    const end = waitForExit(child);
+    if (!(await endsWithin(end, HELPER_HANGS_AFTER_MS))) {
+      const forget = () => void hanging.delete(end);
+      hanging.add(end);
+      end.then(forget, forget);
+      if (hanging.size >= MOST_HANGING_HELPERS) await Promise.race(hanging);
+      return 'the process that has to end the others hangs';
+    }
+    // A helper that was ended itself proves nothing.
+    if ((await end).exitCode !== 0) return 'the processes could not be ended';
   } catch (error) {
     return `the clean-up could not be started: ${String(error)}`;
   }
@@ -61,6 +78,14 @@ async function findObstacle(userNumber: number): Promise<string | undefined> {
   } catch (error) {
     return `it could not be checked whether processes are left: ${String(error)}`;
   }
+}
+
+async function endsWithin(end: Promise<unknown>, limitMs: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), limitMs);
+  });
+  return Promise.race([end.then(() => true), limit]).finally(() => clearTimeout(timer));
 }
 
 function countProcesses(userNumber: number): number {
