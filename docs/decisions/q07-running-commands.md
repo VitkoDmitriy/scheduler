@@ -39,7 +39,7 @@ Both are the same for every attempt of an occurrence: first attempt, retry, reco
 
 ### Places
 
-**At most 8 commands run at the same time.** The operator can change that. A place is taken from the launch until the clean-up is confirmed, also if the schedule is paused or deleted meanwhile. A waiting retry or an unsaved result takes none.
+**At most 8 commands run at the same time.** The operator can change that. A place is taken from shortly before the start is saved until the clean-up is confirmed, also if the schedule is paused or deleted meanwhile. A waiting retry or an unsaved result takes none.
 
 **Whoever has waited longest is next, among those that are eligible.** The only exception are suspects after repeated crashes: one at a time, the shortest last run first ([Q08](q08-crash-loops.md)). *Eligible* means that nothing but a place is missing: the schedule is active and has accepted work, a planned time has come, and its last run is cleaned up. **All of this together.** Everything else is left out of the choice. It can hold up others only by a place that it still occupies.
 

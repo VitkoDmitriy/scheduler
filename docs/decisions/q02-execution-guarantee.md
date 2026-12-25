@@ -15,7 +15,7 @@ For recovery after a crash we compared five rules: start again at once, give up 
 "At least once" means *completed* at least once, not merely started, and not necessarily successful.
 
 1. **At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit. After a restart a new attempt is allowed immediately, unless the schedule keeps being interrupted. Then it waits for a limited time ([Q08](q08-crash-loops.md)). A permanent launch failure ends this promise, and so does the deletion of the schedule. While the schedule is paused, the promise waits (Q02-R3).
-2. **No repeat after a result.** Once an attempt is completed, or saved as not started, recovery never starts that occurrence again. Only a configured retry can.
+2. **No repeat after a result.** Once an attempt is completed, or saved as not started, recovery never repeats it. Only a configured retry can run that occurrence again. If such a retry is interrupted, it is recovered like any other attempt.
 3. **Nothing hidden.** Every attempt stays in the history. An interrupted attempt is shown as interrupted, never as a success or an ordinary failure.
 4. **One key per occurrence.** All attempts for an occurrence, recovery and retry alike, receive the same idempotency key. No other occurrence ever does. The key is the schedule ID plus the due time in UTC, for example `<schedule id>/2026-12-23T23:00:00.000Z`, passed as the environment variable `SCHEDULER_IDEMPOTENCY_KEY`. The due time is also passed on its own (Q07).
 5. **No overlap.** A new attempt for an occurrence starts only after every process of the previous attempt in the service's container is gone. This covers recovery and configured retries. If the service cannot confirm it, it waits and shows why.
@@ -103,7 +103,7 @@ Evidence: [kill moments](../evidence/q02-kill-moments/README.md), [overlap bound
 
 ## How it will be checked
 
-The kill test trusts its own clock, the schedule it created and a ledger that only the command writes to. A name in the command identifies the occurrence, never the key.
+The kill test trusts its own clock, the schedule it created and a ledger that only the command writes to. A name in the command identifies the schedule, and each start writes its own line. **To tell the due times apart, the test reads the key that the command received,** and checks it against the due times it calculated itself.
 
 1. Kill the service while a command runs, or after its work is done but before it exits. Restart.
 2. When the result is visible, kill and restart again.

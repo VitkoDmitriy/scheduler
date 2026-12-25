@@ -50,11 +50,11 @@ curl -X POST http://127.0.0.1:3000/schedules \
 ```
 
 - **Same key, same body:** you get the original answer with the same ID, and nothing is created or changed. That also holds after a restart, and if the schedule has been paused or deleted since. `GET /schedules/<id>` shows its current state.
-- **Same key, other body:** 409. **Only the exact bytes count.** Other spaces, another order of the fields or a new serialization of the same data are another body. So keep the body and send it again unchanged.
+- **Same key, other body:** 409, or 400 or 413 if the new body is not valid. **Only the exact bytes count.** Other spaces, another order of the fields or a new serialization of the same data are another body. So keep the body and send it again unchanged.
 - A key for a creation and the same key for an import have nothing to do with each other. Keys never expire.
-- **Without the header, every request creates a schedule.** After a lost answer, a repeat can leave you with two schedules that both run your command, and their `SCHEDULER_IDEMPOTENCY_KEY` values differ. Look at the list of schedules before you repeat such a request.
+- **Without the header, every request creates a schedule.** After a lost answer, a repeat can leave you with two schedules that both run your command, and their `SCHEDULER_IDEMPOTENCY_KEY` values differ. Look at the list of schedules before you repeat such a request. **That is no proof:** the lost one may still be on its way.
 
-This header protects your request to the service. `SCHEDULER_IDEMPOTENCY_KEY` protects what your command does.
+This header protects your request to the service. `SCHEDULER_IDEMPOTENCY_KEY` protects what your command does, but only if the command, or whatever receives its effects, uses it.
 
 ## When the service keeps crashing
 
@@ -82,7 +82,7 @@ The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 
 ## Access, health and metrics
 
-- **Anyone who can reach the port can run commands in the container.** There is no login. The port is therefore only open on the machine itself (`127.0.0.1`).
+- **Anyone who can reach the port can run commands in the container.** There is no login. The port is therefore only open on the machine itself (`127.0.0.1`, port 3000 or the one in `SCHEDULER_PORT`). **Commands run in the same container, so they can always reach it.** Run only commands you trust.
 - **`/healthz`** says whether the service and its database work. It says nothing about your commands.
 - **`/metrics`** has totals for Prometheus. Which schedule is blocked, and why, is in `GET /schedules`.
 
@@ -97,7 +97,7 @@ The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 
 - **Skipped due times** are shown as a range with the first and the last one, the reason and their number, `dueTimes`. **`null` means "not known", not zero.** Usually the number follows soon, because long gaps are counted in the background. In a rare case it stays null for good, so don't wait for it: when the service is stopped while it counts a long gap and comes back with new time zone data. Then the number can also be wrong, by an amount without a fixed limit. The range and the reason are right in any case. `scheduler_skipped_due_times_total` contains only gaps that were counted.
 - **The history is never deleted.** An hourly schedule needs roughly 3 MiB a year, one that runs every second roughly 9 GiB, plus the overhead and backups of PostgreSQL. **Watch the disk.** When it is full, nothing new starts until there is space again.
-- **Output:** the last 8 KiB each of stdout and stderr, for the latest 100 completed runs of a schedule. The service says whether output was cut off, may be incomplete, is no longer kept or is unavailable, for example after a crash.
+- **Output:** the last 8 KiB each of stdout and stderr, for the latest 100 completed attempts of a schedule, successful or not. The service says whether output was cut off, may be incomplete, is no longer kept or is unavailable, for example after a crash.
 - **Don't print secrets.** Whoever can use the API can read the output.
 
 ## Export and import
@@ -111,28 +111,29 @@ curl -X POST http://127.0.0.1:3000/import \
 ```
 
 - **The file can contain secrets.** The environment variables of your schedules are in it in plain text. Treat it like a password.
-- **An import creates new schedules with new IDs, all paused.** Nothing runs until you resume each one. One mistake in the file, and nothing is imported. The file can have up to 1 MiB.
+- **An import creates new schedules with new IDs, all paused.** Nothing runs until you resume each one. One mistake in the file, and nothing is imported. The file can have up to 1 MiB. **An export has no such limit.** If yours is larger, split its list of schedules into several files, each with the same `version`, and import each with its own key.
 - **Repeat or second copy:** if the answer gets lost, send the same file with the same key, and you get the original answer. With a new key or without one, every import creates another set of schedules.
 - **Don't let original and copy run at the same time,** unless you want the work done twice. Their `SCHEDULER_IDEMPOTENCY_KEY` values differ, so no receiver can tell that they belong together.
 - **Only definitions are in the file.** Programs, files in `/data`, working directories and settings of the service have to exist at the destination. History and unfinished work stay behind. Intervals count from the import.
 
 **To move schedules to another environment for good**
 
-1. Pause them at the source, and let running commands finish.
-2. Look in the history whether a retry or an interrupted run is still owed. A pause keeps these. Resume until they are done and pause again, or give them up.
-3. Export, and import at the destination.
-4. Delete at the source. Then resume at the destination. Due times in between are skipped.
+1. **Pause** them at the source.
+2. **Wait until nothing is unfinished.** Look at the newest run in the history of each schedule. It is finished only if its `state` is `succeeded`, `failed`, `unknown` or `not_started`. Anything else is still owed or not saved yet: a running command, a run that waits for its first start, a retry, or an interrupted run.
+3. **A paused schedule starts nothing,** so work that still waits doesn't finish by itself. Resume the schedule until it is done and pause it again. Or give the work up: the deletion in step 5 ends it.
+4. **Export,** and import at the destination. Only definitions move.
+5. **Delete at the source, and wait for the answer. Only then resume at the destination.** Due times in between are skipped.
 
 ## Pause, resume and delete
 
 | Request | Once it is confirmed |
 |---|---|
 | Pause | No command of this schedule starts until someone resumes it. A running command may continue |
-| Resume | Unfinished work continues first, then the next due time of the original rhythm |
+| Resume | Unfinished work continues first, then the next due time of the original rhythm. A retry keeps its planned time, and a start still needs a free place |
 | Delete | No command of this schedule ever starts again. A running command may continue. The history stays readable |
 
 - **Held work can start right after a resume,** even after a pause of several days. That is a run that was interrupted, a retry whose time has passed, or a run that was still waiting for its start. If you do not want it any more, delete the schedule.
-- **Due times during a pause are skipped,** not caught up. If a nightly job is due at 02:00 and the schedule is paused from 01:58 to 02:08, it runs the next night. The history shows what was skipped and why.
+- **Due times during a pause are skipped,** not caught up, up to and including the moment of the resume. The same applies to one that had passed before the pause without being accepted. If a nightly job is due at 02:00 and the schedule is paused from 01:58 to 02:08, it runs the next night. The history shows what was skipped and why.
 - **No answer means that the outcome is unknown.** Send the same request again until it is confirmed. Reading the schedule is not enough, because an earlier request may still be in progress. Keep in mind that a repeated resume also undoes a pause that someone else has sent since.
 
 ## Stopping, updates and outages
@@ -140,7 +141,7 @@ curl -X POST http://127.0.0.1:3000/import \
 - **The first installation needs an empty database,** which `docker compose up` creates by itself. A database made by a development version from before the first delivery isn't supported, because its history can be incomplete. The service never deletes or resets data by itself. If you have such a database and still need its content, keep its volume and start the delivered version with a new one.
 - **This is only about development versions.** Restarts, `docker compose down` followed by `up`, and a restart of the machine keep the volume with all schedules, the history and owed work. **Only `docker compose down --volumes` deletes them.**
 - **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off and runs again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`. That isn't a failure and uses up no retry.
-- **Before planned maintenance with long commands:** pause their schedules, wait until the history shows no running command, stop the service, start it again and resume. Due times during the pause are skipped.
+- **Before planned maintenance with long commands:** pause their schedules, wait until no run in the history has the state `running` or `ended_not_saved`, stop the service, start it again and resume. Due times during the pause are skipped.
 - **When the database is away,** the service stays alive, lets running commands finish and starts nothing new. It saves the results as soon as the database is back. **If the service also dies in that time, these results are lost,** and the commands run again although they had finished.
 - **To replace an instance,** for example with a new version or on another machine: stop the old one, check with `docker compose ps --all` that its container has ended, and only then start the new one. **Never the other way round.** If the old container can't be reached, end it or its machine first, because its commands may still be running.
 - **Run only one instance per database.** A second one started by mistake waits 10 seconds and ends with a message. This is a protection against mistakes, not support for several instances: while the database restarts or a connection breaks, both can run commands at the same time. If the first one can't reach the database but the second one can, that lasts until its commands are finished.

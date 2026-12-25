@@ -22,10 +22,10 @@ Simulated with the rules of the product, 700 runs for each row [C]:
 | 2.5 s | 5 to 5 | 49.4 % | 10.4 % | 26.7 s |
 | 3 s | 5 to 5 | 54.4 % | 10.4 % | 28.9 s |
 
-**Measured on the real service** [M]: 11.21, 14.20 and 24.28 s, the last one with other load and restarts of 0.63 to 2.69 s.
+**Measured on the real service** [M]: 11.21, 14.20 and 24.28 s, the last one with other load and restarts of 0.63 to 2.69 s. These are the ends of the command. The results were saved a little later, and at the time the test did not measure that.
 
 **Restarts on GitHub:** most take 0.7 to 1.3 s, some 2 s and more, read from the logs of the kill tests in run 2. That is the time between the last line of a life and the next "Server listening", so it also contains time in which the service was silent before the kill.
 
-**Limits:** the highest measured value, 24.28 s, is only 0.72 s below the bound. On a machine with restarts over about 2 s, the build can fail without a new fault. The figures printed with each run show it. This is a bound for one experiment, no promise of the service.
+**Limits:** the highest measured value, 24.28 s, is at most 0.72 s below the bound. On a machine with restarts over about 2 s, the build can fail without a new fault. The figures printed with each run show it. This is a bound for one experiment, no promise of the service.
 
 **To repeat:** `node sim.ts 1000 700 300`, with the interval of the sign of life in ms, the number of runs and the restart in ms. It needs `src/crash-loops.ts`. The order of the starts is random, so the figures differ a little. The script was written by `developer`, and `architect` changed only what it prints.

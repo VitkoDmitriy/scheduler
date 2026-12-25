@@ -33,7 +33,7 @@
 
 **One calculation decides.** Next due time, latest due time and the count of a gap come from the same sequence of the library, also in a recovery. The latest one up to a moment is searched backwards from one millisecond after it. `match()` is never used: it says "no" to a run that was moved to 03:00.
 
-**Counting never holds anything up.** Finding the latest due time takes about a millisecond, counting a year of a schedule that runs every minute about 15 seconds. The counter pauses as long as it works, so that is about half a minute, and longer on a busy or slower machine: 184.5 s with a fifth of a processor [M]. So acceptance and start don't wait for the count. It runs afterwards in short pieces, and until then the history shows `dueTimes: null`, also across a restart.
+**Counting never holds anything up.** Finding the latest due time takes about a millisecond, counting a year of a schedule that runs every minute about 15 seconds. The counter pauses as long as it works, so that is about half a minute, and longer on a busy or slower machine: 184.5 s with a fifth of a processor [M]. So acceptance and start don't wait for the count. Short gaps are counted at once, for at most 5 ms. The rest runs afterwards in short pieces, and until then the history shows `dueTimes: null`, also across a restart.
 
 **`dueTimes: null` means "not known", never zero and never "about".** Two cases look the same to a caller:
 - **Not known yet:** the usual case. The number follows as soon as the gap is counted.
@@ -41,7 +41,7 @@
 
 So a caller must not wait for the number. `scheduler_skipped_due_times_total` contains only gaps that were counted, so it can be lower than the real total.
 
-**Intervals** are whole seconds, at least 1. The rhythm starts at the creation, and the first run comes one interval later. Pause, restart and clock changes don't move it, and a time zone has no effect.
+**Intervals** are whole seconds, from 1 to 1,000,000,000. The rhythm starts at the creation, and the first run comes one interval later. Pause, restart and clock changes don't move it, and a time zone has no effect.
 
 **What is saved stays.** Accepted due times and gaps are never calculated again. New time zone data affects only what isn't decided yet. For that, the next due time is calculated again at every start. **One known limitation, accepted by the lead engineer:** if a long gap is still being counted when the service is ended, and it comes back with other time zone data, `dueTimes` of this gap is counted by the new data and can be wrong. **How far off is not bounded.** In the calculated examples it was 2,760 instead of 2,820, and in another one no due time was left at all, so the number stays unknown for good. First and last due time and the reason were saved before and stay right. The number is only shown, in the history and in the total of `/metrics`. No decision about a start, a retry or a recovery uses it.
 

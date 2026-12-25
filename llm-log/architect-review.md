@@ -11822,3 +11822,48 @@ While the corrections of T017 and T021 are on their way, this prepares the final
 4. The ten to twenty points that an engineer outside this team must find in a **short** DESIGN.md: the guarantee and its price, dropped designs, assumptions, limits. I am writing this short version now. The full text moves unchanged to one file for each decision, so don't suggest cuts line by line.
 
 Read the code yourself, don't trust comments. No containers needed. Changed text goes to me, don't edit the documents. Final reply `Q14-architect-review-01`, at most 500 words, most important first. Time box: 45 minutes. A correction of T017 or T021 that becomes ready meanwhile has priority, I tell you then.
+
+## 275 | 2026-12-25T23:11:12Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-08 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-08 | Reply to: -
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-08.md`.
+
+**This goes before the document check (Q14).** If that is nearly done, finish it first.
+
+The six tests that failed on GitHub (commit `83dcc3c`) are corrected: `0ba7ef2` and `3291761` on `implementation`. `developer` and `architect` say that the tests were wrong and the service was right. **The lead engineer wants this checked independently, above all for A, C and F.**
+
+**Evidence:** the original archive, read-only, in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci2-evidence/` (test output and service logs), and `docs/evidence/q13-failure-checks/ci/run-2-timelines.md` in `0ba7ef2`.
+
+1. **A, C, F: read the logs first, before the timelines.** Is a fault of the service excluded, or only unlikely? For C: could a retry have started after the deletion?
+2. **Do the corrected tests still catch the original defects?** Try at least one for each of A, C and F: work that isn't recovered after a kill, a retry after a deletion, a start during a pause.
+3. **Has any check become weaker?** Look for longer limits, removed assertions, conditions that skip, repeats until it passes. B counts 150 days instead of a year. In D the proxy lifts the database's limit of 5 s, with a new test for the limit itself.
+4. Does each test prove its precondition, and fail as inconclusive if it isn't met?
+5. The second commit changes eight more tests. Read those too.
+
+Commits by `git archive` only, own Compose projects, `turn.py`. Final reply `T021-architect-review-05`, or the next free number, at most 400 words: a verdict for each of the six, then corrections. Time box: 45 minutes.
+
+## 276 | 2026-12-25T23:11:41Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-01 | Reply to: Q14-architect-01
+
+Question: Q14 Final review of design, documents and evidence
+
+**Correct the move procedure first.** Main README.md:121–124 misses accepted work waiting for its first attempt, even during blocked clean-up. Check every unfinished occurrence and wait for durable results. Deletion cancels unlaunched work (runs.ts:396–438). Import carries definitions only. At :143 an ended command can still be awaiting a save.
+
+- README:57, DESIGN.md:1220. The occurrence key protects effects only if the command or receiver uses it. Checking the list after a lost creation answer (:55) cannot exclude a later commit.
+- README:69–71, implementation README:59–61. Resume removes the hold. Retry time, clean-up and capacity still apply. Pause also skips earlier unaccepted times and the exact resume instant. DESIGN:1238 assumes no intervening opposite request. Implementation README:5 still says no code exists.
+- DESIGN:66. Never repeat the completed attempt. A retry interrupted after a saved failure still requires recovery of that occurrence.
+- DESIGN:1139, GLOSSARY.md:52,56,64. History gives `waiting.for` for pending work, no per-attempt kind. Interrupted `startedAt` can precede any launch. Waiting includes unconfirmed starts. Deletion can produce `not_started`. ADR 0001:17 misses that any saved failure takes precedence over unknown.
+- README:100 should say 100 completed **attempts**, including failures. DESIGN:1177’s 1.7 MiB is observed allocation, no disk ceiling. DESIGN:1160 misses the 100 ms SIGKILL exception (:715). At :729 reservation begins before saving the start.
+- README:52–54, DESIGN:1225–32. Validation precedes key comparison. Invalid input can return 400 or 413 instead of 409. README:114, DESIGN:1281. 17,000 was no maximum. 12,000 compact `{"command":":","cron":"* * * * *"}` definitions take 420,027 bytes, exported with defaults 1,164,027. Reimport exceeds 1 MiB.
+- README:9,85, DESIGN:1242. Only the host publication uses loopback (`SCHEDULER_PORT`, default 3000). The server listens on all container interfaces. Commands can reach the unauthenticated API.
+- DESIGN:1093,1101. Counting first gets 5 ms inline. Intervals are 1–1,000,000,000 seconds.
+- DESIGN:1029. Both archives and attempt rows show 3,600 s A–E, 20 s F. The correction still leaves those results intact. At :1023 the 24.28 s measured exit, not saving (workload.test.ts:104). At :1035–44 C changed after controls, B counts from 40 s, D kills at 1/5/9. ADR 0001:16 starvation frequency is unknown. DESIGN:965 spares only a uniquely earliest suspect. ADR 0009:3 has exceptions at deadline, resume and ready retry.
+- DESIGN:154. The ledger identifies invocations independently but kill.test.ts:288 groups starts by supplied key.
+
+**Short DESIGN essentials** — accepted work and duplicate effects, UTC keys, cron/DST and interval anchor, coalescing, retry versus recovery, pause/deletion, PostgreSQL versus queues, uncertain COMMIT, fair places, UID clean-up and timeout, crash starvation and intervention, single-instance restart/outage assumptions, trusted callers and request keys, import identity, retention and disk, kill evidence and its limits.

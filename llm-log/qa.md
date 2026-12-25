@@ -974,3 +974,8 @@ Question: - | Message: - | Model: GPT-6
 
 The oldest output expired at completion 101, and deletion plus restart preserved all 103 attempt records. My first run saved only the initial ledger for a separate control schedule. I’ve queued a repeat to capture that control’s execution independently, along with a kill during the output wait.
 
+## 108 | Fri Dec 25 23:11:16 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I saved a reproducible README example. A command printed `Q`, and its history showed success without an output link. The separate attempt request returned `Q`. Neither README gives that request, and the working README’s “completed runs” counts retries separately.
+

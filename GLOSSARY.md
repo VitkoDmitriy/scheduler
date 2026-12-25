@@ -49,11 +49,11 @@ An **Attempt** whose command ended and whose result was saved, whether success o
 _Avoid_: Finished, succeeded
 
 **Interrupted**:
-An **Attempt** that was cut off because the service died before saving a result. Its outcome is unknown.
+An **Attempt** without a saved result when the service died. Its outcome is unknown, and its command may not even have been launched.
 _Avoid_: Failed, crashed
 
 **Not started**:
-An **Attempt** whose command could not be launched for a reason we treat as permanent, or an **Occurrence** that ended without executing anything, for example because its **Schedule** was **Deleted** first.
+An **Attempt** whose command was never launched and never will be, because of a permanent reason or a deletion, or an **Occurrence** that ended without executing anything, for example because its **Schedule** was **Deleted** first.
 _Avoid_: Failed
 
 **Unknown**:
@@ -61,7 +61,7 @@ Said of an **Occurrence** that can get no further **Attempt**, although only **I
 _Avoid_: Not started, failed
 
 **Waiting to start**:
-An **Attempt** whose command could not be launched yet for lack of resources. It has executed nothing so far.
+An **Attempt** whose command has not been launched yet, for lack of resources or because it is not confirmed yet that its start was saved. It has executed nothing so far.
 _Avoid_: Pending, failed
 
 **Recovery**:

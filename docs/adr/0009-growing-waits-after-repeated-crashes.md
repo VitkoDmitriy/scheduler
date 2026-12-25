@@ -1,6 +1,6 @@
 # Growing waits after repeated crashes, and a known way to starve
 
-A command that brings the service down is repeated without a limit, so it can do that again and again and interrupt everyone else. After repeated interruptions, a schedule therefore waits longer and longer, and only one such schedule runs at a time. This keeps all state with the schedule itself and met every limit that was set before measuring. The price is that a healthy command can still be interrupted forever while the crashes go on, in proven cases even next to a single crashing schedule. An operator then has to pause the likely ones.
+A command that brings the service down is repeated without a limit, so it can do that again and again and interrupt everyone else. After repeated interruptions, a schedule therefore waits longer and longer, and such schedules take turns, except when one has waited for its longest time, after a resume, or for a planned retry. This keeps all state with the schedule itself and met every limit that was set before measuring. The price is that a healthy command can still be interrupted forever while the crashes go on, in proven cases even next to a single crashing schedule. An operator then has to pause the likely ones.
 
 ## Considered options
 

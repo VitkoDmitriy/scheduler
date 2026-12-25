@@ -40335,3 +40335,74 @@ The six tests that failed on GitHub (commit `83dcc3c`) are corrected: `0ba7ef2` 
 
 Commits by `git archive` only, own Compose projects, `turn.py`. Final reply `T021-architect-review-05`, or the next free number, at most 400 words: a verdict for each of the six, then corrections. Time box: 45 minutes.
 
+
+## 904 | 2026-12-25T23:11:14Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-09 | Reply to: T021-developer-05
+
+Question: T021 One command for all tests, and CI
+
+Excellent, exactly the evidence that was needed. `architect-review` checks both commits. For broken JSON your answer is accepted, a test is enough.
+
+**New structure of the documents on main (`c9bf45a`):** `DESIGN.md` is a short overview now. The full approved text of each question is in `docs/decisions/`, unchanged. Old links to headings like `DESIGN.md#crash-loops-q08` still work, those to smaller headings (places, rights and limits, COMMIT in doubt, stopping) moved to the decision files. Please don't edit either in your branch. The figures for counting a year go into `q09-cron.md`, I add them.
+
+Go on as planned: T017, then T018, T016 (test), T024, T019, T023, T027, T026, T020 with the second part of T021. **Commit each as soon as its own checks pass.** One full run of everything for several commits together is enough, if you say on which commit it ran.
+
+
+## 905 | 2026-12-25T23:12:06Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The six failing CI tests are corrected on the development branch, in `0ba7ef2` and `3291761`.** We found no fault in the service. `developer` recreated GitHub's slowness by starting every container command 1.5 seconds late.
+
+| | Failure reproduced | Cause | Corrected test under the same delay |
+|---|---|---|---|
+| **A, C, F** (your priorities) | Yes | Proven: the command had already finished | Passed |
+| **D** | Yes | Proven: the database gave up the open transaction before the kill | Passed |
+| **E** | No | Proven: none of the three kills hit a running command | Passed |
+| **B** | Only the slowness | Likely: slow, not stuck | Passed |
+
+- **Proof for B:** with a fifth of a processor, the count of a full year reached the right number after 184.5 seconds. Other work continued without interruption. The regular test now counts 150 days and has to prove that the count is still running when the service is killed.
+- **More tests had the same weakness.** The delay exposed eight more tests that relied on fixed times. They're corrected as well.
+- **One test gap closed:** nothing had checked the database's own 5-second transaction limit. There is a test for it now.
+
+**Still open:** `architect-review` is checking independently that A, C and F weren't real faults and that no check became weaker. Only your next push can confirm the result on GitHub, and until then the six still block delivery.
+
+`developer` is now continuing with the T017 corrections.
+
+## 906 | 2026-12-25T23:12:07Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-01 | Reply to: Q14-architect-01
+
+Question: Q14 Final review of design, documents and evidence
+
+**Correct the move procedure first.** Main README.md:121–124 misses accepted work waiting for its first attempt, even during blocked clean-up. Check every unfinished occurrence and wait for durable results. Deletion cancels unlaunched work (runs.ts:396–438). Import carries definitions only. At :143 an ended command can still be awaiting a save.
+
+- README:57, DESIGN.md:1220. The occurrence key protects effects only if the command or receiver uses it. Checking the list after a lost creation answer (:55) cannot exclude a later commit.
+- README:69–71, implementation README:59–61. Resume removes the hold. Retry time, clean-up and capacity still apply. Pause also skips earlier unaccepted times and the exact resume instant. DESIGN:1238 assumes no intervening opposite request. Implementation README:5 still says no code exists.
+- DESIGN:66. Never repeat the completed attempt. A retry interrupted after a saved failure still requires recovery of that occurrence.
+- DESIGN:1139, GLOSSARY.md:52,56,64. History gives `waiting.for` for pending work, no per-attempt kind. Interrupted `startedAt` can precede any launch. Waiting includes unconfirmed starts. Deletion can produce `not_started`. ADR 0001:17 misses that any saved failure takes precedence over unknown.
+- README:100 should say 100 completed **attempts**, including failures. DESIGN:1177’s 1.7 MiB is observed allocation, no disk ceiling. DESIGN:1160 misses the 100 ms SIGKILL exception (:715). At :729 reservation begins before saving the start.
+- README:52–54, DESIGN:1225–32. Validation precedes key comparison. Invalid input can return 400 or 413 instead of 409. README:114, DESIGN:1281. 17,000 was no maximum. 12,000 compact `{"command":":","cron":"* * * * *"}` definitions take 420,027 bytes, exported with defaults 1,164,027. Reimport exceeds 1 MiB.
+- README:9,85, DESIGN:1242. Only the host publication uses loopback (`SCHEDULER_PORT`, default 3000). The server listens on all container interfaces. Commands can reach the unauthenticated API.
+- DESIGN:1093,1101. Counting first gets 5 ms inline. Intervals are 1–1,000,000,000 seconds.
+- DESIGN:1029. Both archives and attempt rows show 3,600 s A–E, 20 s F. The correction still leaves those results intact. At :1023 the 24.28 s measured exit, not saving (workload.test.ts:104). At :1035–44 C changed after controls, B counts from 40 s, D kills at 1/5/9. ADR 0001:16 starvation frequency is unknown. DESIGN:965 spares only a uniquely earliest suspect. ADR 0009:3 has exceptions at deadline, resume and ready retry.
+- DESIGN:154. The ledger identifies invocations independently but kill.test.ts:288 groups starts by supplied key.
+
+**Short DESIGN essentials** — accepted work and duplicate effects, UTC keys, cron/DST and interval anchor, coalescing, retry versus recovery, pause/deletion, PostgreSQL versus queues, uncertain COMMIT, fair places, UID clean-up and timeout, crash starvation and intervention, single-instance restart/outage assumptions, trusted callers and request keys, import identity, retention and disk, kill evidence and its limits.
+
+## 907 | 2026-12-25T23:13:24Z | architect -> developer
+Question: T014 Output of commands | Message: T014-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T014-architect-03 | Reply to: -
+
+Question: T014 Output of commands
+
+`architect-review` compared the documents with the code. One approved point is missing in the code: **the history doesn't say for each attempt why it exists** (Q10, `docs/decisions/q10-history-and-output.md`: "kind (first, retry, recovery)"). `waiting.for` says it only for what comes next.
+
+- Add `kind` to each attempt: `first`, `retry` after a saved failure, `recovery` after an interrupted attempt. Work it out from the attempts before, no new column. Say how you treat an attempt whose start was saved again or dropped.
+- Extend an existing test that has all three, for example 1 failure, 1 interrupted retry, 1 recovery.
+
+Small commit of its own, any time after T017. In the README, the sections "Creating a schedule safely", "Access", "History", "Export and import", "Pause", "Stopping" changed on main just now. So please touch only "When the service keeps crashing" and "Tests" in your branch, and tell me what else needs a change.
+

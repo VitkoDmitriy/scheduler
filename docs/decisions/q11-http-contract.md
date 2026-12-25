@@ -13,7 +13,7 @@
 |---|---|
 | New key | Creates, and saves the key, a fingerprint of the body and the answer in the same transaction |
 | Same key, same bytes | **The original answer with the original IDs.** Nothing is created or changed, also after a restart, a pause or a deletion |
-| Same key, other bytes | 409, nothing is created |
+| Same key, other bytes | 409, nothing is created. The body is checked first, so an invalid one gets 400 or 413 instead |
 | Same key and bytes at the same moment | One creates, the other gets the same answer. If it had to wait too long, it gets 503 and can repeat |
 | Refused, for example 400 | Nothing is saved, so the key is still free |
 | Empty or malformed key | 400 |
@@ -25,11 +25,11 @@
 - Keys are kept as long as the database.
 - **Without the header, every request creates.** After a lost answer the client can't know whether the schedule exists, and a repeat can create a second one that does all the work twice, with other keys for its runs.
 
-**Pause, resume and delete need no key.** Repeating them changes nothing ([Q05](q05-pause-resume-delete.md)).
+**Pause, resume and delete need no key.** Repeating them changes nothing, as long as nobody has sent the opposite request in between ([Q05](q05-pause-resume-delete.md)).
 
 **Errors** have one form: a fixed code, a sentence for people, and the field if there is one. The reason of a status has a fixed code too, for example `interrupted_cause_unknown`. **The sentence never claims more than the code.**
 
-**Access:** the port is bound to `127.0.0.1`. There is no login. Whoever reaches the port can run commands in the container.
+**Access:** the port is published only at `127.0.0.1` of the machine. Inside the container and its network the service listens everywhere, so commands can reach it too. There is no login. Whoever reaches the port can run commands in the container.
 
 **`/healthz`** answers 200 if the service is ready and reached the database within a second, otherwise 503 with the reason. It doesn't look at schedules, so a failing command never makes the service unhealthy. Docker doesn't restart the service because of it.
 

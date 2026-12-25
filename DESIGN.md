@@ -98,7 +98,7 @@ The history is kept for good. Of the output, the last 8 KiB of stdout and of std
 
 ### HTTP contract, health and metrics (Q11)
 
-A creation or import can carry an `Idempotency-Key`, so that a repeat after a lost answer creates nothing twice. `/healthz` speaks about the service, never about commands that fail. **There is no login:** the port is bound to `127.0.0.1`, and whoever reaches it can run commands in the container. [Details](docs/decisions/q11-http-contract.md)
+A creation or import can carry an `Idempotency-Key`, so that a repeat after a lost answer creates nothing twice. `/healthz` speaks about the service, never about commands that fail. **There is no login:** the port is published only at `127.0.0.1` of the machine, and whoever reaches it can run commands in the container. The commands themselves can reach it too. [Details](docs/decisions/q11-http-contract.md)
 
 ### Export and import (Q12)
 

@@ -31,7 +31,7 @@
 A command can end before the service has read its last lines. After `exit` the service therefore waits for the end of both streams:
 
 - **At most 100 ms for both together,** measured from `exit` with a clock that can't jump. If both have ended, it goes on immediately. There is no fixed delay.
-- **The clean-up starts at `exit` and doesn't wait.** It also ends the processes that still hold a stream open.
+- **The clean-up starts at `exit` and doesn't wait,** except for up to 100 ms after a `SIGKILL` at the time limit ([Q07](q07-running-commands.md)). It also ends the processes that still hold a stream open.
 - **No transaction and no lock is open** during the wait.
 - **At the limit** the service closes its side of the streams and saves what it has, marked as incomplete.
 - **What is saved is fixed at that moment,** also if saving has to be repeated.
@@ -48,7 +48,7 @@ A command can end before the service has read its last lines. After `exit` the s
 | Every second, each run ends before the next | **9.3 GiB** |
 | Every second, but each run takes 3 seconds | 4.7 GiB |
 
-Output adds at most about 1.7 MiB for each schedule in total, measured with full streams that hardly compress.
+Output added about 1.7 MiB for each schedule in total, measured with full streams that hardly compress. That is a measured size, no upper limit for the disk.
 
 These are **calculations** from one measurement: 100,000 occurrences in PostgreSQL 17, 118 bytes for an occurrence, 199 for an attempt and 158 for a gap, with their indexes. They don't contain the write-ahead log, backups, space of old row versions until PostgreSQL reuses it, longer error messages, or what Q08 may add. The measurement was not reproduced. Our final tables will differ a little.
 

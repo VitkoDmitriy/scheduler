@@ -5,9 +5,9 @@ Frozen on 25 December 2026, 16:17:27 UTC, before the first official run. Checksu
 - [app/policy.mjs](app/policy.mjs) contains the candidates: `MODE=r3d`, `MODE=sp` and `MODE=unprotected`. The rest of [app/](app/) is a small test service. **It is not the product.**
 - [batches.json](batches.json) and [cases.py](cases.py): the workloads. [harness.py](harness.py) and [run_batches.py](run_batches.py): one run and the series. [check.py](check.py) gives figures only, its "passed" counts for nothing.
 
-**Differences to the product,** which the provisional implementation has to solve (T017): one time limit for all schedules (60 s), boot times in a file in the container, and a heartbeat every 250 ms.
+**Differences to the product,** which the provisional implementation has to solve (T017): one time limit for all schedules (3,600 s, in workload F 20 s), boot times in a file in the container, and a heartbeat every 250 ms.
 
-**A mistake found later, by `architect-review` in the product:** with one schedule that crashes the service and only time limits under 15 s, `policy.mjs` allows a wait of 30 s instead of the approved 25 s. All runs here had a limit of 60 s, so no result is affected. The frozen files stay as they are.
+**A mistake found later, by `architect-review` in the product:** with one schedule that crashes the service and only time limits under 15 s, `policy.mjs` allows a wait of 30 s instead of the approved 25 s. The runs here had 3,600 s, and 20 s in workload F, so no result is affected. The frozen files stay as they are.
 
 **How to read the number of crashes in `results/table-final.txt`:** it counts every end of the container, also two stops by the test program at the end of each run. In workload A, the crashes alone were 5 or 6 with R3d and 40 or 41 without protection (`kills` in `record.json`).
 
