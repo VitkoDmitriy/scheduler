@@ -90,10 +90,19 @@ Timing experiments for Q08 run on the same machine. The lock is a directory that
 | Editing, type check, unit tests, linting | Not needed |
 | Docker builds, containers, integration and kill tests | **Needed** |
 
-- **Take it:** `mkdir <lock>`. If that fails, someone else has it. Then write `developer <UTC time>` into `<lock>.owner`.
-- **Release it:** `rmdir <lock>`, as soon as the run ends, also after a failure.
-- Hold it for one build or one test run, about 15 minutes at most, not for a whole ticket. If it is taken, go on with work that doesn't need it and try again every minute or so.
-- Never remove a lock of someone else. If it seems abandoned, report it.
-- Nobody has priority since the kill test of T006 passes.
+**Take it only through the queue.** Whoever asked first is next, and the lock is released in every case:
+
+```
+python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py shared NAME -- COMMAND ...
+python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py alone  NAME -- COMMAND ...
+python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py status
+```
+
+- **`shared`** for builds and functional tests: at most two run at the same time. **`alone`** for everything whose result depends on time, such as measurements.
+- `NAME` starts with your own name, for example `developer-T007`. The command waits as long as needed, so start it in the background and go on with other work. The exit code is that of your command.
+- One build or one test run per call, about 15 minutes at most, not a whole ticket.
+- **If a run fails while another one was running,** repeat it once with `alone`. Report both results. A failure is never dropped because the repetition passed.
+- Never remove the lock or the queue of someone else. If something seems abandoned, report it.
+- Nobody has priority.
 
 Use your own Compose project names (`scheduler-dev`, `scheduler-test-…`), free ports and own volumes. Remove only what you created. Never restart Docker and never touch other containers.

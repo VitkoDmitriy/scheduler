@@ -14,7 +14,7 @@
 |---|---|
 | `name` | Text, optional |
 | `command` | Text, required, not empty. Runs in a shell |
-| `intervalSeconds` | Whole number from 1 |
+| `intervalSeconds` | Whole number from 1 to 1,000,000,000 (about 30 years, so that every due time can be represented) |
 | `timezone` | IANA name, default `UTC`, checked. Has no effect on intervals |
 | `env` | Names and values, optional. `SCHEDULER_…` is refused, because these names belong to the service |
 | `workingDirectory` | Absolute path, optional. Whether it exists is only checked at the launch (T007) |
