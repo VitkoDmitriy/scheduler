@@ -21,9 +21,11 @@ export type Outcome = 'succeeded' | 'failed';
 export type Result = Outcome | 'interrupted';
 
 export interface Attempt {
+  readonly id: string;
   readonly number: number;
+  /** When the command was launched. After an interruption, only the decision before it is known. */
   readonly startedAt: Date;
-  /** Null while the command runs. */
+  /** Null while the command runs or waits to be launched. */
   readonly result: Result | null;
   /** Null while the command runs, and after an interruption. */
   readonly end: CommandEnd | null;
@@ -66,10 +68,10 @@ export class RunStore {
   }
 
   /** Accepts the latest due time if the schedule is free. Nothing is started. */
-  accept(scheduleId: string, now: Date): Promise<void> {
+  accept(scheduleId: string): Promise<void> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
-      if (schedule?.state === 'active') await findOrAccept(queries, schedule, now);
+      if (schedule?.state === 'active') await findOrAccept(queries, schedule, new Date());
     });
   }
 
@@ -78,10 +80,12 @@ export class RunStore {
    * The command may be started if a launch is returned, and only then. The caller chooses the ID of
    * the attempt: if the answer to an earlier decision was lost, the same ID finds its attempt again.
    */
-  acceptAndStart(scheduleId: string, attemptId: string, now: Date): Promise<Launch | undefined> {
+  acceptAndStart(scheduleId: string, attemptId: string): Promise<Launch | undefined> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
       if (schedule?.state !== 'active') return undefined;
+      // Waiting for the lock can take long, and what counts is the moment of the decision.
+      const now = new Date();
       const dueAt = await findOrAccept(queries, schedule, now);
       if (!dueAt) return undefined;
       const isSaved = await saveStart(queries, { scheduleId, dueAt, attemptId, now });
@@ -107,16 +111,22 @@ export class RunStore {
   }
 
   /** Changes nothing if the attempt already has a result, so it can be repeated until it works. */
-  saveResult(scheduleId: string, attemptId: string, end: CommandEnd): Promise<void> {
+  saveResult(
+    scheduleId: string,
+    attemptId: string,
+    startedAt: Date,
+    end: CommandEnd,
+  ): Promise<void> {
     return this.#database.transaction(async (queries) => {
       await lockSchedule(queries, scheduleId);
       const result: Outcome = end.exitCode === 0 ? 'succeeded' : 'failed';
       const [saved] = await queries.query<{ dueAt: Date }>(
         `update attempts
-         set result = $2, ended_at = $3, duration_ms = $4, exit_code = $5, signal = $6
+         set result = $2, ended_at = $3, duration_ms = $4, exit_code = $5, signal = $6,
+           started_at = $7
          where id = $1 and result is null
          returning due_at as "dueAt"`,
-        [attemptId, result, end.endedAt, end.durationMs, end.exitCode, end.signal],
+        [attemptId, result, end.endedAt, end.durationMs, end.exitCode, end.signal, startedAt],
       );
       if (!saved) return;
       await queries.query(
@@ -148,7 +158,7 @@ export class RunStore {
        ) entry
        left join lateral (
          select json_agg(json_build_object(
-             'number', number, 'startedAt', started_at, 'result', result, 'endedAt', ended_at,
+             'id', id, 'number', number, 'startedAt', started_at, 'result', result, 'endedAt', ended_at,
              'durationMs', duration_ms, 'exitCode', exit_code, 'signal', signal
            ) order by number) as list
          from attempts
@@ -243,6 +253,7 @@ type HistoryRow = { position: Date; attempts: AttemptRow[] } & (
 
 /** Times inside JSON arrive as text. */
 interface AttemptRow {
+  id: string;
   number: number;
   startedAt: string;
   result: Result | null;
@@ -261,8 +272,9 @@ function toEntry(row: HistoryRow): HistoryEntry {
   return { type, dueAt: row.position, acceptedAt, outcome, attempts: row.attempts.map(toAttempt) };
 }
 
-function toAttempt({ number, startedAt, result, endedAt, ...end }: AttemptRow): Attempt {
+function toAttempt({ id, number, startedAt, result, endedAt, ...end }: AttemptRow): Attempt {
   return {
+    id,
     number,
     startedAt: new Date(startedAt),
     result,

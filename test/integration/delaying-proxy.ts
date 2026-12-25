@@ -1,0 +1,59 @@
+import { connect, createServer } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+// Stands for a slow network between service and database. It holds back three messages, once each:
+// the request for the lock of the first decision, the first result, and the answer to the COMMIT of
+// the second start.
+const HOLD_MS = 2_500;
+let decisions = 0;
+let starts = 0;
+let results = 0;
+
+createServer((client) => {
+  const database = connect({ host: 'db', port: 5432 });
+  let isSavingSecondStart = false;
+  let answersFrom = Promise.resolve();
+  let requestsFrom = Promise.resolve();
+
+  client.on('data', (data) => {
+    if (data.includes('from schedules where id = $1 for update')) {
+      decisions += 1;
+      if (decisions === 1) {
+        requestsFrom = requestsFrom
+          .then(() => sleep(HOLD_MS))
+          .then(() => {
+            console.log(`lock requested ${Date.now()}`);
+          });
+      }
+    }
+    if (data.includes('update attempts') && data.includes('exit_code')) {
+      results += 1;
+      if (results === 1) {
+        requestsFrom = requestsFrom
+          .then(() => sleep(HOLD_MS))
+          .then(() => {
+            console.log(`result sent ${Date.now()}`);
+          });
+      }
+    }
+    if (data.includes('insert into attempts')) {
+      starts += 1;
+      isSavingSecondStart = starts === 2;
+    } else if (isSavingSecondStart && data.includes('commit')) {
+      isSavingSecondStart = false;
+      answersFrom = answersFrom
+        .then(() => sleep(HOLD_MS))
+        .then(() => {
+          console.log(`commit answered ${Date.now()}`);
+        });
+    }
+    requestsFrom = requestsFrom.then(() => void database.write(data));
+  });
+  database.on('data', (data) => {
+    answersFrom = answersFrom.then(() => void client.write(data));
+  });
+  client.on('close', () => database.destroy());
+  database.on('close', () => client.destroy());
+  client.on('error', () => undefined);
+  database.on('error', () => undefined);
+}).listen(5432);

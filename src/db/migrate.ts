@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { Client } from 'pg';
+import { withLimits } from './connection.ts';
 import { describeError, isAnswer } from './database.ts';
 
 const MIGRATIONS = new URL('../../migrations/', import.meta.url);
@@ -12,11 +13,11 @@ const WAIT_LIMIT_MS = 5_000;
 /** A migration may rewrite a large table. The database ends it first, then the service gives up. */
 const MIGRATION_LIMIT_MS = 10 * 60_000;
 /** Also hold if the service is gone: the database itself ends a transaction nobody continues. */
-const SERVER_LIMITS = [
-  `-c lock_timeout=${WAIT_LIMIT_MS}`,
-  `-c idle_in_transaction_session_timeout=${WAIT_LIMIT_MS}`,
-  `-c statement_timeout=${MIGRATION_LIMIT_MS}`,
-].join(' ');
+const SERVER_LIMITS = {
+  lock_timeout: WAIT_LIMIT_MS,
+  idle_in_transaction_session_timeout: WAIT_LIMIT_MS,
+  statement_timeout: MIGRATION_LIMIT_MS,
+};
 
 interface Migration {
   name: string;
@@ -59,10 +60,9 @@ async function migrate(
   log: FastifyBaseLogger,
 ): Promise<void> {
   const client = new Client({
-    connectionString: databaseUrl,
+    ...withLimits(databaseUrl, SERVER_LIMITS),
     connectionTimeoutMillis: CONNECT_LIMIT_MS,
     query_timeout: WAIT_LIMIT_MS,
-    options: SERVER_LIMITS,
     keepAlive: true,
   });
   // A connection that breaks also rejects the running query, which is where it is handled.

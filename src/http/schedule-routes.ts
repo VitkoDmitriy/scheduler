@@ -1,14 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Blocked } from '../clean-up.ts';
-import { nextDueTime } from '../due-times.ts';
-import type { Engine, Obstacle } from '../engine.ts';
+import type { CurrentAttempt, Engine } from '../engine.ts';
 import {
-  dueRule,
   NoUserNumberLeft,
   type Schedule,
   type ScheduleSettings,
   type ScheduleStore,
+  upcomingDueTime,
 } from '../schedules.ts';
 import type { Attempt, HistoryEntry, RunStore } from '../runs.ts';
 import { RequestError } from './errors.ts';
@@ -112,7 +111,7 @@ export function registerScheduleRoutes(
     const page = entries.slice(0, limit);
     const last = entries.length > limit ? page.at(-1) : undefined;
     return {
-      entries: page.map((entry) => presentEntry(entry, engine.findObstacle(id))),
+      entries: page.map((entry) => presentEntry(id, entry, engine)),
       nextCursor: last
         ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()
         : null,
@@ -152,12 +151,12 @@ function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
     ...shown,
     createdAt: createdAt.toISOString(),
     nextDueAt:
-      schedule.state === 'active' ? nextDueTime(dueRule(schedule), new Date()).toISOString() : null,
+      schedule.state === 'active' ? upcomingDueTime(schedule, new Date()).toISOString() : null,
     blocked: blocked && { reason: blocked.reason, since: blocked.since.toISOString() },
   };
 }
 
-function presentEntry(entry: HistoryEntry, obstacle: Obstacle | undefined) {
+function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
   if (entry.type === 'skipped') {
     return {
       type: entry.type,
@@ -167,29 +166,50 @@ function presentEntry(entry: HistoryEntry, obstacle: Obstacle | undefined) {
       acceptedDueAt: entry.acceptedDueAt.toISOString(),
     };
   }
-  const last = entry.attempts.at(-1);
-  const isWaiting = entry.outcome === null && last?.result !== null;
+  const attempts = entry.attempts.map((attempt) => presentAttempt(scheduleId, attempt, engine));
+  const last = attempts.at(-1)?.state;
+  const isWaiting =
+    entry.outcome === null &&
+    (last === undefined || last === 'interrupted' || last === 'waiting_to_start');
   return {
     type: entry.type,
     dueAt: entry.dueAt.toISOString(),
     acceptedAt: entry.acceptedAt.toISOString(),
-    state: entry.outcome ?? (isWaiting ? 'waiting' : 'running'),
+    state: entry.outcome ?? (isWaiting ? 'waiting' : last),
     // What comes next and why it has not started. An unknown reason is never replaced by a guess.
     waiting: isWaiting
-      ? { for: last ? 'recovery' : 'first_attempt', reason: obstacle ?? 'unknown' }
+      ? {
+          for: attempts.some(({ state }) => state === 'interrupted') ? 'recovery' : 'first_attempt',
+          reason:
+            last === 'waiting_to_start'
+              ? 'start_not_confirmed'
+              : (engine.findObstacle(scheduleId) ?? 'unknown'),
+        }
       : null,
-    attempts: entry.attempts.map(presentAttempt),
+    attempts,
   };
 }
 
-function presentAttempt({ number, startedAt, result, end }: Attempt) {
+function presentAttempt(scheduleId: string, attempt: Attempt, engine: Engine) {
+  const { id, number, result } = attempt;
+  // A saved attempt without a result says nothing about a process. Only the engine knows that.
+  const current = result === null ? engine.findAttempt(scheduleId, id) : undefined;
+  const startedAt = current ? current.launchedAt : attempt.startedAt;
+  const end = current?.end ?? attempt.end;
   return {
     number,
-    state: result ?? 'running',
-    startedAt: startedAt.toISOString(),
+    state: result ?? describeUnsaved(current),
+    startedAt: startedAt?.toISOString() ?? null,
     endedAt: end?.endedAt.toISOString() ?? null,
     durationMs: end?.durationMs ?? null,
     exitCode: end?.exitCode ?? null,
     signal: end?.signal ?? null,
   };
+}
+
+function describeUnsaved(attempt: CurrentAttempt | undefined) {
+  // It has been saved since the history was read, and another attempt has followed already.
+  if (!attempt) return 'unknown';
+  if (!attempt.launchedAt) return 'waiting_to_start';
+  return attempt.end ? 'ended_not_saved' : 'running';
 }

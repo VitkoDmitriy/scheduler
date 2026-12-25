@@ -51,6 +51,7 @@ export async function startShell(command: string, options: ShellOptions): Promis
 }
 
 export interface RunningCommand {
+  readonly startedAt: Date;
   readonly end: Promise<CommandEnd>;
 }
 
@@ -71,10 +72,12 @@ export async function startCommand(
     // Provisional, until Q10: the output is thrown away.
     stdio: 'ignore',
   });
-  const startedAt = performance.now();
+  const startedAt = new Date();
+  const start = performance.now();
   return {
+    startedAt,
     end: waitForExit(child).then(({ exitCode, signal }) => {
-      const durationMs = Math.round(performance.now() - startedAt);
+      const durationMs = Math.round(performance.now() - start);
       return { endedAt: new Date(), durationMs, exitCode, signal };
     }),
   };

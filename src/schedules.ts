@@ -39,6 +39,15 @@ export function dueRule(schedule: Pick<Schedule, 'createdAt' | 'intervalSeconds'
   return { start: schedule.createdAt, intervalSeconds: schedule.intervalSeconds };
 }
 
+/** The next due time from now on. If the clock went back, it still never names a decided one. */
+export function upcomingDueTime(
+  schedule: Pick<Schedule, 'createdAt' | 'intervalSeconds' | 'undecidedFrom'>,
+  now: Date,
+): Date {
+  const next = nextDueTime(dueRule(schedule), now);
+  return next < schedule.undecidedFrom ? schedule.undecidedFrom : next;
+}
+
 export class ScheduleStore {
   readonly #database: Database;
 

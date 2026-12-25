@@ -1,10 +1,10 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { DatabaseError, Pool, type PoolClient, type QueryResultRow } from 'pg';
+import { withLimits } from './connection.ts';
 
 const CONNECT_LIMIT_MS = 5_000;
 /** Provisional limits, until Q08. The database server itself ends a transaction that takes longer. */
-const LOCK_LIMIT_MS = 500;
-const TRANSACTION_LIMIT_MS = 5_000;
+const SERVER_LIMITS = { lock_timeout: 500, transaction_timeout: 5_000 };
 /** Ends the waiting for a database that accepts a query but never answers it. */
 const ANSWER_LIMIT_MS = 10_000;
 const HEALTH_QUERY = { text: 'select 1', query_timeout: 2_000 };
@@ -22,11 +22,10 @@ export class Database implements Queries {
 
   constructor(url: string, log: FastifyBaseLogger) {
     this.#pool = new Pool({
-      connectionString: url,
+      ...withLimits(url, SERVER_LIMITS),
       connectionTimeoutMillis: CONNECT_LIMIT_MS,
       query_timeout: ANSWER_LIMIT_MS,
       keepAlive: true,
-      options: `-c lock_timeout=${LOCK_LIMIT_MS} -c transaction_timeout=${TRANSACTION_LIMIT_MS}`,
     });
     // An idle connection that breaks is replaced by the pool. Without a listener it would end the process.
     this.#pool.on('error', (error) => {
