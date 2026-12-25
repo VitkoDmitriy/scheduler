@@ -5104,3 +5104,27 @@ Reply to: T006-architect-11, T006-architect-12
 - `npm test` -> 60 passed. I did not repeat the integration tests, because no file of theirs changed.
 
 Open: none
+
+## 430 | 2026-12-25T22:18:14Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-04 | Reply to: -
+
+Addition to T017-developer-03, for the question to the lead engineer about the 1.5 s in `crash-loop.test.ts`
+
+**The same limit was missed a second time, and by more: 8,507 ms instead of at most 6,500 ms.** This was the full run on the state of T024, which contains T017 and the lock of T018, with other container runs at the same time. It was the only failure of 130 integration tests.
+
+| Run | Load | Shown wait | Start, calculated |
+|---|---|---|---|
+| Full run of T016 | With other container runs | **6,717 ms, failed** | 1,717 ms |
+| Full run of T024 | With other container runs | **8,507 ms, failed** | 3,507 ms |
+| Full runs of T017, T015, T018, T019 | With other container runs | Passed | Not recorded |
+| These tests alone, on T016 and on T024 | None | Passed | Not recorded |
+
+**How the start is calculated:** the shown wait begins when the service saves the interruption, and here it is exactly 5,000 ms. The rest is the time from the start of the container to that moment. This also answers your question about the run with 6,717 ms. Its service log was not kept, so I can't say which part of the start was slow.
+
+**The lock of T018 is not the reason on a quiet machine.** In the run alone on T024 I kept the service logs. After each of 14 restarts that found an interruption, the service had the lock and had saved the interruption at most 56 ms after it began to listen. For the failed run I can't rule the lock out, because its log is missing too. From now on every full run keeps them.
+
+**What this means for the two questions:** a start of 3.5 s under load also matters for workload A, where the calculation shows misses from about 0.25 s for each restart on. Test and limit are unchanged. The output of both failed runs is ready for `docs/evidence/q08-crash-loop/integrated/`, for the commit of T017.
+
+Open: your answers about workload A and about this limit
