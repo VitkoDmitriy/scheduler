@@ -1107,3 +1107,42 @@ Correction to T002-developer-02: for `ROLLBACK` my run of the old source only sh
 Open: none
 
 T006 IN_PROGRESS. The kill test and the defect demonstration are written and queued for the lock.
+
+## 39 | 2026-12-25T17:05:01Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T005 is committed. The kill test holds the lock now; implementing T007 meanwhile.
+
+## 40 | 2026-12-25T17:06:14Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test passes, including 20 random kills, and catches the named defect. Now T006's regression run together with the first T007 run, in one lock window.
+
+## 41 | 2026-12-25T17:08:31Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-01 | Reply to: -
+
+T006 DONE
+Commit: d1ba93b985ff2c551a3485d9aa145ac3a2f2d31f
+Tests, from an export of the committed files: `npm run test:kill` -> 2 passed. `test/integration` -> 30 passed. `npm test` -> 29 passed. 0 failed. Type check clean.
+Checked:
+1. `npm run test:kill` (about 75 s): SIGKILL while the command runs, restart, recovery with the same key and due time, a second kill after the success, then the next due time completes. The ledger has exactly 3 starts, the lock of the hidden process was free at each, and the history shows [interrupted, succeeded] and [succeeded]. The first kill is `docker compose kill` with a manual start, the second one kills only the node process, and Docker restarts the container.
+2. **The named defect is caught.** Repeat with `npm run test:kill:defect`. It builds the defect into a temporary copy, so it can't be reached in the product. Output:
+```
+✖ a run that was killed is completed, and the schedule carries on (15877.690667ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  + 'succeeded'
+  - 'interrupted'
+The defect was caught.
+```
+3. V4: the first answer with status 200 after the restart shows attempt 1 as interrupted. Until the interruptions are saved, the service answers 503.
+4. V2: 20 kills at random moments with three schedules, seed 157536018: 40, 42 and 30 starts with 5, 13 and 18 interrupted attempts. Every start belongs to exactly one attempt, only interrupted attempts have none, and no answer meanwhile showed two running attempts. Repeat with `KILL_SEED=157536018`. The kills then come after the same pauses, not at exactly the same point of the program.
+5. Reading a missing file is an error in the observer, so the test fails.
+How it works: at the start, one transaction locks all schedules and only then marks attempts without a result as interrupted. So it waits for whatever the old process left in the database (ADR 0004). "May it start, and if not, why" is `Engine.findObstacle`.
+The history shows for an unfinished occurrence `waiting: {for: first_attempt|recovery, reason}`. If nothing is known, the reason is `unknown`.
+What the defect test does not show: it stops at the first wrong statement, the state. The later checks for the missing new attempt were not reached.
+Open: none
+
+T007 IN_PROGRESS. The lock is free for measurements between my runs. From here on I don't need priority, but every run needs about a minute.
