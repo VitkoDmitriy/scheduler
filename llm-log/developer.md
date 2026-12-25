@@ -6148,3 +6148,63 @@ Commit: 50b491a056eebd02bc959b06f38f174afecfd0a4
 **Checked here:** the shell lines of the step in seven cases (each job passes, the first of two scripts fails, a suite fails, a warning), and `npm ci` with the `check` job for real in a fresh clone. The file is valid YAML. **Not checked:** whether GitHub accepts its expressions, only a run there shows that. There is no tool for it on this machine.
 
 Open: the chaos mode gets its own job with T020.
+
+## 532 | 2026-12-25T23:27:58Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The parallel jobs are committed (`50b491a`) and reported. Now the third attempt with the T006 defect:
+
+## 533 | 2026-12-25T23:28:22Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-01 | Reply to: -
+
+Reply to: T015-architect-01, T021-architect-09
+
+**T018 DONE**
+Commit: 4d1f35ebed204141913b18c80523cdc13cbc99b1
+
+**T016, test for broken JSON: DONE** (T016-architect-02)
+Commit: f94a69aea9b2b8c5a579be6108a7c7674ff75039. Only a test, as reported in T021-developer-05. It passes, and fails with a deliberate leak.
+
+**Tests**
+- **On the state of these commits:** ownership and late commits -> 11 of 11 passed, with the corrected watch.
+- **All integration tests** on an earlier state of this ticket: 122 passed, 1 failed. The pause test still expected the answers from before this ticket. Corrected, and the pause tests alone: 8 passed. The first repetition had 7 of 8, by a mistake of mine in the correction.
+- **All integration tests on the state of T019,** which contained this ticket but not yet the correction of the watch below: 131 passed, 0 failed.
+- **Kill test:** 2 passed, seed 440804723. Unit tests: 68 passed.
+- **Shown once:** without the lock, O5 fails.
+
+**Mandatory checks:** O4 to O10 and O13 are tested on the real service with the Compose file of the product. The tests of T004 about lost answers pass.
+
+**O13, how long commands of both services ran at the same time** (read from the processes, not from the history)
+
+| Case | Overlap |
+|---|---|
+| The old one reaches the database again at once | 113 to 484 ms |
+| The old one is away for 20 s while the new one works | **20.1 to 21.5 s** |
+| O10, the database restarts while a second one waits | 0 ms |
+
+So while the old service can't reach the database, its commands go on, as decided. Afterwards none of its processes was left.
+
+**A second Compose project on the same database:** Docker starts it again every 10.6 to 10.7 s. `/healthz` says 503 `another_owner`, and the log says what is wrong and what to do. It is ready 0.3 s after the first one stops.
+
+**Also tested:** a takeover counts as one interruption, an outage of the database as none.
+
+**The 2 s of an import: the suspicion was right, and it is corrected.** The watch gives up after 2 s without an answer. If the service itself was held up for longer, its time was over before it read the answer that had already arrived. Now it reads first.
+
+To repeat the experiment, five rounds each with the old and the new version:
+1. Start the service and its database with `docker compose up`.
+2. `docker pause` the database. After 1.05 s, the next question of the watch is certainly on its way.
+3. Stop the process of the service with `SIGSTOP`, then `docker unpause` the database. So the answer arrives while the service can't read it.
+4. After 2.5 s, `SIGCONT`. Count the line "it is uncertain whether this service is still the owner" in the log.
+
+| | Ownership lost |
+|---|---|
+| Old version | In 5 of 5 rounds |
+| New version | In 0 of 5 rounds |
+
+The largest import that I tried (15,000 cron schedules) took 1.3 to 1.4 s on my machine and cost neither version its ownership. On a slower machine it could. No permanent test, as agreed.
+
+**Not run on this commit:** the complete integration tests and the kill tests. Both are in the queue for a later commit, which I will name.
+
+Open: none.
