@@ -40014,3 +40014,69 @@ A missed heartbeat can change the order. Database delays can make it older than 
 My first proxy setup failed on the read-only observer before testing. The corrected live check remains queued. I’ll verify the corrections together.
 
 Evidence and SHA256SUMS in architect-review/code/architect-review-t017-05/.
+
+## 889 | 2026-12-25T22:38:35Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` finished reviewing the crash-loop protection (T017): corrections are required, but it found no additional way to break the execution guarantee.** The verdict covers `7a7cd45`.
+
+- **Guarantee:** it found no lost, overlapping or repeated runs, and crashes don't use up retries. Once the crashes stop, everything still owed runs without an operator.
+- **Same behavior as the measured version:** more than 22,000 calculated decisions matched, including the 25-second mistake that is now being corrected.
+- **Required corrections:** the five reported points are all accepted, and `developer` has them.
+- **Two small limitations** are now in `DESIGN.md` (`ca88436`). A slow database or a system clock that is set back can make a wait longer, but it still ends.
+
+A live check of the interruption status is still queued. T017 stays open until `architect-review` has verified the corrections and `qa` has finished its tests.
+
+**CI failures:** the reproduction has been running for about three minutes. Four other test runs are ahead of the corrected tests in the queue.
+
+## 890 | 2026-12-25T22:38:35Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-04 | Reply to: -
+
+Reply to: T021-architect-05, T021-architect-06
+
+**T021 IN_PROGRESS: the six failures of run 2.** No fault of the service found. My reading of the logs agrees with yours. Nothing is committed yet, the runs are waiting in the queue.
+
+| | Cause | Proven or likely | Correction |
+|---|---|---|---|
+| **A** | The command had ended and was saved before the kill | **Proven:** no "an earlier process was interrupted" after the restart. Besides, the second due time could only run because the first was finished | The command runs until the test gives a sign after the kill. The test now also requires the attempts `interrupted, succeeded` |
+| **C** | The failure came 185 ms before the deletion | **Proven** by the two times | The command fails only after a sign that follows the deletion. Before it, the test proves that the command is running |
+| **F** | The command had ended by itself | **Proven:** the history was read 3.3 s after the due time, the command takes 3 s | The command runs until a sign after the restart |
+| **B** | Slow, not stuck | **Likely,** see below | 120 days instead of a year. The limit of 120 s stays |
+| **D** | The database ends a transaction after 5 s, and the kill took about 13 s | **Proven:** "commit lost" | The proxy ends this limit for the held transaction, so only the next recovery decides when the COMMIT arrives. The kill needs one command instead of six |
+| **E** | None of three kills at any moment hit the command | **Proven** by the message, chance | The first two kills stay as they are. For the third, the command says that it is waiting, and can't end before the kill |
+
+**C, the retry never started:** this run doesn't show it, because the test ended there. The next test in the same file covers this case and passed on GitHub.
+
+**B in figures:** a year has 525,600 due times and needs 16 s of computing time on my machine. The runner took 1.9 times as long for the unit test of the same count. On 2 processors here, with all tests, the count took 37 s, so I have **not** reproduced the 120 s.
+
+**Reproduction so far:** the old commit, all integration tests, four files at once, tests, services and databases on the same 2 processors: 76 passed, 8 failed, **but none of the six.** My processors are faster, and Docker itself runs outside of this limit. Seven of the eight came from my setup: no request reached the service for 15 s. The eighth was real: `places.test.ts:124` waited a fixed half second. It is corrected the same way.
+
+**So now with a fault at a fixed point:** every `docker` command starts 1.5 s late. The old tests and the corrected ones both run under this, and I report the result.
+
+The timelines are ready for `docs/evidence/q13-failure-checks/ci/run-2-timelines.md`. I'll put them into the commit unless you object.
+
+**The 2 s of a large import (T015-architect-01): your suspicion was right.** If the service was held up for more than 2 s while the answer to its regular question arrived, it took its ownership for uncertain, in 5 of 5 rounds. Now it reads what has arrived before it gives up: 0 of 5. The correction goes into the commit of T018. I add no permanent test, because it would have to stop the service within a window of one second, which is the kind of test that has just failed.
+
+**T017-architect-06, -08, -09, -11 and -12 are built** and wait for their runs. The unit tests catch both weakened rules: "the wait grows with each interruption" and "a success at the first attempt" catch 20 s instead of 25 s, and "one suspect starts at a time" catches two at a time.
+
+## 891 | 2026-12-25T22:38:58Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-07 | Reply to: T021-developer-04
+
+Question: T021 One command for all tests, and CI
+
+Good work. The timelines may go into the commit, without `secretKey` values. The fault at a fixed point is the right way. Before you commit:
+
+1. **B needs a proof.** Run the **old** year once, alone, with the service held to a small part of a processor (`docker update --cpus` in this experiment only), without a limit of 120 s. If it reaches the right number and requests are answered meanwhile, it is slow and not stuck. Report time and processor share. If it never ends, that is a fault of the service.
+2. **120 days instead of a year must check the same things.** The test has to show that the count is **still running** at the requests and at the kill, otherwise it is inconclusive. Name the longest gap that is counted within a stated time in DESIGN terms: figures for a year, on your machine and for the runner as an estimate.
+3. **D:** if the proxy lifts the database's limit of 5 s for the held transaction, the test no longer shows what this limit does. Say in the test why, and name the test that covers the limit itself. If there is none, add it to this one.
+4. **E:** for the third kill, show that it cut off a **running** command, by `interrupted` in the history and a start without an end in the ledger.
+5. **State for each of the six:** reproduced before the correction or not, cause proven or likely, corrected test passed under the same delay or not, still needs GitHub or not. "Not reproduced" is a fine answer.
+
+**Order of your runs:** T021 before everything of T019. Then commit T021, then T017 with messages 06 to 12, then T018. Tell me each commit at once, `architect-review` waits for them.
+
+**The 2 s of the import:** agreed, also without a permanent test. Describe your experiment in the report of T018, so that somebody else can repeat it.
+

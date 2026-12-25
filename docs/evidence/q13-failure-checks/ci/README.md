@@ -35,13 +35,15 @@ Reported by the lead engineer, who pushes and reads the results. No agent has se
 
 **This was the first time that the service itself ran on native Linux with x86.** The promises of the kill test held there.
 
-| Failed | What the logs show | State |
+`developer` and `architect` read the logs separately and came to the same result: **no fault of the service was found.** On this slower machine, looking into a container took a second or more, so commands of fixed length were over before the pause, the deletion or the kill.
+
+| Failed | Cause | Proven or likely |
 |---|---|---|
-| A `cron.test.ts:67`, one attempt instead of two | Due 21:40:00, the command takes 3 s. The next life began at 21:40:11 and found no interrupted attempt. So the command had ended and was saved before the kill, and nothing was lost | Read by `architect`, check open |
-| B `cron.test.ts:141`, count of a year not done after 120 s | Slow or stuck: not known yet | Open |
-| C `delete.test.ts:113`, a planned retry in the history | The failure was saved at 21:39:05.309, about 0.19 s before the deletion came. The retry had been planned rightly at that moment | Read by `architect`. Open: proof that it never started |
-| D `late-commit.test.ts:47`, "inconclusive: the restart took too long" | The proxy held the COMMIT only for a limited time | Open |
-| E `launch.test.ts:246`, "inconclusive: no kill has cut off a command" | Not known yet | Open |
-| F `pause.test.ts:56`, `succeeded` instead of `running` | The command had ended about 0.2 s before the pause | Read by `architect`, check open |
+| A `cron.test.ts:67`, one attempt instead of two | Due 21:40:00, the command takes 3 s. The next life began at 21:40:11 and found no interrupted attempt. So the command had ended and was saved before the kill, and nothing was lost | Proven by the log |
+| B `cron.test.ts:141`, the count of a year not done after 120 s | Probably slow, not stuck. A year is 525,600 due times | Likely, a proof is asked for |
+| C `delete.test.ts:113`, a planned retry in the history | The failure was saved at 21:39:05.309, 0.185 s before the deletion. The retry had been planned rightly at that moment. That it never started is not shown by this run, another test covers it and passed | Proven by the two times |
+| D `late-commit.test.ts:47`, "the restart took too long" | The database ends an open transaction after 5 s, and the kill took about 13 s | Proven by the message |
+| E `launch.test.ts:246`, "no kill has cut off a command" | Three kills at moments not controlled by the test, and none hit a running command | Proven by the message |
+| F `pause.test.ts:56`, `succeeded` instead of `running` | The command had ended by itself before the pause | Proven by the times |
 
 **All six block the delivery** until they are resolved. `developer` looks for the causes on its own and corrects, `architect-review` checks.

@@ -862,3 +862,8 @@ Question: - | Message: - | Model: GPT-6
 
 The score-zero comparison produced a container OOM event, one scheduler restart and interruptions to both commands. Both later recovered with their original keys. With the normal score of 1000, the neighbor finished uninterrupted and the failed job retried after 10.039 seconds.
 
+## 94 | Fri Dec 25 22:37:46 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The shorter prior run went first, and its planned retry started while the other suspect was still running. I also reproduced a README issue. Resume cleared the protective delay, but the command still waited for a free place. A separate resume preserved the retry’s planned time.
+
