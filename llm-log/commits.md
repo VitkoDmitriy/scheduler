@@ -620,6 +620,21 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Evidence:** [on paper](../docs/evidence/q13-failure-checks/README.md). Nothing has been run yet.
 - **Recorded in:** [DESIGN.md](../DESIGN.md#failure-checks-q13), [T020](../docs/tasks/T020-chaos.md), [T021](../docs/tasks/T021-ci.md), [T026](../docs/tasks/T026-fixed-failures.md).
 
+## Q15
+
+**Finding due work.** Decision ID: Q15. Approved version: v1, option A, with the conditions of entry 668. Status: approved.
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Q15-architect-01 and the reply | [architect.md](architect.md) 622, 643, [architect-audit.md](architect-audit.md) 161, 164 | 11 measurements on the real service |
+| Question and decision | [architect.md](architect.md) 659, 668 | **Approved: option A** |
+
+- **Decision:** ask every 200 ms, and at once after relevant changes made by the service itself.
+- **Conditions of the lead engineer:** no reading of the history, one pass at a time, wake-ups are combined and never lost, no busy loop, outage, ownership and stopping as decided, all guarantees unchanged. 200 ms is no guaranteed limit for the delay.
+- **The same message also** accepts the order of work proposed by `developer`, starts the second round of `qa` with T012, and sets the frame for the last decision on Q08: R3d's endless cycle is a material finding, three existing alternatives are compared within one hour, without new designs, prototypes or measurements.
+- **Evidence:** [measurements](../docs/evidence/q15-finding-work/README.md), by `architect-audit`, the main figures checked by `architect`.
+- **Recorded in:** [DESIGN.md](../DESIGN.md#finding-due-work-q15), [T019](../docs/tasks/T019-finding-work.md).
+
 ## Delivery
 
 **How the rest of the assignment is built in less than 24 hours.** Decided in [architect.md](architect.md) 488, after the request in 480 and the plan. No decision ID, because it changes no behavior of the service.
@@ -650,8 +665,9 @@ What we have to build, and which engine could take it over. Looked at again afte
 
 | After | Added | Measured cost | Result |
 |---|---|---|---|
-| Q06 | The list above | Prototype: PostgreSQL 47 % of a CPU core, 78 to 136 MB. Temporal: 11 % with its server, 416 to 473 MB | Building stands. The CPU has to come down (Q15) |
+| Q06 | The list above | Prototype: PostgreSQL 47 % of a CPU core, 78 to 136 MB. Temporal: 11 % with its server, 416 to 473 MB | Building stands. The CPU had to come down, settled with Q15 |
 | Q07 | Two rows above. In the prototype about 20 lines could go to an engine, and the rest stays ours | Not measured again. Cleaning up after a command at its process limit took 26 to 99 ms | Building stands. The next look is after Q08 |
+| Q15 | One loop in the service, no new part | PostgreSQL 1.2 % of a core with 1,000 schedules, 6.3 % with 20 starts per second | Building stands. The point about CPU from Q06 is settled |
 
 ## Pending questions
 
@@ -660,10 +676,9 @@ Provisional titles in dependency order. Since entry 416, preliminary research ma
 | ID | Title |
 |---|---|
 | Q08 | Protection against crash loops. Decided so far: [Q08-1](#q08-1) and [Q08-2](#q08-2) |
-| Q15 | Finding due work: polling, notifications or timers. Added with Q06, to be decided before Q13 |
 | Q14 | Final review, always the last one |
 
-The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
+The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
 - **Q08:** pausing or deleting a problematic schedule during a crash loop, if recovery crashes the service before the request can be saved. The mechanism is open.

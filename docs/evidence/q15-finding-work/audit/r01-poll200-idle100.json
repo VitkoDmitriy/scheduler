@@ -1,0 +1,26 @@
+{
+  "run_id": "r01",
+  "mode": "poll",
+  "poll_ms": 200,
+  "max_sleep_ms": 5000,
+  "scenario": "idle100",
+  "elapsed_s": 30.002,
+  "pg_cpu_pct": 0.968,
+  "app_cpu_pct": 1.451,
+  "total_queries": 147,
+  "qps": 4.9,
+  "pg_exec_ms": 16.56,
+  "top_queries": [
+    "147|16.56|select id as \"scheduleId\", open.due_at is not null as \"isAccepted\" from schedules left join occurren"
+  ],
+  "explain_findWork": [
+    "Sort  (cost=6.97..7.22 rows=100 width=25) (actual time=0.050..0.051 rows=0 loops=1)",
+    "  Sort Key: schedules.next_due_at",
+    "  Sort Method: quicksort  Memory: 25kB",
+    "  ->  Hash Left Join  (cost=0.01..3.65 rows=100 width=25) (actual time=0.036..0.036 rows=0 loops=1)",
+    "        Hash Cond: (schedules.id = open.schedule_id)",
+    "        Filter: ((open.due_at IS NOT NULL) OR (schedules.next_due_at <= now()))",
+    "        Rows Removed by Filter: 100",
+    "        ->  Seq Scan on schedules  (cost=0.00..3.25 rows=100 width=24) (actual time=0.005..0.019 rows=100 loops=1)"
+  ]
+}

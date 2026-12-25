@@ -1,0 +1,270 @@
+diff -ru /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536/src/engine.ts /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536-prod/src/engine.ts
+--- /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536/src/engine.ts	2026-12-25 19:48:49
++++ /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536-prod/src/engine.ts	2026-12-25 20:14:32
+@@ -9,8 +9,9 @@
+ import type { Schedule } from './schedules.ts';
+ import { Turns } from './turns.ts';
+ 
+-/** How often the service looks for due work. Provisional, until Q15. */
+-const LOOK_EVERY_MS = 200;
++/** Safety ceiling for sleeping between checks, bounding forgotten wake-ups and clock jumps. */
++const MAX_SLEEP_MS = 5_000;
++const ERROR_RETRY_MS = 250;
+ const SAVE_AGAIN_AFTER_MS = 250;
+ /** After a launch that failed for lack of resources or for an unknown reason. */
+ const LAUNCH_AGAIN_AFTER_MS = 1_000;
+@@ -49,6 +50,12 @@
+   readonly #attempts = new Map<string, CurrentAttempt>();
+   /** Why the last launch of a schedule failed, until one works. */
+   readonly #launchProblems = new Map<string, string>();
++  readonly #waitingForCleanup = new Set<string>();
++  #woken = false;
++  #earliestKnown = Infinity;
++  #sleepUntil = Infinity;
++  #sleepTimer: NodeJS.Timeout | null = null;
++  #wakeResolve: (() => void) | null = null;
+ 
+   constructor(runs: RunStore, options: { processLimit: number; log: FastifyBaseLogger }) {
+     this.#runs = runs;
+@@ -71,28 +78,78 @@
+       } catch (error) {
+         if (!(error instanceof DatabaseUnavailable)) throw error;
+         this.#log.warn({ err: error }, 'cannot record interruptions yet');
+-        await sleep(LOOK_EVERY_MS);
++        await sleep(ERROR_RETRY_MS);
+       }
+     }
+   }
+ 
++  wake(): void {
++    this.#woken = true;
++    const resolve = this.#wakeResolve;
++    if (resolve) {
++      this.#clearSleep();
++      resolve();
++    }
++  }
++
++  noteNext(at: Date): void {
++    const target = at.getTime();
++    if (target < this.#earliestKnown) this.#earliestKnown = target;
++    if (this.#wakeResolve && target < this.#sleepUntil) this.#armSleep(target);
++  }
++
+   /** The only place that looks for due work. Never ends. */
+   async run(): Promise<never> {
+     for (;;) {
++      this.#woken = false;
++      this.#earliestKnown = Infinity;
++      const now = new Date();
+       try {
+-        for (const { scheduleId, isAccepted } of await this.#runs.findWork(new Date())) {
++        for (const { scheduleId, isAccepted } of await this.#runs.findWork(now)) {
+           if (this.#busy.has(scheduleId)) continue;
+-          // Due times are also accepted during the clean-up. Only the start has to wait.
+-          if (isAccepted && this.findObstacle(scheduleId)) continue;
++          if (isAccepted && this.findObstacle(scheduleId)) {
++            this.#waitingForCleanup.add(scheduleId);
++            continue;
++          }
+           void this.#advance(scheduleId);
+         }
++        if (this.#woken) continue;
++        const nextDueAt = await this.#runs.findNextDueAt(now);
++        if (this.#woken) continue;
++        const target = Math.min(nextDueAt?.getTime() ?? Infinity, this.#earliestKnown, Date.now() + MAX_SLEEP_MS);
++        await this.#sleepUntilMoment(target);
+       } catch (error) {
+         this.#log.warn({ err: error }, 'cannot look for due work');
++        await sleep(ERROR_RETRY_MS);
+       }
+-      await sleep(LOOK_EVERY_MS);
+     }
+   }
+ 
++  #sleepUntilMoment(target: number): Promise<void> {
++    if (target <= Date.now()) return Promise.resolve();
++    return new Promise<void>((resolve) => {
++      this.#wakeResolve = resolve;
++      this.#armSleep(target);
++    });
++  }
++
++  #armSleep(target: number): void {
++    if (this.#sleepTimer) clearTimeout(this.#sleepTimer);
++    this.#sleepUntil = target;
++    this.#sleepTimer = setTimeout(() => {
++      const resolve = this.#wakeResolve;
++      this.#clearSleep();
++      resolve?.();
++    }, Math.max(0, target - Date.now()));
++  }
++
++  #clearSleep(): void {
++    if (this.#sleepTimer) clearTimeout(this.#sleepTimer);
++    this.#sleepTimer = null;
++    this.#wakeResolve = null;
++    this.#sleepUntil = Infinity;
++  }
++
+   /**
+    * Whether the occurrence that a schedule owes may start now, and if not, why. Undefined means that
+    * nothing is known to stand in the way.
+@@ -118,6 +175,7 @@
+   /** One step for a schedule: decide, start the command if there is one, and see it to its end. */
+   async #advance(scheduleId: string): Promise<void> {
+     this.#busy.add(scheduleId);
++    let shouldWake = false;
+     try {
+       const current = this.#attempts.get(scheduleId);
+       const attemptId = current?.launchedAt === null ? current.id : randomUUID();
+@@ -125,6 +183,7 @@
+       if (!outcome) return;
+       if ('permanentReason' in outcome) {
+         await this.#handleLaunchFailure(scheduleId, attemptId, outcome);
++        shouldWake = true;
+         return;
+       }
+       const { launch, command } = outcome;
+@@ -136,11 +195,14 @@
+       await this.#saveUntilItWorks(scheduleId, () =>
+         this.#runs.saveResult(scheduleId, attemptId, startedAt, end),
+       );
++      if (Date.now() >= launch.nextDueAt.getTime()) shouldWake = true;
+     } catch (error) {
+       // Nothing was started. The next look decides again.
+       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
++      shouldWake = true;
+     } finally {
+       this.#busy.delete(scheduleId);
++      if (shouldWake) this.wake();
+     }
+   }
+ 
+@@ -153,13 +215,16 @@
+     attemptId: string,
+   ): Promise<Started | LaunchFailure | undefined> {
+     if (this.findObstacle(scheduleId)) {
+-      await this.#runs.accept(scheduleId);
++      const nextDue = await this.#runs.accept(scheduleId);
++      if (nextDue) this.noteNext(nextDue);
++      this.#waitingForCleanup.add(scheduleId);
+       return undefined;
+     }
+     // Kept until the command runs: if an answer is lost, the next decision finds the same attempt.
+     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: null, end: null });
+     const launch = await this.#runs.acceptAndStart(scheduleId, attemptId);
+     if (!launch) return undefined;
++    this.noteNext(launch.nextDueAt);
+     let command: RunningCommand;
+     try {
+       command = await startCommand(launch, this.#processLimit);
+@@ -199,6 +264,7 @@
+       this.#cleaning.set(id, blocked);
+     });
+     this.#cleaning.delete(id);
++    if (this.#waitingForCleanup.delete(id)) this.wake();
+   }
+ 
+   /** What happened is known, so the command is never repeated, however long saving it takes. */
+diff -ru /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536/src/http/schedule-routes.ts /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536-prod/src/http/schedule-routes.ts
+--- /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536/src/http/schedule-routes.ts	2026-12-25 19:48:49
++++ /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536-prod/src/http/schedule-routes.ts	2026-12-25 20:14:32
+@@ -84,6 +84,7 @@
+   app.post('/schedules', async (request, reply) => {
+     try {
+       const schedule = await schedules.create(parseNewSchedule(request.body));
++      engine.noteNext(schedule.undecidedFrom);
+       return await reply.code(201).send(present(schedule));
+     } catch (error) {
+       if (error instanceof NoUserNumberLeft) {
+diff -ru /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536/src/runs.ts /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536-prod/src/runs.ts
+--- /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536/src/runs.ts	2026-12-25 19:48:49
++++ /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q15/src-3874536-prod/src/runs.ts	2026-12-25 20:14:32
+@@ -16,6 +16,7 @@
+ export interface Launch {
+   readonly schedule: Schedule;
+   readonly dueAt: Date;
++  readonly nextDueAt: Date;
+ }
+ 
+ /** How an occurrence ends. Unknown: its command may have run, and there is no further attempt. */
+@@ -102,11 +103,25 @@
+     );
+   }
+ 
++  /** Earliest future due time among active schedules. Uses schedules_by_due_time. */
++  async findNextDueAt(after: Date): Promise<Date | undefined> {
++    const [row] = await this.#database.query<{ nextDueAt: Date }>(
++      `select next_due_at as "nextDueAt"
++       from schedules
++       where state = 'active' and next_due_at > $1
++       order by next_due_at
++       limit 1`,
++      [after],
++    );
++    return row?.nextDueAt;
++  }
++
+   /** Accepts the latest due time if the schedule is free. Nothing is started. */
+-  accept(scheduleId: string): Promise<void> {
++  accept(scheduleId: string): Promise<Date | undefined> {
+     return this.#database.transaction(async (queries) => {
+       const schedule = await lockSchedule(queries, scheduleId);
+-      if (schedule?.state === 'active') await findOrAccept(queries, schedule, new Date());
++      if (schedule?.state !== 'active') return undefined;
++      return (await findOrAccept(queries, schedule, new Date()))?.nextDueAt;
+     });
+   }
+ 
+@@ -121,10 +136,10 @@
+       if (schedule?.state !== 'active') return undefined;
+       // Waiting for the lock can take long, and what counts is the moment of the decision.
+       const now = new Date();
+-      const dueAt = await findOrAccept(queries, schedule, now);
+-      if (!dueAt) return undefined;
+-      const isSaved = await saveStart(queries, { scheduleId, dueAt, attemptId, now });
+-      return isSaved ? { schedule, dueAt } : undefined;
++      const found = await findOrAccept(queries, schedule, now);
++      if (!found) return undefined;
++      const isSaved = await saveStart(queries, { scheduleId, dueAt: found.dueAt, attemptId, now });
++      return isSaved ? { schedule, dueAt: found.dueAt, nextDueAt: found.nextDueAt } : undefined;
+     });
+   }
+ 
+@@ -280,8 +295,9 @@
+   queries: Queries,
+   schedule: Schedule,
+   now: Date,
+-): Promise<Date | undefined> {
+-  return (await findOpen(queries, schedule.id)) ?? (await acceptLatest(queries, schedule, now));
++): Promise<{ dueAt: Date; nextDueAt: Date } | undefined> {
++  const open = await findOpen(queries, schedule.id);
++  return open ? { dueAt: open, nextDueAt: schedule.undecidedFrom } : acceptLatest(queries, schedule, now);
+ }
+ 
+ async function findOpen(queries: Queries, scheduleId: string): Promise<Date | undefined> {
+@@ -301,7 +317,7 @@
+   queries: Queries,
+   schedule: Schedule,
+   now: Date,
+-): Promise<Date | undefined> {
++): Promise<{ dueAt: Date; nextDueAt: Date } | undefined> {
+   const rule = dueRule(schedule);
+   const from = schedule.undecidedFrom;
+   const accepted = latestDueTime(rule, now);
+@@ -330,11 +346,9 @@
+       [schedule.id, first, last, dueTimes, accepted, wasUnfinishedAt(first)],
+     );
+   }
+-  await queries.query('update schedules set next_due_at = $2 where id = $1', [
+-    schedule.id,
+-    nextDueTime(rule, accepted),
+-  ]);
+-  return accepted;
++  const next = nextDueTime(rule, accepted);
++  await queries.query('update schedules set next_due_at = $2 where id = $1', [schedule.id, next]);
++  return { dueAt: accepted, nextDueAt: next };
+ }
+ 
+ /** How an occurrence ends that cannot get a further attempt, although none was successful. */

@@ -14,15 +14,16 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | DONE |
 | [T007](T007-launch-failures.md) | Commands that cannot be started | T006 | DONE |
 | [T008](T008-skipped-due-times.md) | Skipped and awaiting due times, explained | T006 | DONE |
-| [T009](T009-places-time-limit.md) | Places, order and time limit | T006 | IN_PROGRESS |
-| [T010](T010-retries.md) | Retries with backoff | T007, T009 | READY |
-| [T011](T011-pause-resume.md) | Pause and resume | T010 | READY |
+| [T009](T009-places-time-limit.md) | Places, order and time limit. Three corrections are open, see entry T009-architect-02 | T006 | IN_PROGRESS |
+| [T010](T010-retries.md) | Retries with backoff | T007, T009 | DONE |
+| [T011](T011-pause-resume.md) | Pause and resume | T010 | IN_PROGRESS |
 | [T012](T012-delete.md) | Delete | T011 | READY |
 | [T013](T013-cron.md) | Cron expressions and time zones | T008 | READY |
 | [T014](T014-output.md) | Output of commands | T010 | READY |
 | [T015](T015-export-import.md) | Export and import | T012, T013, T016 | READY |
 | [T016](T016-http-contract.md) | Request keys and the final form of answers | T003, better after T012 | READY |
 | [T018](T018-ownership-outage.md) | One owner, and a database that is away | T012 | READY |
+| [T019](T019-finding-work.md) | Finding due work: prompt, and no busy loop | T018 | READY |
 | [T023](T023-health-metrics.md) | Health and metrics | T011 | READY |
 | [T024](T024-shutdown.md) | Stopping in order | T014, T018 | READY |
 | [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | READY |
@@ -40,8 +41,9 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 
 | ID | Ticket | Waits for |
 |---|---|---|
-| T019 | Finding due work without constant polling | Q15 |
 | T022 | README: run, test, API, "What I did not finish", time spent | All |
+
+**Order** (entry 668): T009 to T012, then T025 on `crash-loop`, T013, T016, T015, T014, T018, T024, T019, T023, T017, T026, T021, T020. `qa` starts its second round with the commit of T012.
 
 **First milestone:** T002 to T004. `docker compose up` starts, a schedule can be created, its command runs, and the saved result can be read. From then on, an independent QA agent can start.
 

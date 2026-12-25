@@ -1,0 +1,26 @@
+{
+  "run_id": "r04",
+  "mode": "poll",
+  "poll_ms": 200,
+  "max_sleep_ms": 5000,
+  "scenario": "idle1000",
+  "elapsed_s": 30.004,
+  "pg_cpu_pct": 1.18,
+  "app_cpu_pct": 1.347,
+  "total_queries": 147,
+  "qps": 4.9,
+  "pg_exec_ms": 102.74,
+  "top_queries": [
+    "147|102.74|select id as \"scheduleId\", open.due_at is not null as \"isAccepted\" from schedules left join occurren"
+  ],
+  "explain_findWork": [
+    "Nested Loop Left Join  (cost=0.15..59.65 rows=995 width=25) (actual time=0.472..0.473 rows=0 loops=1)",
+    "  Join Filter: (open.schedule_id = schedules.id)",
+    "  Filter: ((open.due_at IS NOT NULL) OR (schedules.next_due_at <= now()))",
+    "  Rows Removed by Filter: 1000",
+    "  ->  Index Scan using schedules_by_due_time on schedules  (cost=0.15..42.15 rows=1000 width=24) (actual time=0.027..0.121 rows=1000 loops=1)",
+    "  ->  Seq Scan on occurrences open  (cost=0.00..0.00 rows=1 width=24) (actual time=0.000..0.000 rows=0 loops=1000)",
+    "        Filter: (outcome IS NULL)",
+    "Planning Time: 0.805 ms"
+  ]
+}

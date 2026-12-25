@@ -389,3 +389,28 @@ Question: - | Message: - | Model: GPT-6
 
 O11 and O12 are in the round-two addendum. No tests ran. Awaiting the baseline.
 
+## 31 | Fri Dec 25 18:49:42 UTC 2026 | architect -> qa
+Question: QA, second round | Message: QA-architect-06 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-06 | Reply to: -
+
+Question: QA, second round
+
+**The lead engineer has approved Q13. No interruption, nothing to run now.**
+- `docs/tasks/mandatory-checks.md` now says which test finds which of V1 to V4, and has four new cases, F1 to F4, with a table of what uses up a retry and what doesn't.
+- **F2 belongs to your second round:** a command that ends itself with a signal and has one retry. F1 as well: a waiting schedule is paused or deleted, then a place becomes free.
+- F3, F4 and the chaos mode come in the third round, with T018, T024, T026 and T020. If you run the chaos mode, INCONCLUSIVE and ERROR are not a pass.
+- The branch `crash-loop` holds provisional work for Q08. Don't test it, unless I name a commit of it.
+
+No reply needed.
+
+## 32 | Fri Dec 25 18:49:43 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the update and add F1 and F2 to the round-two plan. No tests will run.
+
+## 33 | Fri Dec 25 18:50:01 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+F1 and F2 are recorded in the round-two addendum. No tests ran.
+

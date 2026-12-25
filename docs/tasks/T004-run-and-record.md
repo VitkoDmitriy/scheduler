@@ -19,7 +19,7 @@
 - **V2:** the database refuses a second open occurrence of a schedule and a second attempt without a result.
 - Saving a result changes nothing if one is already saved. If saving fails while the service lives, it is repeated until it works. **The command is not repeated.**
 - The end is the `exit` of the process, not `close`: a child process that keeps the output open must not delay it. The output is thrown away until T014, which adds a wait of at most 100 ms before saving. The duration ends at `exit` in any case.
-- How the service looks for due work is in one place. A simple loop with a fixed interval is enough until Q15.
+- How the service looks for due work is in one place: a simple loop with a fixed interval. Confirmed with Q15, tests follow in T019.
 
 **Acceptance criteria**
 1. A command due every 2 s runs on time, once per due time, with the right key and due time in its own file.

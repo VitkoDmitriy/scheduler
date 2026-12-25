@@ -1,0 +1,30 @@
+{
+  "run_id": "r08",
+  "mode": "next",
+  "poll_ms": 200,
+  "max_sleep_ms": 5000,
+  "scenario": "load20",
+  "elapsed_s": 30.005,
+  "pg_cpu_pct": 8.106,
+  "app_cpu_pct": 15.788,
+  "total_queries": 10886,
+  "qps": 362.81,
+  "pg_exec_ms": 517.93,
+  "latency": {
+    "count": 623,
+    "median_ms": 9.0,
+    "p95_ms": 15.0,
+    "max_ms": 21.0,
+    "min_ms": 2.0
+  },
+  "top_queries": [
+    "1215|63.71|select id, user_number as \"userNumber\", name, command, interval_seconds as \"intervalSeconds\", timezo",
+    "1215|0.93|commit",
+    "1215|9.84|begin isolation level read committed",
+    "608|10.55|SELECT 1 FROM ONLY \"public\".\"occurrences\" x WHERE \"schedule_id\" OPERATOR(pg_catalog.=) $1 AND \"due_a",
+    "608|67.41|insert into attempts (id, schedule_id, due_at, number, started_at) values ($1, $2, $3, $4, $5)",
+    "608|11.42|select id, result from attempts where schedule_id = $1 and due_at = $2",
+    "608|10.45|SELECT 1 FROM ONLY \"public\".\"schedules\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+    "608|15.67|select due_at as \"dueAt\", ended_at as \"endedAt\" from occurrences where schedule_id = $1 order by due"
+  ]
+}

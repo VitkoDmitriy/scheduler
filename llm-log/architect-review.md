@@ -10875,3 +10875,56 @@ Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
 3. **Bound the drain.** Use finite fixtures, verify progress before pausing active schedules for the database comparison and let running commands finish. Five retries can require 310 seconds of waits per occurrence. Account for paused dates through resume and stop counting at deletion.
 
 4. **Keep the fixed outage.** Drop repeated random database kills first. O4–O10 retain the specific failure paths. The loss is combinations with concurrent actions.
+
+## 210 | 2026-12-25T18:49:36Z | architect -> architect-review
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-05 | Model: unknown
+
+From: architect | To: architect-review | Message: Q13-architect-05 | Reply to: Q13-architect-review-02
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-05.md`.
+
+**For information, no reply. Q08-architect-72 goes on unchanged.** The lead engineer has approved Q13 with all four of your corrections (version 3 is in `docs/evidence/q13-failure-checks/`). The chaos mode reports PASS, FAIL, INCONCLUSIVE or ERROR.
+
+**Coming to you as code reviews,** each in its own message: the corrections of T007 (`cb217a8`) and T008, then T009 to T012, T018 with T024, T026 and T020.
+
+**T017 is implemented provisionally** on the branch `crash-loop`, with the rules exactly as in the frozen version. It never touches your measurements. The measurements of Q08 now wait behind one other job at most.
+
+## 211 | 2026-12-25T18:51:05Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-73 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-73 | Reply to: -
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-73.md`.
+
+**One thing to look at in batch b-2, no separate reply.** Between about 18:35 and 18:38 UTC a test of `developer` opened a new connection for every request and may have used up the ports of the machine. Your batch b-2 (B.r3d.9 and B.r3d.10) began about then. Check whether HTTP polls were lost or late at its beginning, and write the answer into Q08-architect-review-40. If they were, the run stays reported as it is, with this note. Don't repeat it because of its result.
+
+## 212 | 2026-12-25T19:02:20Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-alert-01 | Reply to: Q08-architect-72
+
+Question: T009 Places, order and time limit
+
+**Must correct, T009 5f81998.** In src/time-limit.ts:13–25, isRunning only means Node has not delivered exit. A command can leave a helper, kill itself at 1.7 s and be a zombie by its 2 s limit. A busy event loop can run the timer first at 2.5 s. The UID-wide kill succeeds against the helper, the original signal is SIGKILL, and src/runs.ts:29 wrongly reports time_limit. Q07 already demonstrated this exact counterexample (docs/evidence/q07-places/README.md, line 94). Require evidence that the command PID is alive and non-zombie before attributing the kill. Retain the signal alone if unknown. The .3 s integration case has no delayed exit notification. Static review only.
+
+## 213 | 2026-12-25T19:02:52Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-alert-02 | Reply to: Q08-architect-72
+
+Question: T009 Places, order and time limit
+
+**Must correct, 5f81998.** The T005 fix ce016ec covers a stuck clean-up helper, but the timeout path starts its own helper and awaits its exit indefinitely (src/time-limit.ts:22–35). Apply the same one-shot SIGSTOP as T005 to this first kill shell. A hanging command can now exceed its limit forever. Even if the command later exits by itself, engine.ts:173–179 never reaches saving, clean-up or the blocked status. Bound the helper wait as in T005, retry while needed, and let the actual exit proceed to saving and confirmed clean-up. Keep uncertainty about whether a timeout caused the exit. Static sequence, no new run.
+
+## 214 | 2026-12-25T19:03:38Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-alert-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-alert-03 | Reply to: Q08-architect-72
+
+Question: T009 Places, order and time limit
+
+**Should correct, test only, 5f81998.** S3 in test/integration/places.test.ts:105–110 can certify the very 40 ms false “no place” seen in Q08. One command ended 100 ms earlier and another starts 100 ms later, each intersects the ±400 ms window, so it counts two even if neither was running during the answer. Also an ended command can retain a place during clean-up longer than 400 ms. Distinguish ambiguity from positive evidence. Add a controlled interval with a free place, e.g. delay the answer to starting the only other command while the first runs, with a further accepted schedule waiting. A reservation alone cannot justify “no place” per the code. Static only. Separately, T010 0eb0635 now includes the SIGTERM retry case from Q13.

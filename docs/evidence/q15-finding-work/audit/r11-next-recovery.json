@@ -1,0 +1,164 @@
+{
+  "run_id": "r11",
+  "mode": "next",
+  "poll_ms": 200,
+  "max_sleep_ms": 5000,
+  "scenario": "recovery",
+  "recovery": {
+    "after_kill": {
+      "ready_ms": 252.2,
+      "log": [
+        "START 59373ffa-2c6f-4359-a14b-6d863e9c503f/2026-12-25T18:32:03.762Z",
+        "START 59373ffa-2c6f-4359-a14b-6d863e9c503f/2026-12-25T18:32:03.762Z",
+        "END 59373ffa-2c6f-4359-a14b-6d863e9c503f/2026-12-25T18:32:03.762Z",
+        "START 59373ffa-2c6f-4359-a14b-6d863e9c503f/2026-12-25T18:32:05.762Z"
+      ],
+      "entries": [
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T18:32:05.762Z",
+          "acceptedAt": "2026-12-25T18:32:07.430Z",
+          "circumstances": {
+            "unfinishedOccurrence": {
+              "dueAt": "2026-12-25T18:32:03.762Z",
+              "endedAt": "2026-12-25T18:32:07.428Z"
+            }
+          },
+          "state": "running",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "running",
+              "startedAt": "2026-12-25T18:32:07.433Z",
+              "endedAt": null,
+              "durationMs": null,
+              "exitCode": null,
+              "signal": null,
+              "reason": null,
+              "detail": null
+            }
+          ]
+        },
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T18:32:03.762Z",
+          "acceptedAt": "2026-12-25T18:32:03.769Z",
+          "circumstances": {
+            "unfinishedOccurrence": null
+          },
+          "state": "succeeded",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "interrupted",
+              "startedAt": "2026-12-25T18:32:03.769Z",
+              "endedAt": null,
+              "durationMs": null,
+              "exitCode": null,
+              "signal": null,
+              "reason": null,
+              "detail": null
+            },
+            {
+              "number": 2,
+              "state": "succeeded",
+              "startedAt": "2026-12-25T18:32:04.420Z",
+              "endedAt": "2026-12-25T18:32:07.426Z",
+              "durationMs": 3006,
+              "exitCode": 0,
+              "signal": null,
+              "reason": null,
+              "detail": null
+            }
+          ]
+        }
+      ]
+    },
+    "after_10s_db_outage": {
+      "outage_s": 10.24,
+      "healthz_ready_after_db_start_ms": 204.3,
+      "first_run_after_healthz_ms": 196.4,
+      "log_lines": 2,
+      "entries": [
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T18:32:20.172Z",
+          "acceptedAt": "2026-12-25T18:32:21.242Z",
+          "circumstances": {
+            "unfinishedOccurrence": null
+          },
+          "state": "succeeded",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "succeeded",
+              "startedAt": "2026-12-25T18:32:21.245Z",
+              "endedAt": "2026-12-25T18:32:21.246Z",
+              "durationMs": 0,
+              "exitCode": 0,
+              "signal": null,
+              "reason": null,
+              "detail": null
+            }
+          ]
+        },
+        {
+          "type": "skipped",
+          "firstDueAt": "2026-12-25T18:32:12.172Z",
+          "lastDueAt": "2026-12-25T18:32:18.172Z",
+          "dueTimes": 4,
+          "decidedAt": "2026-12-25T18:32:21.242Z",
+          "rule": {
+            "reason": "newer_due_time_accepted",
+            "acceptedDueAt": "2026-12-25T18:32:20.172Z"
+          },
+          "circumstances": {
+            "unfinishedOccurrence": null
+          }
+        },
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T18:32:10.172Z",
+          "acceptedAt": "2026-12-25T18:32:10.180Z",
+          "circumstances": {
+            "unfinishedOccurrence": null
+          },
+          "state": "succeeded",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "succeeded",
+              "startedAt": "2026-12-25T18:32:10.182Z",
+              "endedAt": "2026-12-25T18:32:10.182Z",
+              "durationMs": 0,
+              "exitCode": 0,
+              "signal": null,
+              "reason": null,
+              "detail": null
+            }
+          ]
+        }
+      ]
+    },
+    "clock_jump_forward_60s": {
+      "clock_reply": {
+        "offsetMs": 60000,
+        "now": "2026-12-25T18:33:23.467Z"
+      },
+      "detected_and_ran_ms": 3767.8
+    },
+    "clock_jump_backward_60s": {
+      "clock_reply": {
+        "offsetMs": 0,
+        "now": "2026-12-25T18:32:28.091Z"
+      },
+      "premature_runs_in_5_5s": 0,
+      "queries_during_5_5s_wait": 2,
+      "ran_after_time_caught_up_ms": 1377.3
+    }
+  }
+}

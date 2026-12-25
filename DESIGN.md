@@ -576,7 +576,7 @@ Left out without an experiment: schedulers that live only in memory, Graphile Wo
 
 ### What we will do
 
-The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. The service finds due work there and follows the rules of Q02 to Q05. How it finds the work, by asking regularly or in another way, is decided in Q15. A library reads cron expressions. It is chosen in Q09. Other supporting libraries stay possible.
+The service runs the schedules itself. PostgreSQL holds the only truth: schedules, occurrences, attempts and skipped due times. The service finds due work there and follows the rules of Q02 to Q05. How it finds the work is described in [Finding due work](#finding-due-work-q15). A library reads cron expressions. It is chosen in Q09. Other supporting libraries stay possible.
 
 **It stays specific to this assignment.** It is not a workflow engine, and it has no extension points for later needs. Each mechanism needs an approved requirement or a failure we have shown.
 
@@ -668,7 +668,7 @@ The decision rests on the sum of what we have to build, not on each part. **From
 | The state needed for history, output, export or metrics no longer fits into the same tables and transactions | Q10 to Q12 |
 | The kill test or the chaos mode finds a violation whose correction needs a new coordination mechanism | Q13 |
 | Several machines or schedules made of several steps become a requirement | Any |
-| Finding due work costs clearly more than an engine would, at the delay we need | Q15 |
+| Finding due work costs clearly more than an engine would, at the delay we need | Q15: did not happen |
 | **None of the above alone, but** an engine could now replace a substantial part of our code for coordination, recovery and waiting together, and keep the guarantee and the history | Any, from the whole list |
 
 **After Q07** the decision stands. Q07 added two kinds of work:
@@ -1236,6 +1236,53 @@ The team's analysis:
 
 Each fixed test has to fail once with its defect built in. For the chaos mode, two defective services have to give FAIL, a missing evidence file ERROR, and a run without a required event INCONCLUSIVE.
 
+## Finding due work (Q15)
+
+### What was proposed
+
+- **Ask every 200 ms,** and at once after a change made by the service itself (chosen).
+- **Sleep until the next known moment,** 5 s at most, and wake up at every change.
+
+### What we will do
+
+One loop asks PostgreSQL which schedules are due and which occurrences may start. It asks again after 200 ms, or at once when something has changed that can allow a start: a due time was accepted, a result was saved, a place became free, or a schedule was resumed.
+
+- **There is one loop, and it does one pass at a time.** Any number of wake-ups during a pass lead to one more pass. A change during a pass is never lost.
+- **Work that is due but can't start causes no extra passes.** It waits for a change or for the next 200 ms.
+- **Finished runs are not read.** Unfinished work has its own small index.
+- While the database is away or ownership is uncertain, nothing is accepted or started. Once the service begins to stop, the loop ends (Q08-2).
+- **200 ms is how often the service asks. It is no promise about when a command starts.**
+
+Rules about accepting, order, skipping, retries, recovery and overlap stay as they are. The loop only decides when to look, and every decision is made again in the database.
+
+### Why
+
+The lead engineer approved the simple loop and required that wake-ups are neither lost nor turned into a busy loop.
+
+The team's analysis:
+
+| | Every 200 ms | Until the next known moment |
+|---|---|---|
+| CPU at rest, 1,000 schedules: PostgreSQL / service | 1.18 % / 1.35 % of a core | **0.29 % / 0.36 %** |
+| CPU with 20 starts per second | **6.3 % / 12.1 %** | 8.1 % / 15.8 % |
+| Start after the due time, median / longest | 116 / 226 ms | **9 / 21 ms** |
+| If a wake-up is forgotten in the code | **Up to 200 ms late** | Up to 5 s late |
+
+- The second option saves about 1 % of a core at rest, and costs about 75 more lines and a kind of mistake that is hard to notice.
+- 200,000 finished runs raise the load of PostgreSQL from 1.14 to 1.31 %.
+- The 47 % of the prototype in Q06 came from asking every 50 ms with a new connection each time.
+
+Details: [evidence](docs/evidence/q15-finding-work/README.md).
+
+**Limitations we accept:** a start is typically 0.1 s late. Measured with up to 1,000 schedules, on one machine with Docker Desktop.
+
+### How it will be checked
+
+| Check | Defect it must catch |
+|---|---|
+| All places are taken and more work is due. The number of transactions in PostgreSQL stays near that of an idle service | A loop that asks again at once as long as something is due |
+| A place becomes free while others wait. The next command starts clearly before the next regular look, again and again | A forgotten wake-up |
+
 ## Project constraints
 
 Set by the lead engineer, not by the brief: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose, as one local application instance. An existing engine may add its own services; their operating cost then counts in the comparison.
@@ -1288,5 +1335,3 @@ Set by the lead engineer. The mechanisms are open.
 - The provisional limits of Q02-R1 are part of v7.1, unchanged. They apply to the first 40 s with one crashing schedule.
 
 **The crash-loop scenario** becomes part of the kill test suite (Q13).
-
-**Q15, finding due work:** asking regularly, being notified, waiting for the next known time, or a mix. The prototype of Q06 asked every 50 ms and kept PostgreSQL busy with 47 to 61 % of a CPU core for five schedules. The proposal compares CPU at rest and under load, database round trips, the delay of a start, and what happens after a crash or a lost connection. Mechanism and settings are justified by measurements.
