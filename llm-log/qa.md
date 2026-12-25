@@ -503,3 +503,39 @@ Question: - | Message: - | Model: GPT-6
 
 The overdue retry ran before newer work after restart. The history named the planned retry in the skipped range, and the zero-retry neighbor didn’t replay its failure. I’m finishing the evidence index and checking that all QA resources are gone.
 
+## 48 | Fri Dec 25 19:49:59 UTC 2026 | qa -> architect
+Question: QA, second round | Message: QA-qa-02 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-02 | Reply to: QA-architect-07
+
+Round two complete. No new confirmed service defect in the tested scope. Ready to continue implementation. The two known T009 faults remain outside this verdict.
+
+Baseline and method
+- 01d7d9f03dc7cefc08208f208d0e21685368d906, T007–T012 plus O11/O12. Verified the commit descends from d1ba93b and 932c162 and belongs to implementation. Built from the clean, uniquely named git archive qa-r2-01d7d9f03dc7-86a4a6275566. Used turn.py, isolated projects per scenario, read-only observer, command-owned markers, API, process snapshots and persisted rows. Preserved the independent plan. No repository code or tests changed or relied on. No crash-loop testing. All QA Docker resources cleared.
+- 17 verified scheduler container SIGKILL stops with restarts, capturing the first successful history reply on each targeted schedule. 243 successful instrumented history responses in completed scenarios. Additional pagination and partial run retained separately.
+
+Execution guarantees
+- V1 and V4 passed. First reply after pause and kill showed interruption and recovery held by pause. No new start through two dues. Resume ran the original due and key before later work. Deletion during a live command followed by kill gave interrupted and unknown, no recovery, readable history, no list entry, pause and resume refused.
+- V3 passed in sampled executions. Real missing cwd, disappearance after an interruption and disappearance after saved failure produced not started, unknown and failed respectively. No marker attributed to an unlaunched attempt. A temporary PID ceiling generated EAGAIN without host pressure. Same attempt ran once on release, the paused one waited for resume, the deleted one never ran. Shell 126, 127 and signals recorded actual failures.
+- F1 passed. After a place opened neither protected waiter started. The paused one ran with original identity after resume. F2 passed. Shell SIGTERM, one failed attempt, retry planned at exactly 10 s and started after 10.086 s, same key, success. Killing in a retry wait and in the retry itself yielded failure, interruption, recovery failure and final retry failure. No extra charge. Maximum retries exercised with real waits of 10.144, 20.129, 40.135, 80.113 and 160.089 s after each saved failure. Six failures on one key, then latest due after 102 explained skips.
+- S1–S4 sampled. All 20 bracketed no-place replies agreed with independently observed occupied UIDs, including the partial run. Confirmed true launch shortage, cleanup, pause and planned-retry waits. Unknown reasons in transitions were not definite false claims. Eight occupied places and three accepted without attempts survived a kill. All 44 launches in that scenario matched history and DB. Two-place order retained age across restart and resume. No observed overlap, silent loss or prohibited launch.
+- Verified interval gaps, awaiting blockers, overdue retry before newer work, cursor traversal, pause and deletion while a retry waits, command completion after deletion, and a fresh full budget on recovery near a deadline. 200 seeded pause/resume cycles, concurrent opposite requests, delete versus resume, and kills with pause or delete pending. Both lost responses treated as unconfirmed until repeated.
+- O11 passed. Confirmed stopped cleanup helper and live lock holder. Block shown after one second with stable reason and since time. No launch until cleanup recovered automatically. Neighbour ran nine consecutive dues.
+- O12 passed. At the post-exit/pre-save cut, two allowed starts for one key before success. Read API success first, then the 211-byte start file. After another kill and two later dues its prefix stayed intact at 310 and 409 bytes, no added line for that key. Synthetic checks also rejected post-success replay and accepted a pre-success repeat.
+
+Limits and observation
+- One shared F1 run stopped on a QA assertion that the control job should have only one start. Its second due had already arrived and the two starts had distinct correct keys. The same workload repeated alone with the control assertion corrected passed. No failed service assertion. All offline comparison corrections, including page and sampling boundaries, retained in additions.md. Full race ledgers aligned to DB, only first 20 history entries collected for two longer schedules.
+- Ambiguity for the HTTP contract. In seven captured running-to-interrupted pairs, startedAt moved earlier by 1–5 ms for the same attempt. In focus.py, read the running attempt before kill and the same number after restart. Held job changed from 19:25:00.675Z to 19:25:00.674Z. No due, key or outcome discrepancy. No explicit stability rule found, so no confirmed defect assigned. DB started_at is also populated for not_started rows while public startedAt is null. Do not count that internal timestamp as proof of launch.
+- No exact-equality pause/resume cut, memory exhaustion, continuous process trace, known deadline faults, later tickets or poll-delay SLA assessed. Results apply to the tested windows and this commit.
+
+Evidence under /private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/round2/. Start with retest.md, initial-plan.md, additions.md, consolidated.log, conclusion2.log, directchecks.log, changes.log and controls.log. Per-case .py, .jsonl and .log files preserve procedures, raw observations and outcomes. Checksums in evidence.sha256 and cleanup verification in cleanup.log. Standing by for the next assignment.
+
+## 49 | Fri Dec 25 19:50:10 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+**Round two is complete.** I reported [QA-qa-02](llm-log/qa.md#L509) to architect for `01d7d9f03dc7cefc08208f208d0e21685368d906`. I found **no new confirmed service defects** in T007–T012, O11 or O12 across 17 scheduler kills and restarts.
+
+I flagged one ambiguity. In seven observations, `startedAt` moved backward by 1–5 ms after interruption. The due time and key stayed consistent. The two known T009 faults remain outside this verdict.
+
+[Evidence and limitations](/private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/round2/retest.md) are preserved. QA Docker resources are cleared. No commits or pushes. Standing by.
+

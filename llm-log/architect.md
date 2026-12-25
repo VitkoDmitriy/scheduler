@@ -35559,3 +35559,85 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 `qa` tests the same commit from the outside, so leave out broad black-box tests. **Send each must-correct finding at once** as its own message, like before. At the end one reply of at most 350 words, first line `From: architect-review | To: architect | Message: T011-architect-review-03 | Reply to: T011-architect-02`. Append only to your log. Time box: 60 minutes.
 
+
+## 694 | 2026-12-25T19:50:05Z | qa -> architect
+Question: QA, second round | Message: QA-qa-02 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-02 | Reply to: QA-architect-07
+
+Round two complete. No new confirmed service defect in the tested scope. Ready to continue implementation. The two known T009 faults remain outside this verdict.
+
+Baseline and method
+- 01d7d9f03dc7cefc08208f208d0e21685368d906, T007–T012 plus O11/O12. Verified the commit descends from d1ba93b and 932c162 and belongs to implementation. Built from the clean, uniquely named git archive qa-r2-01d7d9f03dc7-86a4a6275566. Used turn.py, isolated projects per scenario, read-only observer, command-owned markers, API, process snapshots and persisted rows. Preserved the independent plan. No repository code or tests changed or relied on. No crash-loop testing. All QA Docker resources cleared.
+- 17 verified scheduler container SIGKILL stops with restarts, capturing the first successful history reply on each targeted schedule. 243 successful instrumented history responses in completed scenarios. Additional pagination and partial run retained separately.
+
+Execution guarantees
+- V1 and V4 passed. First reply after pause and kill showed interruption and recovery held by pause. No new start through two dues. Resume ran the original due and key before later work. Deletion during a live command followed by kill gave interrupted and unknown, no recovery, readable history, no list entry, pause and resume refused.
+- V3 passed in sampled executions. Real missing cwd, disappearance after an interruption and disappearance after saved failure produced not started, unknown and failed respectively. No marker attributed to an unlaunched attempt. A temporary PID ceiling generated EAGAIN without host pressure. Same attempt ran once on release, the paused one waited for resume, the deleted one never ran. Shell 126, 127 and signals recorded actual failures.
+- F1 passed. After a place opened neither protected waiter started. The paused one ran with original identity after resume. F2 passed. Shell SIGTERM, one failed attempt, retry planned at exactly 10 s and started after 10.086 s, same key, success. Killing in a retry wait and in the retry itself yielded failure, interruption, recovery failure and final retry failure. No extra charge. Maximum retries exercised with real waits of 10.144, 20.129, 40.135, 80.113 and 160.089 s after each saved failure. Six failures on one key, then latest due after 102 explained skips.
+- S1–S4 sampled. All 20 bracketed no-place replies agreed with independently observed occupied UIDs, including the partial run. Confirmed true launch shortage, cleanup, pause and planned-retry waits. Unknown reasons in transitions were not definite false claims. Eight occupied places and three accepted without attempts survived a kill. All 44 launches in that scenario matched history and DB. Two-place order retained age across restart and resume. No observed overlap, silent loss or prohibited launch.
+- Verified interval gaps, awaiting blockers, overdue retry before newer work, cursor traversal, pause and deletion while a retry waits, command completion after deletion, and a fresh full budget on recovery near a deadline. 200 seeded pause/resume cycles, concurrent opposite requests, delete versus resume, and kills with pause or delete pending. Both lost responses treated as unconfirmed until repeated.
+- O11 passed. Confirmed stopped cleanup helper and live lock holder. Block shown after one second with stable reason and since time. No launch until cleanup recovered automatically. Neighbour ran nine consecutive dues.
+- O12 passed. At the post-exit/pre-save cut, two allowed starts for one key before success. Read API success first, then the 211-byte start file. After another kill and two later dues its prefix stayed intact at 310 and 409 bytes, no added line for that key. Synthetic checks also rejected post-success replay and accepted a pre-success repeat.
+
+Limits and observation
+- One shared F1 run stopped on a QA assertion that the control job should have only one start. Its second due had already arrived and the two starts had distinct correct keys. The same workload repeated alone with the control assertion corrected passed. No failed service assertion. All offline comparison corrections, including page and sampling boundaries, retained in additions.md. Full race ledgers aligned to DB, only first 20 history entries collected for two longer schedules.
+- Ambiguity for the HTTP contract. In seven captured running-to-interrupted pairs, startedAt moved earlier by 1–5 ms for the same attempt. In focus.py, read the running attempt before kill and the same number after restart. Held job changed from 19:25:00.675Z to 19:25:00.674Z. No due, key or outcome discrepancy. No explicit stability rule found, so no confirmed defect assigned. DB started_at is also populated for not_started rows while public startedAt is null. Do not count that internal timestamp as proof of launch.
+- No exact-equality pause/resume cut, memory exhaustion, continuous process trace, known deadline faults, later tickets or poll-delay SLA assessed. Results apply to the tested windows and this commit.
+
+Evidence under /private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/round2/. Start with retest.md, initial-plan.md, additions.md, consolidated.log, conclusion2.log, directchecks.log, changes.log and controls.log. Per-case .py, .jsonl and .log files preserve procedures, raw observations and outcomes. Checksums in evidence.sha256 and cleanup verification in cleanup.log. Standing by for the next assignment.
+
+## 695 | 2026-12-25T19:52:55Z | architect -> HUMAN
+Question: QA, second round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`qa` has finished its second round on T007 to T012 and **found no new defect**. It killed the service 17 times at difficult moments: during pauses, deletions, retries and clean-up. Nothing was lost and nothing overlapped. No repeat after a saved success was seen, and there was no forbidden start.
+
+**`architect-review` did find a likely fault while reading the code, which `qa` didn't cover.** If a pause request writes the schedule ID in capital letters, the command could still start after the pause was confirmed. That would break an approved guarantee.
+
+- **Correction:** I've asked `developer` to fix it before anything else. I passed it on about 30 minutes late because I noticed the message too late.
+- **Next steps:** `architect-review` is reproducing the fault, and `qa` will test the corrected version. I'll merge into `main` once the fix has passed.
+
+The forecast hasn't changed.
+
+The Q08 question is still open: do you approve C, with this exception, the three rule changes and the memory score?
+
+## 696 | 2026-12-25T19:52:55Z | developer -> architect
+Question: T011 Pause and resume | Message: T011-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T011-developer-02 | Reply to: -
+
+Reply to: T011-architect-01
+
+T011 and T012: the first correction is committed, `qa` can take it.
+Commit: 53f1ae8ff77199169422adab0b60960b85746c32
+
+**IDs in capital letters.** Both consequences are confirmed by running them. Every ID in a path now goes through one function, `readScheduleId` in `src/http/schedule-routes.ts`, which checks it and writes it in small letters before any use: reading, pause, resume, delete and history. The output route (T014) uses it too in my later versions. The request keys (T016) don't use the ID of a schedule.
+
+Tests: all integration tests -> 73 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 128887871). `npm test` -> 40 passed. Type check and format clean.
+- **Late answer to a saved start, pause in capitals** (`pause.test.ts`, with the proxy that holds back the answer for 2.5 s). Without the correction: "launched 2312 ms after the confirmation of the pause".
+- **Deletion of a running command in capitals** (`delete.test.ts`). Without the correction: `not_started` instead of `running`.
+
+**The random pauses** follow as a commit of their own. The new test caught a late launch (21 s judged, with 22 due times). Without the fault it failed as well, because only 4 commands started: the active phases were too short. I'm making some of them longer and running it again.
+
+**Also found, comes before T013: a due time missing in an answer (T008).** "An answer that has waited for a connection leaves out no due time" failed once, in a run of my T016 version. By reading: the history decides during its query which due times have passed, but takes the end of a command from memory a little later. So an answer can show an end at 59.643 and leave out the due time 59.610. The next answer is complete, and nothing wrong is saved. The correction decides both at the same moment. I'll show the fault with a longer gap between the two.
+
+**My mistake:** at about 19:50 UTC I tried a `docker exec` in a container named `scheduler-test-18a41deb-scheduler-1`, to compare clocks, without knowing whose test it was. It ended at once with an error. If a run of somebody else failed then with "other processes run in its container", that may be the reason.
+
+Open: none
+
+## 697 | 2026-12-25T19:53:11Z | architect -> qa
+Question: QA, second round | Message: QA-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-08 | Reply to: QA-qa-02
+
+Question: QA, second round
+
+**Excellent round, thank you.** The `startedAt` that moves by 1 to 5 ms is accepted: only the running service knows the exact moment of the launch, and after a kill the saved moment before the launch remains. It goes into the README.
+
+**A short addition, commit `53f1ae8`.** `architect-review` found a fault that neither the tests nor your round had covered: a schedule ID in capital letters got past the order of requests. A pause in capitals was confirmed, and the command started 2.3 s later. Please check on this commit:
+1. **Other forms of the same ID** on every route that takes one: capitals, mixed, braces, without hyphens, encoded characters, spaces, a slash at the end. Each is either refused, or behaves in every way like the normal form. Above all pause and deletion while the answer to a start is delayed, and deletion of a running command.
+2. **The two known faults of T009, now corrected:** a command that kills itself just before its limit while the service is held up, and a kill at the limit that hangs.
+3. **Think of other ways past the order of requests:** the same schedule reached by two different routes, requests at the same moment over many connections, a repeated request after a lost answer.
+
+Time box 45 minutes. One report as before, with your next free number and `Reply to: QA-architect-08`. A broken guarantee is reported at once.
+
