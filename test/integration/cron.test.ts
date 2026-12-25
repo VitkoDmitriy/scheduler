@@ -163,9 +163,10 @@ describe('cron', { concurrency: true }, () => {
     after(() => project.remove());
 
     test('what is not decided yet follows the new data, also with a pause and a deletion', async () => {
-      const until = () => MINUTE_MS - (Date.now() % MINUTE_MS);
-      if (until() < 40_000) await sleep(until() + 500);
-      const due = Date.now() + until();
+      const nextMinute = () => (Math.floor(Date.now() / MINUTE_MS) + 1) * MINUTE_MS;
+      const soon = nextMinute();
+      if (soon - Date.now() < 40_000) await sleep(soon + 500 - Date.now());
+      const due = nextMinute();
       const create = async (ledger: string): Promise<string> => {
         const settings = { cron: '* * * * *', timezone: 'Europe/Berlin', env: { LEDGER: ledger } };
         return (await project.createSchedule({ command: NOTE, ...settings })).id;
