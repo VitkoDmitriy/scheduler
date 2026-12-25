@@ -54,7 +54,7 @@ The three fixed failures below don't find V1, V3 or V4, and don't have to: each 
 | | Situation | Expected | Defect it finds | Ticket |
 |---|---|---|---|---|
 | F1 | All places taken. A schedule that waits is paused, another one deleted. Then a place becomes free | Neither command starts. The paused one runs after its resume, with its original due time | A start that was decided before the pause is carried out after it | T026 |
-| F2 | A command ends itself with `SIGTERM` once and has one retry | Saved as failed with the signal. The retry comes after 10 s with the same key and succeeds | The retry after a signal is forgotten. **`architect-review` built it in, and no test noticed. The product is correct** | T026 |
+| F2 | A command ends itself with `SIGTERM` once and has one retry | Saved as failed with the signal. The retry comes after 10 s with the same key and succeeds | The retry after a signal is forgotten. **`architect-review` built it in, and no test noticed. The product is correct** | T010 |
 | F3 | The database saves a start, but the answer never arrives. The service stays alive | The command runs exactly once, as this attempt | A second attempt, or two starts | T026 |
 | F4 | Full Compose restart, away for three due times: one command of 3 s, one of more than 12 s with a retry, a failed one waiting for its retry, a paused one with owed work | The short one is finished and never repeated. The long one is interrupted and repeated with the same key, and its retry is still unused. The planned retry comes. The paused one stays held. One explained gap, same rhythm, complete history | Something is only kept in memory or in the container, or a stop counts as a failure | T026 |
 

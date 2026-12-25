@@ -6,7 +6,7 @@
 
 **Needs:** T011, T012, T014. F4 also T018 and T024.
 
-**Work:** one test each for F1 to F4, on the real service. Look first whether an existing test covers a part, and extend that one instead of repeating it. F1 is close to `places.test.ts` and `pause.test.ts`, F3 to `late-commit.test.ts`.
+**Work:** one test each for F1, F3 and F4, on the real service. F2 comes with T010. Look first whether an existing test covers a part, and extend that one instead of repeating it. F1 is close to `places.test.ts` and `pause.test.ts`, F3 to `late-commit.test.ts`.
 
 **Constraints**
 - F3: the answer is withheld by a proxy between service and database, as in the existing tests. No code for the test in the service.
