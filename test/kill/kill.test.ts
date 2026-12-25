@@ -256,8 +256,20 @@ describe('kill', () => {
       const before = await completed();
       await waitUntil('the schedule carries on', async () => (await completed()) >= before + 2);
 
-      const history = await project.history(id);
-      const { starts, ended } = await readLedger(ledger);
+      let history: Json[] = [];
+      let { starts, ended } = await readLedger(ledger);
+      // The history shows an attempt before its command can have noted the start. So the newest one
+      // needs a moment, but it has to follow. Whatever has ended is judged as it is.
+      await waitUntil('the newest attempt has ended or noted its start', async () => {
+        history = await project.history(id);
+        ({ starts, ended } = await readLedger(ledger));
+        const newest = history.find(({ type }) => type === 'occurrence');
+        const from = Date.parse(newest.attempts.at(-1)?.startedAt);
+        return (
+          hasEnded(newest) ||
+          starts.some(({ dueTime, time }) => dueTime === newest.dueAt && time >= from)
+        );
+      });
       const unmatched = new Set(starts);
       const successes = [...seenSuccesses].filter(([key]) => key.startsWith(`${id}/`));
       const lines = await project.readLedger(ledger);
@@ -277,7 +289,7 @@ describe('kill', () => {
           const own = [...unmatched].filter(
             ({ dueTime, time }) => dueTime === dueAt && time >= from && time < until,
           );
-          const what = `${ledger}, due ${dueAt}, attempt ${attempt.number}: ${JSON.stringify(own)}`;
+          const what = `${ledger}, due ${dueAt}, attempt ${attempt.number}, ${attempt.state}: ${JSON.stringify(own)}`;
           if (attempt.state === 'interrupted') {
             // The kill can have come between the saving of the attempt and the start.
             assert.ok(own.length <= 1, what);
