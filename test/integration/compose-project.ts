@@ -185,6 +185,20 @@ export class ComposeProject {
     return (await this.compose('exec', '-T', 'db', ...psql, `--command=${statement}`)).trim();
   }
 
+  /** Runs the statements in a transaction that stays open until the returned function ends it. */
+  async holdTransaction(statements: string): Promise<() => Promise<void>> {
+    const ended = assert.rejects(this.sql(`begin; ${statements}; select pg_sleep(60)`));
+    const isHeld = `from pg_stat_activity where state = 'active' and wait_event = 'PgSleep'
+      and query like '%pg_sleep(60)'`;
+    await waitUntil('the transaction is held', async () => {
+      return (await this.sql(`select count(*) ${isHeld}`)) === '1';
+    });
+    return async () => {
+      await this.sql(`select pg_terminate_backend(pid) ${isHeld}`);
+      await ended;
+    };
+  }
+
   /** Kills the process of the service from the inside, so that Docker takes it for a crash. */
   async crashService(): Promise<void> {
     const before = await this.serviceStart();

@@ -45,7 +45,10 @@ describe('retries', { concurrency: true }, () => {
     test('killed while it waits and while it is retried: two retries, no more and no less', async () => {
       const INTERVAL_MS = 60_000;
       const { id, createdAt } = await project.createSchedule({
-        command: `${NOTE} note start; sleep 2.5; note end; exit 1`,
+        // The first retry goes on until the kill, however long that takes.
+        command: `${NOTE} note start; sleep 2.5
+          [ "$(grep -c "^start .* $SCHEDULER_DUE_TIME " /data/always)" = 2 ] && sleep 600
+          note end; exit 1`,
         intervalSeconds: INTERVAL_MS / 1_000,
         retries: 2,
         env: { LEDGER: 'always' },

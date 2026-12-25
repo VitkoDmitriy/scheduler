@@ -83,18 +83,27 @@ describe('a creation that is repeated', () => {
 
   test('if the service dies before the creation is saved, the repeat creates one', async () => {
     const body = content('killed');
-    // Only a preparation: this creation takes 3 seconds before it can be saved.
+    // Only a preparation: this creation cannot be saved before the kill, however long that takes.
     await project.sql(
       `create function wait_before_saving() returns trigger language plpgsql as
-         $$ begin perform pg_sleep(3); return new; end $$;
+         $$ begin
+           perform set_config('transaction_timeout', '0', true);
+           perform pg_sleep(60);
+           return new;
+         end $$;
        create trigger slow before insert on schedules for each row
          when (new.name = 'killed') execute function wait_before_saving()`,
     );
+    const kill = await project.prepareQuickKill();
     const unanswered = create(body, 'killed');
-    await sleep(500);
-    await project.killService();
-    assert.equal((await unanswered).status, 0);
-    // Waits until the transaction of the killed service is gone.
+    const isSaving = `from pg_stat_activity where wait_event = 'PgSleep'`;
+    await waitUntil('it is being saved', async () => {
+      return (await project.sql(`select count(*) ${isSaving}`)) === '1';
+    });
+    await kill();
+    assert.equal((await unanswered).status, 0, 'inconclusive: answered before the kill');
+    // PostgreSQL does not notice the end of the service while it sleeps.
+    await project.sql(`select pg_terminate_backend(pid) ${isSaving}`);
     await project.sql('drop trigger slow on schedules; drop function wait_before_saving');
     await project.waitForHealth(200);
 
@@ -213,13 +222,12 @@ describe('a creation that is repeated', () => {
 
   test('while another request with the key holds it too long, the answer is 503', async () => {
     const body = content('held');
-    const claim = project.sql(
-      `begin; insert into request_keys (kind, key, fingerprint)
-         values ('create_schedule', 'held', sha256('x')); select pg_sleep(3); rollback`,
+    const release = await project.holdTransaction(
+      `insert into request_keys (kind, key, fingerprint)
+         values ('create_schedule', 'held', sha256('x'))`,
     );
-    await sleep(1_000);
     assertError(await create(body, 'held'), { status: 503, code: 'database_unavailable' });
-    await claim;
+    await release();
     assert.equal((await create(body, 'held')).status, 201, 'safe to repeat');
     assert.equal((await findByName('held')).length, 1);
   });

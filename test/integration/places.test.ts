@@ -49,7 +49,9 @@ describe('places', { concurrency: true }, () => {
       const schedules = await Promise.all(
         Array.from({ length: 6 }, (_, index) =>
           project.createSchedule({
-            command: `${note('start', 'crowd')}; sleep 1; ${note('end', 'crowd')}`,
+            command: `${note('start', 'crowd')}; sleep 1
+              [ -e /data/crowd-hold ] && echo "$NAME" >> /data/crowd-held
+              while [ -e /data/crowd-hold ]; do sleep 0.05; done; ${note('end', 'crowd')}`,
             intervalSeconds: 2,
             env: { NAME: `s${index}` },
           }),
@@ -76,11 +78,16 @@ describe('places', { concurrency: true }, () => {
         const lines = await project.readLedger('crowd').catch(() => []);
         return lines.filter(([event]) => event === 'start').length >= 3;
       });
-      await sleep(300);
+      // Both places are taken by commands that run at the kill, so no other start is on its way.
+      await project.giveSign('crowd-hold');
+      await waitUntil('both places are held', async () => {
+        return (await project.readLedger('crowd-held').catch(() => [])).length === PLACES;
+      });
       await project.kill();
       const killedAt = Date.now();
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
+      await project.compose('exec', '-T', 'scheduler', 'rm', '/data/crowd-hold');
       const succeeded = async (id: string) =>
         (await project.history(id)).filter(({ state }) => state === 'succeeded').length;
       await waitUntil('two results of every schedule', async () => {
@@ -135,14 +142,9 @@ describe('places', { concurrency: true }, () => {
       });
 
       // The next one gets the free place, but its start cannot be saved until the test allows it.
-      const held = project.sql(
-        `begin; select from schedules where id = '${next.id}' for update; select pg_sleep(60)`,
+      const release = await project.holdTransaction(
+        `select from schedules where id = '${next.id}' for update`,
       );
-      const isHeld = `from pg_stat_activity where state = 'active' and query like '%pg_sleep(60)%'
-         and pid <> pg_backend_pid()`;
-      await waitUntil('the lock is held', async () => {
-        return (await project.sql(`select count(*) ${isHeld}`)) === '1';
-      });
       await project.giveSign('leave');
       await waitUntil('its place is free', async () => {
         return (await newest(leaving.id)) === 'planned_time_not_reached';
@@ -153,10 +155,7 @@ describe('places', { concurrency: true }, () => {
         assert.equal(await newest(leaving.id), 'planned_time_not_reached');
         await sleep(50);
       }
-      await Promise.all([
-        assert.rejects(held),
-        project.sql(`select pg_terminate_backend(pid) ${isHeld}`),
-      ]);
+      await release();
       assert.deepEqual([...new Set(reasons)], ['unknown'], 'only one command was running');
       await waitUntil('both places are taken again', async () => {
         return (await newest(waiting.id)) === 'no_place';

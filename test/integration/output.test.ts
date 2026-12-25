@@ -181,17 +181,18 @@ describe('output of commands', { concurrency: true }, () => {
     const start = async (ledger: string, retries: number) => {
       const { id } = await project.createSchedule({
         command: `echo "$(id -u) $SCHEDULER_IDEMPOTENCY_KEY $(date +%s%3N)" >> /data/${ledger}
-          echo before; sleep 3; echo last >&2; exit 7`,
+          echo before; until [ -e /data/${ledger}-end ]; do sleep 0.05; done; echo last >&2
+          date +%s%3N >> /data/${ledger}-ends; exit 7`,
         intervalSeconds: 20,
         retries,
       });
       await waitUntil('the start', async () => {
         return (await project.readLedger(ledger).catch(() => [])).length === 1;
       });
-      const [[user = ''] = []] = await project.readLedger(ledger);
+      const [[user = '', , startedAt] = []] = await project.readLedger(ledger);
       const [entry] = await project.history(id);
       assert.equal(entry.state, 'running');
-      return { id, user, entry };
+      return { id, user, entry, startedAt: Number(startedAt) };
     };
     const hold = (user: string, ...more: string[]) =>
       project.startBeside(
@@ -204,7 +205,7 @@ describe('output of commands', { concurrency: true }, () => {
       );
 
     test('the result is saved after about 100 ms, and the output is incomplete', async () => {
-      const { id, user, entry } = await start('held', 1);
+      const { id, user, entry, startedAt } = await start('held', 1);
       const running = await readOutput(project, id, entry);
       assert.deepEqual([running.state, running.reason], ['unavailable', 'running']);
       // Only the memory of the service knows that, so the ID in it has to be found as well.
@@ -214,20 +215,26 @@ describe('output of commands', { concurrency: true }, () => {
         const readState = async () => (await project.history(id))[0].attempts[0];
         let firstEnded = 0;
         let attempt: Json;
-        await waitUntil('the end', async () => {
-          for (;;) {
-            attempt = await readState();
-            if (attempt.state !== 'ended_not_saved') break;
-            firstEnded ||= Date.now();
-          }
-          return attempt.state === 'failed';
-        });
-        const seenAfter = Date.now() - Date.parse(attempt.endedAt);
+        const seeTheEnd = async () => {
+          await waitUntil('the end', async () => {
+            for (;;) {
+              attempt = await readState();
+              if (attempt.state !== 'ended_not_saved') break;
+              firstEnded ||= Date.now();
+            }
+            return attempt.state === 'failed';
+          });
+          return Date.now();
+        };
+        const [seenAt] = await Promise.all([seeTheEnd(), project.giveSign('held-end')]);
+        const seenAfter = seenAt - Date.parse(attempt.endedAt);
         assert.ok(firstEnded > 0, 'the wait was seen');
         assert.ok(seenAfter >= 90 && seenAfter < 600, `saved ${seenAfter} ms after the end`);
 
         assert.equal(attempt.exitCode, 7);
-        assert.ok(attempt.durationMs >= 3_000 && attempt.durationMs < 3_090, 'without the wait');
+        const [[endedAt] = []] = await project.readLedger('held-ends');
+        const tooLong = attempt.durationMs - (Number(endedAt) - startedAt);
+        assert.ok(tooLong >= 0 && tooLong < 90, `${tooLong} ms too long, so with the wait`);
         const output = await readOutput(project, id, entry);
         const incomplete = { empty: false, truncated: false, incomplete: true };
         assert.equal(output.state, 'available');
@@ -247,6 +254,7 @@ describe('output of commands', { concurrency: true }, () => {
       const { id, user, entry } = await start('killed', 0);
       const before = await project.serviceStart();
       await hold(user, 'KILL');
+      await project.giveSign('killed-end');
       await waitUntil('the kill', async () => (await project.serviceStart()) !== before, 20_000);
       await project.waitForHealth(200);
       let recovered: Json;
@@ -265,9 +273,10 @@ describe('output of commands', { concurrency: true }, () => {
 
       const starts = await project.readLedger('killed');
       assert.equal(starts.length, 2);
-      const [[, key, one] = [], [, again, two] = []] = starts;
+      const [[, key] = [], [, again, next] = []] = starts;
       assert.equal(key, again);
-      assert.ok(Number(two) - Number(one) >= 3_000, 'the first one had ended');
+      const [[endedAt] = []] = await project.readLedger('killed-ends');
+      assert.ok(Number(next) > Number(endedAt), 'the first one had ended');
     });
   });
 
@@ -280,21 +289,26 @@ describe('output of commands', { concurrency: true }, () => {
 
     test('the output is the same as without the interruption', async () => {
       const { id } = await project.createSchedule({
-        command: 'echo start >> /data/away; echo before; sleep 3; echo last >&2; exit 7',
+        command: `date +%s%3N >> /data/away; echo before
+          until [ -e /data/away-end ]; do sleep 0.05; done; echo last >&2
+          date +%s%3N >> /data/away; exit 7`,
         intervalSeconds: 10,
       });
       await waitUntil('the start', async () => {
         return (await project.readLedger('away').catch(() => [])).length === 1;
       });
       await project.compose('stop', '--timeout', '1', 'db');
-      await sleep(5_000);
+      await project.giveSign('away-end');
+      await sleep(2_000);
       await project.compose('start', 'db');
       await project.waitForHealth(200);
       const [entry] = await waitForEnds(project, id);
       const { exitCode, durationMs } = entry.attempts[0];
       assert.equal(entry.attempts.length, 1);
       assert.equal(exitCode, 7);
-      assert.ok(durationMs >= 3_000 && durationMs < 3_500, `ended while it was away`);
+      const [[startedAt] = [], [endedAt] = []] = await project.readLedger('away');
+      const tooLong = durationMs - (Number(endedAt) - Number(startedAt));
+      assert.ok(tooLong >= 0 && tooLong < 500, `ended while it was away, ${tooLong} ms too long`);
       const { stdout, stderr } = await readOutput(project, id, entry);
       assert.deepEqual(stdout, { text: 'before\n', empty: false, ...COMPLETE });
       assert.deepEqual(stderr, { text: 'last\n', empty: false, ...COMPLETE });
