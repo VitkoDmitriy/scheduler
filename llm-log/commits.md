@@ -454,6 +454,51 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Evidence:** [who is accepted when](../docs/evidence/q07-places/README.md#when-is-a-due-time-accepted-and-who-gets-the-next-place-allocationpy), [the hourly example](../docs/evidence/q07-places/README.md#accepted-while-the-clean-up-is-blocked-the-example-of-the-lead-engineer-checkspy).
 - **Recorded in:** [DESIGN.md](../DESIGN.md#accepted-but-not-started-yet-q03-r2), [ADR 0008](../docs/adr/0008-accept-before-there-is-an-attempt.md), and small changes in ADR 0001 and 0002, README and GLOSSARY.
 
+## Q08-1
+
+**Crash-loop protection, step 1: when is it good enough, and how is that measured?** Decision ID: Q08-1. Approved version: criterion v7.1, with the decisions of entries 321, 366, 394, 443, 460 and 488. Status: approved. **The mechanism is not decided.**
+
+| Prompts and messages | Log entries | Outcome |
+|---|---|---|
+| Q07 and Q03-R2 commit receipts | [architect.md](architect.md) 252, 253 | Administrative |
+| First position of `architect`, before the reviewers were asked | [architect.md](architect.md) 254 | Input to v1 |
+| Q08-architect-01 to 08, versions v1 to v3 | [architect.md](architect.md) 255 to 273, [architect-review.md](architect-review.md) 87 to 94, [architect-audit.md](architect-audit.md) 85 to 92 | Led to v3 |
+| Question on v3 and the reply | [architect.md](architect.md) 274, 275 | **Not approved.** Criteria before mechanisms supported, conditions for v4. Both reviewers now do original experiments (276) |
+| Q08-architect-09 to 18, versions v4 to v6 | [architect.md](architect.md) 277 to 300, [architect-review.md](architect-review.md) 95 to 104, [architect-audit.md](architect-audit.md) 93 to 102 | Led to v6 |
+| Question on v6 and the reply | [architect.md](architect.md) 301, 302 | **Not approved.** "Bring me v7" |
+| Q08-architect-19 to 25, v7 | [architect.md](architect.md) 303 to 319, [architect-review.md](architect-review.md) 105 to 112, [architect-audit.md](architect-audit.md) 103 to 108 | Recurring crashes (F) and the limit for the culprit added |
+| Question on v7 and the decision | [architect.md](architect.md) 320, 321 | **Criteria approved** with conditions |
+| Q08-architect-26 to 40, first checking program, and the limit in scenario C | [architect.md](architect.md) 322 to 365, [architect-review.md](architect-review.md) 113 to 130, [architect-audit.md](architect-audit.md) 109 to 121 | Scenario C: a correct service could miss the limit. Entries 360 and 361: not sent, too long |
+| Decision on scenario C | [architect.md](architect.md) 366 | **Approved:** at least 6 each, and at least four of six with 7 |
+| Q08-architect-41 to 49, corrections and a different way of checking | [architect.md](architect.md) 367 to 393, [architect-review.md](architect-review.md) 131 to 140, [architect-audit.md](architect-audit.md) 122 to 130 | The first program failed its verification again. Three ways compared |
+| Decision on the way of checking | [architect.md](architect.md) 394 | **Approved:** the database keeps a record |
+| Q08-architect-50 to 56, second program | [architect.md](architect.md) 395 to 415, [architect-review.md](architect-review.md) 141 to 146, [architect-audit.md](architect-audit.md) 131 to 137 | 139 known cases correct, but larger than planned |
+| Decision on its size, and new working rules | [architect.md](architect.md) 416 | **Option 1 accepted.** Investigation levels, parallel research |
+| Q08-architect-57 and 58, independent verification | [architect.md](architect.md) 417 to 442, [architect-review.md](architect-review.md) 147 to 150 | **Do not freeze.** 15 findings. Entry 425 not sent, too long. In between: first positions on Q09, Q10 and Q12 |
+| Decision on one correction round | [architect.md](architect.md) 443 | **Approved,** at most 850 lines |
+| Q08-architect-59, correction | [architect.md](architect.md) 444 to 458, [architect-audit.md](architect-audit.md) 141, 142 | 976 lines. Entries 450 and 456 not sent, replaced by 452 and 458. In between: Q10 and Q11 |
+| Final decision on program, verification and preservation | [architect.md](architect.md) 460 | **Approved,** at most 900 lines, one evaluation |
+| Q08-architect-60 to 64, final version and evaluation | [architect.md](architect.md) 461 to 487, [architect-review.md](architect-review.md) 161 to 168, [architect-audit.md](architect-audit.md) 143 to 147 | **Failed.** 941 lines, four defects pass. Entry 484 not sent. Entry 481 is a repeated message after a technical error |
+| Request for a plan, less than 24 hours left | [architect.md](architect.md) 480 | Plan with options, shown outside the repository |
+| Decision on the program and on the delivery | [architect.md](architect.md) 488 | **Both approved:** figures only, and one implementation agent |
+| Automatic context summaries | [architect.md](architect.md) 281, 331, 364, 411, 412, 459, 494, 495 | Text omitted |
+
+- **Decision:** the limits of criterion v7.1 with six workloads. Five fresh runs for each workload and candidate, all must pass, and five more by someone else for the chosen one. The checking program supplies figures only.
+- **The lead engineer's reasons:** in `architect.md`, entries 321, 366, 394 and 488. Scenario C: the changed limit is the only one that a correct service without protection could miss. The program: no further correction rounds, and the known defects become mandatory tests of the real service.
+- **What `architect-review` contributed:** the recurring crashes (withdrew its own approval of v6), the counterexamples that sank the first program, and the final evaluation with 24 sealed cases.
+- **What `architect-audit` contributed:** both programs and all their recordings, the reproduction of scenario C, and most of the bad services.
+- **Where `architect` was wrong:** v1 was looser than Q02-R1 in three places. The first draft of the check in the database missed early starts. In entry 446 it told the lead engineer that the program had ignored an open connection, corrected in 452.
+- **Known defects of the program,** now [mandatory checks V1 to V4](../docs/tasks/mandatory-checks.md): owed work dropped during a pause, two running attempts for one occurrence, a run recorded as "not started", interrupted work shown as running.
+- **Evidence:** [overview](../docs/evidence/q08-crash-loop/README.md), [criterion](../docs/evidence/q08-crash-loop/criterion-v7.1.md), [scenario C](../docs/evidence/q08-crash-loop/c-limit/README.md), [checking](../docs/evidence/q08-crash-loop/checking/README.md), [research](../docs/evidence/q08-crash-loop/research/README.md).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#requirements-for-later-decisions).
+
+## Delivery
+
+**How the rest of the assignment is built in less than 24 hours.** Decided in [architect.md](architect.md) 488, after the request in 480 and the plan. No decision ID, because it changes no behavior of the service.
+
+- **Decision:** `developer` starts at once in its own worktree. One ticket is one commit, and corrections are separate commits. Q09 with Q10, and Q11 with Q12, are presented together. An independent QA agent starts once a command runs and its result can be read. The lead engineer starts `developer` and QA.
+- **Rules:** [workflow](../docs/agents/workflow.md#delivery), [developer.md](../docs/agents/developer.md), [tickets](../docs/tasks/README.md). Commits `5e028cc`, `3d4f490` and `47384ab`.
+
 ## Cumulative complexity
 
 What we have to build, and which engine could take it over. Looked at again after every decision that adds to it. The findings that reopen Q06 are in [DESIGN.md](../DESIGN.md#when-we-would-decide-again).
@@ -477,11 +522,11 @@ What we have to build, and which engine could take it over. Looked at again afte
 
 ## Pending questions
 
-Provisional titles in dependency order. None is assigned or investigated before its turn.
+Provisional titles in dependency order. Since entry 416, preliminary research may start earlier.
 
 | ID | Title |
 |---|---|
-| Q08 | Crash recovery, shutdown and database outage, for both restart scopes |
+| Q08 | Crash recovery, shutdown and database outage, for both restart scopes. Step 1 is decided, see [Q08-1](#q08-1) |
 | Q09 | Cron dialect, intervals, timezones and daylight saving |
 | Q10 | Run evidence: recorded fields, captured output, retention |
 | Q11 | HTTP contract, exposure, health and metrics |
@@ -490,7 +535,7 @@ Provisional titles in dependency order. None is assigned or investigated before 
 | Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
 | Q14 | Final review, always the last one |
 
-Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q09, Q11, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
+The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q09, Q11, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
 - **Q08:** whether to guard against a second service container started by accident on the same database (first raised by `architect` in Q02). Lock first relies on a single instance. What it does and does not protect is in [DESIGN.md](../DESIGN.md#when-a-commit-is-in-doubt).
@@ -506,5 +551,7 @@ Points to cover when a question is reached. Added by the lead engineer unless ma
 - **Q10** (from Q04, `architect`): failures and their times must be kept as long as an occurrence is unfinished. How the history shows a planned retry and a schedule that waits for the outcome of a transaction.
 - **Q09** (from Q05, `architect`): where the rhythm of an interval schedule begins. Q05 only says that a pause does not move it.
 - **Q12** (from Q02, `architect`): importing schedules with their old IDs would produce equal idempotency keys in two environments.
+- **Q11** (from Q08, preferred by `architect-audit`): a structured reason next to the free text of a status, for example a fixed code for "interrupted, cause unknown". Benefit: a program can then check whether a status claims more than is known, and a false statement no longer needs a person to find it. Until then a person reviews the messages. No API change without approval.
 - **Q11:** safe repetition of schedule creation over HTTP after a lost response. Compare the available approaches and their complexity before proposing an API change.
 - **Q13** (from Q04, `architect`): how a COMMIT in doubt can be checked through the public interface, without touching the database's internals. Suggested by `architect-audit`: a failure by a signal, and a retry that can never be launched.
+- **Q13** (from Q08, lead engineer): a complete comparison of the API with the database for the finished service, as a mandatory check. It covers skipped due times with their reasons, all fields of an attempt, and whether one answer shows one single moment. Reason: [finding 15](../docs/evidence/q08-crash-loop/checking/findings-31.md).

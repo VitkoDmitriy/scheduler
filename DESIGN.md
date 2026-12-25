@@ -855,64 +855,27 @@ Things the brief does not say, and how we read them.
 
 ## Requirements for later decisions
 
-Set by the lead engineer with Q02 and Q02-R1. The mechanisms are open, and an existing engine may provide them.
+Set by the lead engineer. The mechanisms are open.
 
-**Q08, crash-loop protection** (criterion revised in Q02-R1)
+**Q08, crash-loop protection.** The way to judge it is decided (Q08-1), the mechanism is open.
 
 - Protecting healthy schedules from starvation is a requirement, not an optional improvement.
-- It does not matter whether the mechanism tolerates the crashes or stops the crashing schedule. If it stops the schedule, status and reason are visible in the history.
-- If a schedule can be suspended, the proposal explains the effect on the guarantee, how false positives are handled and how execution resumes. Weakening the guarantee needs the lead engineer's explicit approval.
+- **Acceptance limits:** [criterion v7.1](docs/evidence/q08-crash-loop/criterion-v7.1.md), fixed before any mechanism was measured. In short:
 
-*Provisional acceptance criterion.* Conditions as in the [Q02 experiment](docs/evidence/q02-recovery-limits/README.md) with one crashing command: an immediate restart, observed for 40 s from the first due time. An occurrence counts only when its result is durably saved. For every healthy schedule:
+| Who | What must hold next to commands that crash the service again and again |
+|---|---|
+| Healthy schedules | A result is saved at most 15 s after the due time plus the running time (30 s with two crashing schedules). After the first 25 s, about 80 % of the due times are saved and never two in a row are missing |
+| Long healthy commands | Every command that fits its own time limit completes at some point, next to one, two or three crashing schedules. Shown by calculation |
+| The crashing schedule | It is never abandoned. Its next start comes after 25 s or after as long as its trouble has lasted, but never later than the longest time limit allows. Once the cause is gone, the same occurrence completes by itself |
+| Everyone | Nobody is paused by the service, given up or failed because of a crash. The history says why something waits and does not claim to know the cause |
 
-1. The first result is saved within 25 s.
-2. No accepted occurrence is delayed by more than 25 s.
-3. A recurring schedule never goes more than 25 s without a saved result.
-4. At least half of its due times have a saved result: 10 of 20 for the 0.2 s job, 4 of 7 for the 2 s job.
-5. From second 25 on, at most one due time has no saved result. Only those that can end by second 39 count.
-6. Every due time is accepted, skipped with a reason, or visibly awaiting.
-7. The 10 s job completes and its result is saved.
-8. None is suspended or given up.
-
-| Tested with the Q03 rule | Result at 25 s | 2 s job |
-|---|---|---|
-| No protection, growing delay | Fails | 0 of 7 saved |
-| Give up after 3 | Fails | Healthy work given up |
-| A service that waits four periods after each result | Fails | 2 of 7 saved |
-| Queue | Passes | 5 of 7 saved, 4 of 7 in one run |
-| Isolation, then suspension | Passes | 5 of 7 saved |
-
-*Added with Q06, an unsolved problem:* in the [comparison](docs/evidence/q06-engines/README.md#rules-that-the-twelve-scenarios-do-not-reach-gapspy), a healthy command of 2 s never finished within 42 s next to a crashing one, with our own prototype, pg-boss, DBOS and Temporal. Q08 has to show a solution that meets the requirements above, with the revisions from Q02-R1 and Q03. The thresholds stay provisional, and the final ones are justified without looking at the candidate mechanisms. For healthy schedules it measures additional attempts, delays, skipped due times and saved results.
-
-*Added with Q07:* the order of waiting work matters in a crash loop. With 2 places, two commands that never finish and a kill every 5 s, six healthy schedules got 0 results each if started work goes first, and 7 with [longest waiting first](docs/evidence/q07-places/README.md). Q08 keeps this result. Its own mechanism must not bring the starvation back.
-
-*Added with Q05:* a problematic schedule can be paused or deleted during a crash loop. If recovery crashes the service again before a request can be saved, the rules for pause and delete do not help. Q08 investigates this and decides the mechanism.
-
-*Known weaknesses of this criterion:*
-
-- **The 25 s bound was chosen after seeing the first results.** The first result of the 2 s job came after 19 to 22 s, which leaves only 3 s of margin in the slowest case we observed.
-- **At 20 s the outcome varied between runs.** The queue passed 4 of 10 runs and isolation 7 of 10. Both passed all 10 at 25 s. The cause of the variation is not established. These counts use command completions, because the first three runs did not record saved results.
-- The recalculation and the last two of the ten runs were done by `architect` alone and are **not yet independently reproduced**.
-- Isolation passes although it can hold a fast schedule back for 18 s. A 2 s job that skips every second due time passes too.
-- The verdicts come from the prototype's database, with protection delays scaled down to 1-4 s. Q06 ran a crash loop next to a healthy command with our own prototype, pg-boss, DBOS and Temporal, but without any protection and without applying this criterion.
-
-*Before the final comparison, Q08 defines and records:*
-
-- The workload and the observation window.
-- Which due times count, including those near the end of the window.
-- The number of runs per candidate, and how several runs lead to one verdict.
-- The thresholds and their justification. It must not depend on the candidates, but consider schedule period, command duration, crash rate and window, and explain how the criterion translates beyond this scaled-down experiment.
-
-*For the comparison itself:*
-
-- Only durably saved results count. Command completion alone is not enough.
-- The same method applies to every candidate, with fresh runs made after the criterion is final. All runs are reported, including failures.
-- At least one reviewer independently reproduces the measurements that support the final criterion.
-- Additional attempts are reported per healthy schedule and candidate, separately from distinct occurrences. They have no hard limit for now. When candidates are otherwise comparable, fewer additional attempts decide, because each one can repeat side effects.
-
-*Original criterion, replaced:* all six runs of the healthy 2 s job complete, and so does the healthy 10 s job (Q02, commit `8705d3e`). Under Q03 a delayed schedule skips older due times on purpose, so this could have forced behavior we rejected.
-
-Evidence: [healthy schedules next to a crashing command](docs/evidence/q03-late-recovery/README.md), including why the queue was reported with 6 of 6, 4 of 6 and 5 of 7.
+- **Six workloads** with one or two crashing schedules, few places, random kills, recurring crashes, and a pause or deletion during a crash loop. Five fresh runs each, and all must pass. The chosen mechanism gets five more, run by another agent.
+- **Figures only.** The program that was meant to judge the runs [did not pass its own evaluation](docs/evidence/q08-crash-loop/checking/fallback-assessment.md): four realistic defects got a "passed". So it supplies numbers, its "passed" is ignored, and every "failed" is examined by hand. **A mechanism that meets all numbers has not yet been shown to keep the guarantees.** The real service has to show that with the [mandatory checks](docs/tasks/mandatory-checks.md), which cover these four defects.
+- **What needs a change of Q02:** a recovery may start at once today. With 8 places the crashing schedule then starts together with everyone else and ends them all again. A protective wait therefore needs the lead engineer's approval, together with the mechanism.
+- A mechanism is compared with prevention: commands that Linux ends before the service when memory runs out. A normal report with 24 parallel workers [brought the service down](docs/evidence/q08-crash-loop/README.md#what-was-tested-and-by-whom) in all five runs.
+- When candidates are otherwise comparable, fewer repeated starts of healthy work decide, because each one can repeat side effects.
+- The order "longest waiting first" from Q07 stays. With started work first, six healthy schedules got [no result at all](docs/evidence/q07-places/README.md).
+- The provisional limits of Q02-R1 are part of v7.1, unchanged. They apply to the first 40 s with one crashing schedule.
 
 **Q09, cron library:** the choice is justified by documentation and practical experiments: time zones, both changes of daylight saving time, local times that do not exist or occur twice, and what they mean for keys made from due times in UTC.
 
