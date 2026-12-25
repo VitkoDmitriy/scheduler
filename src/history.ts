@@ -43,7 +43,7 @@ export interface SkippedEntry {
   readonly type: 'skipped';
   readonly firstDueAt: Date;
   readonly lastDueAt: Date;
-  /** Null while they are still being counted. */
+  /** Null while they are not counted yet, or if they cannot be counted. */
   readonly dueTimes: number | null;
   readonly decidedAt: Date;
   readonly rule: SkipRule;

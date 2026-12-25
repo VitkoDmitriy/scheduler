@@ -149,4 +149,80 @@ describe('cron', { concurrency: true }, () => {
       assert.ok(other.id);
     });
   });
+
+  describe('with other time zone data after an update', () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    test('what is not decided yet follows the new data, also with a pause and a deletion', async () => {
+      const until = () => MINUTE_MS - (Date.now() % MINUTE_MS);
+      if (until() < 40_000) await sleep(until() + 500);
+      const due = Date.now() + until();
+      const create = async (ledger: string): Promise<string> => {
+        const settings = { cron: '* * * * *', timezone: 'Europe/Berlin', env: { LEDGER: ledger } };
+        return (await project.createSchedule({ command: NOTE, ...settings })).id;
+      };
+      const early = await Promise.all(['early-1', 'early-2', 'early-3'].map(create));
+      const late = await Promise.all(['late-1', 'late-2', 'late-3'].map(create));
+      await project.compose('stop', '--timeout', '5', 'scheduler');
+      // Only a preparation: as if the next due times came from other data.
+      const save = (ids: string[], time: string) =>
+        project.sql(
+          `update schedules set next_due_at = ${time} where id in ('${ids.join("','")}')`,
+        );
+      await save(early, 'now()');
+      await save(late, `next_due_at + interval '3 minutes'`);
+      await project.compose('start', 'scheduler');
+      await project.waitForHealth(200);
+
+      const change = async (method: string, path: string) =>
+        assert.equal((await project.request(method, `/schedules/${path}`)).status, 200, path);
+      for (const id of [early[1], late[1]]) {
+        await change('POST', `${id}/pause`);
+        await change('POST', `${id}/resume`);
+      }
+      for (const id of [early[2], late[2]]) await change('DELETE', `${id}`);
+      assert.ok(Date.now() < due, 'inconclusive: the restart took too long');
+
+      await sleep(due + 3_000 - Date.now());
+      for (const [index, id] of [...early, ...late].entries()) {
+        const isDeleted = index % 3 === 2;
+        const entries = await project.history(id);
+        assert.deepEqual(
+          entries.map(({ type, dueAt, state }) => [type, dueAt, state]),
+          isDeleted ? [] : [['occurrence', iso(due), 'succeeded']],
+          `schedule ${index}`,
+        );
+      }
+      for (const ledger of ['early-1', 'early-2', 'late-1', 'late-2']) {
+        const starts = await readStarts(project, ledger);
+        assert.deepEqual(
+          starts.map(({ dueTime }) => dueTime),
+          [iso(due)],
+        );
+      }
+    });
+
+    test('a gap that has no due time any more does not hold up the count of others', async () => {
+      const settings = { cron: '0 8 * * *', timezone: 'Europe/Berlin' };
+      const { id } = await project.createSchedule({ command: NOTE, ...settings });
+      // Only a preparation: the first gap comes from other data. The counter takes it first.
+      const gap = (first: string, last: string) =>
+        `('${id}', '${first}', '${last}', now(), 'deleted')`;
+      const gaps = [
+        gap('2026-01-05T10:00Z', '2026-01-05T11:00Z'),
+        gap('2026-02-01T07:00Z', '2026-02-10T07:00Z'),
+      ];
+      await project.sql(
+        `insert into skipped_ranges (schedule_id, first_due_at, last_due_at, decided_at, reason)
+         values ${gaps.join(', ')}`,
+      );
+      const readNumbers = async () => (await project.history(id)).map(({ dueTimes }) => dueTimes);
+      await waitUntil('the number', async () => (await readNumbers()).includes(10));
+      assert.deepEqual(await readNumbers(), [10, null]);
+    });
+  });
 });

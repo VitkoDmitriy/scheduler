@@ -76,8 +76,8 @@ export class ScheduleStore {
       const [schedule] = await this.#database.query<Schedule>(
         `insert into schedules (id, name, command, cron, interval_seconds, timezone, env,
            working_directory, retries, time_limit_seconds, created_at,
-           next_due_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+           decided_until, next_due_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12)
          returning ${COLUMNS}`,
         [
           randomUUID(),
@@ -147,10 +147,38 @@ export async function saveDecidedUpTo(
   moment: Date,
 ): Promise<void> {
   await queries.query(
-    `update schedules set next_due_at = $2, unfinished_due_at = (
-       select due_at from occurrences where schedule_id = $1 and outcome is null
-     ) where id = $1`,
-    [schedule.id, upcomingDueTime(schedule, moment)],
+    `update schedules set next_due_at = $2, decided_until = greatest(decided_until, $3),
+       unfinished_due_at = (
+         select due_at from occurrences where schedule_id = $1 and outcome is null
+       )
+     where id = $1`,
+    [schedule.id, upcomingDueTime(schedule, moment), moment],
+  );
+}
+
+/**
+ * For the start of the service: an update of the image can bring other time zone data. They apply to
+ * everything that is not decided yet, and what is decided stays. The boundary is a moment, not a
+ * day. If a due time that has already run is now a little earlier, it is before the boundary and
+ * does not run again. If it is now later, it is after the boundary and is a new due time.
+ */
+export async function renewNextDueTimes(queries: Queries): Promise<void> {
+  const schedules = await queries.query<Schedule & { decidedUntil: Date }>(
+    `select ${COLUMNS}, decided_until as "decidedUntil" from schedules
+     where cron is not null and timezone <> 'UTC' and state <> 'deleted'`,
+  );
+  const changed = schedules
+    .map(({ decidedUntil, ...schedule }) => {
+      const { id, undecidedFrom } = schedule;
+      return { id, undecidedFrom, dueAt: nextDueTime(dueRule(schedule), decidedUntil) };
+    })
+    .filter(({ undecidedFrom, dueAt }) => dueAt.getTime() !== undecidedFrom.getTime());
+  if (changed.length === 0) return;
+  await queries.query(
+    `update schedules set next_due_at = changed.due_at
+     from unnest($1::uuid[], $2::timestamptz[]) as changed (id, due_at)
+     where schedules.id = changed.id`,
+    [changed.map(({ id }) => id), changed.map(({ dueAt }) => dueAt)],
   );
 }
 

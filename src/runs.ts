@@ -2,7 +2,14 @@ import type { Database, Queries } from './db/database.ts';
 import { latestDueTime } from './due-times.ts';
 import { planRetry } from './retries.ts';
 import type { LaunchFailure, LaunchFailureReason } from './launch-failures.ts';
-import { dueRule, lockSchedule, saveDecidedUpTo, saveState, type Schedule } from './schedules.ts';
+import {
+  dueRule,
+  lockSchedule,
+  renewNextDueTimes,
+  saveDecidedUpTo,
+  saveState,
+  type Schedule,
+} from './schedules.ts';
 import { findOpenOccurrence, findPrevious, saveSkipped, type SkipRule } from './skipped.ts';
 import { waitsSince, type OpenOccurrence } from './waiting-order.ts';
 
@@ -14,7 +21,6 @@ export interface ProcessEnd {
   readonly signal: string | null;
 }
 
-/** How a command ended, and what its time limit had to do with it. */
 /** Known a moment later than the end, because the helper that killed the command has to report. */
 export interface LimitResult {
   /** The command was certainly still running at its limit. */
@@ -23,6 +29,7 @@ export interface LimitResult {
   readonly killWorked: boolean;
 }
 
+/** How a command ended, and what its time limit had to do with it. */
 export interface CommandEnd extends ProcessEnd, LimitResult {}
 
 /** What the engine knows about an attempt before its result is saved. */
@@ -170,6 +177,7 @@ export class RunStore {
       // A transaction that the earlier process left behind holds the lock of its schedule. Once all
       // locks are ours, whatever it saved is visible, and nothing of it can follow any more.
       await queries.query('select from schedules order by id for update');
+      await renewNextDueTimes(queries);
       const interrupted = await queries.query(
         `update attempts set result = 'interrupted' where result is null returning id`,
       );

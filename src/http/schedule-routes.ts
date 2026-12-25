@@ -273,7 +273,7 @@ function presentEntry(entry: HistoryEntry, history: History, engine: Engine) {
       type: entry.type,
       firstDueAt: entry.firstDueAt.toISOString(),
       lastDueAt: entry.lastDueAt.toISOString(),
-      // Null: still being counted.
+      // Null: not counted yet, or unknown.
       dueTimes: entry.dueTimes,
       decidedAt: entry.decidedAt.toISOString(),
       rule: presentRule(entry.rule),

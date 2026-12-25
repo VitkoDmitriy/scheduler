@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
-import type { Database } from './db/database.ts';
+import { DatabaseUnavailable, type Database } from './db/database.ts';
 import { DueTimeCount } from './due-times.ts';
 import { dueRule, readSchedule } from './schedules.ts';
 
@@ -21,6 +21,8 @@ interface UncountedRange {
 export class GapCounter {
   readonly #database: Database;
   readonly #log: FastifyBaseLogger;
+  /** Not tried again before the next start, so that they hold up nobody. Their number is unknown. */
+  readonly #uncountable: UncountedRange[] = [];
 
   constructor(database: Database, log: FastifyBaseLogger) {
     this.#database = database;
@@ -33,7 +35,7 @@ export class GapCounter {
       try {
         const range = await this.#findUncounted();
         if (range) {
-          await this.#count(range);
+          await this.#countOrLeaveOut(range);
           continue;
         }
       } catch (error) {
@@ -46,9 +48,26 @@ export class GapCounter {
   async #findUncounted(): Promise<UncountedRange | undefined> {
     const [range] = await this.#database.query<UncountedRange>(
       `select schedule_id as "scheduleId", first_due_at as first, last_due_at as last
-       from skipped_ranges where due_times is null order by schedule_id, last_due_at limit 1`,
+       from skipped_ranges where due_times is null and (schedule_id, last_due_at) not in (
+         select * from unnest($1::uuid[], $2::timestamptz[])
+       )
+       order by schedule_id, last_due_at limit 1`,
+      [
+        this.#uncountable.map(({ scheduleId }) => scheduleId),
+        this.#uncountable.map(({ last }) => last),
+      ],
     );
     return range;
+  }
+
+  async #countOrLeaveOut(range: UncountedRange): Promise<void> {
+    try {
+      await this.#count(range);
+    } catch (error) {
+      if (error instanceof DatabaseUnavailable) throw error;
+      this.#uncountable.push(range);
+      this.#log.warn({ err: error, ...range }, 'skipped due times cannot be counted');
+    }
   }
 
   async #count({ scheduleId, first, last }: UncountedRange): Promise<void> {
@@ -60,6 +79,8 @@ export class GapCounter {
       counting.continue(PIECE_MS);
       await sleep(PIECE_MS);
     }
+    // Possible if the time zone data have changed since the gap was saved.
+    if (counting.count === 0) throw new Error('there is no due time in this gap any more');
     await this.#database.query(
       'update skipped_ranges set due_times = $3 where schedule_id = $1 and last_due_at = $2',
       [scheduleId, last, counting.count],
