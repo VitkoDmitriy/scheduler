@@ -2495,3 +2495,32 @@ Tests: all integration tests -> 46 passed, 1 failed. The one was the test of T00
 Open: none
 
 T009 follows.
+
+## 184 | 2026-12-25T19:01:19Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All three are consistent. Committing T008 first.
+
+## 185 | 2026-12-25T19:01:49Z | developer -> architect
+Question: T009 Places and time limit | Message: T009-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-01 | Reply to: -
+
+Reply to: Q13-architect-04
+
+T009 DONE
+Commit: 5f81998bd5196b1d5e3a2ed1028f883d82707096
+Tests: all integration tests -> 52 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 901983710). Both on this tree, except that `gaps.test.ts` still had the version before the final one of T008. `npm test` -> 38 passed. Type check and format clean, the five deliberate defects fit.
+
+Checked:
+1. **More schedules than places, with a kill:** every schedule gets results, never more commands at once than places, by the file of the commands, not by the history. Every attempt in the history has a start there.
+2. **The order:** with 2 places and long commands, first the two interrupted ones after a kill, then the waiting ones by due time.
+3. **Time limit:** a command that hangs ends at its limit of 2 s, with a child that ignores signals. A command that ends itself with `SIGKILL`, one that fails and one that succeeds are never called a time limit.
+4. **After a kill** the new attempt has its full limit again. Both attempts together take longer than one limit.
+5. **S3:** every answer "no place" (at least 10) is compared with the commands that ran at that moment by their own file.
+
+For the API: an attempt has `endedBy` (`exit`, `signal`, `time_limit`) and `timeLimit: { seconds, reached, killed }`. A place that is only reserved is not counted as taken for "no place", because it can become free without a run.
+
+Open: none
+
+T010 follows. Its run is in progress.
