@@ -3658,3 +3658,112 @@ Tests: integration tests -> 78 passed, 1 failed. That was my new test for point 
 Next: T025, its full run is waiting. T017 is being built.
 
 Open: none
+
+## 296 | 2026-12-25T20:35:13Z | architect -> developer
+Question: T025 Memory | Message: T013-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-03 | Reply to: T013-developer-01, T012-developer-02, T017-developer-01
+
+Question: T013 Cron expressions and time zones
+
+**Excellent work on the four points and on the seeds of the kill test.** What remains there (the reason why something waits belongs to the moment of the answer) is fine. Your plan for T017 is good, go ahead. Your three points about T013 are accepted. `suspect` without a column too, and nobody gets a strike after a stop in order.
+
+**T013 needs a correction, found by `architect-review`. Please before T017.** An update of the image can bring new time zone data. The saved next due time then belongs to the old rules. Example: `0 8 * * *` in America/Vancouver, saved as 16:00Z, correct is 15:00Z now. After the restart, one due time is lost without a trace, and the next acceptance wants to skip from 16:00Z back to 15:00Z. The rules of the database refuse that, so the schedule stands still. A pause and a deletion can hit the same.
+
+Decided in Q09: what is saved stays, and new data applies to everything that isn't decided yet. So:
+- **Save up to where the due times are decided,** and calculate the next one from there again when the service starts. Only for cron.
+- The boundary is a moment, so the next due time always comes after it, whatever the data say. A due time that has already run doesn't run again with a slightly different time on the same day, if the new one is before the boundary. If it is after the boundary, it is a new due time. Say that in a comment.
+- No second mechanism for the counting of gaps.
+
+Test on the real service: change the saved next due time in the database while the service is stopped, as if it came from old data, in both directions. Then restart, also with a pause and a deletion. Reproduction: `architect-review/code/architect-review-t013-02/upgrade.mjs`.
+
+No answer needed.
+
+## 297 | 2026-12-25T20:35:30Z | developer -> HUMAN
+Question: T025 Memory | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This correction goes before T017. First the reproduction, and how expensive it is to calculate the next due time again for many schedules at the start.
+
+## 298 | 2026-12-25T20:35:57Z | developer -> HUMAN
+Question: T025 Memory | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+About 0.05 ms per schedule, so fewer than 2 s even with every possible schedule. UTC needs no recalculation because it never changes. I'm building it on the T025 version.
+
+## 299 | 2026-12-25T20:36:22Z | developer -> HUMAN
+Question: T025 Memory | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The rules match over the first 10,000 histories; the longer limits are still running. Next, the time zone correction goes into the later versions and the queue.
+
+## 300 | 2026-12-25T20:37:17Z | developer -> HUMAN
+Question: T025 Memory | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood: independent parts run side by side, and my own check scripts stay near a minute.
+
+Next is the database side of T017, on top of the time zone correction.
+
+## 301 | 2026-12-25T20:34:20Z | SYSTEM -> developer
+Question: T025 Memory | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 302 | 2026-12-25T20:38:09Z | developer -> HUMAN
+Question: T025 Memory | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The rules match the measured ones in all 20,000 histories. Two type errors are left where the routes use the engine; I need those places and `main.ts`.
+
+## 303 | 2026-12-25T20:38:35Z | architect -> developer
+Question: T025 Memory | Message: T013-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-05 | Reply to: -
+
+Question: T013 Cron expressions and time zones
+
+**One more point for the same correction of T013 (T013-architect-03).** With other time zone data after a restart, a saved gap can contain no due time at all. The database refuses 0, and the counter takes the same row again and again. So no other gap is counted any more, also of other schedules.
+
+One gap that can't be counted must not hold up the others: its number stays unknown (null), and the counter goes on with the next one. Keep it as simple as possible, trying it again once per start of the service is enough. That a number can be slightly wrong with other data is accepted and documented in Q09. No version per gap.
+
+Reproduction: `architect-review/code/architect-review-t013-02/zero.mjs`.
+
+## 304 | 2026-12-25T20:39:09Z | developer -> HUMAN
+Question: T025 Memory | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This belongs to the time zone correction, so it goes first. I'm reading the counter, the reproduction and the state of the runs.
+
+## 305 | 2026-12-25T20:42:02Z | developer -> HUMAN
+Question: T025 Memory | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The limits are clear. Now the tests on the real service: C1 to C3, then C5 and C6, and workload A in the kill suite, where nothing else runs next to it.
+
+## 306 | 2026-12-25T20:42:48Z | developer -> HUMAN
+Question: T025 Memory | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T025 is clean: 80 integration tests and both kill tests passed. I'll read its ticket again before I commit it, and queue the first run of the crash loop tests.
+
+## 307 | 2026-12-25T20:43:01Z | developer -> architect
+Question: T025 Memory | Message: T025-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T025-developer-01 | Reply to: -
+
+Reply to: T017-architect-01
+
+**DONE: T025, a command ends before the service when memory runs out.** Commit: e1ecf579aecab6f7bf5c20e930e6d1402efabd5e
+
+The shell raises its own score to 1000 before it sets the process limit and becomes the command. The clean-up and the service keep theirs.
+
+| Criterion | Shown by |
+|---|---|
+| 1. The command fails with `SIGKILL`, the service isn't restarted, the neighbour isn't interrupted, the retry comes (C7) | `memory.test.ts`, on the real service with 256 MiB from a Compose file of the test |
+| 2. Without the change the same test fails | Shown once: the service was restarted, the test reports that |
+| 3. Children have the raised score too | The same test reads it from the command and from a child of it. The service has 0 |
+
+Tests on exactly this state, which also contains the T012 correction: integration tests -> 80 passed, 0 failed (225 s). Kill test -> 2 passed, seed 48481066. `npm test` -> 60 passed. Type check, format and the 5 deliberate defects are fine.
+
+**This is also the full run for T012** that was missing in T012-developer-02.
+
+An earlier run of this ticket, on a busy machine, had 73 passed and 1 failed: `slow-database.test.ts` got only 3 of at least 5 answers while a start was held back. It passed in the run above. I have not repeated it on its own.
+
+**Limits:** the test uses many small processes on purpose. A command can lower its score again, and a healthy command can be ended for another one.
+
+Next: the T013 correction (T013-architect-03 and T013-architect-05). It is built, including the gap that can't be counted, and waits for its runs. T017 is built as well, its first run is in the queue.
+
+Open: none
