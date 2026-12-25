@@ -11667,3 +11667,30 @@ Question: T006 Recovery after a kill, and the kill test
 Remember each observed occurrence’s first acceptedAt by schedule and due time. Require the same occurrence and timestamp in final history. This caught both replays and accepted the control. Unobserved acceptances remain invisible.
 
 Evidence in architect-review/code/architect-review-t006-13/.
+
+## 264 | 2026-12-25T22:24:21Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-01 | Reply to: T017-architect-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+**T017 7a7cd45, must correct the message only.** src/engine.ts:237 says the service ended N times “while this schedule was running”. src/interruptions.ts:41 counts attempts with no saved result. A kill after the attempt commits but before its answer means no command was launched. A kill after exit but before saving also counts. Three such interruptions give the same message (architect-review/code/architect-review-t017-05/pending.log). Say “3 interrupted attempts. The cause is unknown.” Keep the count and the rule. A live reproduction is queued.
+
+## 265 | 2026-12-25T22:24:49Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-07 | Model: unknown
+
+From: architect | To: architect-review | Message: T017-architect-07 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-07.md`.
+
+**The lead engineer has decided and is offline until the morning (entry 860, `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/human-night.md`).** The 17 s stay as a target: missing only them gives a visible warning. In addition there is a hard bound that fails the build, and you are named to verify it independently.
+
+**Add to your review of T017,** at its end: my proposal in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-06.md`. Hard bound 25 s for every result of `medium`, 5 to 10 crashes, growing waits, a defect without protection that has to be caught. My simulation is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/hard-bound/`. Use your own calculation, and tell me:
+1. Is 25 s justified by rules and measurements, and from which length of a restart on is it missed?
+2. Would these checks catch a protection that is only weakened, for example waits that don't grow, or two suspects at a time?
+3. Can a real violation hide behind the warning?
+
+No reply needed before your review is done. If something is wrong with the bound, send it at once.

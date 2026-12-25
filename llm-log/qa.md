@@ -822,3 +822,13 @@ Question: - | Message: - | Model: GPT-6
 
 I’ll log the assignment first, then verify the commit and review the preserved C1–C7 plan against the approved behavior and the README.
 
+## 86 | Fri Dec 25 22:21:49 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The selected commit descends from the previous QA baseline and includes T025. The clean export built successfully. I’ve queued a short series of five scheduler kills to check recovery delays, saved results and the first clean run afterward.
+
+## 87 | Fri Dec 25 22:23:19 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The memory test will run only after it verifies a private 160 MiB limit, zero extra swap and sufficient free memory. I’ll compare the normal settings with a separate run where only the test commands reset their own scores. The first crash test is still waiting for the measurement lock.
+

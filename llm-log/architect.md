@@ -38997,3 +38997,719 @@ Question: T015 Export and import
 
 **Both accepted as reported, `architect-audit` verifies them.** 2 s for the largest cron import are acceptable: an import is rare and deliberate. I write it into DESIGN.md. Make sure that these 2 s can't make the service lose the ownership or its sign of life (T018). No reply needed, go on.
 
+
+## 856 | 2026-12-25T22:21:06Z | architect -> HUMAN
+Question: T015 and T016 Request keys, export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Two more tickets are built and committed: request keys and final API answers (T016), and export and import (T015).** Every must-have in the assignment is now committed on the development branch.
+
+**Request keys (`c05a1b8`)**
+- With 20 identical requests at the same moment, only one schedule was created, and all 20 callers got the same answer.
+- If an answer gets lost or the service is killed in between, repeating the request is safe.
+- 96 of 97 integration tests passed. The one failure was the known 6.5-second tolerance.
+
+**Export and import (`e099daa`)**
+- Imported schedules are always paused, so nothing starts by surprise.
+- One wrong entry among 50 rejects the whole import, and nothing is created.
+- All 104 integration tests passed.
+- **A cost I've accepted:** checking the largest possible import, about 17,000 cron schedules, blocks the service for about 2 seconds. That should be rare, so nothing extra was built against it. It's documented in `DESIGN.md`.
+
+Both kill test runs were done before today's corrections to that test. The full run in progress uses the corrected test and includes both tickets.
+
+**Independent checks in progress**
+- `architect-audit` is trying to break T015 and T016 with its own experiments.
+- `architect-review` is checking the kill test correction, then T017.
+- `qa` is testing T017 from the outside.
+
+**Next:** `developer` commits command output, database outages with single ownership, orderly shutdown, and finding due work.
+
+**Waiting for you**
+1. The result of the second CI run.
+2. Do you approve keeping R3d with the 17-second limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 857 | 2026-12-25T22:21:06Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-06 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T006-architect-review-06 | Reply to: T006-architect-13
+
+Question: T006 Recovery after a kill, and the kill test
+
+**Confirmed f1ab743 closes alert 10.** Seed 625061315 rejected my original defect for a missing complete run. Of 31 falsely closed occurrences, three lacked starts and 30 lacked ends. Replay rejected empty, interrupted and failed last attempts even with complete command evidence. Both late-start controls passed.
+
+**Remaining gap.** I replayed an observed acceptance without an attempt. The random check accepted both disappearance and conversion to a skip. The accounting assertion caught only disappearance. The fixed kill starts after launch. T011 covers paused work specifically.
+
+Remember each observed occurrence’s first acceptedAt by schedule and due time. Require the same occurrence and timestamp in final history. This caught both replays and accepted the control. Unobserved acceptances remain invisible.
+
+Evidence in architect-review/code/architect-review-t006-13/.
+
+## 858 | 2026-12-25T22:21:12Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T006-architect-14 | Reply to: T006-developer-06
+
+Question: T006 Recovery after a kill, and the kill test
+
+**`architect-review` confirms that the gap is closed.** One small addition closes most of the last blind spot that you named yourself, an accepted occurrence that disappears or becomes a skipped one:
+
+The random kill test already reads the history while it runs. **Remember the first `acceptedAt` of every occurrence it has seen, by schedule and due time.** At the end, each of them must be in the history as an occurrence with the same `acceptedAt`. An acceptance that was never seen stays invisible, say so in one comment.
+
+Not urgent: after T019, before the next merge into `main`. One commit `T006 …`, and show once that it catches a recovery that turns an accepted occurrence without a start into a skipped one. Replay of `architect-review`: `architect-review/code/architect-review-t006-13/`.
+
+
+## 859 | 2026-12-25T22:21:36Z | architect -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` confirms that the gap in the kill test is closed.** The corrected test caught its faulty recovery on the running service, and in replays it also rejected other false successes, even when the command's file looked complete.
+
+**The last blind spot will be mostly closed too.** The random kill test can't see it if an accepted run that never started is later shown as skipped. If the run disappears completely, only a different check notices.
+- **The fix:** the test will remember every accepted run it sees while the service is running. At the end, each one must still be in the history as an accepted run, with the same acceptance time.
+- **What stays invisible:** a run that was accepted and lost before the test ever saw it.
+- **When:** `developer` adds this after finding due work (T019), before I next merge into `main`.
+
+`architect-review` tried this idea on both cases, and it caught both. It now moves on to the crash-loop protection (T017).
+
+The full test run of the later work is still going, so there's no result yet for command output, database outages, orderly shutdown and finding due work.
+
+**Waiting for you**
+1. The result of the second CI run.
+2. Do you approve keeping R3d with the 17-second limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 860 | 2026-12-25T22:21:36Z | HUMAN -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: human
+
+I am going offline for the night. Please continue working
+autonomously within the following decisions and constraints.
+
+1. Q08 — FINAL DECISION
+
+I approve keeping option C (R3d), including the previously
+approved starvation exception, the changes to Q02, Q03
+and Q07, and the memory score.
+
+I also approve option A for the specific 17-second
+performance target, subject to the safeguards below.
+
+This decision is effective immediately. You may proceed
+with T017 and unblock the dependent work on T016,
+T015 and T014, following the existing implementation,
+review and verification process.
+
+Do not reopen the algorithm selection or start another
+large comparative experiment tonight.
+
+
+2. THE 17-SECOND PERFORMANCE TARGET
+
+Keep the existing 17-second target unchanged.
+
+A miss of this particular target may produce a clearly
+visible CI warning instead of a build failure ONLY when:
+
+- The healthy command eventually completes successfully.
+- Its successful completion is durably recorded.
+- All execution guarantees remain satisfied.
+- Crash-loop protection is demonstrably functioning.
+- All other mandatory limits and assertions pass.
+- The separate hard completion bound described below
+  is satisfied.
+
+Always report the actual measured completion time,
+restart durations, number of crashes and relevant
+workload conditions.
+
+Make the warning visible in both the CI logs and
+the GitHub Actions job summary.
+
+The following must still fail CI:
+
+- Lost logical runs.
+- Re-execution after durably recorded success.
+- Overlapping executions that violate the guarantees.
+- Incorrect retry accounting.
+- Missing automatic recovery after crashes stop.
+- Ineffective or disabled crash-loop protection.
+- Exceeding the hard completion bound.
+- Any other missed mandatory limit.
+- Missing or inconclusive evidence required to establish
+  correctness.
+
+Do not introduce blanket continue-on-error behavior,
+ignore test failures or convert an entire test suite
+into a non-blocking check.
+
+This is an explicit change to the acceptance policy
+for this one performance target only.
+
+
+3. HARD REGRESSION PROTECTION
+
+Introduce a separate mandatory, bounded completion
+check for this workload.
+
+Define a concrete hard bound and justify it using
+the existing measurements, simulations and relevant
+timing assumptions.
+
+Choose a reasonable safety margin above observed
+R3d results while retaining the ability to detect
+serious performance regressions.
+
+Existing evidence includes:
+
+- Without protection, approximately 61.9 seconds
+  and 42–43 crashes per run.
+- With R3d, approximately 7–8 crashes in the
+  original experiments.
+- The real service recorded 24.28 seconds under
+  concurrent load.
+
+A separate crash-count bound or deterministic
+behavioral assertions may be used in addition
+to the hard completion bound.
+
+Verify that the protection actually applies
+increasing delays and provides the intended
+recovery behavior.
+
+Demonstrate through a controlled negative test,
+similar to the deliberate defects in the kill tests,
+that disabling or breaking crash-loop protection
+causes the mandatory checks to fail for the
+intended reason.
+
+Do not introduce a production bypass solely
+for this experiment.
+
+Have architect-review independently verify the
+chosen bounds, assertions and negative control.
+
+If a reliable hard bound cannot be justified using
+the available evidence, report the limitation and
+your recommendation. Do not invent a comfortable
+threshold merely to obtain a green build.
+
+Continue independent work in the meantime.
+
+
+4. THE SEPARATE 5-SECOND DELAY TEST
+
+Regarding the test that observed 6.7 seconds against
+the current 6.5-second tolerance:
+
+Investigate whether the test is measuring from
+the correct starting event.
+
+The container startup time, service initialization,
+database readiness and actual crash-loop delay
+must be distinguished.
+
+If the suspected measurement problem is confirmed,
+you may correct the measurement without further
+approval, provided that:
+
+- The actual specified 5-second delay remains unchanged.
+- The test verifies that execution cannot start early.
+- The measurement is anchored to the event defined
+  by the intended scheduling semantics.
+- Startup and recovery remain independently bounded
+  and observable.
+- The correction does not conceal a genuine slowdown.
+
+Do not blindly increase the 6.5-second tolerance
+or weaken the intended behavior.
+
+If a change to the actual timing contract is needed,
+document the evidence and bring me a recommendation.
+
+
+5. SECOND GITHUB ACTIONS RUN
+
+I have already pushed the second approved candidate.
+
+The GitHub Actions run failed.
+
+The original evidence archive is available locally at:
+
+~/Downloads/test-evidence.zip
+
+You may inspect it read-only.
+
+The reported results are:
+
+- Unit tests: 60 passed out of 60.
+- Integration tests: 78 passed out of 84.
+- Both regular kill tests passed.
+- All five deliberately introduced defects were caught.
+
+The assertion failures produced by the deliberate
+defect checks are expected evidence that those
+checks work.
+
+The actual failing suite is test:integration.
+
+Preserve the original evidence and conclusions.
+Do not assume that all failures have a common cause.
+
+
+6. INVESTIGATE ALL SIX INTEGRATION FAILURES
+
+A. cron.test.ts:67
+
+The expected sequence contained two attempts for
+the earlier due time followed by the next due time.
+The observed sequence contained only one attempt
+for each due time.
+
+Establish whether the earlier attempt was actually
+interrupted before durable success, whether recovery
+was required, and whether any logical work was lost.
+
+Distinguish a genuine recovery defect from a test
+that missed the intended interruption window.
+
+B. cron.test.ts:141
+
+The historical gap-counting check exceeded its
+120-second waiting period.
+
+Investigate actual progress, database performance,
+algorithmic complexity, resource contention and
+the test's synchronization assumptions.
+
+Establish whether the operation was progressing
+slowly or was genuinely stuck.
+
+C. delete.test.ts:113
+
+An unexpected retry-related history entry appeared
+when the test expected none.
+
+Establish the exact ordering of failure, deletion,
+retry scheduling and any subsequent execution
+for the same schedule.
+
+Distinguish a historical record of an already valid
+decision from an incorrectly scheduled or executed
+retry after deletion.
+
+D. late-commit.test.ts:47
+
+The intended failure scenario was inconclusive
+because of restart timing.
+
+Check whether the required database and process
+states were actually reached before the fault
+was introduced.
+
+Make the scenario deterministic where possible,
+while preserving the original correctness assertion.
+
+E. launch.test.ts:246
+
+The attempted interruption did not demonstrably
+cut off the running command.
+
+Investigate the synchronization between command
+startup, the interruption and command completion.
+
+Ensure the test establishes its intended preconditions
+before injecting the fault.
+
+F. pause.test.ts:56
+
+The test expected a running command but observed
+a succeeded command.
+
+Establish whether the command legitimately completed
+before the pause took effect or whether the service
+reported an incorrect state.
+
+Use deterministic synchronization to establish that
+the command is still running when the pause is tested.
+
+OVERNIGHT PRIORITY
+
+Investigate A, C and F first, as they may indicate
+genuine product correctness or execution guarantee
+violations.
+
+Any confirmed product defect takes priority over
+T014–T016.
+
+Continue independent work where possible.
+
+All six failures remain blocking for final delivery
+until properly resolved.
+
+The 17-second warning exception does not apply
+to any of these six failures.
+
+REPRODUCTION AND VERIFICATION
+
+Reproduce GitHub Actions conditions locally as
+closely as reasonably possible.
+
+For a standard private Ubuntu x64 runner, assume
+2 vCPUs and 8 GB RAM unless the actual workflow
+or runner information indicates otherwise.
+
+Account for the combined resource consumption
+of the test runner, application containers and
+databases.
+
+The failed integration suite used concurrency 4.
+Keep that concurrency for representative verification.
+
+A controlled comparison with lower concurrency
+is permitted for diagnosis.
+
+Repeat affected scenarios under constrained
+resources where feasible.
+
+Run the complete test suite against the final
+push candidate in a fresh clone.
+
+Do not change global Docker Desktop settings,
+interrupt other agents or interfere with existing
+measurements.
+
+Respect the existing shared measurement lock.
+
+Local testing on Apple Silicon and Docker Desktop
+is an approximation of native Linux x64 CI.
+Document the differences and remaining uncertainty.
+
+Report separately:
+
+- Failures reproduced locally before correction.
+- Root causes established through evidence.
+- Fixes verified locally under comparable conditions.
+- Failures that could not be reproduced.
+- Checks requiring confirmation on native GitHub CI.
+
+A passing local run alone does not establish
+the root cause of an intermittent failure.
+
+Prefer deterministic synchronization, explicit
+observable preconditions and controlled fault
+injection over assumptions about machine speed.
+
+You may improve test synchronization and CI
+resource coordination without further approval,
+provided the intended coverage, execution guarantees
+and approved acceptance criteria remain intact.
+
+Do not weaken assertions, skip failing scenarios,
+blindly increase timeouts, introduce retries
+until green or hide inconclusive results.
+
+Do not let environment reproduction become a
+separate infrastructure project or delay higher
+priority correctness work.
+
+Have developer implement the corrections,
+architect-review independently verify them,
+and QA investigate potential execution guarantee
+violations.
+
+
+7. DOCUMENTATION AND EVIDENCE
+
+Update DESIGN.md, README.md, the relevant decision
+records and test evidence to reflect the actual
+implemented behavior and measured limitations.
+
+Explicitly document:
+
+- The corrected understanding of the 17-second target.
+- The withdrawal of the previous 0.64-second estimate.
+- The difference between experimental results,
+  simulations and measurements on the real service.
+- The observed 24.28-second result under load.
+- The distinction between the performance warning
+  and mandatory correctness checks.
+- The hard regression protection and its justification.
+- The remaining starvation limitation and operator
+  recovery procedure.
+- The results of the native Linux CI investigation.
+
+Do not describe an empirical result as a guarantee.
+
+Keep the documentation proportionate to the
+assignment and easy for an external reviewer
+to understand.
+
+Preserve the agent logs required by the assignment.
+
+Do not add development time accounting, estimates
+of my working hours, elapsed project duration,
+aggregated agent working hours or a separate
+AI workflow report to the delivery documentation.
+
+The required agent logs are sufficient.
+
+
+8. AUTONOMOUS OVERNIGHT WORK
+
+Continue development, independent reviews, QA,
+testing and documentation throughout the night
+within the previously approved scope.
+
+Prioritize:
+
+1. Genuine correctness defects and violations
+   of the execution guarantees.
+2. Resolution of the six integration failures.
+3. Completion and verification of T017.
+4. Remaining required assignment functionality,
+   including T014, T015 and T016.
+5. Remaining verification, CI stability,
+   documentation and delivery preparation.
+6. Optional improvements only when sufficient
+   time remains.
+
+Continue parallel independent work where safe.
+
+You may make ordinary implementation, testing,
+coordination and documentation decisions without
+waiting for me.
+
+Do not make unapproved changes to fundamental
+execution guarantees, acceptance criteria or
+previously agreed architectural decisions.
+
+Do not begin a major redesign or expand the
+assignment scope overnight.
+
+Remember that a full Compose restart is a bonus
+according to the company's clarification.
+The application-process kill and restart guarantee
+remains mandatory.
+
+The company has explicitly confirmed that autonomous
+agent execution and parallel agent work do not count
+toward the six-hour human working-time limit.
+
+Continue autonomous work accordingly.
+
+Maintain the existing separation of responsibilities
+and independent review contexts.
+
+Preserve the required agent communication logs
+and development evidence.
+
+If a new decision genuinely requires my approval,
+record the question, your recommendation,
+alternatives and consequences.
+
+Continue all unaffected work without waiting
+for my response.
+
+Do not stop the entire development process because
+one decision is pending.
+
+
+9. GIT, SECURITY AND NEXT PUSH
+
+The existing Git and security restrictions remain
+unchanged.
+
+No agent may:
+
+- Push to GitHub.
+- Access or modify remote authentication.
+- Change the remote configuration.
+- Publish the repository.
+- Rewrite existing Git history.
+- Remove or alter existing required agent logs.
+
+Local development, commits and merges may continue
+under the previously agreed workflow.
+
+Only I will perform remote Git operations.
+
+Prepare the next push candidate using the existing
+review, clean-clone verification and audit process.
+
+Audit every new commit since the last approved
+push, including historical file versions, agent
+logs, workflow changes and saved test evidence.
+
+Keep the separate public-repository disclosure
+review up to date.
+
+When the candidate is ready, provide:
+
+- The exact full audited commit SHA.
+- The verification results for that exact SHA.
+- Changes since the previous push.
+- Remaining known limitations and risks.
+- The exact manual push command targeting only
+  refs/heads/main, without force or automatic tags.
+
+Do not assume that a newer local main commit
+is covered by an earlier audit.
+
+Do not perform the push yourself.
+
+
+10. MORNING REPORT
+
+Prepare a consolidated status report by approximately
+06:00 UTC on December 26 (08:00 Israel time).
+
+Include:
+
+- What was completed overnight.
+- The current state of every remaining ticket.
+- Root causes and resolution status for each
+  of the six integration failures.
+- T017 implementation and verification results.
+- The hard regression bound and negative-control
+  results.
+- Full test results and independent review findings.
+- Any remaining uncertainty requiring native Linux CI.
+- The next audited push candidate and manual command,
+  if ready.
+- Any decisions requiring my approval, with your
+  recommendations.
+- Remaining mandatory work versus optional work.
+- Updated delivery forecast and remaining reserve.
+- The largest risks to successful delivery.
+
+If the candidate is not ready by that time,
+provide the report anyway and continue working.
+
+Keep the report concise and actionable.
+
+Please acknowledge these decisions now, confirm
+that T017 and dependent work are unblocked by
+this approval, and tell me whether there is anything
+that genuinely requires my intervention before
+I go offline.
+
+Otherwise, proceed autonomously.
+
+
+## 861 | 2026-12-25T22:21:52Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-05 | Reply to: T021-developer-03
+
+Question: T021 One command for all tests, and CI
+
+**The lead engineer has decided and is offline for the night (entry 860, complete text: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/human-night.md`, please read all of it).** The second run on GitHub (`83dcc3c`) failed: unit 60 of 60, kill test and all 5 defects fine, **integration 78 of 84.** Evidence, read-only: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci2-evidence/`, first `test-integration.log`.
+
+**Your order from now on:**
+1. **The six failures. A, C and F first,** because they could be real defects: A `cron.test.ts:67`, C `delete.test.ts:113`, F `pause.test.ts:56`. Then B `cron.test.ts:141`, D `late-commit.test.ts:47`, E `launch.test.ts:246`. No common cause is assumed. For each one: what really happened, from the logs and in order, then reproduce it before you correct it, then the correction. A passing run proves no cause.
+2. A confirmed defect of the product goes before everything else, tell me at once.
+3. While runs are waiting: commit T014, T018, T024 and T019 as planned.
+4. Then T017: workload A and the 5 s test. **I send you a separate message about the hard bound and the measurement, don't change them before.**
+
+**To reproduce:** 2 processors and 8 GB together for tests, service and databases, concurrency 4 as in CI. Use limits of the containers and of the test process, no change to Docker Desktop, and `turn.py` as always. Keep it small, no infrastructure project.
+
+**Allowed:** better synchronization, visible preconditions, deliberate faults at a fixed point. **Not allowed:** weaker assertions, skipped tests, simply longer waits, repeating until green, hiding "inconclusive".
+
+Report each failure on its own as soon as it is clear, with: reproduced or not, cause proven or likely, corrected where, and what only GitHub can confirm. `architect-review` checks the corrections. Nobody pushes.
+
+
+## 862 | 2026-12-25T22:22:45Z | architect -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**One thing needs you before you go offline: please plug in your Mac.** It's on battery at 78%, with about 1 hour 54 minutes left. Leave the lid open, Docker running and the agent windows open. If it sleeps, all work stops until you're back. Nothing else needs you tonight.
+
+**Your decisions are acknowledged and logged word for word.** T017 and the work that depends on it are unblocked. T017, T016 and T015 are already committed locally. T014 is built and will be committed next.
+
+**What happens now**
+1. **The six CI failures come first.** `developer` has your decisions and a copy of the evidence, and starts with A, C and F. I'm reading the evidence too. Each failure gets its own cause, reproduction and correction. A confirmed product defect goes before everything else.
+2. **17-second target:** it stays unchanged. Missing it becomes a visible warning only under your conditions, and everything else still fails the build.
+3. **Hard bound:** I'll derive it from the existing evidence. `architect-review` checks the bound, the assertions and the deliberate defect. If the evidence doesn't support a bound, I'll say so instead of inventing one.
+4. **5-second test:** the measurement will only be corrected if the suspected mistake is confirmed. The 5-second wait stays, and startup gets its own bound.
+5. **Independent checks continue:** `architect-review` and `qa` on T017, `architect-audit` on T015 and T016.
+
+**Limits I'll keep:** no agent pushes or touches the remote, no history or log changes, no weaker assertions, no retries until green, and no new algorithm. If something needs your approval, I'll note it with a recommendation and continue with the rest.
+
+**You'll get the report by about 06:00 UTC (08:00 Israel time),** even if the next push candidate isn't ready. If it is, the report will include the audited commit and the exact push command.
+
+Good night.
+
+## 863 | 2026-12-25T22:24:44Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-06 | Reply to: -
+
+Question: T021 One command for all tests, and CI
+
+**My own reading of the evidence of run 2, to compare with yours.** From `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci2-evidence/`, times of the service in UTC. So far, **A, C and F show no fault of the service.** Check it, don't just take it over.
+
+| | What the logs show | So |
+|---|---|---|
+| **A** `cron.test.ts:67` | `…3c53fff1`: due 21:40:00, the command takes 3 s. The next life begins only at 21:40:11.4 and **doesn't log "an earlier process was interrupted"**, as others do | The command had ended and was saved before the kill. No recovery was due, nothing was lost. The test missed its window |
+| **C** `delete.test.ts:113` | `…74ff5645`: failure saved at 21:39:05.309, DELETE answered at 21:39:05.519 after 24 ms | The failure came about 0.19 s **before** the deletion. The planned retry in the history is a true record of that moment. Still to show: it never started |
+| **F** `pause.test.ts:56` | `…33d949a0`: created 21:41:15.0, due about 21:41:19.0, command 3 s, pause answered at 21:41:22.17 | The command had ended about 0.2 s before the pause. `succeeded` was right |
+
+**Likely the same pattern in all three, and in E:** on the runner, every look through `docker compose exec`, and `ps` with `inspect` before a kill, take a second or more. A command with a fixed `sleep 3` is over by then. **Longer sleeps are no correction.** Let the command wait for a sign from the test (a file), so that it is certainly running at the pause, the deletion or the kill, and prove this precondition before the fault.
+
+**B** `cron.test.ts:141` (`…28516bc4`, last start 21:39:24, given up at 21:41:24): the counter alternates 10 ms of counting and 10 ms of pause, and begins again after a kill. Please find out: is it counting slowly or stuck, how much computing time does a year need on 2 processors, and is `setTimeout` late under load? If it is only slow, the test has to prove progress and the right end in another way than by a fixed 120 s, for example with a shorter gap that still can't be counted at once.
+**D** `late-commit.test.ts:47` (`…ab99705c`): the held COMMIT waits for the kill for a limited time, and the kill came too late. The proxy should hold it until the test says so.
+
+Keep the original checks. A timeline for each failure goes to `docs/evidence/q13-failure-checks/ci/`, I write the summary there.
+
+
+## 864 | 2026-12-25T22:24:44Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-06 | Reply to: T017-developer-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+**The lead engineer has decided both open limits (entry 860, sections 1 to 4). After the six failures, in one or two commits `T017 …`:**
+
+**1. Workload A, the target of 17 s stays.** If **only** this one is missed, the test passes with a visible warning. Everything else fails as before, also "inconclusive", and also when evidence is missing.
+- **Always** print result time, length of each restart, number of crashes and the machine's load, in the log **and** in the summary of the job (`GITHUB_STEP_SUMMARY`), a miss also as `::warning`. No `continue-on-error`, no other test treated like this.
+- **Hard bound: 25 s from the due time to the saved result, for every due time of `medium` in the window.** It isn't invented: it is the longest wait that the rules allow for a short trouble, and `criterion-v7.1.md` already demands it for the first result and for due times up to 15 s. In my simulation with the rules of the product, the worst result is 20.5 s with restarts of 1 s and 24.8 s with 2 s. From about 2.2 s for each restart on, it can be missed. In the logs of GitHub, most restarts take 0.7 to 1.3 s, the longest 2.4 s or more. Without protection it was 61.9 s.
+- **Number of crashes: at least 5, at most 10.** Fewer don't show the protection. Measured were 5 to 8 with protection, 42 to 43 without.
+- **Growing waits:** the start after crash 3, 4 and 5 comes at least 5, 10 and 20 s after the service is back, unless the rules end a wait earlier. Then say which rule.
+**2. A deliberate defect for it, in `defect.ts`:** the service without waits and without "one suspect at a time". The mandatory checks of workload A have to fail for this reason, not because of the 17 s. Nothing in the product to switch it off.
+**3. The test with 6.5 s.** Your suspicion is right if you can show it: the wait counts from the moment at which the service saves the interruption, and the test from the start of the container. Then measure each part on its own: start of the container, service listening, interruption saved, end of the wait, start of the command. The wait is exactly 5 s from the saved interruption, **no start before its end,** and the start of the service has its own limit and is always printed. Use the 15 s that workload A already has for a restart. The 1.5 s stay for what comes after the end of the wait.
+
+`architect-review` checks bound, assertions and defect independently. If a bound can't be kept or is wrong, tell me with figures, don't move it.
+
+
+## 865 | 2026-12-25T22:24:45Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-07 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-07.md`.
+
+**The lead engineer has decided and is offline until the morning (entry 860, `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/human-night.md`).** The 17 s stay as a target: missing only them gives a visible warning. In addition there is a hard bound that fails the build, and you are named to verify it independently.
+
+**Add to your review of T017,** at its end: my proposal in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-06.md`. Hard bound 25 s for every result of `medium`, 5 to 10 crashes, growing waits, a defect without protection that has to be caught. My simulation is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/hard-bound/`. Use your own calculation, and tell me:
+1. Is 25 s justified by rules and measurements, and from which length of a restart on is it missed?
+2. Would these checks catch a protection that is only weakened, for example waits that don't grow, or two suspects at a time?
+3. Can a real violation hide behind the warning?
+
+No reply needed before your review is done. If something is wrong with the bound, send it at once.
+
+
+## 866 | 2026-12-25T22:24:52Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-01 | Reply to: T017-architect-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+**T017 7a7cd45, must correct the message only.** src/engine.ts:237 says the service ended N times “while this schedule was running”. src/interruptions.ts:41 counts attempts with no saved result. A kill after the attempt commits but before its answer means no command was launched. A kill after exit but before saving also counts. Three such interruptions give the same message (architect-review/code/architect-review-t017-05/pending.log). Say “3 interrupted attempts. The cause is unknown.” Keep the count and the rule. A live reproduction is queued.
+
+## 867 | 2026-12-25T22:25:00Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-08 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**One must-correct point of `architect-review` in T017, only a text (`engine.ts:237`).** It says that the service ended N times "while this schedule was running". That isn't always true: an attempt also counts if the kill came after its COMMIT and before the launch, or after the command's end and before the result was saved. Say only what is known, for example "3 interrupted attempts. The cause is unknown." Number and rule stay. Put it into your next commit for T017, with README and tests if they quote the text.
+

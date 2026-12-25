@@ -95,6 +95,7 @@ Required by the lead engineer with Q08 (`llm-log/architect.md`, entry 741). On t
 | C5 | Several schedules and crashes | Never two processes of one schedule, never more than the places, one suspect at a time except in the cases that are allowed | T017 |
 | C6 | A healthy command is itself a suspect. The likely schedules are paused, each pause is confirmed | It gets its result. The paused ones start nothing, and after their resume they go on with the same key | T017 |
 | C7 | A command uses up the memory of the container | It fails by a signal, or its shell reports the failure of its child. The service isn't restarted, a neighbour isn't interrupted, the retry comes. Without the score, the same test fails | T025 |
+| C8 | Workload A: one schedule crashes the service at each start, three healthy ones run next to it | Each result of the 2 s command within 25 s, 5 to 10 crashes, waits that grow, everything owed completes. Only the target of 17 s gives a warning instead of a failure. Without protection the check fails | T017 |
 
 **The proven cycle** (crashes 600 s and 5 s after the start, a healthy command of 3,300 s, [case 1](../evidence/q08-crash-loop/starvation/README.md)) stays the regression scenario for any later improvement. It is a calculation of days, no test in CI.
 

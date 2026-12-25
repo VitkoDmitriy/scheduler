@@ -2,6 +2,8 @@
 
 **Step 1 is decided:** the [acceptance criterion v7.1](criterion-v7.1.md) is approved, and the [checking program](checking/README.md) is used for figures only (entry 488). **Step 2 is decided:** R3d with the memory score, and an approved exception for starvation (entry 741). [Comparison of the last options](decision/README.md), [measured results](measured/README.md), [when a healthy command never finishes](starvation/README.md). Earlier ideas: [research/mechanism](research/mechanism/README.md).
 
+**After the decision:** [the hard bound for workload A](hard-bound/README.md), since the target of 17 s is not always met (entry 860).
+
 Earlier versions of the criterion: [v6](criterion-v6.md), [v7](criterion-v7.md) with [its changes](criterion-v7.md#changes-from-v6). Replaced programs and recordings: [research](research/README.md).
 
 ## What each limit rests on

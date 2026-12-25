@@ -539,6 +539,21 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Evidence:** [comparison](../docs/evidence/q08-crash-loop/decision/README.md), [measured version and results](../docs/evidence/q08-crash-loop/measured/README.md), [starvation](../docs/evidence/q08-crash-loop/starvation/README.md).
 - **Recorded in:** [DESIGN.md](../DESIGN.md#crash-loops-q08), [ADR 0009](../docs/adr/0009-growing-waits-after-repeated-crashes.md), [README.md](../README.md#when-the-service-keeps-crashing), [T017](../docs/tasks/T017-crash-loop.md), [T025](../docs/tasks/T025-memory-score.md), [mandatory checks](../docs/tasks/mandatory-checks.md#crash-loops).
 
+## Q08-R1
+
+**The target of 17 s in workload A.** Decision ID: Q08-R1. Changes how a miss of one limit of Q08 is treated, not the mechanism. Status: approved with the conditions of entry 860.
+
+| Prompts and messages | Log entries | Outcome |
+|---|---|---|
+| Limit missed on the real service, and doubt about the 0.64 s, by `developer` | [architect.md](architect.md) 811 | 24.28 s in one of three runs |
+| Q08-architect-76, independent check | [architect.md](architect.md) 813, 818 | The bound of 0.64 s is withdrawn. About 0.25 s |
+| Question | [architect.md](architect.md) 819 | Three ways to treat the test |
+| Decision | [architect.md](architect.md) 860 | **Warning in CI for this one target,** with a hard bound, a deliberate defect and an independent check |
+
+- **Decision:** R3d stays. The 17 s stay. A miss of only them is a visible warning. A hard bound for completion fails the build. The measurement of the 5 s wait may be corrected if the mistake is proven, the wait itself stays.
+- **Where `architect` was wrong:** it had told the lead engineer before the decision on Q08 that the limit holds up to 0.64 s for each restart. One order of starts was missing in that calculation.
+- **Recorded in:** [DESIGN.md](../DESIGN.md#crash-loops-q08), [hard bound](../docs/evidence/q08-crash-loop/hard-bound/README.md), [T017](../docs/tasks/T017-crash-loop.md), [mandatory checks](../docs/tasks/mandatory-checks.md#crash-loops).
+
 ## Q09
 
 **Cron, intervals, time zones and daylight saving.** Decision ID: Q09. Approved version: v2, with the conditions of entry 538. Status: approved.

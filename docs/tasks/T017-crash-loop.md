@@ -31,7 +31,7 @@
 **Acceptance criteria**
 1. Unit tests of the rules: the same input gives the same result as the measured version. Compare the two directly with random histories.
 2. C1 to C7 in [the mandatory checks](mandatory-checks.md#crash-loops), on the real service. **Extend existing tests** where they already do most of it.
-3. The healthy schedules of a short workload A get their results within the limits of `criterion-v7.1.md`. **No limit is relaxed.** If one is missed, keep the output and report the figures, the length of each restart and the machine.
+3. The healthy schedules of a short workload A get their results within the limits of `criterion-v7.1.md`. **No limit is relaxed.** If one is missed, keep the output and report the figures, the length of each restart and the machine. **Since entry 860:** if only the 17 s of `medium` are missed, the test passes with a visible warning in the log and in the summary of the job. Each result of `medium` within 25 s and 5 to 10 crashes are hard bounds ([why](../evidence/q08-crash-loop/hard-bound/README.md)). A defect without protection has to fail them.
 4. The kill test, V1 to V4 and O1 to O13 still pass.
 5. S5 and S6: every wait that is shown matches the next start in the ledger, and no text names a cause.
 6. The section "When the service keeps crashing" in the README uses the real names of the fields, and its commands have been tried once in this order.
