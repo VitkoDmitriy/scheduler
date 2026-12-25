@@ -35,13 +35,14 @@ const DEFECTS: readonly Defect[] = [
     changes: [
       [
         `set result = 'interrupted' where result is null`,
-        `set result = 'succeeded', ended_at = now(), duration_ms = 0, exit_code = 0
+        `set result = 'succeeded', ended_at = now(), duration_ms = 0, exit_code = 0,
+           limit_reached = false, kill_worked = false
          where result is null`,
       ],
       [
-        `// Every one of them is still owed.`,
+        `// Every other one of them is still owed.`,
         `await queries.query(
-        \`update occurrences set outcome = 'succeeded', ended_at = now()
+        \`update occurrences set outcome = 'succeeded', unfinished_until = now()
          where outcome is null and exists (
            select from attempts
            where attempts.schedule_id = occurrences.schedule_id
@@ -66,7 +67,7 @@ const DEFECTS: readonly Defect[] = [
         `await startCommand(launch, this.#processLimit);`,
         `this.isPretending
       ? {
-          startedAt: new Date(),
+          processId: undefined, startedAt: new Date(),
           end: sleep(3_000).then(() => {
             return { endedAt: new Date(), durationMs: 3_000, exitCode: 0, signal: null };
           }),
@@ -84,9 +85,9 @@ const DEFECTS: readonly Defect[] = [
     file: 'src/runs.ts',
     changes: [
       [
-        `// Every one of them is still owed.`,
+        `// Every other one of them is still owed.`,
         `await queries.query(
-        \`update occurrences o set outcome = 'failed', ended_at = now() where outcome is null and
+        \`update occurrences o set outcome = 'failed', unfinished_until = now() where outcome is null and
          2 <= (select count(*) from attempts a where a.schedule_id = o.schedule_id
            and a.due_at = o.due_at and a.result = 'interrupted')\`,
       );`,
@@ -101,9 +102,9 @@ const DEFECTS: readonly Defect[] = [
     file: 'src/runs.ts',
     changes: [
       [
-        `const accepted = latestDueTime(rule, now);`,
-        `const nominal = latestDueTime(rule, now);
-  const accepted = nominal && from < nominal ? now : nominal;`,
+        `const dueAt = latestDueTime(dueRule(schedule), now);`,
+        `const nominal = latestDueTime(dueRule(schedule), now);
+  const dueAt = nominal && schedule.undecidedFrom < nominal ? now : nominal;`,
       ],
     ],
     expected: /is not a due time of a schedule created at/,
@@ -115,19 +116,20 @@ const DEFECTS: readonly Defect[] = [
     file: 'src/runs.ts',
     changes: [
       [
-        `// Every one of them is still owed.`,
+        `// Every other one of them is still owed.`,
         `await queries.query(
         \`with latest as (
            select distinct on (schedule_id) id, schedule_id, due_at from attempts
            order by schedule_id, due_at desc, number desc
          ), opened as (
            update attempts a
-           set result = 'interrupted', exit_code = null, ended_at = null, duration_ms = null
+           set result = 'interrupted', exit_code = null, ended_at = null, duration_ms = null,
+             limit_reached = null, kill_worked = null
            from latest join schedules s on s.id = latest.schedule_id
            where a.id = latest.id and s.next_due_at <= now() and a.result = 'succeeded'
            returning a.schedule_id, a.due_at
          )
-         update occurrences o set outcome = null, ended_at = null from opened
+         update occurrences o set outcome = null, unfinished_until = null from opened
          where o.schedule_id = opened.schedule_id and o.due_at = opened.due_at\`,
       );`,
       ],

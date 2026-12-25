@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DueRule } from '../../src/due-times.ts';
-import { findSkippedRanges } from '../../src/gaps.ts';
+import { findSkippedRange } from '../../src/gaps.ts';
 
 // Due every hour on the hour. The example of DESIGN.md (Q03), with a schedule created at 00:00.
 const rule: DueRule = { start: at('00:00'), intervalSeconds: 3_600 };
@@ -11,42 +11,19 @@ function at(time: string): Date {
 }
 
 test('nothing is skipped if the accepted due time is the first undecided one', () => {
-  const gap = { from: at('02:00'), accepted: at('02:00'), busyUntil: at('01:05') };
-  assert.deepEqual(findSkippedRanges(rule, gap), []);
+  const gap = { first: at('02:00'), before: at('02:00') };
+  assert.equal(findSkippedRange(rule, gap), undefined);
 });
 
-test('all due times passed while an earlier occurrence was unfinished: one entry', () => {
-  const gap = { from: at('03:00'), accepted: at('05:00'), busyUntil: at('05:30') };
-  assert.deepEqual(findSkippedRanges(rule, gap), [{ first: at('03:00'), last: at('04:00') }]);
+test('everything before the accepted due time is one gap, whatever happened meanwhile', () => {
+  const expected = { first: at('03:00'), last: at('04:00') };
+  assert.deepEqual(findSkippedRange(rule, { first: at('03:00'), before: at('05:00') }), expected);
 });
 
-test('no earlier occurrence was unfinished: one entry', () => {
-  const expected = [{ first: at('02:00'), last: at('04:00') }];
-  const gap = { from: at('02:00'), accepted: at('05:00') };
-  assert.deepEqual(findSkippedRanges(rule, { ...gap, busyUntil: null }), expected);
-  assert.deepEqual(findSkippedRanges(rule, { ...gap, busyUntil: at('01:10') }), expected);
-});
-
-test('the earlier occurrence ended within the gap: one entry for each circumstance', () => {
-  const gap = { from: at('03:00'), accepted: at('08:00'), busyUntil: at('05:30') };
-  assert.deepEqual(findSkippedRanges(rule, gap), [
-    { first: at('03:00'), last: at('05:00') },
-    { first: at('06:00'), last: at('07:00') },
-  ]);
-});
-
-test('a due time at the exact moment of the end no longer passed during the occurrence', () => {
-  const gap = { from: at('03:00'), accepted: at('06:00') };
-  assert.deepEqual(findSkippedRanges(rule, { ...gap, busyUntil: at('04:00') }), [
-    { first: at('03:00'), last: at('03:00') },
-    { first: at('04:00'), last: at('05:00') },
-  ]);
-  assert.deepEqual(findSkippedRanges(rule, { ...gap, busyUntil: at('04:00:00.001') }), [
-    { first: at('03:00'), last: at('04:00') },
-    { first: at('05:00'), last: at('05:00') },
-  ]);
-  // Only the accepted due time passed after the end.
-  assert.deepEqual(findSkippedRanges(rule, { ...gap, busyUntil: at('05:30') }), [
-    { first: at('03:00'), last: at('05:00') },
-  ]);
+test('the end of the gap is exact to the millisecond', () => {
+  const first = at('03:00');
+  const lastBefore = (before: string) =>
+    findSkippedRange(rule, { first, before: at(before) })?.last;
+  assert.deepEqual(lastBefore('04:00'), at('03:00'));
+  assert.deepEqual(lastBefore('04:00:00.001'), at('04:00'));
 });

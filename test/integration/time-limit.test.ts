@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
+
+describe('time limit', () => {
+  let project: ComposeProject;
+
+  before(async () => {
+    project = await ComposeProject.create('test/integration/compose.observer.yaml');
+    await project.compose('up', '--detach', '--build');
+    await project.waitForHealth(200);
+  });
+  after(() => project.remove());
+
+  /** The attempts of the first occurrence, as soon as it has ended. */
+  const firstEnd = async (id: string): Promise<Json> => {
+    let first: Json;
+    await waitUntil('the end of the first occurrence', async () => {
+      first = (await project.history(id).catch(() => [])).at(-1);
+      return hasEnded(first);
+    });
+    return first;
+  };
+
+  test('a command that hangs ends at its limit, with everything it has started, and is retried', async () => {
+    const { id } = await project.createSchedule({
+      // Command and hidden child ignore every signal that can be ignored. The child holds a lock.
+      command: `
+        trap '' TERM INT HUP
+        flock --nonblock /data/hang-lock true && echo free >> /data/hang || echo taken >> /data/hang
+        setsid env -i /bin/sh -c 'trap "" TERM INT HUP; exec 9> /data/hang-lock; flock 9; sleep 600' &
+        while true; do sleep 600; done`,
+      intervalSeconds: 1,
+      timeLimitSeconds: 2,
+      retries: 1,
+    });
+
+    const { state, attempts } = await firstEnd(id);
+    assert.equal(state, 'failed');
+    assert.equal(attempts.length, 2, 'one retry');
+    for (const [index, { startedAt, endedAt, durationMs, ...attempt }] of attempts.entries()) {
+      assert.deepEqual(attempt, {
+        number: index + 1,
+        state: 'failed',
+        endedBy: 'time_limit',
+        exitCode: null,
+        signal: 'SIGKILL',
+        timeLimit: { seconds: 2, reached: true, killed: true },
+        reason: null,
+        detail: null,
+      });
+      assert.ok(durationMs >= 2_000 && durationMs < 3_000, `${durationMs} ms`);
+      assert.ok(Date.parse(endedAt) > Date.parse(startedAt));
+    }
+    // Before the retry and before the next occurrence, nothing of the last attempt was alive.
+    await waitUntil('the third start', async () => (await project.readLedger('hang')).length >= 3);
+    assert.deepEqual((await project.readLedger('hang')).slice(0, 3), [
+      ['free'],
+      ['free'],
+      ['free'],
+    ]);
+  });
+
+  test('other ends are never called a time limit', async () => {
+    const cases = [
+      { command: 'sleep 0.3; kill -KILL $$', endedBy: 'signal', exitCode: null, signal: 'SIGKILL' },
+      { command: 'sleep 0.3; kill -TERM $$', endedBy: 'signal', exitCode: null, signal: 'SIGTERM' },
+      { command: 'sleep 0.3; exit 137', endedBy: 'exit', exitCode: 137, signal: null },
+      { command: 'sleep 0.3', endedBy: 'exit', exitCode: 0, signal: null },
+    ];
+    await Promise.all(
+      cases.map(async ({ command, ...expected }) => {
+        const settings = { command, intervalSeconds: 1, timeLimitSeconds: 2 };
+        const { id } = await project.createSchedule(settings);
+        const { endedBy, exitCode, signal, timeLimit } = (await firstEnd(id)).attempts[0];
+        assert.deepEqual({ endedBy, exitCode, signal }, expected);
+        assert.deepEqual(timeLimit, { seconds: 2, reached: false, killed: false });
+      }),
+    );
+  });
+
+  test('an end before the limit that is noticed after it is no time limit', async () => {
+    // Holds up the service from before the end of the command until after its limit.
+    const holdUp = `
+      for exe in /proc/[0-9]*/exe; do
+        case "$(readlink "$exe")" in */node) node="$(echo "$exe" | cut -d / -f 3)";; esac
+      done
+      while ! [ -s /data/held-up ]; do sleep 0.02; done
+      sleep 1.9; kill -STOP "$node"; date +%s%3N; sleep 1.5; date +%s%3N; kill -CONT "$node"`;
+    const heldUp = project.compose('exec', '-T', 'scheduler', '/bin/sh', '-c', holdUp);
+    // What it leaves behind lets the kill at the limit work.
+    const { id } = await project.createSchedule({
+      command: `sleep 600 & date +%s%3N >> /data/held-up; sleep 2.5; date +%s%3N >> /data/held-up
+        kill -KILL $$`,
+      intervalSeconds: 1,
+      timeLimitSeconds: 3,
+    });
+    const { attempts } = await firstEnd(id);
+    const [from = NaN, to = NaN] = (await heldUp).trim().split('\n').map(Number);
+    const [start = NaN, end = NaN] = (await project.readLedger('held-up')).flat().map(Number);
+    assert.ok(from < end && end < start + 3_000, 'it ended before its limit, while held up');
+    assert.ok(to > start + 3_000, 'the service was held up until after the limit');
+    const { endedBy, exitCode, signal, timeLimit } = attempts[0];
+    assert.deepEqual(
+      { endedBy, exitCode, signal, timeLimit },
+      {
+        endedBy: 'signal',
+        exitCode: null,
+        signal: 'SIGKILL',
+        timeLimit: { seconds: 3, reached: false, killed: false },
+      },
+    );
+  });
+
+  test('a kill that hangs is tried again, and never holds up the end of the command', async () => {
+    const create = (name: string, work: string) =>
+      project.createSchedule({
+        command: `echo "$(id -u) $(date +%s%3N)" >> /data/${name}; ${work}`,
+        intervalSeconds: 1,
+        timeLimitSeconds: 5,
+      });
+    const [endless, late] = await Promise.all([
+      create('kill-hangs', 'while true; do sleep 1; done'),
+      create('kill-late', 'sleep 8'),
+    ]);
+    const readStarts = (name: string) => project.readLedger(name).catch(() => []);
+    await waitUntil('both have started', async () => {
+      const starts = await Promise.all([readStarts('kill-hangs'), readStarts('kill-late')]);
+      return starts.every(({ length }) => length > 0);
+    });
+    const [[[one = ''] = []], [[other = ''] = []]] = await Promise.all([
+      project.readLedger('kill-hangs'),
+      project.readLedger('kill-late'),
+    ]);
+    // The first helper of each of the two users stops itself, and nobody continues it.
+    const shell = `#!/bin/dash
+user="$(id -u)"
+case "$user $*" in ${one}*'kill -9 -1'*|${other}*'kill -9 -1'*)
+  test -e "/data/kill-hung-$user" || { touch "/data/kill-hung-$user"; kill -STOP $$; };;
+esac
+exec /bin/dash "$@"
+`;
+    const replace = `printf %s "$0" > /bin/sh.new && chmod 755 /bin/sh.new && mv /bin/sh.new /bin/sh`;
+    await project.compose('exec', '-T', 'scheduler', '/bin/dash', '-c', replace, shell);
+
+    const [killed, ended] = await Promise.all([firstEnd(endless.id), firstEnd(late.id)]);
+    const [first] = killed.attempts;
+    assert.equal(first.endedBy, 'time_limit');
+    assert.deepEqual(first.timeLimit, { seconds: 5, reached: true, killed: true });
+    assert.ok(first.durationMs >= 10_000 && first.durationMs < 12_000, `${first.durationMs} ms`);
+
+    // It ended by itself while the helper was hanging.
+    const [own] = ended.attempts;
+    assert.equal(ended.state, 'succeeded');
+    assert.equal(own.endedBy, 'exit');
+    assert.deepEqual(own.timeLimit, { seconds: 5, reached: true, killed: false });
+    assert.ok(own.durationMs >= 8_000 && own.durationMs < 9_000, `${own.durationMs} ms`);
+    await waitUntil('it starts again', async () => (await readStarts('kill-late')).length >= 2);
+    const [, [, startedAt = ''] = []] = await project.readLedger('kill-late');
+    const waited = Number(startedAt) - Date.parse(own.endedAt);
+    assert.ok(waited < 3_000, `saved and cleaned up, but only after ${waited} ms`);
+  });
+
+  test('after a kill of the service, the new attempt has the full time limit again', async () => {
+    const { id } = await project.createSchedule({
+      command: 'echo start >> /data/full-limit; sleep 4',
+      intervalSeconds: 20,
+      timeLimitSeconds: 5,
+    });
+    await waitUntil('the start', async () => {
+      return (await project.readLedger('full-limit').catch(() => [])).length === 1;
+    });
+    await sleep(3_000);
+    await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await project.compose('start', 'scheduler');
+    await project.waitForHealth(200);
+
+    const { state, attempts } = await firstEnd(id);
+    assert.equal(state, 'succeeded');
+    const [interrupted, completed] = attempts;
+    assert.equal(interrupted.state, 'interrupted');
+    assert.equal(interrupted.endedBy, null);
+    assert.deepEqual(interrupted.timeLimit, { seconds: 5, reached: null, killed: null });
+    assert.equal(completed.state, 'succeeded');
+    const total = Date.parse(completed.endedAt) - Date.parse(interrupted.startedAt);
+    assert.ok(total > 7_000, `both attempts together took ${total} ms, more than one limit`);
+  });
+});

@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess, type StdioOptions } from 'node:child_process';
 import { once } from 'node:events';
-import type { CommandEnd, Launch } from './runs.ts';
+import type { ProcessEnd, Launch } from './runs.ts';
 
 const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 /** Where commands run that ask for no directory. All of them can write there. */
@@ -51,8 +51,9 @@ export async function startShell(command: string, options: ShellOptions): Promis
 }
 
 export interface RunningCommand {
+  readonly processId: number | undefined;
   readonly startedAt: Date;
-  readonly end: Promise<CommandEnd>;
+  readonly end: Promise<ProcessEnd>;
 }
 
 export async function startCommand(
@@ -76,6 +77,7 @@ export async function startCommand(
     stdio: 'ignore',
   });
   return {
+    processId: child.pid,
     startedAt,
     end: waitForExit(child).then(({ exitCode, signal }) => {
       const durationMs = Math.round(performance.now() - start);

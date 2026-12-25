@@ -67,6 +67,7 @@ describe('a slow connection to the database', () => {
     for (const entry of waiting) {
       assert.deepEqual(entry.waiting, {
         for: 'first_attempt',
+        retry: null,
         reason: 'start_not_confirmed',
         detail: null,
       });
@@ -102,6 +103,8 @@ describe('a slow connection to the database', () => {
         state: 'ended_not_saved',
         exitCode: 0,
         signal: null,
+        endedBy: 'exit',
+        timeLimit: { seconds: 3_600, reached: false, killed: false },
         reason: null,
         detail: null,
       });

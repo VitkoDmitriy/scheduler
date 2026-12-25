@@ -1,14 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { startShell, waitForExit } from './commands.ts';
+import { Killer } from './killer.ts';
 
 const BLOCKED_AFTER_MS = 1_000;
 const TRY_AGAIN_AFTER_MS = 20;
 const TRY_AGAIN_WHEN_BLOCKED_MS = 500;
+const CHECK_HANGS_AFTER_MS = 250;
 
 /**
- * As the user itself, one call reaches every process of this user and no other, also hidden ones.
- * It fails if there is nobody to end. Then a process of its own shows whether signals work at all.
+ * `kill` fails if there is nobody to end. Then a process of its own shows whether signals work at all.
  */
 const KILL_EVERYTHING = 'kill -9 -1 || { sleep 1 & kill -9 -1; }';
 
@@ -21,7 +22,7 @@ export interface Blocked {
 /**
  * Ends every process that a command has left behind. Returns only when that is confirmed: a kill has
  * worked, and no process of this user is left. After a second, `onBlocked` is told what is missing,
- * even if the process that has to end the others hangs itself.
+ * even if the helper that has to end the others hangs itself. Time alone never confirms anything.
  */
 export async function cleanUp(
   userNumber: number,
@@ -30,13 +31,14 @@ export async function cleanUp(
   const since = new Date();
   let reason = 'the clean-up has not ended yet';
   let isBlocked = false;
+  const killer = new Killer(userNumber, KILL_EVERYTHING);
   const timer = setTimeout(() => {
     isBlocked = true;
     onBlocked({ reason, since });
   }, BLOCKED_AFTER_MS);
   try {
     for (;;) {
-      const obstacle = await findObstacle(userNumber);
+      const obstacle = await findObstacle(userNumber, killer);
       if (obstacle === undefined) return;
       reason = obstacle;
       if (isBlocked) onBlocked({ reason, since });
@@ -47,11 +49,11 @@ export async function cleanUp(
   }
 }
 
-async function findObstacle(userNumber: number): Promise<string | undefined> {
+async function findObstacle(userNumber: number, killer: Killer): Promise<string | undefined> {
   try {
-    // Without a limit on processes, so that it also works for a user who has reached the limit.
-    const child = await startShell(KILL_EVERYTHING, { userNumber, processLimit: null });
-    if ((await waitForExit(child)).exitCode !== 0) return 'the processes could not be ended';
+    const result = await killer.kill();
+    if (result === 'hangs') return 'the process that has to end the others hangs';
+    if (result === 'failed') return 'the processes could not be ended';
   } catch (error) {
     return `the clean-up could not be started: ${String(error)}`;
   }
@@ -86,6 +88,16 @@ function readStatus(id: number): string | undefined {
     if (code === 'ENOENT' || code === 'ESRCH') return undefined;
     throw error;
   }
+}
+
+/**
+ * Only for a child whose end the service has not noticed yet: until then, its number belongs to it.
+ * False also if there is no answer in time, because a check that hangs must not hold up a kill.
+ */
+export async function isCertainlyAlive(processId: number | undefined): Promise<boolean> {
+  const read = readFile(`/proc/${processId}/status`, 'utf8').catch(() => undefined);
+  const status = await Promise.race([read, sleep(CHECK_HANGS_AFTER_MS)]);
+  return typeof status === 'string' && !isDead(status);
 }
 
 /** Has ended, and only waits for its parent to notice. With further threads it is still running. */

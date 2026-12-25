@@ -22,11 +22,11 @@ export interface Answer {
 /** The real service in containers of its own, with its own name, port and volumes. */
 export class ComposeProject {
   readonly name = `scheduler-test-${randomBytes(4).toString('hex')}`;
-  readonly #port: number;
+  readonly port: number;
   readonly #files: string[];
 
   private constructor(port: number, extraFiles: string[]) {
-    this.#port = port;
+    this.port = port;
     this.#files = ['compose.yaml', ...extraFiles].flatMap((file) => ['--file', file]);
     for (const signal of SIGNALS) process.on(signal, this.#removeAndExit);
   }
@@ -70,7 +70,7 @@ export class ComposeProject {
       // Not fetch: on macOS it ends the whole test if a new connection is reset at once.
       const request = http.request({
         host: '127.0.0.1',
-        port: this.#port,
+        port: this.port,
         method,
         path,
         agent: false,
@@ -146,7 +146,7 @@ export class ComposeProject {
   /** Kills the whole container of the service and starts it again. */
   async killService(whileItIsDown?: () => Promise<void>): Promise<void> {
     const before = await this.serviceStart();
-    await this.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await this.kill();
     await whileItIsDown?.();
     await this.compose('start', 'scheduler');
     await this.#waitForNewStart(before);
@@ -184,10 +184,20 @@ export class ComposeProject {
   }
 
   async waitForServiceEnd(): Promise<number> {
-    await waitUntil('the service ends', async () => {
+    await this.#waitForStop();
+    return Number(await this.#inspectService('{{.State.ExitCode}}'));
+  }
+
+  /** Kills the container and leaves it down. Compose would not start what still seems to run. */
+  async kill(): Promise<void> {
+    await this.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await this.#waitForStop();
+  }
+
+  #waitForStop(): Promise<void> {
+    return waitUntil('the service ends', async () => {
       return (await this.#inspectService('{{.State.Status}}')) === 'exited';
     });
-    return Number(await this.#inspectService('{{.State.ExitCode}}'));
   }
 
   /** Changes how many processes the running container of the service may have. */
@@ -206,7 +216,7 @@ export class ComposeProject {
   }
 
   #env(): NodeJS.ProcessEnv {
-    return { ...process.env, SCHEDULER_PORT: String(this.#port) };
+    return { ...process.env, SCHEDULER_PORT: String(this.port) };
   }
 }
 

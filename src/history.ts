@@ -1,0 +1,238 @@
+import type { Database, Queries } from './db/database.ts';
+import { countDueTimes, latestDueTime } from './due-times.ts';
+import { planRetry, type PlannedRetry } from './retries.ts';
+import type { LaunchFailureReason } from './launch-failures.ts';
+import type { CommandEnd, Outcome, Result } from './runs.ts';
+import { dueRule, readSchedule, type Schedule } from './schedules.ts';
+import { findOpenOccurrence, type PreviousOccurrence, type SkipRule } from './skipped.ts';
+
+export interface Attempt {
+  readonly id: string;
+  readonly number: number;
+  /** When the command was launched. After an interruption, only the decision before it is known. */
+  readonly startedAt: Date;
+  /** Null while the command runs or waits to be launched. */
+  readonly result: Result | null;
+  /** Only if the command ended while the service was alive. */
+  readonly end: CommandEnd | null;
+  /** Why the command was not started. */
+  readonly reason: LaunchFailureReason | 'deleted' | null;
+  readonly detail: string | null;
+}
+
+export interface ShownPreviousOccurrence extends PreviousOccurrence {
+  /** What was planned after each of its failures. Whether a retry has started is not said here. */
+  readonly plannedRetries: PlannedRetry[];
+}
+
+export interface OccurrenceEntry {
+  readonly type: 'occurrence';
+  readonly dueAt: Date;
+  readonly acceptedAt: Date;
+  readonly outcome: Outcome | null;
+  /** Why nothing followed, although another attempt was still possible. */
+  readonly reason: 'deleted' | null;
+  /** Null: nothing is known about an occurrence before it, not that there was none. */
+  readonly previous: ShownPreviousOccurrence | null;
+  /** The retry that is next, if the last attempt that is over has failed. */
+  readonly retry: PlannedRetry | null;
+  readonly attempts: Attempt[];
+}
+
+export interface SkippedEntry {
+  readonly type: 'skipped';
+  readonly firstDueAt: Date;
+  readonly lastDueAt: Date;
+  /** Null while they are still being counted. */
+  readonly dueTimes: number | null;
+  readonly decidedAt: Date;
+  readonly rule: SkipRule;
+  /** Null: nothing is known about an occurrence before them, not that there was none. */
+  readonly previous: ShownPreviousOccurrence | null;
+}
+
+export type HistoryEntry = OccurrenceEntry | SkippedEntry;
+
+/** Due times that have passed and are neither accepted nor skipped yet. */
+export interface Awaiting {
+  readonly firstDueAt: Date;
+  readonly lastDueAt: Date;
+  readonly dueTimes: number;
+  /** The unfinished occurrence that they wait for. */
+  readonly blockedBy: Date | null;
+}
+
+export interface History {
+  readonly schedule: Schedule;
+  readonly entries: HistoryEntry[];
+  /** While the schedule is paused, they wait for the resume, which skips them. */
+  readonly awaiting: Awaiting | null;
+}
+
+/** Reads what the decisions have saved. Changes nothing. */
+export class HistoryStore {
+  readonly #database: Database;
+
+  constructor(database: Database) {
+    this.#database = database;
+  }
+
+  /**
+   * Newest first by due time, at most `limit` entries, all older than `before`. Accepted and skipped
+   * due times never overlap, and new entries are always newer than all others.
+   */
+  read(
+    scheduleId: string,
+    page: { limit: number; before: Date | null },
+  ): Promise<History | undefined> {
+    return this.#database.snapshot(async (queries) => {
+      const schedule = await readSchedule(queries, scheduleId);
+      if (!schedule) return undefined;
+      // The first query has fixed the moment that all of them see. An earlier time would leave out
+      // due times that passed before it, because waiting for a connection can take long.
+      const now = new Date();
+      const entries = await readEntries(queries, schedule, page.limit, page.before);
+      return { schedule, entries, awaiting: await findAwaiting(queries, schedule, now) };
+    });
+  }
+}
+
+async function readEntries(
+  queries: Queries,
+  schedule: Schedule,
+  limit: number,
+  before: Date | null,
+): Promise<HistoryEntry[]> {
+  const rows = await queries.query<HistoryRow>(
+    `select entry.*, previous.unfinished_until as "previousUnfinishedUntil",
+       coalesce(failures.ends, '[]') as "previousFailures", coalesce(attempts.list, '[]') as attempts
+     from (
+       (select due_at as position, 'occurrence' as type, accepted_at as "acceptedAt", outcome,
+          previous_due_at as "previousDueAt", null::timestamptz as "firstDueAt",
+          null::float8 as "dueTimes", null::timestamptz as "decidedAt", reason,
+          null::timestamptz as "acceptedDueAt", null::timestamptz as "pausedAt",
+          null::timestamptz as "resumedAt"
+        from occurrences
+        where schedule_id = $1 and ($3::timestamptz is null or due_at < $3)
+        order by due_at desc limit $2)
+       union all
+       (select last_due_at, 'skipped', null, null, previous_due_at, first_due_at,
+          due_times::float8, decided_at, reason, accepted_due_at, paused_at, resumed_at
+        from skipped_ranges
+        where schedule_id = $1 and ($3::timestamptz is null or last_due_at < $3)
+        order by last_due_at desc limit $2)
+     ) entry
+     left join occurrences previous
+       on previous.schedule_id = $1 and previous.due_at = entry."previousDueAt"
+     left join lateral (
+       select json_agg(ended_at order by number) as ends from attempts
+       where schedule_id = $1 and due_at = entry."previousDueAt" and result = 'failed'
+         -- After the deletion, a failure plans no retry.
+         and (previous.reason is null or previous.unfinished_until = $4 or number < (
+           select max(number) from attempts
+           where schedule_id = $1 and due_at = entry."previousDueAt"))
+     ) failures on true
+     left join lateral (
+       select json_agg(json_build_object(
+           'id', id, 'number', number, 'reason', reason, 'detail', detail, 'startedAt', started_at,
+           'result', result, 'endedAt', ended_at, 'durationMs', duration_ms,
+           'exitCode', exit_code, 'signal', signal, 'limitReached', limit_reached,
+           'killWorked', kill_worked
+         ) order by number) as list
+       from attempts
+       where entry.type = 'occurrence' and schedule_id = $1 and due_at = entry.position
+     ) attempts on true
+     order by position desc
+     limit $2`,
+    [schedule.id, limit, before, schedule.deletedAt],
+  );
+  return rows.map((row) => toEntry(row, schedule.retries));
+}
+
+/** Worked out when someone asks. Nothing about it is saved. */
+async function findAwaiting(
+  queries: Queries,
+  schedule: Schedule,
+  now: Date,
+): Promise<Awaiting | null> {
+  const rule = dueRule(schedule);
+  const firstDueAt = schedule.undecidedFrom;
+  const lastDueAt = latestDueTime(rule, now);
+  if (schedule.state === 'deleted' || !lastDueAt || lastDueAt < firstDueAt) return null;
+  return {
+    firstDueAt,
+    lastDueAt,
+    dueTimes: countDueTimes(rule, { after: new Date(firstDueAt.getTime() - 1), upTo: lastDueAt }),
+    blockedBy: schedule.pausedAt
+      ? null
+      : ((await findOpenOccurrence(queries, schedule.id)) ?? null),
+  };
+}
+
+type HistoryRow = {
+  position: Date;
+  previousDueAt: Date | null;
+  previousUnfinishedUntil: Date | null;
+  /** Times inside JSON arrive as text. */
+  previousFailures: string[];
+  attempts: AttemptRow[];
+} & (
+  | { type: 'occurrence'; acceptedAt: Date; outcome: Outcome | null; reason: 'deleted' | null }
+  // The columns that belong to the reason are never null.
+  | ({ type: 'skipped'; firstDueAt: Date; dueTimes: number | null; decidedAt: Date } & SkipRule)
+);
+
+/** Times inside JSON arrive as text. */
+interface AttemptRow {
+  id: string;
+  number: number;
+  reason: LaunchFailureReason | 'deleted' | null;
+  detail: string | null;
+  startedAt: string;
+  result: Result | null;
+  endedAt: string | null;
+  durationMs: number;
+  exitCode: number | null;
+  signal: string | null;
+  limitReached: boolean;
+  killWorked: boolean;
+}
+
+function toEntry(row: HistoryRow, retries: number): HistoryEntry {
+  const { position, previousDueAt, previousUnfinishedUntil, previousFailures } = row;
+  const previous = previousDueAt && {
+    dueAt: previousDueAt,
+    unfinishedUntil: previousUnfinishedUntil,
+    plannedRetries: planRetries(previousFailures).slice(0, retries),
+  };
+  if (row.type === 'skipped') {
+    const { type, firstDueAt, dueTimes, decidedAt } = row;
+    return { type, firstDueAt, lastDueAt: position, dueTimes, decidedAt, rule: row, previous };
+  }
+  const { type, acceptedAt, outcome, reason } = row;
+  const attempts = row.attempts.map(toAttempt);
+  const isRetryNext =
+    outcome === null && attempts.findLast(({ result }) => result !== null)?.result === 'failed';
+  const failures = attempts.flatMap(({ result, end }) =>
+    result === 'failed' && end ? [end.endedAt] : [],
+  );
+  const retry = (isRetryNext && planRetries(failures).at(-1)) || null;
+  return { type, dueAt: position, acceptedAt, outcome, reason, previous, retry, attempts };
+}
+
+function planRetries(failedAt: readonly (string | Date)[]): PlannedRetry[] {
+  return failedAt.map((time, index) => planRetry(new Date(time), index + 1));
+}
+
+function toAttempt(row: AttemptRow): Attempt {
+  const { id, number, reason, detail, startedAt, result, endedAt, ...end } = row;
+  return {
+    id,
+    number,
+    reason,
+    detail,
+    startedAt: new Date(startedAt),
+    result,
+    end: endedAt === null ? null : { ...end, endedAt: new Date(endedAt) },
+  };
+}
