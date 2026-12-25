@@ -90,3 +90,11 @@ test('a body that is not JSON answers 400 in the same error format', async () =>
   assert.equal(body.error.code, 'invalid_request');
   assert.notEqual(body.error.message, '');
 });
+
+test('a path that cannot be decoded answers 400 in the same error format', async () => {
+  const response = await fetch(`${baseUrl}/%GG`);
+
+  assert.equal(response.status, 400);
+  const body = (await response.json()) as { error: { code: string } };
+  assert.equal(body.error.code, 'invalid_request');
+});

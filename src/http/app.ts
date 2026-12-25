@@ -1,7 +1,7 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import type { RunStore } from '../runs.ts';
 import type { ScheduleStore } from '../schedules.ts';
-import { errorBody, registerErrorAnswers, RequestError } from './errors.ts';
+import { answerError, errorBody, registerErrorAnswers, RequestError } from './errors.ts';
 import { registerScheduleRoutes } from './schedule-routes.ts';
 
 export interface AppOptions {
@@ -15,7 +15,10 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions): FastifyInstance {
   const { schedules, runs, isReady, isDatabaseReachable, logger } = options;
-  const app: FastifyInstance = logger ? Fastify({ loggerInstance: logger }) : Fastify();
+  const app: FastifyInstance = Fastify({
+    ...(logger && { loggerInstance: logger }),
+    frameworkErrors: (error, request, reply) => void answerError(error, request, reply),
+  });
   registerErrorAnswers(app);
 
   app.get('/healthz', async (_request, reply) => {

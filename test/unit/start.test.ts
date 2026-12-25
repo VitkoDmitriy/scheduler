@@ -71,6 +71,15 @@ for (const port of ['abc', '-1', '65536', '80.5', '']) {
   });
 }
 
+for (const host of ['', ' ']) {
+  test(`HOST="${host}" stops the start instead of listening everywhere`, async () => {
+    const service = startService({ HOST: host, PORT: '0', DATABASE_URL: UNREACHABLE });
+
+    assert.equal(await waitForEnd(service), 1);
+    assert.match(service.output(), /HOST must not be blank/);
+  });
+}
+
 for (const url of [undefined, '', 'secret-word', 'http://user:secret-word@db/scheduler']) {
   test(`DATABASE_URL=${url} stops the start without showing the value`, async () => {
     const service = startService(url === undefined ? {} : { DATABASE_URL: url });

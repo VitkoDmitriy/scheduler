@@ -10,10 +10,17 @@ export class ConfigError extends Error {}
 /** The only place that reads the environment of the service. */
 export function readConfig(env: NodeJS.ProcessEnv): Config {
   return {
-    host: env['HOST'] ?? '127.0.0.1',
+    host: host(env),
     port: wholeNumber(env, 'PORT', { fallback: 3000, min: 0, max: 65535 }),
     databaseUrl: databaseUrl(env),
   };
+}
+
+function host(env: NodeJS.ProcessEnv): string {
+  const text = env['HOST'] ?? '127.0.0.1';
+  // Node.js would take a blank address for all addresses.
+  if (text.trim() === '') throw new ConfigError('HOST must not be blank');
+  return text;
 }
 
 function databaseUrl(env: NodeJS.ProcessEnv): string {
