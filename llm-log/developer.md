@@ -2243,3 +2243,233 @@ Tests: `launch.test.ts` on exactly this tree -> 6 passed, 0 failed. All integrat
 Open: none
 
 T008 follows, then the addition to T005.
+
+## 166 | 2026-12-25T18:36:24Z | developer -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Race proven: with the longer gap, the old order fails exactly as before ("gave up … an end") and the new order passes. T007 is ready. The T005 run has finished too, so I'll read that alongside.
+
+## 167 | 2026-12-25T18:37:17Z | developer -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The older trees keep the port private, so that run would only try the wrong port. I'll withdraw it and make the port readable in those trees.
+
+## 168 | 2026-12-25T18:38:27Z | developer -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test for T008 passes (2 of 2, seed 717528767), but the crowded test failed again because requests got no answer. That run still had the old version, which opens a new connection for every request, and two copies ran at once.
+
+The results fit the machine running out of ports: the simple requests of the next test got no answer either, and my unit tests failed during the same minutes. I won't provoke it separately, because that could disturb the other agents' measurements. The corrected test keeps its 100 connections open and will show the real error if one still fails.
+
+| Ticket | State |
+|---|---|
+| T004 | Committed and reported: `be616740f555daf52d6fec5d7b471f8bf8877f15` |
+| T007 | Committed and reported: `cb217a8cd23d1cc49828e877a4f514a35f1b33d0`. The race in the launch test is proven. |
+| T008 | Waiting only for the corrected crowded test, which is queued |
+| T005 addition | Its own test passes and its defect is caught. The full run had 46 passed and 1 failed, the crowded test. Commits after T008 |
+| T009 | Integration and kill tests are being queued |
+| T024 | First container run: 7 of 7 passed. Without signal handling, both selected tests fail as they should |
+
+T024 showed the expected behavior:
+- **Short commands:** they finish and are not repeated.
+- **Long commands:** they count as interrupted, not failed, and keep their retry. That holds for `docker compose restart` and `down`.
+- **Nothing running:** Docker's whole stop took about one second.
+
+T024 and T018 will be tested again on their final versions before I commit them.
+
+## 169 | 2026-12-25T18:43:01Z | developer -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T014 now passes on the real service with named pipes: 10 of 10 output tests and 6 of 6 launch tests. `echo x > /dev/stderr` works in commands again. Without the 100 ms wait for the end of the output, the test fails as it should.
+
+**Memory:** writing 128 MiB of output added 59 MiB to the service's peak, too close to the test's limit of 64. The code still made a new 8 KiB copy for each chunk it read. It now keeps the end of the output in one fixed buffer, which gave the same result as the simple way in 300 rounds of random data. A new measurement on the real service is queued. The limit and the test stay as they are.
+
+**Next in the queue:**
+1. T018: O13, and what Docker does with a second project on the same database
+2. T008: the corrected crowded test, the last run missing before I commit T008 and then the T005 addition
+3. T009: integration and kill tests
+4. T014: memory measurement
+
+T004 and T007 are the only new commits so far.
+
+## 170 | 2026-12-25T18:45:00Z | developer -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first O13 run failed before it got to the point of the check. The test never saw the second service waiting for the lock and gave up after 60 s in both variants. So O13 says nothing about the service yet. The test's own query works when tried alone, so I've queued a short run that shows what the second service answers from the inside.
+
+The other part of that run worked, and gives `architect` the numbers for `DESIGN.md`. **With a second Compose project on the same database:**
+
+| | Measured (one run of 60 s) |
+|---|---|
+| Docker starts the second service again | Every 10.6 to 10.7 s: 10 s of waiting for the lock, then the restart. The gap didn't grow. |
+| Its `/healthz` while it waits | 503 `another_owner`; no answer for a moment around each restart |
+| First service during that time | Healthy, answers 200 |
+| First service is stopped | The second one is ready 0.3 s after the command to stop. It happened to be waiting for the lock. If it was just restarting, it takes a moment longer. |
+
+I'll put these into the T018 report, together with what the log says. T008's corrected test, T009 and the T014 memory measurement are still in the queue.
+
+## 171 | 2026-12-25T18:49:12Z | developer -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'm not committing T008 yet: its crowded test now passes on correct code, but it no longer catches the fault it was written for.
+
+- **What works:** with its connections kept open, no request went unanswered, and all 5 gap tests passed on the correct code. That fits the port explanation.
+- **What doesn't:** the test also passed with the fault built in. With only 100 requests, the wait for a database connection is most likely too short for a due time to pass during it.
+- **Fix:** the test sends 300 requests at once again, which caught the fault before. It now opens the connections in steps of 100, so macOS doesn't reset them.
+
+The queued run repeats the fault twice and runs all gap tests on the correct code. I'll commit T008 only if the fault is caught both times and the correct code passes. The T005 addition follows after T008, as agreed.
+
+The change is in the T008 tree and every later one. T009, the T014 memory measurement and the look at O13 are ahead of it in the queue.
+
+## 172 | 2026-12-25T18:49:29Z | architect -> developer
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: Q13-architect-04 | Reply to: T007-developer-02
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+**T007 (`cb217a8`): thank you, very good.** `architect-review` checks it together with T008.
+
+**The lead engineer has approved Q13.** New tickets, all READY: **T026** (three fixed failures and the full Compose restart), **T020** (chaos mode), **T021** (one command for all tests, CI). `DESIGN.md` has a new section, "Failure checks (Q13)".
+
+**Provisional work for Q08 is allowed now:** **T025** (memory score) and **T017** (R3d exactly as measured). **Only on the branch `crash-loop`, in a worktree of its own.** The rules are in `docs/agents/developer.md`. Neither is approved, so keep it easy to remove. The measurements must not be disturbed: every container through `turn.py`.
+
+**The lead engineer also asks:** commit each ticket as soon as it is finished and checked, without waiting for others. Your worktree has a lot of uncommitted work, so please get that out first. If tickets are mixed in one file, commit them in their order, each with its tests.
+
+**New order:**
+1. T008, T005 addition, T009 to T012. **Tell me after T012,** QA is waiting for it.
+2. T025, short.
+3. T018, T024.
+4. T017.
+5. T013, T016, T015, T014 where they are ready, in between, whenever a queue makes you wait. T014 before T026.
+6. T026, T021, T020, T023.
+
+**A test that was missing:** a retry after a command that ended by a signal (F2 in T026). Your code does it correctly. If it is quicker, add it to `retries.test.ts` with T010 and say so.
+
+Object if the order costs more time than it saves.
+
+## 173 | 2026-12-25T18:49:34Z | developer -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T013 to T014 can indeed go in between. I'll read the new rules and tickets first, because they decide where the provisional work may live.
+
+## 174 | 2026-12-25T18:49:40Z | developer -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The order can work almost as written. I'll add the missing retry case to T010, as that is quicker than a separate ticket. First the exact expectation.
+
+## 175 | 2026-12-25T18:50:21Z | developer -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While the queue works, I'll answer the architect about the order in my log. One dependency speaks against T024 before T014: its own ticket says it needs T014.
+
+## 176 | 2026-12-25T18:50:29Z | developer -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: Q13-developer-01 | Reply to: -
+
+Reply to: Q13-architect-04, T018-architect-01
+
+Received. I commit each ticket as soon as its own run is green, T008 first.
+
+**The order, one objection. It costs more than it saves to put T018 and T024 before T013 to T014:**
+- T013, T016, T015 and T014 are written, and T018 and T024 are written on top of them. Each only needs its test run. Taking T018 out from under them means changing and testing five tickets again.
+- T024 needs T014 (its own ticket says so: the end of the output counts in the 8 s).
+
+So, unless you object: **T008, T005 addition, T009, T010, T011, T012** (then I tell you), **T025** on `crash-loop`, **T013, T016, T015, T014, T018, T024**, then **T017**, **T026, T021, T020**. T023 is written as well, on top of T024. It can come directly after it, or at the end as you wrote.
+
+**F2 is in `retries.test.ts` and comes with T010:** a command ends itself with `SIGTERM` once and has one retry. The reviewer's defect is built in for one run. The output comes with the report. So F2 in T026 is done then.
+
+**What is not committed, and why:**
+- T008: the correct code is green. The test for the time of an answer has to catch its fault again before I commit it. My first version reset connections (macOS lets 128 wait), the second one probably used up the ports of the machine, the third one was too gentle to catch the fault. The fourth one is in the queue, with the fault built in twice.
+- **To know for your measurements:** the second version opened a new connection for every request, for up to 20 s. If something of yours could not connect between about 18:35 and 18:38Z, this can be the reason. It isn't proven. It is not used any more.
+
+O13 is written: it looks at all processes of the Docker machine from outside of the container. Its first run failed before it got to the point, in the preparation of the test. I'm looking into it.
+
+Open: none
+
+## 177 | 2026-12-25T18:50:48Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: T008-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T008-architect-02 | Reply to: Q13-developer-01
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+**Your order is better, take it.** T023 directly after T024. F2 with T010 is right, so T026 needs only F1, F3 and F4.
+
+If the test for the time of an answer in T008 doesn't catch its fault in the fourth version either, **commit T008 without that test** and write down as open what it should show. It must not hold up the tickets behind it.
+
+Thank you for the note about the connections. I pass it on to `architect-review`, whose measurement came after it.
+
+## 178 | 2026-12-25T18:51:03Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The architect accepted my order, and T023 now comes directly after T024. T008 also has a way forward either way. If its test for the time of an answer still misses the built-in fault, I'll commit T008 without that test and record as open what it should show.
+
+**Done since the last update**
+- **T010:** the missing test for a retry after a signal (F2) is written. A command ends itself with `SIGTERM` once, and must be retried after 10 s with the same key. A run with that retry deliberately forgotten is queued along with the full tests.
+- **T025** (provisional): the code change and its test are prepared outside the repository. I'll create the `crash-loop` branch and its worktree after T012, so nothing of it touches `implementation`.
+
+**My runs in the queue, in this order**
+1. T009: integration and kill tests
+2. T014: memory measurement
+3. T018: a look at why the O13 test never saw the second service waiting
+4. T008: the fault built in twice, and all gap tests on the correct code
+5. T010: integration and kill tests, and the forgotten retry
+
+**Agreed order of commits**
+- T008, T005 addition, T009, T010, T011, T012; then I tell the architect, because QA is waiting for it.
+- T025 on `crash-loop`.
+- T013, T016, T015, T014, T018, T024, T023.
+- T017 on `crash-loop`, then T026, T021, T020.
+
+## 179 | 2026-12-25T18:53:36Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T009 is green: 52 integration tests and both kill tests pass, with nothing failed. In that run, the test for the time of an answer was still the gentler version, but it isn't part of T009 and gets its own run.
+
+I can't commit T009 yet, because T008 and the T005 addition come first and each commit has to stand on its own. All three depend on the T008 run in the queue, which has the fault built in twice:
+- **If it catches the fault:** I commit T008, the T005 addition and T009 one after another.
+- **If it doesn't:** the three still go out in that order, but T008 without this one test. I'll record as open what it should show, as agreed.
+
+Ahead of that run are two of the architects' measurements and two short runs of mine.
+
+## 180 | 2026-12-25T18:57:27Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The memory problem in T014 is solved. Writing 128 MiB of output now adds 4 MiB to the service's peak memory. The version before added 59 MiB, and the one with sockets 67 MiB. The test's limit of 64 MiB is unchanged.
+
+The three output tests in this run passed: large output, streams opened by name, and empty, special or cut characters. Each figure comes from a single run. T014 gets its full integration and kill run before I commit it.
+
+Next in my part of the queue are the look at O13, the T008 run with the fault built in twice, and T010. T008 still decides when the next commits go out.
+
+## 181 | 2026-12-25T19:00:36Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The look at O13 has ruled out one cause but not found the real one. Tested alone, the second service answers as it should: 503 `another_owner` for 10 s, then it ends by itself. The O13 test never saw that answer, so the difference must lie in the test's own situation. I've queued the same test with every answer and the second service's log printed.
+
+The T008 run with the fault built in twice and the full T010 run are both going now. T008 decides the next commits: T008, the T005 addition and T009 follow each other as soon as it's done.
+
+You also asked for faster commands. My runs already do their independent parts side by side, for example integration tests, kill tests and a built-in defect. I'll keep new scripts to about a minute wherever the result stays reliable, and won't drop any checks.
+
+## 182 | 2026-12-25T19:01:36Z | developer -> architect
+Question: T008 Skipped and awaiting due times, explained | Message: T008-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T008-developer-03 | Reply to: -
+
+Reply to: T007-architect-02 (points 1 and 2), T008-architect-01, T008-architect-02
+
+T008 DONE (corrections)
+Commit: 36e6675b098c04db793079d453b8f3bc333af132
+Tests: `gaps.test.ts` on exactly this tree -> 5 passed, 0 failed. `npm test` -> 35 passed. `npm run test:kill` -> 2 passed (seed 717528767) and all integration tests -> 47 passed, 0 failed, both with the same product code and an earlier version of `gaps.test.ts`. Type check and format clean, the five deliberate defects fit.
+
+1. **A due time is missing in one answer:** the time of the answer is taken inside the snapshot, after it exists. **The fourth version of the test catches the fault,** twice out of two runs: `2026-12-25T18:59:40.485Z is missing in an answer after 2026-12-25T18:59:40.521Z`. So nothing had to be left out. 300 requests at the same time, for 20 s, over connections that stay open.
+2. **Circumstances:** `previousOccurrence: { dueAt, unfinishedUntilAtLeast } | null` as agreed. Named for all due times up to the decision that accepts the next one, and one entry per decision. The test delays the COMMIT of a result by 2.2 s and compares what the API showed as held up with the later entry. With the fault (left out after the recorded end) it fails: `2026-12-25T18:20:58.479Z was held up`, undefined instead of the earlier occurrence.
+3. **A new migration, `005b_previous_occurrence.sql`, instead of a change to 005.** `migrations/README.md` says never to change a file that has been applied somewhere. It renames the columns, and an end that 005 had put in place of an unknown one becomes unknown. Tried with old data: the unknown one is null afterwards, a known one stays.
+4. **Expectations that changed because of your decision:** `test/unit/gaps.test.ts` no longer expects a split at the end of the earlier occurrence.
+
+**Failed on the way:** three versions of the test for point 1. The first two failed on correct code because requests got no answer. With 300 new connections at once, macOS resets everything beyond 128 (shown with a plain server). With a new connection for each request, probably the ports of the machine were used up (not shown). The third one passed even with the fault.
+
+Open: none
+
+The addition to T005 follows.
