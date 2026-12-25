@@ -41,7 +41,7 @@ const DEFECTS: readonly Defect[] = [
       [
         `// Every one of them is still owed.`,
         `await queries.query(
-        \`update occurrences set outcome = 'succeeded', ended_at = now()
+        \`update occurrences set outcome = 'succeeded', unfinished_until = now()
          where outcome is null and exists (
            select from attempts
            where attempts.schedule_id = occurrences.schedule_id
@@ -86,7 +86,7 @@ const DEFECTS: readonly Defect[] = [
       [
         `// Every one of them is still owed.`,
         `await queries.query(
-        \`update occurrences o set outcome = 'failed', ended_at = now() where outcome is null and
+        \`update occurrences o set outcome = 'failed', unfinished_until = now() where outcome is null and
          2 <= (select count(*) from attempts a where a.schedule_id = o.schedule_id
            and a.due_at = o.due_at and a.result = 'interrupted')\`,
       );`,
@@ -127,7 +127,7 @@ const DEFECTS: readonly Defect[] = [
            where a.id = latest.id and s.next_due_at <= now() and a.result = 'succeeded'
            returning a.schedule_id, a.due_at
          )
-         update occurrences o set outcome = null, ended_at = null from opened
+         update occurrences o set outcome = null, unfinished_until = null from opened
          where o.schedule_id = opened.schedule_id and o.due_at = opened.due_at\`,
       );`,
       ],

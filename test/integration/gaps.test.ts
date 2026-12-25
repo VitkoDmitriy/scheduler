@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import http from 'node:http';
+import { text } from 'node:stream/consumers';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 
 const TOLERANCE_MS = 1_000;
+/** Between the machine and the containers. */
+const CLOCK_DIFFERENCE_MS = 50;
 /** One start in the ledger: its time and its due time, both in ms. */
 const note = (event: string, ledger: string) =>
   `echo "${event} $(date +%s%3N) $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/${ledger}`;
+
+/** Every COMMIT with such a change of an occurrence takes longer. */
+const slowCommit = (change: string, condition: string, seconds: number) => `
+  create function wait_at_commit() returns trigger language plpgsql
+    as $$ begin perform pg_sleep(${seconds}); return null; end $$;
+  create constraint trigger slow_commit ${change} on occurrences deferrable initially deferred
+    for each row when (${condition}) execute function wait_at_commit()`;
 
 describe('due times that do not run', () => {
   let project: ComposeProject;
@@ -19,9 +31,10 @@ describe('due times that do not run', () => {
   after(() => project.remove());
 
   const read = async (id: string): Promise<Json> => {
+    const askedAt = Date.now();
     const { status, body } = await project.get(`/schedules/${id}/history?limit=100`);
     assert.equal(status, 200);
-    return body;
+    return { ...body, askedAt };
   };
   const completed = async (id: string): Promise<number> => {
     const { body } = await project.get(`/schedules/${id}/history?limit=100`);
@@ -36,12 +49,17 @@ describe('due times that do not run', () => {
     }));
   const iso = (time: number) => new Date(time).toISOString();
 
-  /** Every due time from the first one up to the newest that is shown appears exactly once. */
+  /** Every due time that had passed when the answer was put together appears exactly once. */
   const assertComplete = (
-    { entries, awaiting }: Json,
+    { entries, awaiting, askedAt }: Json,
     { createdAt }: { createdAt: string },
     interval: number,
   ) => {
+    // The answer is newer than its request, and newer than every end that it shows.
+    const ends = entries.flatMap(({ attempts = [] }: Json) =>
+      attempts.map(({ endedAt }: Json) => (endedAt === null ? 0 : Date.parse(endedAt))),
+    );
+    const answeredAt = Math.max(askedAt - CLOCK_DIFFERENCE_MS, ...ends);
     const ranges = entries.map((entry: Json) =>
       entry.type === 'occurrence'
         ? { first: entry.dueAt, last: entry.dueAt, count: 1 }
@@ -60,6 +78,7 @@ describe('due times that do not run', () => {
       assert.equal((Date.parse(last) - Date.parse(first)) / interval + 1, count);
       next = Date.parse(last) + interval;
     }
+    assert.ok(next > answeredAt, `${iso(next)} is missing in an answer after ${iso(answeredAt)}`);
   };
 
   test('stopped across three due times: one run for the third, two skipped, the fourth on time', async () => {
@@ -86,7 +105,7 @@ describe('due times that do not run', () => {
 
     const [third, gap] = history.entries.slice(-2);
     assert.equal(third.dueAt, iso(due(3)));
-    assert.deepEqual(third.circumstances, { unfinishedOccurrence: null });
+    assert.deepEqual(third.circumstances, { previousOccurrence: null });
     assert.deepEqual(gap, {
       type: 'skipped',
       firstDueAt: iso(due(1)),
@@ -94,7 +113,7 @@ describe('due times that do not run', () => {
       dueTimes: 2,
       decidedAt: third.acceptedAt,
       rule: { reason: 'newer_due_time_accepted', acceptedDueAt: iso(due(3)) },
-      circumstances: { unfinishedOccurrence: null },
+      circumstances: { previousOccurrence: null },
     });
   });
 
@@ -127,8 +146,9 @@ describe('due times that do not run', () => {
     const [recovered, gap, accepted] = oldestFirst;
     assert.equal(recovered.dueAt, iso(due(1)));
     assert.equal(accepted.dueAt, iso(next.due));
-    const { endedAt } = gap.circumstances.unfinishedOccurrence;
-    assert.ok(Date.parse(endedAt) >= end.time && Date.parse(endedAt) < end.time + TOLERANCE_MS);
+    const { unfinishedUntilAtLeast } = gap.circumstances.previousOccurrence;
+    const afterEnd = Date.parse(unfinishedUntilAtLeast) - end.time;
+    assert.ok(afterEnd >= 0 && afterEnd < TOLERANCE_MS, `${afterEnd} ms after the end`);
     assert.deepEqual(gap, {
       type: 'skipped',
       firstDueAt: iso(due(2)),
@@ -136,8 +156,9 @@ describe('due times that do not run', () => {
       dueTimes: (next.due - due(2)) / interval,
       decidedAt: accepted.acceptedAt,
       rule: { reason: 'newer_due_time_accepted', acceptedDueAt: iso(next.due) },
-      circumstances: { unfinishedOccurrence: { dueAt: iso(due(1)), endedAt } },
+      circumstances: { previousOccurrence: { dueAt: iso(due(1)), unfinishedUntilAtLeast } },
     });
+    assert.deepEqual(accepted.circumstances, gap.circumstances);
   });
 
   test('due times that wait behind a long run are shown, and a short schedule stays on time', async () => {
@@ -166,6 +187,73 @@ describe('due times that do not run', () => {
     for (const [index, { time, due: dueTime }] of starts.entries()) {
       assert.equal(dueTime, Date.parse(short.createdAt) + (index + 1) * 1_000);
       assert.ok(time - dueTime < TOLERANCE_MS, `${time - dueTime} ms late`);
+    }
+  });
+
+  test('an answer that has waited for a connection leaves out no due time', async () => {
+    // Between the result of a run and the next acceptance, only the time of the answer decides
+    // whether a due time that has just passed is shown. So that moment is made longer.
+    await project.sql(slowCommit('after insert', 'true', 0.8));
+    try {
+      const schedule = await project.createSchedule({
+        // Ends shortly after a due time in some of the runs.
+        command: 'sleep $(shuf -n 1 -e 0.95 1.00 1.05 1.10 1.15)',
+        intervalSeconds: 1,
+      });
+      await waitUntil('the first result', async () => (await completed(schedule.id)) >= 1);
+      // Far more requests than the service has connections to its database. They keep their own ones
+      // to the service: with a new one each time, the machine would run out of ports.
+      const agent = new http.Agent({ keepAlive: true });
+      const path = `/schedules/${schedule.id}/history?limit=100`;
+      const readAgain = async (): Promise<Json> => {
+        const askedAt = Date.now();
+        const request = http.get({ host: '127.0.0.1', port: project.port, path, agent });
+        const [response] = (await once(request, 'response')) as [http.IncomingMessage];
+        assert.equal(response.statusCode, 200);
+        return { ...JSON.parse(await text(response)), askedAt };
+      };
+      const until = Date.now() + 20_000;
+      // In steps, because macOS resets more than 128 new connections at once.
+      for (let count = 100; Date.now() < until; count = Math.min(count + 100, 300)) {
+        const answers = await Promise.all(Array.from({ length: count }, readAgain));
+        for (const answer of answers) assertComplete(answer, schedule, 1_000);
+      }
+      agent.destroy();
+    } finally {
+      await project.sql('drop function wait_at_commit() cascade');
+    }
+  });
+
+  test('what an unfinished occurrence visibly held up names it later, however long saving takes', async () => {
+    const isEnd = 'old.outcome is null and new.outcome is not null';
+    await project.sql(slowCommit('after update', isEnd, 2.2));
+    try {
+      const schedule = await project.createSchedule({ command: 'true', intervalSeconds: 1 });
+      const heldUpBy = new Map<string, string>();
+      await waitUntil('three results', async () => {
+        const { awaiting } = await read(schedule.id);
+        for (let index = 0; awaiting?.blockedBy && index < awaiting.dueTimes; index += 1) {
+          heldUpBy.set(iso(Date.parse(awaiting.firstDueAt) + index * 1_000), awaiting.blockedBy);
+        }
+        return (await completed(schedule.id)) >= 3;
+      });
+      const history = await read(schedule.id);
+      assertComplete(history, schedule, 1_000);
+      let compared = 0;
+      for (const [dueAt, blockedBy] of heldUpBy) {
+        const entry = history.entries.find((one: Json) =>
+          one.type === 'occurrence'
+            ? one.dueAt === dueAt
+            : one.firstDueAt <= dueAt && dueAt <= one.lastDueAt,
+        );
+        if (!entry) continue; // Still awaiting.
+        const { previousOccurrence } = entry.circumstances;
+        assert.equal(previousOccurrence?.dueAt, blockedBy, `${dueAt} was held up`);
+        compared += 1;
+      }
+      assert.ok(compared >= 3, `inconclusive: only ${compared} due times were held up`);
+    } finally {
+      await project.sql('drop function wait_at_commit() cascade');
     }
   });
 });

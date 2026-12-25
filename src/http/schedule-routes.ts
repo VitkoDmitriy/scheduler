@@ -9,7 +9,7 @@ import {
   type ScheduleStore,
   upcomingDueTime,
 } from '../schedules.ts';
-import type { Attempt, Awaiting, EndedOccurrence, HistoryEntry, RunStore } from '../runs.ts';
+import type { Attempt, Awaiting, HistoryEntry, PreviousOccurrence, RunStore } from '../runs.ts';
 import { RequestError } from './errors.ts';
 
 // The only translation between HTTP and the rest of the service. The names are provisional (Q11).
@@ -104,7 +104,7 @@ export function registerScheduleRoutes(
     const { id } = request.params;
     const before = cursor === undefined ? null : new Date(cursor);
     // One more than asked for shows whether there is another page.
-    const page = { limit: limit + 1, before, now: new Date() };
+    const page = { limit: limit + 1, before };
     const history = isScheduleId(id) ? await runs.history(id, page) : undefined;
     if (!history) throw unknownSchedule(id);
     const { entries, awaiting } = history;
@@ -167,14 +167,15 @@ function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
 }
 
 /**
- * What is known about the time when a due time passed. Without an unfinished occurrence, the service
- * did not get to it before. Whether it was down or slow is unknown, so nothing is claimed.
+ * What is known about the time when a due time passed. Null always means that nothing is known. A
+ * due time after `unfinishedUntilAtLeast` may have passed while the previous occurrence was still
+ * unfinished, or while the service was slow or down. That is unknown, so nothing is claimed.
  */
-function presentCircumstances(unfinished: EndedOccurrence | null) {
+function presentCircumstances(previous: PreviousOccurrence | null) {
   return {
-    unfinishedOccurrence: unfinished && {
-      dueAt: unfinished.dueAt.toISOString(),
-      endedAt: unfinished.endedAt.toISOString(),
+    previousOccurrence: previous && {
+      dueAt: previous.dueAt.toISOString(),
+      unfinishedUntilAtLeast: previous.unfinishedUntil?.toISOString() ?? null,
     },
   };
 }
@@ -201,7 +202,7 @@ function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
         reason: 'newer_due_time_accepted',
         acceptedDueAt: entry.acceptedDueAt.toISOString(),
       },
-      circumstances: presentCircumstances(entry.unfinished),
+      circumstances: presentCircumstances(entry.previous),
     };
   }
   const attempts = entry.attempts.map((attempt) => presentAttempt(scheduleId, attempt, engine));
@@ -215,7 +216,7 @@ function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
     type: entry.type,
     dueAt: entry.dueAt.toISOString(),
     acceptedAt: entry.acceptedAt.toISOString(),
-    circumstances: presentCircumstances(entry.unfinished),
+    circumstances: presentCircumstances(entry.previous),
     state: entry.outcome ?? (isWaiting ? 'waiting' : last),
     // What comes next and why it has not started.
     waiting: isWaiting

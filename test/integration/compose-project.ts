@@ -22,11 +22,11 @@ export interface Answer {
 /** The real service in containers of its own, with its own name, port and volumes. */
 export class ComposeProject {
   readonly name = `scheduler-test-${randomBytes(4).toString('hex')}`;
-  readonly #port: number;
+  readonly port: number;
   readonly #files: string[];
 
   private constructor(port: number, extraFiles: string[]) {
-    this.#port = port;
+    this.port = port;
     this.#files = ['compose.yaml', ...extraFiles].flatMap((file) => ['--file', file]);
     for (const signal of SIGNALS) process.on(signal, this.#removeAndExit);
   }
@@ -70,7 +70,7 @@ export class ComposeProject {
       // Not fetch: on macOS it ends the whole test if a new connection is reset at once.
       const request = http.request({
         host: '127.0.0.1',
-        port: this.#port,
+        port: this.port,
         method,
         path,
         agent: false,
@@ -216,7 +216,7 @@ export class ComposeProject {
   }
 
   #env(): NodeJS.ProcessEnv {
-    return { ...process.env, SCHEDULER_PORT: String(this.#port) };
+    return { ...process.env, SCHEDULER_PORT: String(this.port) };
   }
 }
 
