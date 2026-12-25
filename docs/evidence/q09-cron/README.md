@@ -32,4 +32,4 @@ Node 24.19.0, time zone data 2026b, 25 December 2026. `node edge.mjs <path to cr
 
 Only the clock changes named in the reports, and only one version of the time zone data for each. The tests of the product repeat the important ones on Node inside the container.
 
-Approved wording: [proposal v2](proposal-v2.md), with the changes in [DESIGN.md](../../../DESIGN.md#cron-intervals-and-time-zones-q09).
+Approved wording: [proposal v2](proposal-v2.md), with the changes in [DESIGN.md](../../decisions/q09-cron.md).

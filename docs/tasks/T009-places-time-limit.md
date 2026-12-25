@@ -2,7 +2,7 @@
 
 **Objective:** at most 8 commands at once, whoever has waited longest is next, and no command runs forever.
 
-**Decisions:** [Places](../../DESIGN.md#places), [Time limit](../../DESIGN.md#running-commands-q07), [S2 and S3](mandatory-checks.md).
+**Decisions:** [Places](../decisions/q07-running-commands.md#places), [Time limit](../decisions/q07-running-commands.md), [S2 and S3](mandatory-checks.md).
 
 **Needs:** T006.
 

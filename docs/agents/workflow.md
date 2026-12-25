@@ -54,7 +54,7 @@ In force since entry 488. Development runs in parallel with the remaining questi
 
 | Who | Does what |
 |---|---|
-| `architect` | Decisions, [tickets](../tasks/README.md) and their status, `DESIGN.md`, merging |
+| `architect` | Decisions, [tickets](../tasks/README.md) and their status, `DESIGN.md`, `docs/decisions/`, merging |
 | `developer` | Product code and tests, in its own worktree on the branch `implementation`. Rules in [developer.md](developer.md) |
 | `architect-review` | Code review in small batches of related tickets, research and measurements for Q08 |
 | `architect-audit` | Focused checks of architecture questions, own experiments, failure tests |

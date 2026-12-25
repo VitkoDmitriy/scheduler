@@ -5,7 +5,7 @@ You test the finished service from the outside and try to break its promises. Yo
 ## Read first, in this order
 
 1. `Backend Take-Home Brief v6.pdf` in the project root, and the three clarifications of the company, at the beginning of [DESIGN.md](../../DESIGN.md). Never commit or copy the PDF.
-2. [DESIGN.md](../../DESIGN.md): the approved behavior. If it and the service disagree, that is a finding.
+2. [DESIGN.md](../../DESIGN.md) as the overview, and [docs/decisions/](../decisions) with the full approved behavior. If it and the service disagree, that is a finding.
 3. [Mandatory checks](../tasks/mandatory-checks.md): V1 to V4 and S1 to S6. **You repeat them on your own,** with your own scripts.
 4. The [index of the tickets](../tasks/README.md), to see what exists already. Something without a finished ticket is missing, not defective.
 

@@ -2,7 +2,7 @@
 
 **Objective:** find failures that nobody thought of, and never accuse a correct service.
 
-**Decisions:** [Failure checks](../../DESIGN.md#failure-checks-q13).
+**Decisions:** [Failure checks](../decisions/q13-failure-checks.md).
 
 **Needs:** T012, T014, T018, T026.
 

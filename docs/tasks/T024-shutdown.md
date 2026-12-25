@@ -2,7 +2,7 @@
 
 **Objective:** a planned stop repeats as little work as possible, and never counts as a failure of a command.
 
-**Decisions:** [Stopping](../../DESIGN.md#stopping), [the end of the output](../../DESIGN.md#the-end-of-the-output-q07-r1).
+**Decisions:** [Stopping](../decisions/q08-2-stopping-and-outages.md#stopping), [the end of the output](../decisions/q10-history-and-output.md#the-end-of-the-output-q07-r1).
 
 **Needs:** T014, T018.
 

@@ -2,7 +2,7 @@
 
 **Objective:** a second service started by mistake changes nothing, and an outage of the database neither repeats known work nor loses it.
 
-**Decisions:** [Stopping, database outage and a second instance](../../DESIGN.md#stopping-database-outage-and-a-second-instance-q08-2). **Its tables are part of this ticket.** Also [When a COMMIT is in doubt](../../DESIGN.md#when-a-commit-is-in-doubt).
+**Decisions:** [Stopping, database outage and a second instance](../decisions/q08-2-stopping-and-outages.md). **Its tables are part of this ticket.** Also [When a COMMIT is in doubt](../decisions/q04-retries.md#when-a-commit-is-in-doubt).
 
 **Needs:** T012.
 

@@ -2,7 +2,7 @@
 
 **Objective:** a caller registers a command with an interval, and can read it again after a restart.
 
-**Decisions:** [Scope](../../DESIGN.md#scope-q01), [time limit and user numbers](../../DESIGN.md#running-commands-q07), [retries](../../DESIGN.md#retries-and-backoff-q04), [key](../../DESIGN.md#execution-guarantee-q02).
+**Decisions:** [Scope](../decisions/q01-scope.md), [time limit and user numbers](../decisions/q07-running-commands.md), [retries](../decisions/q04-retries.md), [key](../decisions/q02-execution-guarantee.md).
 
 **Needs:** T002.
 

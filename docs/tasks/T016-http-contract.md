@@ -2,7 +2,7 @@
 
 **Objective:** a client that got no answer to a creation repeats the request and never gets a second schedule.
 
-**Decisions:** [HTTP contract](../../DESIGN.md#http-contract-health-and-metrics-q11). **The table there is part of this ticket.** Repeating pause, resume and delete: [Q05](../../DESIGN.md#pause-resume-and-delete-q05).
+**Decisions:** [HTTP contract](../decisions/q11-http-contract.md). **The table there is part of this ticket.** Repeating pause, resume and delete: [Q05](../decisions/q05-pause-resume-delete.md).
 
 **Needs:** T003. The criteria about pause and deletion need T011 and T012. If this ticket comes earlier, add these two tests with those tickets.
 

@@ -2,7 +2,7 @@
 
 **Objective:** a schedule can have a cron expression with a time zone, and it is due at the right moments, also when the clocks change.
 
-**Decisions:** [Cron, intervals and time zones](../../DESIGN.md#cron-intervals-and-time-zones-q09). The table for clock changes and the known exception belong to the behavior.
+**Decisions:** [Cron, intervals and time zones](../decisions/q09-cron.md). The table for clock changes and the known exception belong to the behavior.
 
 **Needs:** T008.
 

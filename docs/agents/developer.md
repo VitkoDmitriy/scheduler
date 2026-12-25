@@ -15,7 +15,7 @@ You implement the scheduler: product code, automated tests, and the files they n
 
 `git worktree list` shows both paths. The main working tree is the one on `main`. Your worktree also contains copies of these documents. **They go out of date, so never rely on them,** and don't change `DESIGN.md` or `docs/tasks/` there. The assignment PDF is in the root of the main working tree. Never copy it.
 
-`DESIGN.md` is long. Read the sections a ticket names, not all of it. If ticket and `DESIGN.md` disagree, `DESIGN.md` applies, and you report it.
+`DESIGN.md` is the short overview. **The full approved text is in `docs/decisions/`, one file for each question.** Read the ones a ticket names. If they disagree with a ticket or with `DESIGN.md`, the decision file applies, and you report it.
 
 ## One ticket after the other
 

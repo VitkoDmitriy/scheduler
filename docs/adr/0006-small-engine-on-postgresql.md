@@ -17,4 +17,4 @@ After adaptation, our own prototype, pg-boss, DBOS and Temporal passed the same 
 - Protection against crash loops has to be built. No candidate had it.
 - Finding due work must cost much less than in the prototype.
 - The kill test and the failure tests do not know the engine, so an alternative can be judged by them.
-- After every later decision that adds something an engine could provide, the whole list is looked at again. The findings that reopen this decision are in [DESIGN.md](../../DESIGN.md#when-we-would-decide-again).
+- After every later decision that adds something an engine could provide, the whole list is looked at again. The findings that reopen this decision are in [DESIGN.md](../decisions/q06-engine.md#when-we-would-decide-again).

@@ -2,7 +2,7 @@
 
 **Objective:** a failed command is tried again as often as its schedule asks for, also across a restart.
 
-**Decisions:** [Retries and backoff](../../DESIGN.md#retries-and-backoff-q04), [ADR 0003](../adr/0003-schedule-stays-busy-while-a-retry-waits.md), [S4](mandatory-checks.md).
+**Decisions:** [Retries and backoff](../decisions/q04-retries.md), [ADR 0003](../adr/0003-schedule-stays-busy-while-a-retry-waits.md), [S4](mandatory-checks.md).
 
 **Needs:** T007, T009.
 

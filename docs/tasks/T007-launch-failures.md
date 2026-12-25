@@ -2,7 +2,7 @@
 
 **Objective:** the history tells "ran and failed", "was never started" and "may have run" apart.
 
-**Decisions:** [When a command cannot be started, Q02-R2](../../DESIGN.md#execution-guarantee-q02), [V3](mandatory-checks.md).
+**Decisions:** [When a command cannot be started, Q02-R2](../decisions/q02-execution-guarantee.md), [V3](mandatory-checks.md).
 
 **Needs:** T006.
 

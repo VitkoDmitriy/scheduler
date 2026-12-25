@@ -959,3 +959,13 @@ Question: - | Message: - | Model: GPT-6
 
 The CPU-limited run also held in all six cases. Kill requests followed confirmed success by 75–77 ms, pauses followed command end markers by 8–10 ms, and post-failure deletion requests followed reported exits by 25–46 ms. I found no prohibited repeat or launch during a pause.
 
+## 105 | Fri Dec 25 23:06:42 UTC 2026 | SYSTEM -> qa
+Question: - | Message: - | Model: GPT-6
+
+Automatic context summary. Text left out.
+
+## 106 | Fri Dec 25 23:06:56 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both streams returned the exact last 8 KiB after 64 MiB each. Holding stdout open marked only stdout incomplete. I’m checking the retention boundary against the command ledger, including a failed attempt and its retry.
+

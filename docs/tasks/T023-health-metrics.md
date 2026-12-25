@@ -2,7 +2,7 @@
 
 **Objective:** an operator sees whether the service works and whether work is piling up.
 
-**Decisions:** [HTTP contract](../../DESIGN.md#http-contract-health-and-metrics-q11).
+**Decisions:** [HTTP contract](../decisions/q11-http-contract.md).
 
 **Needs:** T009, T010, T011.
 

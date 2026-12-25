@@ -16,4 +16,4 @@ By `architect-audit`, 25 December 2026, with commit `5570a36` on the real servic
 
 **Changed by the lead engineer:** nothing happens while ownership is uncertain, not even saving a known result, and HTTP answers only once ownership is certain. Version 2 let the running service carry on.
 
-[Proposal v2](proposal-v2.md), as shown to the lead engineer in short form. Where it differs, [DESIGN.md](../../../DESIGN.md#stopping-database-outage-and-a-second-instance-q08-2) counts.
+[Proposal v2](proposal-v2.md), as shown to the lead engineer in short form. Where it differs, [DESIGN.md](../../decisions/q08-2-stopping-and-outages.md) counts.

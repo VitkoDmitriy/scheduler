@@ -36,6 +36,6 @@ The shares differ a lot between the two, also for the same kind of command. **Ho
 
 ## Growth of the history
 
-Measured by `architect-review` with 100,000 occurrences in PostgreSQL 17: [report](../review-archive/q10/growth/REPORT.md). One trial, not reproduced by anyone else. The figures and their limits are in [DESIGN.md](../../../DESIGN.md#how-much-space-the-history-needs).
+Measured by `architect-review` with 100,000 occurrences in PostgreSQL 17: [report](../review-archive/q10/growth/REPORT.md). One trial, not reproduced by anyone else. The figures and their limits are in [DESIGN.md](../../decisions/q10-history-and-output.md#how-much-space-the-history-needs).
 
-Approved wording: [proposal v2](proposal-v2.md), with the conditions in [DESIGN.md](../../../DESIGN.md#history-and-output-q10).
+Approved wording: [proposal v2](proposal-v2.md), with the conditions in [DESIGN.md](../../decisions/q10-history-and-output.md).

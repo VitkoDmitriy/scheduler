@@ -2,7 +2,7 @@
 
 **Objective:** the first complete path. A due command runs once, and its saved result can be read.
 
-**Decisions:** [Q03 and Q03-R2](../../DESIGN.md#missed-and-overlapping-work-q03), [COMMIT in doubt, "lock first"](../../DESIGN.md#when-a-commit-is-in-doubt), [what a command is told](../../DESIGN.md#running-commands-q07), [ADR 0004](../adr/0004-lock-the-schedule-first.md), [ADR 0008](../adr/0008-accept-before-there-is-an-attempt.md).
+**Decisions:** [Q03 and Q03-R2](../decisions/q03-missed-and-overlapping-work.md), [COMMIT in doubt, "lock first"](../decisions/q04-retries.md#when-a-commit-is-in-doubt), [what a command is told](../decisions/q07-running-commands.md), [ADR 0004](../adr/0004-lock-the-schedule-first.md), [ADR 0008](../adr/0008-accept-before-there-is-an-attempt.md).
 
 **Needs:** T003.
 

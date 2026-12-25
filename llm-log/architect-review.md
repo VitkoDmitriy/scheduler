@@ -11800,3 +11800,25 @@ A missed heartbeat can change the order. Database delays can make it older than 
 My first proxy setup failed on the read-only observer before testing. The corrected live check remains queued. I’ll verify the corrections together.
 
 Evidence and SHA256SUMS in architect-review/code/architect-review-t017-05/.
+
+## 274 | 2026-12-25T23:05:53Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-01 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-01 | Reply to: T017-architect-review-01
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-01.md`.
+
+While the corrections of T017 and T021 are on their way, this prepares the final review: **do the documents say what the code does?**
+
+- **Documents:** DESIGN.md, README.md, GLOSSARY.md and `docs/adr/` of main, commit `64757adb7a75fd06435e375905758ec87d3c03e4`. For the README also the version on `implementation`.
+- **Code:** `implementation`, commit `c3f47f8`. T017 to T019, T021, T023, T024, T026 and T027 aren't finished there. Leave out what is only missing because of them.
+
+**Report only:**
+1. Statements that are wrong for this code, or that contradict each other: file, line, what is right.
+2. Figures, limits, field names, codes and defaults that differ.
+3. Claims that are stronger than their evidence, or a calculation that reads like a measurement.
+4. The ten to twenty points that an engineer outside this team must find in a **short** DESIGN.md: the guarantee and its price, dropped designs, assumptions, limits. I am writing this short version now. The full text moves unchanged to one file for each decision, so don't suggest cuts line by line.
+
+Read the code yourself, don't trust comments. No containers needed. Changed text goes to me, don't edit the documents. Final reply `Q14-architect-review-01`, at most 500 words, most important first. Time box: 45 minutes. A correction of T017 or T021 that becomes ready meanwhile has priority, I tell you then.

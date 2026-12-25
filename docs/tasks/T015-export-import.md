@@ -2,7 +2,7 @@
 
 **Objective:** someone takes the definitions of all schedules to another environment, looks at them there, and starts them when ready.
 
-**Decisions:** [Export and import](../../DESIGN.md#export-and-import-q12), [request keys](../../DESIGN.md#http-contract-health-and-metrics-q11).
+**Decisions:** [Export and import](../decisions/q12-export-and-import.md), [request keys](../decisions/q11-http-contract.md).
 
 **Needs:** T012 (delete), T013 (cron), T016 (request keys). Pause comes with T011.
 

@@ -1,6 +1,6 @@
 # T017 Crash loops: healthy schedules go on
 
-**Approved with [Q08](../../DESIGN.md#crash-loops-q08)** (`llm-log/architect.md`, entry 741, conditions included). It goes to `implementation` like every other ticket. The branch `crash-loop` is no longer needed.
+**Approved with [Q08](../decisions/q08-crash-loops.md)** (`llm-log/architect.md`, entry 741, conditions included). It goes to `implementation` like every other ticket. The branch `crash-loop` is no longer needed.
 
 **Objective:** a command that brings the service down again and again doesn't keep the others from their results.
 

@@ -28,6 +28,6 @@ In every case the healthy schedule stayed on time.
 
 **Limitations.** One run per case, intervals only, short periods. Cron and daylight saving belong to Q09.
 
-**Impact.** The rule in Q03. The prototype writes one text for each skip, which describes the circumstances only. [DESIGN.md](../../../DESIGN.md#missed-and-overlapping-work-q03) separates them from the rule that caused the skip.
+**Impact.** The rule in Q03. The prototype writes one text for each skip, which describes the circumstances only. [DESIGN.md](../../decisions/q03-missed-and-overlapping-work.md) separates them from the rule that caused the skip.
 
 **Ran by:** `architect`. **Reproduced by:** `architect-audit` ran the previous version with 30 cases and got the same results. `architect-review` showed that earlier versions accepted a wrong reason and an imprecise blocking occurrence. Both are now compared to the millisecond. `architect-audit` reproduced this version with 40 cases.

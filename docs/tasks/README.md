@@ -1,6 +1,6 @@
 # Development tickets
 
-Written and updated only by `architect`. Rules for working on them: [developer.md](../agents/developer.md). Approved behavior: [DESIGN.md](../../DESIGN.md). Checks that the finished service must pass: [mandatory-checks.md](mandatory-checks.md).
+Written and updated only by `architect`. Rules for working on them: [developer.md](../agents/developer.md). Approved behavior: [docs/decisions/](../decisions), with [DESIGN.md](../../DESIGN.md) as the overview. Checks that the finished service must pass: [mandatory-checks.md](mandatory-checks.md).
 
 **Statuses:** READY (no open decision can invalidate it, its dependencies still have to be done first), IN_PROGRESS, BLOCKED, DONE. The status here can lag behind the log of `developer`.
 

@@ -1,6 +1,6 @@
 # Preliminary research
 
-**Nothing here is approved.** These are findings from before the questions were opened. They can be overtaken by later decisions. Q09 and Q10 are decided since: [Q09](../../../DESIGN.md#cron-intervals-and-time-zones-q09), [Q10](../../../DESIGN.md#history-and-output-q10), [Q11](../../../DESIGN.md#http-contract-health-and-metrics-q11), [Q12](../../../DESIGN.md#export-and-import-q12).
+**Nothing here is approved.** These are findings from before the questions were opened. They can be overtaken by later decisions. Q09 and Q10 are decided since: [Q09](../../decisions/q09-cron.md), [Q10](../../decisions/q10-history-and-output.md), [Q11](../../decisions/q11-http-contract.md), [Q12](../../decisions/q12-export-and-import.md).
 
 | Question | Material | By |
 |---|---|---|

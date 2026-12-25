@@ -2,7 +2,7 @@
 
 **Objective:** after a confirmed pause nothing of this schedule starts, and nothing it owes gets lost.
 
-**Decisions:** [Pause, resume and delete](../../DESIGN.md#pause-resume-and-delete-q05), all tables for pause and resume, [ADR 0005](../adr/0005-pause-holds-owed-work-delete-ends-it.md), [V1 and V4](mandatory-checks.md).
+**Decisions:** [Pause, resume and delete](../decisions/q05-pause-resume-delete.md), all tables for pause and resume, [ADR 0005](../adr/0005-pause-holds-owed-work-delete-ends-it.md), [V1 and V4](mandatory-checks.md).
 
 **Needs:** T010.
 

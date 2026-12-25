@@ -2,7 +2,7 @@
 
 **Objective:** the failures that chance hits rarely have a test of their own.
 
-**Decisions:** [Failure checks](../../DESIGN.md#failure-checks-q13), [F1 to F4 and the table about retries](mandatory-checks.md#fixed-failures-q13).
+**Decisions:** [Failure checks](../decisions/q13-failure-checks.md), [F1 to F4 and the table about retries](mandatory-checks.md#fixed-failures-q13).
 
 **Needs:** T011, T012, T014. F4 also T018 and T024.
 

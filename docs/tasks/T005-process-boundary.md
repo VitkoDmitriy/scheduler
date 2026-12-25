@@ -2,7 +2,7 @@
 
 **Objective:** nothing of a command is left when the next attempt of its schedule starts, and commands have no special rights.
 
-**Decisions:** [From the end of a command to the next start](../../DESIGN.md#running-commands-q07), [Rights and limits](../../DESIGN.md#rights-and-limits), [ADR 0007](../adr/0007-one-user-number-per-schedule.md).
+**Decisions:** [From the end of a command to the next start](../decisions/q07-running-commands.md), [Rights and limits](../decisions/q07-running-commands.md#rights-and-limits), [ADR 0007](../adr/0007-one-user-number-per-schedule.md).
 
 **Needs:** T004.
 

@@ -2,7 +2,7 @@
 
 **Objective:** whoever looks at a failed run can read the last lines of its output, and is told if something is missing.
 
-**Decisions:** [History and output](../../DESIGN.md#history-and-output-q10), [The end of the output (Q07-R1)](../../DESIGN.md#the-end-of-the-output-q07-r1). **All rules there are part of this ticket.**
+**Decisions:** [History and output](../decisions/q10-history-and-output.md), [The end of the output (Q07-R1)](../decisions/q10-history-and-output.md#the-end-of-the-output-q07-r1). **All rules there are part of this ticket.**
 
 **Needs:** T010.
 

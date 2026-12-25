@@ -2,7 +2,7 @@
 
 **Objective:** after a confirmed deletion nothing of this schedule ever starts again, and its history stays readable.
 
-**Decisions:** [Pause, resume and delete](../../DESIGN.md#pause-resume-and-delete-q05), all tables for deletion, [Q02-R2](../../DESIGN.md#execution-guarantee-q02).
+**Decisions:** [Pause, resume and delete](../decisions/q05-pause-resume-delete.md), all tables for deletion, [Q02-R2](../decisions/q02-execution-guarantee.md).
 
 **Needs:** T011.
 

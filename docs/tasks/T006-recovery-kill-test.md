@@ -2,7 +2,7 @@
 
 **Objective:** after the service is killed in the middle of a run, accepted work is completed, the history says what happened, and the schedule carries on. **This is the most important test of the assignment.**
 
-**Decisions:** [Execution guarantee](../../DESIGN.md#execution-guarantee-q02), including "How it will be checked", [after acceptance](../../DESIGN.md#missed-and-overlapping-work-q03), [table for a COMMIT in doubt](../../DESIGN.md#when-a-commit-is-in-doubt), [V2, V3 and V4](mandatory-checks.md).
+**Decisions:** [Execution guarantee](../decisions/q02-execution-guarantee.md), including "How it will be checked", [after acceptance](../decisions/q03-missed-and-overlapping-work.md), [table for a COMMIT in doubt](../decisions/q04-retries.md#when-a-commit-is-in-doubt), [V2, V3 and V4](mandatory-checks.md).
 
 **Needs:** T005.
 

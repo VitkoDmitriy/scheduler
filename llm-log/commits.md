@@ -327,7 +327,7 @@ It was discussed together with Q05, so its messages are in the table of [Q05](#q
 - **The lead engineer's reason:** once a pause or deletion is confirmed, the command must not start.
 - **Previous decision:** Q04 launched such a start in any case. Its commit and log entries are unchanged, and DESIGN.md says what changed.
 - **Evidence:** the cases "start saved, reply lost" in [pause, resume and delete](../docs/evidence/q05-pause-delete/README.md), with a broken version for each that is caught. Reproduced by `architect-audit`.
-- **Recorded in:** [DESIGN.md, When a COMMIT is in doubt](../DESIGN.md#when-a-commit-is-in-doubt), [ADR 0004](../docs/adr/0004-lock-the-schedule-first.md).
+- **Recorded in:** [DESIGN.md, When a COMMIT is in doubt](../docs/decisions/q04-retries.md#when-a-commit-is-in-doubt), [ADR 0004](../docs/adr/0004-lock-the-schedule-first.md).
 
 ## Q06
 
@@ -418,9 +418,9 @@ The same messages carry a revision with its own decision ID and commit: [Q03-R2]
 - **Confirmed before recording:**
   1. Acceptance while the own clean-up is blocked, with the hourly example, a kill, a pause and a deletion: [evidence](../docs/evidence/q07-places/README.md#accepted-while-the-clean-up-is-blocked-the-example-of-the-lead-engineer-checkspy).
   2. The original due time reaches every attempt. Checked from outside in every case.
-  3. When waiting begins, what is eligible, and what progress depends on: [Places](../DESIGN.md#places).
-  4. The limits together, the range of the user numbers, collisions and exhaustion: [Rights and limits](../DESIGN.md#rights-and-limits). The range changed from 10000 to 59999 (v6) to 30000 to 59998, to stay away from normal users.
-  5. Q06: what stays ours with any engine is recorded in [When we would decide again](../DESIGN.md#when-we-would-decide-again).
+  3. When waiting begins, what is eligible, and what progress depends on: [Places](../docs/decisions/q07-running-commands.md#places).
+  4. The limits together, the range of the user numbers, collisions and exhaustion: [Rights and limits](../docs/decisions/q07-running-commands.md#rights-and-limits). The range changed from 10000 to 59999 (v6) to 30000 to 59998, to stay away from normal users.
+  5. Q06: what stays ours with any engine is recorded in [When we would decide again](../docs/decisions/q06-engine.md#when-we-would-decide-again).
   6. Native Linux is carried to Q13, blocked places to Q11, the result of the crash loop to Q08.
 - **Corrected in the final verification:** a retry that finds no resources was shown as a first attempt, an interrupted attempt was shown as running until it got a place, and the check of a deletion during the clean-up was too lenient.
 - **Positions of the reviewers:** `architect-review` preferred 4 places, `architect-audit` 8.
@@ -452,7 +452,7 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Previous decision:** Q03 saved the first attempt with the acceptance. Its commit and log entries are unchanged, and DESIGN.md marks what changed.
 - **Added since the comparison:** the moment of the acceptance is saved, only to show it in the history.
 - **Evidence:** [who is accepted when](../docs/evidence/q07-places/README.md#when-is-a-due-time-accepted-and-who-gets-the-next-place-allocationpy), [the hourly example](../docs/evidence/q07-places/README.md#accepted-while-the-clean-up-is-blocked-the-example-of-the-lead-engineer-checkspy).
-- **Recorded in:** [DESIGN.md](../DESIGN.md#accepted-but-not-started-yet-q03-r2), [ADR 0008](../docs/adr/0008-accept-before-there-is-an-attempt.md), and small changes in ADR 0001 and 0002, README and GLOSSARY.
+- **Recorded in:** [DESIGN.md](../docs/decisions/q03-missed-and-overlapping-work.md#accepted-but-not-started-yet-q03-r2), [ADR 0008](../docs/adr/0008-accept-before-there-is-an-attempt.md), and small changes in ADR 0001 and 0002, README and GLOSSARY.
 
 ## Q08-1
 
@@ -603,7 +603,7 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Before:** the result was saved at `exit`, without regard to the output.
 - **Conditions of the lead engineer:** clean-up at once and independent. One limit for both streams, from `exit`, with a monotonic clock. No fixed delay. No transaction or lock meanwhile. Save at the limit and mark what is unconfirmed as incomplete. Output never prevents a result or decides about success or a retry. Duration up to `exit`. The guarantees of Q02, Q04 and Q07 stay. The longer moment in which a crash repeats a finished command is documented.
 - **Disagreement:** `architect-review` had recommended to save without waiting, and has not seen the newer measurements.
-- **Recorded in:** [DESIGN.md](../DESIGN.md#the-end-of-the-output-q07-r1). The commit and the log entries of Q07 are unchanged.
+- **Recorded in:** [DESIGN.md](../docs/decisions/q10-history-and-output.md#the-end-of-the-output-q07-r1). The commit and the log entries of Q07 are unchanged.
 
 ## Q11
 
@@ -685,7 +685,7 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 
 ## Cumulative complexity
 
-What we have to build, and which engine could take it over. Looked at again after every decision that adds to it. The findings that reopen Q06 are in [DESIGN.md](../DESIGN.md#when-we-would-decide-again).
+What we have to build, and which engine could take it over. Looked at again after every decision that adds to it. The findings that reopen Q06 are in [DESIGN.md](../docs/decisions/q06-engine.md#when-we-would-decide-again).
 
 | What we build | Needed since | Could take it over |
 |---|---|---|
@@ -710,7 +710,7 @@ What we have to build, and which engine could take it over. Looked at again afte
 | Q06 | The list above | Prototype: PostgreSQL 47 % of a CPU core, 78 to 136 MB. Temporal: 11 % with its server, 416 to 473 MB | Building stands. The CPU had to come down, settled with Q15 |
 | Q07 | Two rows above. In the prototype about 20 lines could go to an engine, and the rest stays ours | Not measured again. Cleaning up after a command at its process limit took 26 to 99 ms | Building stands. The next look is after Q08 |
 | Q15 | One loop in the service, no new part | PostgreSQL 1.2 % of a core with 1,000 schedules, 6.3 % with 20 starts per second | Building stands. The point about CPU from Q06 is settled |
-| Q08 | One module with pure rules, a few columns per schedule, and the times of the last restarts. No new process, no queue. The rules of the measured version take about 60 lines | Not measured in the product yet | Building stands. The findings that would reopen Q06 ([list](../DESIGN.md#when-we-would-decide-again)) did not come true: no second process, no queue with a state of its own, no coordinator outside the service. A pause is confirmed during a crash loop as long as the service lives long enough to save it. AR would have needed a decision over all schedules |
+| Q08 | One module with pure rules, a few columns per schedule, and the times of the last restarts. No new process, no queue. The rules of the measured version take about 60 lines | Not measured in the product yet | Building stands. The findings that would reopen Q06 ([list](../docs/decisions/q06-engine.md#when-we-would-decide-again)) did not come true: no second process, no queue with a state of its own, no coordinator outside the service. A pause is confirmed during a crash loop as long as the service lives long enough to save it. AR would have needed a decision over all schedules |
 
 ## Pending questions
 

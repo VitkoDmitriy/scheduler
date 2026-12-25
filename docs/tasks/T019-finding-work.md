@@ -2,7 +2,7 @@
 
 **Objective:** the loop from T004 stays as it is approved now, every 200 ms and at once after a change. What is missing is the proof, and perhaps one or two wake-ups.
 
-**Decision:** [Finding due work](../../DESIGN.md#finding-due-work-q15).
+**Decision:** [Finding due work](../decisions/q15-finding-due-work.md).
 
 **Needs:** T018. After T024 in practice, because all of them change `src/engine.ts`.
 

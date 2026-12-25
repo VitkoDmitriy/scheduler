@@ -2,7 +2,7 @@
 
 **Objective:** `docker compose up` starts the service and PostgreSQL 17 from a fresh copy, without manual steps.
 
-**Decisions:** [Rights and limits](../../DESIGN.md#rights-and-limits), [where "no overlap" holds](../../DESIGN.md#execution-guarantee-q02), [Q06](../../DESIGN.md#build-or-reuse-the-engine-q06).
+**Decisions:** [Rights and limits](../decisions/q07-running-commands.md#rights-and-limits), [where "no overlap" holds](../decisions/q02-execution-guarantee.md), [Q06](../decisions/q06-engine.md).
 
 **Needs:** T001.
 
