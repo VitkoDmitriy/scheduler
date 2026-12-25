@@ -11530,3 +11530,29 @@ Medium saves at 16 s plus four restarts and overhead. Equal restarts miss above 
 Uniform independent offsets with random ties gave 6.9% at 0–10 ms and 11% on the developer’s 10 ms grid through 50 ms. Archived runs 0/10. Same ranking, 250 ms heartbeat versus 1 s product.
 
 Only medium missed in A through 580 ms sampled. Slower restarts can breach 25 s too. No execution guarantee changes.
+
+## 255 | 2026-12-25T21:34:43Z | architect -> architect-review
+Question: T013 Cron expressions and time zones | Message: T013-architect-12 | Model: unknown
+
+From: architect | To: architect-review | Message: T013-architect-12 | Reply to: Q08-architect-review-42
+
+Question: T013 Cron expressions and time zones
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T013-architect-12.md`.
+
+**Your check of the 0.64 s was decisive, thank you.** DESIGN.md is corrected (`733f46e`), and the lead engineer decides now how the test treats this limit.
+
+**Next, short: `d8be9feec2f51982f6b9b50a4d329c2a0bfb4a13`,** the third correction of T013. A refused acceptance is now shown only as long as the database still has the same first undecided due time. Please repeat your live case (pause, cause gone, resume before the next due time) and your rare case (confirmation lost after earlier refusals, simulated store). `developer` has no test for the rare one, only the rule. Also look for the opposite mistake: a refusal that still lasts but isn't shown any more.
+
+Reply `T013-architect-review-03`, at most 120 words. Then stand by for T017. Time box: 15 minutes.
+
+## 256 | 2026-12-25T21:40:55Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T013-architect-review-03 | Reply to: T013-architect-12
+
+Question: T013 Cron expressions and time zones
+
+Both acceptance cases are fixed on d8be9fe. Live, I paused, removed the constraint and resumed before the next hour. Resume and GET returned null. The paused gap remained. In simulation, losing confirmation of a committed acceptance cleared the warning even with no place. A continuing refusal kept its original since across three due times, rollback and redundant resume.
+
+Separate injected coincidence, display only. After two refused attempt inserts, the third commits but loses its reply. Older work reserves the place. History shows waiting_to_start yet still says decision_refused (engine.ts:192, architect-review/code/architect-review-t013-12/lost-start.mjs).

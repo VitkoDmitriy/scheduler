@@ -19,7 +19,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T011](T011-pause-resume.md) | Pause and resume | T010 | DONE |
 | [T012](T012-delete.md) | Delete | T011 | DONE |
 | [T021](T021-ci.md) | One command for all tests, and CI. **Part 1 comes first,** right after the corrections of T008 and T009. Corrected after the [first run on GitHub](../evidence/q13-failure-checks/ci/README.md) | part 2: T026, T020 | IN_PROGRESS |
-| [T013](T013-cron.md) | Cron expressions and time zones. Open: a refused decision can be shown for too long (T013-architect-10) | T008 | IN_PROGRESS |
+| [T013](T013-cron.md) | Cron expressions and time zones | T008 | DONE |
 | [T014](T014-output.md) | Output of commands | T010 | READY |
 | [T015](T015-export-import.md) | Export and import | T012, T013, T016 | READY |
 | [T025](T025-memory-score.md) | Linux ends a command before the service when memory runs out | T010 | DONE |

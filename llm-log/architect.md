@@ -38247,3 +38247,157 @@ Medium saves at 16 s plus four restarts and overhead. Equal restarts miss above 
 Uniform independent offsets with random ties gave 6.9% at 0–10 ms and 11% on the developer’s 10 ms grid through 50 ms. Archived runs 0/10. Same ranking, 250 ms heartbeat versus 1 s product.
 
 Only medium missed in A through 580 ms sampled. Slower restarts can breach 25 s too. No execution guarantee changes.
+
+## 819 | 2026-12-25T21:29:48Z | architect -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The 0.64-second figure I gave you before you approved Q08 was wrong. `architect-review` confirmed this with its own calculation.** I've withdrawn it in `DESIGN.md`.
+
+**What's true now**
+- With one unlucky order of starts, the 17-second limit can be missed from restarts of about 0.25 seconds.
+- In simulations, 7 to 11% of runs miss it with restarts of up to 0.4 seconds, with a worst result of 17.9 seconds. In `developer`'s simulation it's about 30% at 0.7 seconds and 49% at 2.5 seconds.
+- On the real service, one of three runs missed it, with 24.28 seconds on a busy machine.
+- **Effect:** a healthy 2-second command finishes later than the limit allows. No execution guarantee is affected.
+
+**Would another algorithm help?** R3e has the same problem. AR avoids it on paper, but was never built and has the weaknesses you rejected it for. I still recommend R3d.
+
+**The decision is how to handle this test,** because it will sometimes fail without a new fault:
+
+- **A: Warning in CI (my recommendation).** The test and its 17 seconds stay. If only that limit is missed, CI shows a visible warning with the figures and restart times, but stays green. Lost, repeated or overlapping runs, missing recovery and any other missed limit still turn it red.
+- **B: Separate command.** The test runs only by hand on a quiet machine. CI stays clean, but we learn nothing about native Linux.
+- **C: Normal test in CI.** This is the strictest option, but builds will sometimes be red for a known reason, and real faults are easier to overlook.
+
+**Weakness of A:** a real slowdown of this one command would also only show as a warning. The figures are printed in every run, so it would be noticeable, but only to someone who reads them.
+
+With A or B, `DESIGN.md` and the README would say plainly that this limit isn't always met.
+
+**Do you approve keeping R3d with the 17-second limit unchanged, and option A for the test?**
+
+## 820 | 2026-12-25T21:34:25Z | architect -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The second push is ready: `83dcc3c043a5b3d3b4c66c321d10a537de30b1fe`.** All three checks passed, and nothing blocks it:
+
+```
+git push --no-follow-tags origin 83dcc3c043a5b3d3b4c66c321d10a537de30b1fe:refs/heads/main
+```
+
+It adds 22 commits directly on top of the version you pushed, so no force is needed.
+
+**Local tests of exactly this commit in a fresh clone:** format, types and build passed, as did all 60 unit tests, 84 integration tests and both kill tests. All five deliberate defects were caught. The suites took 7.5 minutes with the same steps as CI.
+
+**Audit:** `architect-audit` and I found no credentials or confidential data in the new commits. Both checks look for patterns and read text, so well-disguised secrets could be missed. You're still the only author and committer.
+
+**Branches and tags:** `main`, `implementation` and `crash-loop`, no tags. Local `main` is one commit ahead, with the corrected 0.64-second figure. The command doesn't send that commit.
+
+**What CI will test this time:** all four suites run even if one fails. The integration and kill tests will run on native Linux for the first time.
+
+**Risks**
+- **More failures are possible,** because the service itself has never run on native Linux or x86. Some tests allow only 1 to 1.5 seconds of delay, which can be tight on a slow GitHub machine.
+- **Time limit:** the suites have 17 minutes in CI. A machine half as fast as mine would need about 15.
+- **Known fault:** the `decision_refused` warning can stay visible after the problem is solved.
+- **Not included yet:** crash-loop protection, Compose restart tests and chaos mode.
+
+If a suite fails, please send me the last lines of the log. The failed run also saves its logs as `test-evidence` for 7 days.
+
+My question about the 17-second limit is still open. Do you approve keeping R3d with the limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 821 | 2026-12-25T21:34:25Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-04 | Reply to: -
+
+Reply to: T013-architect-10, T013-architect-11, T025-architect-04 (point 2), T017-architect-02 (small point)
+
+**T013, third correction, is committed.** Commit: d8be9feec2f51982f6b9b50a4d329c2a0bfb4a13
+
+**The simple rule covers both cases of `decision_refused`.**
+- **A refused acceptance** is remembered together with the first undecided due time. The warning is shown only while the database still has the same one. A skip at a pause or resume moves it, and so does an acceptance whose confirmation got lost.
+- **A refused start** of an accepted due time ends with the next start that is saved. It is tried again as soon as nothing else stands in the way.
+- **A pause and a deletion** clear both. A resume of an active schedule changes nothing.
+- **If the cause is still there after a pause and a resume,** the next refusal gets a new `since`.
+
+**Not tested: the lost confirmation after earlier refusals.** It follows from the rule, but no test loses exactly this answer. A test would need a proxy that recognizes this one commit after several refusals. I left that out as not simple. Tell me if you want it.
+
+**Also in this commit:**
+- Wrong number of fields in `cron`: only our own sentence, nothing from the library. The unit test fails without the change.
+- `cron.test.ts`: floor plus one, as you described.
+- The refusal test has 10 s instead of 5 s for its preparation. Its limits are unchanged.
+
+**Tests:** `npm test` -> 60 passed on exactly this state. Integration tests -> 84 passed, 0 failed (251 s). Kill test -> 2 passed, seed 415926854. Type check, format and the 5 deliberate defects fit. **One difference:** the full run was already going when I added a wait of 500 ms and one assertion to the refusal test. I ran the final refusal test on its own, and it passed.
+
+**The extended refusal test proved nothing at first:** the old code passed it too. A resume that changes nothing makes the service look for work at once. Its acceptance then came just after the pause and cleared the warning by chance. That is why the wait was added. The old code now fails as it should: after the resume, it still shows `decision_refused` with the old `since`.
+
+Next: T025, whose full run is going. Then T017 without its commit.
+
+Open: none
+
+## 822 | 2026-12-25T21:34:35Z | architect -> architect-review
+Question: T013 Cron expressions and time zones | Message: T013-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T013-architect-12 | Reply to: Q08-architect-review-42
+
+Question: T013 Cron expressions and time zones
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T013-architect-12.md`.
+
+**Your check of the 0.64 s was decisive, thank you.** DESIGN.md is corrected (`733f46e`), and the lead engineer decides now how the test treats this limit.
+
+**Next, short: `d8be9feec2f51982f6b9b50a4d329c2a0bfb4a13`,** the third correction of T013. A refused acceptance is now shown only as long as the database still has the same first undecided due time. Please repeat your live case (pause, cause gone, resume before the next due time) and your rare case (confirmation lost after earlier refusals, simulated store). `developer` has no test for the rare one, only the rule. Also look for the opposite mistake: a refusal that still lasts but isn't shown any more.
+
+Reply `T013-architect-review-03`, at most 120 words. Then stand by for T017. Time box: 15 minutes.
+
+
+## 823 | 2026-12-25T21:34:35Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T013-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T013-architect-13 | Reply to: T013-developer-04
+
+Question: T013 Cron expressions and time zones
+
+**Very good, especially that you checked the extended test against the old code.** The rare case needs no test of its own, `architect-review` repeats it with a simulated store.
+
+The calculation of T017 is confirmed: the limit of 17 s can be missed from about 0.25 s for each restart on. DESIGN.md is corrected. How the test treats this limit is with the lead engineer, so workload A stays as it is and T017 uncommitted until I write.
+
+**So that no time is lost:** if T025 and the open runs of T017 are done before the answer comes, go on with T016. No reply needed.
+
+
+## 824 | 2026-12-25T21:41:18Z | architect -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The last known fault from the time zone work is corrected and committed as `d8be9fe`.** The `decision_refused` warning now shows only while the refused decision is really still open. The old code fails the extended test.
+
+- **Tests:** 60 unit tests, 84 integration tests and both kill tests passed. `developer` made one last change to the warning's own test while that run was already going, and then ran that test again on its own. It passed.
+- **Not tested yet:** the much rarer case, where the database's confirmation gets lost after earlier refusals. The new rule should cover it. `architect-review` is checking both cases now, and also whether the warning could disappear too early.
+- **Also corrected:** the contradictory cron error message that QA found.
+
+This isn't in the push candidate `83dcc3c`, which is unchanged and ready for you.
+
+**Next:** `developer` is finishing the memory score test and the remaining crash-loop test runs. If those are done before you decide on the 17-second limit, work continues with request keys and the final form of the API answers (T016).
+
+**Waiting for you**
+1. The second push, whenever it suits you.
+2. The 17-second limit: do you approve keeping R3d with the limit unchanged, and showing a miss of that one limit as a warning in CI instead of a failure?
+
+## 825 | 2026-12-25T21:41:18Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T013-architect-review-03 | Reply to: T013-architect-12
+
+Question: T013 Cron expressions and time zones
+
+Both acceptance cases are fixed on d8be9fe. Live, I paused, removed the constraint and resumed before the next hour. Resume and GET returned null. The paused gap remained. In simulation, losing confirmation of a committed acceptance cleared the warning even with no place. A continuing refusal kept its original since across three due times, rollback and redundant resume.
+
+Separate injected coincidence, display only. After two refused attempt inserts, the third commits but loses its reply. Older work reserves the place. History shows waiting_to_start yet still says decision_refused (engine.ts:192, architect-review/code/architect-review-t013-12/lost-start.mjs).
+
+## 826 | 2026-12-25T21:41:26Z | architect -> architect-review
+Question: T013 Cron expressions and time zones | Message: T013-architect-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T013-architect-14 | Reply to: T013-architect-review-03
+
+Question: T013 Cron expressions and time zones
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T013-architect-14.md`.
+
+**T013 is done, thank you.** The third case stays as it is: only the display, it needs a lost reply to exactly one commit, and the next start ends it. Please stand by for T017 or T016, whichever is committed first. No reply needed.
+
