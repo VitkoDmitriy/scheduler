@@ -12,7 +12,7 @@ import type { Schedule } from './schedules.ts';
 import { enforceLimit } from './time-limit.ts';
 import { Turns } from './turns.ts';
 
-/** How often the service looks for due work. Provisional, until Q15. */
+/** How often the service looks for due work if nothing wakes it earlier. No promise about starts. */
 const LOOK_EVERY_MS = 200;
 const SAVE_AGAIN_AFTER_MS = 250;
 const SIGN_OF_LIFE_EVERY_MS = 1_000;
@@ -75,7 +75,10 @@ export class Engine {
   readonly #places = new Map<string, 'reserved' | 'launched'>();
   /** Suspects that are being started or are running, until their result is saved (Q08). */
   readonly #suspects = new Set<string>();
-  /** Resolved when something has changed that can allow a start. */
+  /**
+   * Resolved when something has changed that can allow a start. Never after an error or without a
+   * change: work that cannot be done would then keep the loop busy.
+   */
   #change = Promise.withResolvers<void>();
   /** The latest attempt that this process has decided on, by schedule. */
   readonly #attempts = new Map<string, CurrentAttempt>();
@@ -282,11 +285,13 @@ export class Engine {
   async #accept({ id: scheduleId, undecidedFrom }: UndecidedWork): Promise<void> {
     this.#busy.add(scheduleId);
     try {
-      await this.#turns.take(scheduleId, async () => {
-        if (!this.#isStopping)
-          await this.#decide({ scheduleId, undecidedFrom }, () => this.#runs.accept(scheduleId));
-      });
-      this.#change.resolve();
+      const isAccepted = await this.#turns.take(
+        scheduleId,
+        async () =>
+          !this.#isStopping &&
+          (await this.#decide({ scheduleId, undecidedFrom }, () => this.#runs.accept(scheduleId))),
+      );
+      if (isAccepted) this.#change.resolve();
     } catch (error) {
       this.#log.warn({ err: error, scheduleId }, 'a due time could not be accepted yet');
     } finally {
@@ -322,7 +327,11 @@ export class Engine {
       const current = this.#attempts.get(scheduleId);
       const attemptId = current?.launchedAt === null ? current.id : randomUUID();
       const outcome = await this.#turns.take(scheduleId, () => this.#launch(scheduleId, attemptId));
-      if (!outcome) return;
+      if (!outcome) {
+        // Paused or deleted in the meantime. Others may be waiting for the place.
+        this.#leavePlace(scheduleId);
+        return;
+      }
       if ('permanentReason' in outcome) {
         this.#leavePlace(scheduleId);
         await this.#handleLaunchFailure(scheduleId, attemptId, outcome);

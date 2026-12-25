@@ -112,12 +112,13 @@ export class RunStore {
   }
 
   /** Accepts the latest due time if the schedule is free. Nothing is started, so no place is needed. */
-  accept(scheduleId: string): Promise<void> {
+  accept(scheduleId: string): Promise<boolean> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
-      if (schedule?.state !== 'active' || (await findOpenOccurrence(queries, scheduleId))) return;
+      if (schedule?.state !== 'active') return false;
+      if (await findOpenOccurrence(queries, scheduleId)) return false;
       // Waiting for the lock can take long, and what counts is the moment of the decision.
-      await acceptLatest(queries, schedule, new Date());
+      return acceptLatest(queries, schedule, new Date());
     });
   }
 
@@ -364,9 +365,9 @@ async function countFailures(queries: Queries, scheduleId: string, dueAt: Date):
 }
 
 /** The latest due time that has passed is accepted, and everything before it is skipped. */
-async function acceptLatest(queries: Queries, schedule: Schedule, now: Date): Promise<void> {
+async function acceptLatest(queries: Queries, schedule: Schedule, now: Date): Promise<boolean> {
   const dueAt = latestDueTime(dueRule(schedule), now);
-  if (!dueAt || dueAt < schedule.undecidedFrom) return;
+  if (!dueAt || dueAt < schedule.undecidedFrom) return false;
   const previous = await findPrevious(queries, schedule.id);
   const rule = { reason: 'newer_due_time_accepted', acceptedDueAt: dueAt } as const;
   await saveSkipped(queries, schedule, { before: dueAt, decidedAt: now, rule, previous });
@@ -377,6 +378,7 @@ async function acceptLatest(queries: Queries, schedule: Schedule, now: Date): Pr
   );
   await saveDecidedUpTo(queries, schedule, dueAt);
   await noteAcceptance(queries, schedule, { dueAt, now });
+  return true;
 }
 
 /** For a pause or a resume: everything that has passed is skipped, also at this very moment. */
