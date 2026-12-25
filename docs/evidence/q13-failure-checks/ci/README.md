@@ -14,8 +14,10 @@ Reported by the lead engineer, who pushes and reads the results. No agent has se
 | Got | `The service cannot start: it has to be started directly by Docker's init` |
 | Not run | Integration tests, kill test and its deliberate defects, because the command ends at the first failed suite |
 
-**Cause** (read from the code by `architect`, reproduction by `developer` is open): the service refused to start on both systems, but for different reasons. On macOS the first check ends it, because the platform isn't Linux. On a Linux host this check passes, and the next one finds that the parent of the service isn't Docker's init. The test knew only the reason of macOS.
+**Cause** (read from the code by `architect`, reproduced by `developer` in a Linux container on a Mac, where the same test fails with the same message and the other 59 pass): the service refused to start on both systems, but for different reasons. On macOS the first check ends it, because the platform isn't Linux. On a Linux host this check passes, and the next one finds that the parent of the service isn't Docker's init. The test knew only the reason of macOS.
 
-**So it is an assumption of the test, not a hole in the safeguard.** The message was correct, but it didn't say that the service belongs into its container. The correction is in T021.
+**So it is an assumption of the test, not a hole in the safeguard.** The message was correct, but it didn't say that the service belongs into its container. The correction is `257d5d0` (T021): the message names the container, and the test also expects the exact reason of its platform. The checks themselves are unchanged. All suites now run in CI, also after one that failed.
+
+**More places that could fail there without a fault of the service** were found by `architect-review` by reading: two tests that depend on the speed of the machine or on the moment, five builds at once, and lost logs. Their correction is open (T021-architect-02).
 
 **What this run doesn't show:** whether the service itself works on native Linux. No test with containers has run there yet.

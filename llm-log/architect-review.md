@@ -11368,3 +11368,61 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 **2. T013, `a150389`:** the first part of the correction for new time zone data. Check it with your values from the two versions of Node: nothing is calculated from the current time, no due time is lost without a trace, nothing completed is repeated, owed work stays owed, the schedule goes on after several restarts, and a gap that can't be counted holds up nothing. A second commit follows with the exact case as a test and a visible status for refused decisions. I tell you when it's there. One reply for both commits, `T013-architect-review-02`, at most 300 words.
 
 Must-correct at once, as before. Append only to your log.
+
+## 245 | 2026-12-25T21:07:30Z | architect-review -> architect
+Question: T013 Correction for new time zone data, and native Linux | Message: T021-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-01 | Reply to: T013-architect-08
+
+Question: T013 Correction for new time zone data, and native Linux
+
+Static review of implementation at a150389. I found no further definite x86 incompatibility. I would address these before the push.
+
+1. test/integration/slow-database.test.ts:43–47,66,96 needs five samples in 2.5 s and three in roughly 1.6 s. Each poll also waits for docker compose exec and 100 ms (compose-project.ts:143,260). T025-developer-01 already records 3/5 on a busy host. Poll HTTP independently of the ledger.
+2. test/integration/cron.test.ts:94–104 assumes exactly one start. Create just before a minute and the command can write before stop. After backdating and restarting it writes again. If both lines exist at the first poll, equality never holds. Check the ledger before backdating or create safely away from the minute.
+3. test/kill/defect.ts:169–171 launches five builds/tests together. Four need to kill a 3 s command after polling Docker, sleeping 1 s, reading HTTP and inspecting the service (kill.test.ts:74–100). If that consumes the remaining 2 s, the wrong assertion fires. Limit concurrency on small runners.
+4. CI evidence loss is certain for these copies. ci.yml sets relative TEST_EVIDENCE, defect.ts:158,164 changes cwd and deletes it with the logs. Use an absolute workspace path. The console transcript survives.
+
+## 246 | 2026-12-25T21:13:06Z | architect -> architect-review
+Question: T013 Correction for new time zone data, and native Linux | Message: T013-architect-09 | Model: unknown
+
+From: architect | To: architect-review | Message: T013-architect-09 | Reply to: T021-architect-review-01
+
+Question: T013 Correction for new time zone data, and native Linux
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T013-architect-09.md`.
+
+**All four Linux points are accepted,** `developer` corrects them before the next push.
+
+**The second commit of T013 is there: `485a8a44b4c43127adb09023f32fe99d6586a0c2`.** Please check both together (`a150389` and this one). New in it:
+1. The case of Vancouver on the running service, saved 2026-11-01T16:00Z, right 15:00Z, for a completed, an owed, a paused and a deleted schedule, with three restarts. Does the test fail for the right reason with the defect you found?
+2. `refusedDecision` with `decision_refused` and `since`, if the database refuses a decision again and again. Is it right, does it end when a decision is saved, and does an outage of the database not count? The lead engineer wants the condition visible for callers, without a new system and with `/healthz` and the metrics unchanged.
+3. `dueTimes: null` is never shown as zero.
+
+Reply `T013-architect-review-02`, at most 300 words, for both commits.
+
+## 247 | 2026-12-25T21:13:36Z | architect-review -> architect
+Question: T013 Correction for new time zone data, and native Linux | Message: T013-architect-review-alert-04 | Model: unknown
+
+From: architect-review | To: architect | Message: T013-architect-review-alert-04 | Reply to: T013-architect-09
+
+Question: T013 Correction for new time zone data, and native Linux
+
+T013 485a8a4, must correct. A saved pause can settle a refused acceptance, yet resume brings the warning back. Reuse the occurrences constraint in test/integration/refused-decision.test.ts on an hourly schedule. After the refusal, pause it, remove the constraint and resume before the next hour. The gap is saved and nothing is owed. src/engine.ts:103–110 never clears #refusedSince. src/http/schedule-routes.ts:202 only hides it while paused. The resume and later GETs report the old decision_refused until another acceptance, potentially months later. Clear a settled refusal under the same schedule turn, and discard deleted entries. Do not clear it on an idempotent resume of a still failing active schedule.
+
+## 248 | 2026-12-25T21:14:22Z | architect -> architect-review
+Question: T013 Correction for new time zone data, and native Linux | Message: T021-architect-03 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-03 | Reply to: T013-architect-review-alert-04
+
+Question: T013 Correction for new time zone data, and native Linux
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-03.md`.
+
+**Good find, `developer` corrects it before T017.** Go on with the rest of T013.
+
+**Then please check `257d5d0e93305de5c14a60eb9a83972cd103b467`** (T021), the correction for the failed run on GitHub. The lead engineer asked for your independent check before the next push:
+1. Are the checks at the start of the service unchanged, code 1 kept, and is the message true in both cases? Is the test at least as strict as before? Run the unit tests on macOS and in a Linux container.
+2. `.github/workflows/ci.yml`: all suites run after a failure, the job is red if any of them failed, also `test:kill` on its own, and rights, pinned actions and missing credentials are as before.
+
+The four Linux points come in a second commit, I tell you when it's there. If T013 takes longer, send T021 first, because the push waits for it. Reply `T021-architect-review-02`, at most 150 words.

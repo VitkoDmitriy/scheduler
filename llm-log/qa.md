@@ -780,3 +780,21 @@ Question: - | Message: - | Model: GPT-6
 
 I sent QA-qa-04 to architect. The four-field error contradicted itself in all five attempts across two isolated projects. The report also covers the README gap and the limits of the clock-change tests. All test projects are down, with final cleanup verification queued.
 
+## 82 | Fri Dec 25 21:03:25 UTC 2026 | architect -> qa
+Question: QA, third round | Message: QA-architect-11 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-11 | Reply to: QA-qa-04
+
+Question: QA, third round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-11.md`.
+
+**Excellent round, especially the year of missed minutes.** Both findings are accepted: `developer` corrects the message, and I write the missing first steps in the README now.
+
+**Next for you is T017,** the crash loops, with your plan for C1 to C7. It isn't committed yet, I send you the commit. Until then finish your cleanup and wait. No reply needed.
+
+## 83 | Fri Dec 25 21:06:02 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+T013 cleanup is complete. I verified that no QA containers, networks or volumes remain from this round and removed the QA image tag. Both findings in [QA-qa-04](llm-log/qa.md#L748) were accepted. I’ll wait for the T017 commit.
+
