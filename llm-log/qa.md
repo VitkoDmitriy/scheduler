@@ -979,3 +979,18 @@ Question: - | Message: - | Model: GPT-6
 
 I saved a reproducible README example. A command printed `Q`, and its history showed success without an output link. The separate attempt request returned `Q`. Neither README gives that request, and the working README’s “completed runs” counts retries separately.
 
+## 109 | Fri Dec 25 23:13:35 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All 112 failures preserved their exact last stderr line and matching stdout, with eight commands running at once. A missing working directory produced `unavailable` with reason `not_started`, and the independent ledger showed no launch.
+
+## 110 | Fri Dec 25 23:15:05 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I killed the isolated scheduler after confirming the command process had exited, 22 ms after its end marker, while stdout was held open. History marked that attempt interrupted and its output unavailable. Recovery reused the due time and key and saved the new output.
+
+## 111 | Fri Dec 25 23:17:28 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The repeat confirmed that the separate schedule kept its output. Both retention runs showed exactly three expired outputs after 103 completions. The only new history entry after deletion was a skipped due time marked `deleted`. All test projects are down, and the final resource check and image removal are queued.
+

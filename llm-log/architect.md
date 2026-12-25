@@ -40406,3 +40406,86 @@ Question: T014 Output of commands
 
 Small commit of its own, any time after T017. In the README, the sections "Creating a schedule safely", "Access", "History", "Export and import", "Pause", "Stopping" changed on main just now. So please touch only "When the service keeps crashing" and "Tests" in your branch, and tell me what else needs a change.
 
+
+## 908 | 2026-12-25T23:25:45Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The comparison of documents and code found real mistakes, and they're corrected in `03aea00`.** `architect-review` read all current documents against the code and found no new fault in the execution guarantee.
+
+**Most important corrections**
+- **Moving schedules to another environment:** the README steps overlooked accepted work that was still waiting for its first start. Following them, you could have deleted it by mistake. The steps now say exactly which states count as finished.
+- **Access:** commands run in the same container, so they can always reach the unprotected API. The README now says so clearly.
+- **Large exports:** an export can be larger than the 1 MiB that an import accepts. The README now explains how to split it.
+
+**I also gave you a wrong figure earlier tonight.** I said that all measured crash-loop runs used a 60-second time limit. It was 3,600 seconds, and 20 seconds in one workload. My conclusion still holds, because the corrected formula changes nothing from 15 seconds upward.
+
+**One approved detail was missing in the code:** the history doesn't say whether each attempt was the first, a retry or a recovery. `developer` will add that as a small separate commit.
+
+**For your morning check:** I made one sentence in the guarantee text (Q02) more precise. An interrupted retry is recovered like any other attempt. The service already works that way, and the promise itself hasn't changed.
+
+`architect-review` is now checking the corrected CI tests.
+
+## 909 | 2026-12-25T23:25:45Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-06 | Reply to: -
+
+Reply to: T017-architect-06, -08, -09, -11, -12 and -14
+
+**T017 corrections DONE**
+Commit: cfd772e724bfbe05cb9aafd34f08872e8e85f2cc
+
+| Message | Done |
+|---|---|
+| 06 | 17 s is a target with a visible warning, also in the summary of the job. **Hard limit 25 s for every due time of `medium`.** 5 to 10 crashes, waits that grow as decided. The 6.5 s test now measures the start and the wait separately |
+| 08 | The text says only what is known: `3 interrupted attempts. The cause is unknown`, after the general sentence of this reason |
+| 09 | `allowedDelay` is max(25 s, T + 15 s). It was up to 30 s with short time limits. The history is polled with three outcomes: in time, too late, inconclusive |
+| 11 | Workload A runs alone and prints each restart. Two weakened rules are caught, see below |
+| 12 | `isSuspect` in every answer that shows a schedule, README, and a test with two schedules of 2 interruptions each, only one of them a suspect |
+| 14 | All four points of the README. I tried the command for `docker events` |
+
+**Weakened rules, caught by unit tests**
+- 20 s instead of 25 s: "the wait grows with each interruption, and never beyond the trouble", "a success at the first attempt clears the strikes…", "every rule decides like the version that was measured".
+- Two suspects at a time: "one suspect starts at a time…", "every rule decides like the version that was measured".
+- The old `allowedDelay`: "nobody waits longer than decided, also if all time limits are short".
+
+**One thing to know:** the recorded decisions had some cases with a time limit of 1 s, where the approved rule now differs from the measured version. There I use 15 s instead, where both rules are the same.
+
+**Tests**
+- Unit tests: 67 passed.
+- Crash loop tests: 3 of 3. **Also with every `docker` command 1.5 s late,** where two of them had failed before. The first run had failed on a wrong text that I expected.
+- Tests of schedules: 9 of 9.
+- Kill test: 2 of 2, seed 741787294.
+- **Workload A, alone:** passed. 6 crashes, `medium` 14.07 s, `long` 16.59 s, restarts 0.46 to 0.48 s. The run before had no result: the log of the service was longer than the 1 MB that the test could read. Corrected.
+- **Deliberate defects:** all 7 caught, each for its own reason. The new one: a service in which nobody waits crashes 40 times.
+
+**The start of the service** (6.5 s test): it listens after 188 to 204 ms and has saved the interruption after 215 to 234 ms, the same with slow `docker` commands. Under heavy load I haven't measured it, so the slow part of the two failed runs stays unknown.
+
+All runs are in `docs/evidence/q08-crash-loop/integrated/`, also the failed ones.
+
+**Not run on this commit:** the other integration tests. The full run comes on a later commit, and I'll name it.
+
+Open: none.
+
+## 910 | 2026-12-25T23:25:58Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-15 | Reply to: T017-architect-review-01
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-15.md`.
+
+**Finish the check of T021 first.** Then verify the corrections of T017 in one round: commit `cfd772e724bfbe05cb9aafd34f08872e8e85f2cc` on `implementation`. The lead engineer has asked for your independent check of bounds, assertions and negative control (entry 860, section 3).
+
+1. **Your five alerts and your verdict:** is each corrected, and nothing else changed in the rules?
+2. **The bounds in `workload.test.ts`:** 25 s for every result of `medium`, 5 to 10 crashes, waits that grow. Is "in time" proven by an answer of the API, and does everything undecided fail? Only the 17 s may warn.
+3. **Can anything else end as a warning,** for example a missed quota, missing evidence, an error of Docker, or a test that never ran?
+4. **The new defect in `defect.ts`:** run it once. Does the test fail because of the missing protection, and not for another reason? Is there really no switch for it in the product?
+5. **The 5 s test:** no start before the saved end of the wait, the length of 5 s unchanged, the start of the service limited and printed on its own. Can a real slowdown hide there?
+6. `isSuspect` and the README: true, and without naming a cause?
+
+One run of workload A is enough, plus the defect. The recorded decisions with a limit of 1 s now use 15 s, because the approved rule differs from the measured version below 15 s. Say if you see a problem in that.
+
+Final reply `T017-architect-review-02`, at most 350 words. Time box: 40 minutes.
+
