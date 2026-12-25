@@ -54,6 +54,7 @@ const COLUMNS = `id, user_number as "userNumber", name, command, cron,
   ) as "isRetryNext"`;
 
 const SEQUENCE_EXHAUSTED = '2200H';
+const NO_NUMBER_LEFT = 'No user number is left for so many schedules';
 
 type RuleSettings = Pick<Schedule, 'createdAt' | 'cron' | 'intervalSeconds' | 'timezone'>;
 
@@ -87,44 +88,53 @@ export class ScheduleStore {
   /** All schedules that are not deleted, in the order of their creation. */
   list(): Promise<Schedule[]> {
     return this.#database.query<Schedule>(
-      `select ${COLUMNS} from schedules where state <> 'deleted' order by created_at, id`,
+      `select ${COLUMNS} from schedules where state <> 'deleted' order by user_number`,
     );
   }
 }
 
-export async function createSchedule(
+/**
+ * Creates all of them or none, in this order. One statement, so that also the largest import fits
+ * into the time of a transaction.
+ */
+export async function createSchedules(
   queries: Queries,
-  settings: ScheduleSettings,
-): Promise<Schedule> {
+  settings: readonly ScheduleSettings[],
+  state: 'active' | 'paused',
+): Promise<Schedule[]> {
+  if (settings.length === 0) return [];
+  // A number is used up even if the transaction fails, so a request that cannot succeed takes none.
+  const [numbers] = await queries.query<{ left: number }>(
+    `select (seqmax - last_value + case when is_called then 0 else 1 end)::float8 as left
+     from schedule_user_numbers, pg_sequence
+     where seqrelid = 'schedule_user_numbers'::regclass`,
+  );
+  if (!numbers || numbers.left < settings.length) throw new NoUserNumberLeft(NO_NUMBER_LEFT);
   const createdAt = new Date();
-  const firstDueTime = nextDueTime(dueRule({ ...settings, createdAt }), createdAt);
+  const rows = settings.map((one, position) => ({
+    ...one,
+    id: randomUUID(),
+    position,
+    firstDueAt: nextDueTime(dueRule({ ...one, createdAt }), createdAt),
+  }));
   try {
-    const [schedule] = await queries.query<Schedule>(
+    const created = await queries.query<Schedule>(
       `insert into schedules (id, name, command, cron, interval_seconds, timezone, env,
-         working_directory, retries, time_limit_seconds, created_at,
-         decided_until, next_due_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12)
+         working_directory, retries, time_limit_seconds, state, created_at, decided_until,
+         paused_at, next_due_at)
+       select id, name, command, cron, "intervalSeconds", timezone, env, "workingDirectory", retries,
+         "timeLimitSeconds", $2, $3, $3, $4, "firstDueAt"
+       from json_to_recordset($1) as given (position integer, id uuid, name text, command text,
+         cron text, "intervalSeconds" integer, timezone text, env jsonb, "workingDirectory" text,
+         retries integer, "timeLimitSeconds" integer, "firstDueAt" timestamptz)
+       order by position
        returning ${COLUMNS}`,
-      [
-        randomUUID(),
-        settings.name,
-        settings.command,
-        settings.cron,
-        settings.intervalSeconds,
-        settings.timezone,
-        settings.env,
-        settings.workingDirectory,
-        settings.retries,
-        settings.timeLimitSeconds,
-        createdAt,
-        firstDueTime,
-      ],
+      [JSON.stringify(rows), state, createdAt, state === 'paused' ? createdAt : null],
     );
-    if (!schedule) throw new Error('the database returned no schedule');
-    return schedule;
+    return created.sort((one, other) => one.userNumber - other.userNumber);
   } catch (error) {
     if (isAnswer(error) && error.code === SEQUENCE_EXHAUSTED) {
-      throw new NoUserNumberLeft('No user number is left for another schedule', { cause: error });
+      throw new NoUserNumberLeft(NO_NUMBER_LEFT, { cause: error });
     }
     throw error;
   }

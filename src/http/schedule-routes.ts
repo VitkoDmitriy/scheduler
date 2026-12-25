@@ -1,13 +1,10 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { findCronProblem, isTimeZone } from '../cron.ts';
 import type { CurrentAttempt, Engine } from '../engine.ts';
-import { RequestKeyReused, type RequestKeys } from '../request-keys.ts';
+import type { RequestKeys } from '../request-keys.ts';
 import {
-  createSchedule,
-  NoUserNumberLeft,
+  createSchedules,
   type Schedule,
-  type ScheduleSettings,
   type ScheduleStore,
   upcomingDueTime,
 } from '../schedules.ts';
@@ -23,65 +20,19 @@ import {
 } from '../history.ts';
 import type { SkipRule } from '../skipped.ts';
 import { RequestError } from './errors.ts';
-import { rawBody } from './raw-body.ts';
+import { answerOnce } from './repeatable.ts';
+import {
+  parse,
+  parseImport,
+  parseNewSchedule,
+  presentSettings,
+  wholeNumber,
+} from './schedule-input.ts';
 import { explainAttempt, explainOccurrence, explainSkip, explainWaiting } from './reasons.ts';
 
 // The only translation between HTTP and the rest of the service.
 
-/** About 30 years. Keeps every due time within what dates and the database can represent. */
-const LONGEST_INTERVAL_SECONDS = 1_000_000_000;
-
-/** Neither the database nor an operating system can pass on other text unchanged. */
-const text = z
-  .string()
-  .refine(
-    (value) => !value.includes('\0') && value.isWellFormed(),
-    'must be valid text without NUL',
-  );
-
-const wholeNumber = (min: number, max: number) => {
-  const error = `must be a whole number from ${min} to ${max}`;
-  return z.number({ error }).int({ error }).min(min, { error }).max(max, { error });
-};
-
-const newSchedule = z
-  .strictObject(
-    {
-      name: text.optional(),
-      command: text.refine((value) => value.trim() !== '', 'must not be empty'),
-      cron: text
-        .superRefine((value, context) => {
-          const message = findCronProblem(value);
-          if (message !== undefined) context.addIssue({ code: 'custom', message });
-        })
-        .optional(),
-      intervalSeconds: wholeNumber(1, LONGEST_INTERVAL_SECONDS).optional(),
-      timezone: text
-        .refine(
-          isTimeZone,
-          'must be UTC or the name of an IANA time zone with its area, for example Europe/Berlin',
-        )
-        .default('UTC'),
-      env: z
-        .record(
-          z
-            .string()
-            .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must consist of letters, digits and _')
-            .refine((name) => !name.startsWith('SCHEDULER_'), 'SCHEDULER_ belongs to the service'),
-          text,
-        )
-        .default({}),
-      workingDirectory: text
-        .refine((value) => value.startsWith('/'), 'must be an absolute path')
-        .optional(),
-      retries: wholeNumber(0, 5).default(0),
-      timeLimitSeconds: wholeNumber(1, 86_400).default(3_600),
-    },
-    { error: (issue) => (issue.code === 'invalid_type' ? 'must be a JSON object' : undefined) },
-  )
-  .refine(({ cron, intervalSeconds }) => (cron === undefined) !== (intervalSeconds === undefined), {
-    error: 'exactly one of cron and intervalSeconds is needed',
-  });
+const LARGEST_IMPORT_BYTES = 1_048_576;
 
 /** Query settings arrive as text. The cursor is the due time of the last entry that was shown. */
 const historyPage = z.strictObject({
@@ -107,17 +58,27 @@ export function registerScheduleRoutes(
     return schedule;
   };
 
-  app.post('/schedules', async (request, reply) => {
+  app.post('/schedules', (request, reply) => {
     const settings = parseNewSchedule(request.body);
-    const key = readRequestKey(request);
-    const { status, body, isRepeated } = await requestKeys
-      .answerOnce({ kind: 'create_schedule', key, content: rawBody(request) }, async (queries) => {
-        const schedule = await createSchedule(queries, settings);
-        return { status: 201, body: JSON.stringify(present(schedule)) };
-      })
-      .catch(refuseKnownProblems);
-    if (isRepeated) reply.header('idempotency-replayed', 'true');
-    return reply.code(status).type('application/json; charset=utf-8').send(body);
+    return answerOnce(requestKeys, 'create_schedule', { request, reply }, async (queries) => {
+      const [schedule] = await createSchedules(queries, [settings], 'active');
+      if (!schedule) throw new Error('the database returned no schedule');
+      return { status: 201, body: JSON.stringify(present(schedule)) };
+    });
+  });
+
+  // Definitions only: no ID, state or history.
+  app.get('/export', async () => ({
+    version: 1,
+    schedules: (await schedules.list()).map(presentSettings),
+  }));
+
+  app.post('/import', { bodyLimit: LARGEST_IMPORT_BYTES }, (request, reply) => {
+    const settings = parseImport(request.body);
+    return answerOnce(requestKeys, 'import', { request, reply }, async (queries) => {
+      const created = await createSchedules(queries, settings, 'paused');
+      return { status: 201, body: JSON.stringify({ ids: created.map(({ id }) => id) }) };
+    });
   });
 
   app.get('/schedules', async () => ({ schedules: (await schedules.list()).map(present) }));
@@ -180,54 +141,6 @@ function readScheduleId(text: string): string {
 
 function unknownSchedule(id: string): RequestError {
   return new RequestError(404, 'not_found', `There is no schedule ${id}`);
-}
-
-/** Undefined behavior of a client, such as two keys, must not look like protection. */
-function readRequestKey(request: FastifyRequest): string | null {
-  const keys = request.raw.headersDistinct['idempotency-key'];
-  if (keys === undefined) return null;
-  const [key] = keys;
-  if (keys.length === 1 && key !== undefined && /^[\x21-\x7e]{1,255}$/.test(key)) return key;
-  const message = 'Idempotency-Key must be one value of 1 to 255 visible ASCII characters';
-  throw new RequestError(400, 'invalid_request', message, 'Idempotency-Key');
-}
-
-function refuseKnownProblems(error: unknown): never {
-  if (error instanceof NoUserNumberLeft) {
-    throw new RequestError(409, 'no_user_number_left', error.message);
-  }
-  if (error instanceof RequestKeyReused) {
-    throw new RequestError(409, 'request_key_reused', error.message, 'Idempotency-Key');
-  }
-  throw error;
-}
-
-function parseNewSchedule(body: unknown): ScheduleSettings {
-  const settings = parse(newSchedule, body);
-  return {
-    ...settings,
-    name: settings.name ?? null,
-    cron: settings.cron ?? null,
-    intervalSeconds: settings.intervalSeconds ?? null,
-    workingDirectory: settings.workingDirectory ?? null,
-  };
-}
-
-/** Returns the checked value or refuses the request and names every field that is wrong. */
-function parse<T>(schema: z.ZodType<T>, value: unknown): T {
-  const result = schema.safeParse(value);
-  if (result.success) return result.data;
-  const problems = result.error.issues.map(({ path, message }) =>
-    [path.join('.') || 'request', message].join(': '),
-  );
-  const fields = new Set(
-    result.error.issues.flatMap((issue) =>
-      issue.code === 'unrecognized_keys' ? issue.keys : issue.path.slice(0, 1).map(String),
-    ),
-  );
-  const [field] = fields;
-  const single = fields.size === 1 ? field : undefined;
-  throw new RequestError(400, 'invalid_request', problems.join('; '), single);
 }
 
 /** The database refuses to save the next decision, so the schedule stands still. The log says why. */

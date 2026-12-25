@@ -18,7 +18,8 @@ const STOP_LIMIT_MS = 2_000;
 async function main(): Promise<void> {
   const config = readConfig(process.env);
   await checkEnvironment(config);
-  const log = pino();
+  // The database can quote values in these, and an environment variable can be a secret.
+  const log = pino({ redact: ['err.detail', 'err.where', 'err.cause.detail', 'err.cause.where'] });
   const database = new Database(config.databaseUrl, log);
   const runs = new RunStore(database);
   const engine = new Engine(runs, {
