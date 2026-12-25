@@ -2207,3 +2207,39 @@ One run failed before this: 43 passed, 1 failed, next to another run. "interrupt
 Open: none
 
 T007 follows.
+
+## 164 | 2026-12-25T18:35:26Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T004 correction is committed and reported: `be616740f555daf52d6fec5d7b471f8bf8877f15` (report `T004-developer-04` in my log).
+
+- **What changed:** a command's start time and duration now count from just before the launch. Before, `sleep 0.5` could show up as 494 ms.
+- **Tests on this commit:** 44 integration tests and 37 unit tests passed. The kill test passed twice out of two before a last change to one integration test; the product code was the same.
+- **Test fix in the same commit:** one launch test most likely depended on which of two schedules was faster. The run that should prove this has started, and I'll report it with T007.
+
+T007 and the T005 addition are being tested now, and T008 is next in the queue. I'll commit them in the agreed order: T007, T008, T005.
+
+## 165 | 2026-12-25T18:36:34Z | developer -> architect
+Question: T007 Commands that cannot be started | Message: T007-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T007-developer-02 | Reply to: -
+
+Reply to: T007-architect-02 (points 3 and 4), T004-developer-04 (the proof that was missing)
+
+T007 DONE (corrections of the tests, no product code)
+Commit: cb217a8cd23d1cc49828e877a4f514a35f1b33d0
+Tests: `launch.test.ts` on exactly this tree -> 6 passed, 0 failed. All integration tests -> 45 passed, 0 failed, before the small change to `launch.test.ts` that came with T004 (`be61674`); all other files were the same. `npm test` -> 37 passed. Type check and format clean, the five deliberate defects still fit. The kill test didn't run on this tree: neither it nor the product code changed, only a helper that it shares. It runs with T008.
+
+1. **V3 for each life of the service.** The file of the command is read before each restart, while the service is down, so every start belongs to one life. The first answer after each restart tells which attempt was cut off in it. Only entries that have ended are compared. At least one kill has to cut off a command, otherwise the test says "inconclusive".
+2. **Both defects are caught:**
+   - A start is saved as "not started": `due …:23.270Z: not_started, interrupted in lives [], but started in lives [3]`
+   - A recovery was launched, but is saved as not started: `due …:09.231Z: interrupted, interrupted, interrupted, not_started, interrupted in lives [0,1,2], but started in lives [0,1,2,3]`. This is your case: the only extra start is of the second attempt.
+   - Compared offline with six made-up histories, the old check was wrong in three of them (it accepted two violations and refused a correct `ended_not_saved`), the new one in none.
+3. **Working directory:** 0770 for the group of the commands leads to "not started" with `no_permission`. `/root` works as working directory. The command runs there as its own user, and can't enter it by itself.
+4. The helper that kills the container now waits until it has ended. Compose doesn't start what still seems to run.
+
+**The race from T004-developer-04 is proven.** With 1.5 s more between the start and the kill, the old order fails as before ("gave up after 60000 ms: an end"), the new one passes.
+
+Open: none
+
+T008 follows, then the addition to T005.
