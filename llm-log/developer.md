@@ -6409,3 +6409,46 @@ Commit: ff8e373ec66be71262621162150df14bf71995e2
 **Tests:** the four files (pause, late commit, launch, output) -> 26 passed. Unit tests -> 69 passed. **Not run on this commit:** all other integration tests. They come with the next complete run, and I will name its commit.
 
 Open: none.
+
+## 559 | 2026-12-25T23:44:42Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T024 doesn't need to wait for T017. I'm taking the T017 changes out of its state and committing it on its own:
+
+## 560 | 2026-12-25T23:44:59Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Exactly the T024 files remain, and the difference to the next state is exactly T017. Committing:
+
+## 561 | 2026-12-25T23:45:09Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-01 | Reply to: -
+
+Reply to: -
+
+**T024 DONE**
+Commit: 73a04b90ca442dca1604c74bed2a1aa62d70d852
+
+**Tests**
+- **Tests for stopping on this code:** 7 of 7 passed, and 7 of 7 with every `docker` command 1.5 s late and the containers on two processors.
+- **Their first run had one failure, by a mistake of the test:** it waited until `/healthz` says `stopping` while only the answer to a pause was missing. Nothing else ran, so the service had already closed its port and only waited for this answer. The test now looks for the line "stopping" in the log.
+- Unit tests: 70 passed.
+- **All integration tests** on an earlier state of this ticket: 129 passed, 1 failed. That was the crash loop test with its tolerance of 6.5 s (8,507 ms), which T017 has replaced since. The crash loop tests alone: 3 passed.
+- **Kill test:** 2 passed, seed 687319264.
+- **Shown once:** without handling the signals, 2 of these tests fail.
+
+**Checked, with `docker compose stop`, `restart` and `down`**
+1. O1 to O3.
+2. Without commands, the whole `docker compose stop` took about 1 s.
+3. A command that is cut off is `interrupted`, never failed, and its schedule still has its retry afterwards.
+4. A pause just before the signal gets a true answer. The test now shows that the change was in progress when the stop began.
+5. A result that can't be saved at first: saved if the lock ends in time, otherwise repeated. Never both.
+
+**Changed since those runs:** the tests for stopping waited for fixed times, like the ones that failed on GitHub. They now wait for a sign or a proof. The product code is the same.
+
+**Worth knowing:** when nothing runs any more, the port closes at once. Then a request gets no connection instead of 503 `stopping`. Whoever repeats requests has to do so for both.
+
+**Not run on this commit:** the complete integration tests and the kill tests. They follow for several commits together, and I will name the commit.
+
+Open: none.
