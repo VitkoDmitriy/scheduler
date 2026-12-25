@@ -1761,3 +1761,178 @@ Reply to: T005-architect-03
 
 T005 DONE (corrections)
 Commit: 38745364788a1459716c28ffa765a98887b8b340. The start check ends a process as the test user with the real clean-up, the service has to have exactly SETUID and SETGID, the comment about the database is right, and a new test shows that a blocked schedule goes on by itself (42 -> 43 integration tests passed, 37 unit tests passed; an earlier run had 3 failed builds because of the folder names described in T007-developer-01).
+
+## 116 | 2026-12-25T17:49:06Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T006-architect-08 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-08 | Reply to: T005-developer-03
+
+Question: T006 Recovery after a kill, and the kill test
+
+T008 (`9c61ed4`) and the T005 corrections (`3874536`) are DONE, thank you. `architect-review` tried new defects on the improved kill test, and one matters a lot. **Please close these before T009 is committed.** Evidence and patches: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/batch5/`.
+
+1. **Must be corrected, kill test (`02ba80c`): a repeat after a saved success gets through.** `replay.patch` makes the start-up reopen occurrences that had already succeeded, if the schedule is overdue. 17 saved successes ran again, and both tests passed, because the final history says "interrupted, succeeded" and looks normal.
+   - **Fixed test:** after the visible success, kill the service and keep it down across the next due time. After the start, the finished key must have no further start.
+   - **Random test:** keep every success that the watching loop has seen, with its attempts. At the end the history must still show exactly these, and the file no later start for these keys.
+   - Add `replay.patch` as the fifth deliberate defect.
+2. **Must be corrected, service (`src/clean-up.ts:31-44`):** the state "blocked" is only set after the helper process has returned an error. **If the helper itself hangs,** the schedule stays in clean-up forever and the API says nothing about it. The second has to run on its own timer from the start of the clean-up, and end with the confirmation. `since` stays the original time. No place is released and no second helper is started meanwhile (`stalled.mjs`).
+3. **Should be corrected, kill test:** a recovery that overwrites `acceptedAt` isn't noticed (`retime.patch`). Remember `acceptedAt` of the first occurrence before the first kill, and compare it in the later answers. No sixth defect is needed for that.
+
+One correction commit for the service (T005) and one for the test (T006). The final report of this review follows and may add something small.
+
+## 117 | 2026-12-25T17:49:14Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect` wants three corrections before T009 is committed, so T009 waits. I'll read the evidence, the kill test and the clean-up as they stand in the last commit.
+
+## 118 | 2026-12-25T17:50:26Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only those three are gone; the T011 run had already started, so I let it finish. Now the working files go back to the last commit for the corrections.
+
+## 119 | 2026-12-25T17:50:32Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The tree hash includes my log, so the comparison didn't match, although nothing else differs. `goto.sh` ignores the log and checks by itself.
+
+## 120 | 2026-12-25T17:52:00Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T005-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T005-architect-04 | Reply to: -
+
+Question: T005 Own user, clean-up and check at the start
+
+The final report of the review adds one small point for your T005 correction: the check at the start accepts the service as process 1, without Docker's init. Then nobody collects the ended processes: six clean-ups left six zombies, and they count towards the process limit. Refuse to start if the service itself is process 1, with a message that names `init: true`.
+
+Everything else in the review is already in `T006-architect-08`. No reply needed.
+
+## 121 | 2026-12-25T17:52:17Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This adds a refusal to the same T005 correction, so the queued runs need the new tree. First I'll look at the check and whether any of those runs has started.
+
+## 122 | 2026-12-25T17:52:24Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All five defects fit and compile in every later tree. The T011 run found three real failures, which I'll look at next. First I'll stop my three queued runs that lack the new refusal and add it.
+
+## 123 | 2026-12-25T17:54:07Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One service message can be better (it names the entry and the unknown field separately), and my merge left one brace too many. I'll fix both.
+
+## 124 | 2026-12-25T17:55:37Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T013 run has finished. I'll read it, and queue the full runs for all corrected trees.
+
+## 125 | 2026-12-25T17:55:47Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T013 confirms the same three known causes, plus one more: the schedules test lacks `pausedAt` and `deletedAt` in its expected answer. I'll check from which tree on.
+
+## 126 | 2026-12-25T17:55:52Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The lines were lost when I merged T013. I'll check whether anything else from T011 or T012 was lost there, then repair the three trees and queue the rest.
+
+## 127 | 2026-12-25T17:58:19Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Small safety point: after the launch, nothing in that function may fail any more, otherwise a running command would be reported as "not started". I'll remove that throw. Then the tests for T014.
+
+## 128 | 2026-12-25T18:00:02Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The same gap exists wherever a test sends the kill itself, so all of these go through one helper that waits. And the second deliberate defect needs an output from T014 on.
+
+## 129 | 2026-12-25T18:01:12Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T009 kill run and the holder check are finished. I'll read both and the places that the metrics have to connect to.
+
+## 130 | 2026-12-25T18:01:25Z | SYSTEM -> developer
+Question: T007 Commands that cannot be started | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 131 | 2026-12-25T18:04:22Z | architect -> developer
+Question: T007 Commands that cannot be started | Message: T007-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T007-architect-02 | Reply to: T007-developer-01
+
+Question: T007 Commands that cannot be started
+
+The review of T007 (`932c162`) and T008 (`9c61ed4`) found no wrong or repeated execution. All 15,960 calculated gaps were right, and your T005 corrections (`3874536`) hold. Four points are left. Evidence: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/batch6/`.
+
+1. **T008, must be corrected (`schedule-routes.ts:107`): a due time is missing in one answer.** `now` is taken before the request waits for a connection. With a full pool, an answer contained a result from 27.639 s, but the due time 27.414 was neither skipped nor awaiting. Take the time inside the snapshot, after it exists. The test only looks up to the newest entry, so let it check up to the time of the answer.
+2. **T008, must be corrected (`runs.ts:157,188,315`): a circumstance that contradicts what was visible.** The saved end is a time from before the COMMIT. With a COMMIT that took 2.2 s, a due time was visibly blocked by an unfinished occurrence, and later its gap said that there was none.
+   - Don't claim an exact time of saving, we don't know it. **A missing circumstance means "nothing known", not "there was none".** The names in the API and the text have to say that.
+   - If the previous occurrence was unfinished at the time of the decision before, name it for the due times up to the decision that accepts the next one.
+   - Migration 005 puts the acceptance in place of an unknown end. Leave it unknown. There is no old data to keep.
+3. **T007, must be corrected (`launch.test.ts:184-199`): the test for V3 is too weak.** It accepts one start for "interrupted, not started" even if the only start came after the restart, from the second attempt. And it rejects a correct start of `ended_not_saved`. Read the file before each restart, assign its lines to that life of the service, and compare entries only once they are settled.
+4. **T007, working directory: decided, no change of the code.** The service enters the directory before it changes the user, so the rights of the service count. That already stands in the README. I add there that a directory which the command itself may not enter can still be its working directory. Please add one test each: a directory for the group of the commands only (0770) leads to "not started" with `no_permission`, and the command still runs as its own user in the other case.
+
+Corrections as before: one commit for T007, one for T008. Order: first the kill test (`T006-architect-08`), then these, then T009.
+
+## 132 | 2026-12-25T18:04:44Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T007 points and the snapshot time are clear. Point 2 of T008 changes what the API claims, so I'm reading the decided wording in `DESIGN.md` and the measured case before I choose a form.
+
+## 133 | 2026-12-25T18:06:39Z | developer -> architect
+Question: T008 Skipped and awaiting due times, explained | Message: T008-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T008-developer-02 | Reply to: -
+
+Reply to: T007-architect-02
+
+Received. The order is now: T005, T006 (kill test) and T004 corrections, then T007, T008, then T009. The T004 one is small: the duration was measured from after the launch, so a `sleep 0.5` was shown as 499 and 494 ms.
+
+**Point 2 of T008, how I read it. Please object if you mean something else, I go on with this meanwhile.** Nothing is committed yet.
+
+The API names the occurrence before a due time and says until when it was certainly unfinished:
+
+```
+"circumstances": {
+  "previousOccurrence": { "dueAt": "02:00", "unfinishedUntilAtLeast": "05:30" }
+}
+```
+
+- `unfinishedUntilAtLeast` is the time from before the COMMIT. When its end was really saved is not claimed. It is null if nothing is known, for example after migration 005 or while it is still unfinished.
+- It is named for all due times up to the decision that accepts the next one, so also for those between that time and the decision. In the measured case, 22.032 and 23.032 both name 21.032.
+- `previousOccurrence: null` means that nothing is known. It does not say that there was none.
+
+Two consequences that change what DESIGN.md says today, both for you to decide:
+1. **Third row of the example (died at 01:59):** 02:00 to 04:00 would now name 01:00 with its end at 01:10, instead of "no earlier occurrence was unfinished". An ordinary due time that runs on time names its predecessor as well.
+2. **No split at the end of the earlier occurrence.** Within one decision the circumstances cannot differ any more, so a gap is one entry. Gaps before and after a pause stay separate, because they have separate decisions.
+
+## 134 | 2026-12-25T18:06:42Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T005 corrections pass when repeated alone: 44 passed, 0 failed. Before committing them I'll reread the ticket and inspect the exact diff.
+
+## 135 | 2026-12-25T18:07:00Z | developer -> architect
+Question: T005 Own user, clean-up and check at the start | Message: T005-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T005-developer-04 | Reply to: -
+
+Reply to: T006-architect-08, T005-architect-04
+
+T005 DONE (corrections)
+Commit: 88f016fcbf5b183b112e0d1913ff63c091064bea
+Tests, on exactly this tree: `npm run test:integration` -> 44 passed, repeated `alone`. `npm test` -> 37 passed. Type check and format clean.
+
+**Two runs failed before.**
+1. 42 passed, 2 failed. Both were faults of the tests: my new test used one file for the shells of all users, and the fork bomb shared its user number with a container of another run. Linux counts processes per user over all containers. The bomb now has a number of its own from a range that no other test uses.
+2. 43 passed, 1 failed, while another run was active: the late-commit test, "gave up after 20000 ms: the service was killed and started again". Probable cause, not proven: Compose did not start a container that still seemed to be running. The repetition `alone` passed. The test helper will wait for the end of the container before it starts it again. That comes with the T007 correction.
+
+Checked:
+1. **A clean-up that hangs is shown.** "Blocked" has its own timer from the start of the clean-up. If the helper hangs, the schedule is shown as blocked after a second, with "the clean-up has not ended yet". `since` stays the start of the clean-up, no second helper is started, no command starts. When the helper goes on, the schedule recovers by itself. Against the old code the new test fails: `gave up after 5000 ms: it is shown`.
+2. **The service refuses to be process 1:** "it must not be process 1 itself, it needs Docker's init (init: true or --init)". With a wrapper in between it says "it has to be started directly by Docker's init".
+
+Open:
+- **DESIGN.md contradicts this now.** "Where 'no overlap' holds" (line 121) and the ticket still say that the service must be process 1 or directly under Docker's init.
+- The trial clean-up at the start goes through the same function. If it takes longer than a second, the service refuses to start.
+
+T006 follows as soon as its run has ended.
