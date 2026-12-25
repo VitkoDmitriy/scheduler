@@ -7,9 +7,9 @@ const FILES = [
   'test/integration/compose.small-memory.yaml',
 ];
 /**
- * Linux ends the largest process first. The command consists of many small ones, all of them clearly
- * smaller than the service, so without a raised score the service would be the one that is ended.
- * Its first process is the largest of them.
+ * We expect Linux to end the largest process first, but that is no rule to rely on. The command
+ * consists of many small ones, all of them clearly smaller than the service. So without a raised
+ * score, the service should be the one that is ended. Its first process is the largest of them.
  */
 const USE_ALL_MEMORY = `exec perl -e '
   # In a variable, because Perl would work out a constant text before it forks and share it.
@@ -61,11 +61,18 @@ describe('memory runs out', () => {
       entry.attempts.map(({ state }: Json) => state),
       ['failed', 'succeeded'],
     );
-    assert.equal(entry.attempts[0].signal, 'SIGKILL');
+    const [failure] = entry.attempts;
+    assert.equal(failure.signal, 'SIGKILL');
     const other = await readOldest(neighbour.id);
     assert.deepEqual(
       other.attempts.map(({ state }: Json) => state),
       ['succeeded'],
+    );
+    const [{ startedAt, endedAt }] = other.attempts;
+    const failedAt = Date.parse(failure.endedAt);
+    assert.ok(
+      Date.parse(startedAt) < failedAt && failedAt < Date.parse(endedAt),
+      `it ran from ${startedAt} to ${endedAt}, and the memory ran out at ${failure.endedAt}`,
     );
 
     const scores = (await project.readLedger('scores')).flat();
