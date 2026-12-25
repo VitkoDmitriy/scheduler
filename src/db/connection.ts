@@ -1,6 +1,12 @@
 import type { ClientConfig } from 'pg';
 
 /**
+ * Lock first only works if whatever follows the lock sees what others have saved until then. With a
+ * stricter level, everything is read as it was before the wait. A database can have another default.
+ */
+export const BEGIN = 'begin isolation level read committed';
+
+/**
  * Address and settings for a connection on which our limits always apply. The driver prefers what
  * the address says, so everything there that concerns a limit is left out. Other settings are kept.
  */

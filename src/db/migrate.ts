@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { Client } from 'pg';
-import { withLimits } from './connection.ts';
+import { BEGIN, withLimits } from './connection.ts';
 import { describeError, isAnswer } from './database.ts';
 
 const MIGRATIONS = new URL('../../migrations/', import.meta.url);
@@ -81,7 +81,7 @@ async function migrate(
 /** Migration and its record are one transaction, so a crash leaves both or neither. */
 async function applyOnce(client: Client, { name, sql }: Migration): Promise<boolean> {
   try {
-    await client.query('begin');
+    await client.query(BEGIN);
     // Waits for a transaction that a killed process may have left running in the database.
     await client.query(`select pg_advisory_xact_lock(hashtext('schema_migrations'))`);
     await client.query(

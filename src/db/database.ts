@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { DatabaseError, Pool, type PoolClient, type QueryResultRow } from 'pg';
-import { withLimits } from './connection.ts';
+import { BEGIN, withLimits } from './connection.ts';
 
 const CONNECT_LIMIT_MS = 5_000;
 /** Provisional limits, until Q08. The database server itself ends a transaction that takes longer. */
@@ -47,7 +47,7 @@ export class Database implements Queries {
     const ignore = () => undefined;
     client.on('error', ignore);
     try {
-      await send(client, 'begin');
+      await send(client, BEGIN);
       const result = await work({ query: (text, values) => send(client, text, values) });
       await send(client, 'commit');
       client.off('error', ignore);
