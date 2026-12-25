@@ -1,0 +1,15 @@
+Check against architect-review: one lasting culprit, 3,595 s saved after 10517.2 s (10,517.2 expected)
+T = 1 h, one week. Highest value among 200 random starts of the culprits, not a proven maximum
+  recurring v6 k=1  crashes day 1:  480, day 7:  480 | 10 min: NEVER   | 3,595 s: NEVER  
+  recurring v6 k=2  crashes day 1:  483, day 7:  480 | 10 min: NEVER   | 3,595 s: NEVER  
+  recurring v6 k=3  crashes day 1:  486, day 7:  480 | 10 min: NEVER   | 3,595 s: NEVER  
+  recurring v7 k=1  crashes day 1:   29, day 7:   24 | 10 min: 22 min  | 3,595 s: 2.6 h  
+  recurring v7 k=2  crashes day 1:   37, day 7:   23 | 10 min: 59 min  | 3,595 s: 5.2 h  
+  recurring v7 k=3  crashes day 1:   46, day 7:   24 | 10 min: 76 min  | 3,595 s: 6.1 h  
+  lasting   v6 k=1  crashes day 1:   13, day 7:    0 | 10 min: 25 min  | 3,595 s: 2.9 h  
+  lasting   v6 k=2  crashes day 1:   26, day 7:    0 | 10 min: 49 min  | 3,595 s: 5.8 h  
+  lasting   v6 k=3  crashes day 1:   39, day 7:    0 | 10 min: 85 min  | 3,595 s: 6.0 h  
+  lasting   v7 k=1  crashes day 1:   31, day 7:   24 | 10 min: 25 min  | 3,595 s: 2.9 h  
+  lasting   v7 k=2  crashes day 1:   42, day 7:   24 | 10 min: 49 min  | 3,595 s: 5.8 h  
+  lasting   v7 k=3  crashes day 1:   51, day 7:   24 | 10 min: 86 min  | 3,595 s: 6.0 h  
+T = 24 h, one lasting culprit: command of 23.9 h saved after 54.6 h

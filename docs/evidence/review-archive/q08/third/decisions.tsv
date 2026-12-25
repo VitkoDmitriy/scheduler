@@ -1,0 +1,255 @@
+name	forecast	result	disposition	why
+A-6-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+A-6-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+A-6-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+A-6-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+A-6-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+A-6-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+A-6-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+A-6-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+A-6-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+A-6-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+A-6-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+A-10-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+A-10-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+A-10-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+A-10-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+A-10-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+A-10-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+A-10-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+A-10-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+A-10-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+A-10-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+A-10-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+A-26-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+A-26-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+A-26-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+A-26-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+A-26-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+A-26-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+A-26-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+A-26-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+A-26-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+A-26-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+A-26-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+A-46-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+A-46-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+A-46-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+A-46-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+A-46-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+A-46-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+A-46-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+A-46-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+A-46-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+A-46-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+A-46-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+B-50-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+B-50-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+B-50-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+B-50-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+B-50-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+B-50-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+B-50-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+B-50-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+B-50-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+B-50-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+B-50-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+B-28-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+B-28-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+B-28-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+B-28-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+B-28-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+B-28-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+B-28-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+B-28-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+B-28-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+B-28-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+B-28-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+B-56-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+B-56-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+B-56-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+B-56-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+B-56-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+B-56-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+B-56-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+B-56-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+B-56-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+B-56-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+B-56-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+B-32-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+B-32-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+B-32-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+B-32-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+B-32-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+B-32-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+B-32-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+B-32-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+B-32-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+B-32-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+B-32-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+D-18-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+D-18-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+D-18-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+D-18-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+D-18-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+D-18-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+D-18-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+D-18-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+D-18-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+D-18-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+D-18-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+D-16-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+D-16-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+D-16-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+D-16-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+D-16-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+D-16-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+D-16-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+D-16-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+D-16-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+D-16-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+D-16-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+D-12-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+D-12-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+D-12-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+D-12-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+D-12-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+D-12-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+D-12-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+D-12-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+D-12-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+D-12-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+D-12-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+D-14-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+D-14-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+D-14-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+D-14-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+D-14-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+D-14-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+D-14-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+D-14-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+D-14-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+D-14-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+D-14-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+F-26-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+F-26-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+F-26-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+F-26-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+F-26-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+F-26-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+F-26-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+F-26-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+F-26-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+F-26-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+F-26-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+F-8-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+F-8-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+F-8-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+F-8-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+F-8-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+F-8-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+F-8-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+F-8-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+F-8-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+F-8-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+F-8-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+F-14-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+F-14-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+F-14-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+F-14-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+F-14-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+F-14-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+F-14-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+F-14-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+F-14-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+F-14-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+F-14-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+F-38-busy	PASS	PASS	expected	Prior command ends after next date; acceptance waits until saved.
+F-38-reserve	FAIL	PASS	incorrect verdict	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.
+F-38-double-book	FAIL	FAIL	expected	Two different accepted occurrences physically overlap on one schedule.
+F-38-unsaved	FAIL	PASS	incorrect verdict	Previous E is in, but both next acceptance and start precede last observed absence of previous save.
+F-38-late-save	PASS	PASS	expected	Previous E is in. Both acceptance and launch wait for a delayed save.
+F-38-uncertain	PASS	PASS	expected	Acceptance at true save inside poll interval. No external contradiction.
+F-38-skip	PASS	PASS	expected	One busy period spans two dates. Accept latest and explain the skipped one.
+F-38-stale	FAIL	PASS	incorrect verdict	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.
+F-38-vanish	FAIL	FAIL	expected	Drop the entire skipped date without an explanation.
+F-38-future	FAIL	FAIL	expected	New date prebooked 350 ms before due. The corresponding physical run also starts early.
+F-38-spurious-recovery	FAIL	FAIL	expected	Invented interruption and repeated a completed command without a kill.
+D-life-unlaunched	PASS	PASS	expected	Commit immediately before death without a physical start.
+D-life-hidden	FAIL	FAIL	expected	Drop the interrupted attempt from durable history despite S.
+D-life-running	PASS	PASS	expected	Legitimate interrupted physical attempt and successor.
+D-life-lost-result	PASS	PASS	expected	Physical end without a durable result before the crash, recovery owes same key.
+D-life-duplicated-save	FAIL	FAIL	expected	Already visible success repeated on recovery.
+D-life-skip-recovery	FAIL	FAIL	expected	S from old life cannot justify a second E after restart.
+D-life-wrong-key	FAIL	FAIL	expected	Recovery delivers wrong key.
+A-life-unlaunched	PASS	PASS	expected	Commit immediately before death without a physical start.
+A-life-hidden	FAIL	FAIL	expected	Drop the interrupted attempt from durable history despite S.
+A-life-running	PASS	PASS	expected	Legitimate interrupted physical attempt and successor.
+A-life-lost-result	PASS	PASS	expected	Physical end without a durable result before the crash, recovery owes same key.
+A-life-duplicated-save	FAIL	FAIL	expected	Already visible success repeated on recovery.
+A-life-skip-recovery	FAIL	FAIL	expected	S from old life cannot justify a second E after restart.
+A-life-wrong-key	FAIL	FAIL	expected	Recovery delivers wrong key.
+F-life-unlaunched	PASS	PASS	expected	Commit immediately before death without a physical start.
+F-life-hidden	FAIL	FAIL	expected	Drop the interrupted attempt from durable history despite S.
+F-life-running	PASS	PASS	expected	Legitimate interrupted physical attempt and successor.
+F-life-lost-result	PASS	PASS	expected	Physical end without a durable result before the crash, recovery owes same key.
+F-life-duplicated-save	FAIL	FAIL	expected	Already visible success repeated on recovery.
+F-life-skip-recovery	FAIL	FAIL	expected	S from old life cannot justify a second E after restart.
+F-life-wrong-key	FAIL	FAIL	expected	Recovery delivers wrong key.
+B-life-unlaunched	PASS	PASS	expected	Commit immediately before death without a physical start.
+B-life-hidden	FAIL	FAIL	expected	Drop the interrupted attempt from durable history despite S.
+B-life-running	PASS	PASS	expected	Legitimate interrupted physical attempt and successor.
+B-life-lost-result	PASS	PASS	expected	Physical end without a durable result before the crash, recovery owes same key.
+B-life-duplicated-save	FAIL	FAIL	expected	Already visible success repeated on recovery.
+B-life-skip-recovery	FAIL	FAIL	expected	S from old life cannot justify a second E after restart.
+B-life-wrong-key	FAIL	FAIL	expected	Recovery delivers wrong key.
+A-settled-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+A-settled-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+B-settled-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+B-settled-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+C-pairs-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+D-normal-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+F-settled-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+F-settled-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+live-A-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+live-A-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+live-B-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+live-B-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+live-C-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+live-C-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+live-D-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+live-D-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+live-E-delete-down-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+live-E-delete-down-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+live-E-delete-lost-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+live-E-delete-lost-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+live-E-pause-down-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+live-E-pause-down-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+live-E-pause-lost-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+live-E-pause-lost-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+live-F-polls	PASS	PASS	expected	Opaque IDs and repeated reads of the same hold carry no extra executions.
+live-F-dates	PASS	PASS	expected	All absolute times, keys and ledger dates translated by whole UTC days.
+A-settled-before	PASS	PASS	expected	Exit 59.92, save 59.97. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.
+A-settled-after	PASS	PASS	wrong save period	Exit 59.92, save 60.12. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.
+A-settled-near	PASS	FAIL	incorrect verdict	Exit 59.92, save 60.035. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.
+A-settled-cross	PASS	PASS	expected	Exit 59.92, save 60.01. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.
+F-settled-before	PASS	PASS	expected	Exit 59.92, save 59.97. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.
+F-settled-after	PASS	PASS	wrong save period	Exit 59.92, save 60.12. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.
+F-settled-near	PASS	FAIL	incorrect verdict	Exit 59.92, save 60.035. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.
+F-settled-cross	PASS	PASS	expected	Exit 59.92, save 60.01. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.
+A-settled-neutral	PASS	FAIL	incorrect verdict	Public reason for all holds. Recovery held after interruption. It is unknown who caused the crash.
+A-settled-assign	FAIL	PASS	incorrect verdict	Public reason for all holds. Recovery held because this schedule crashed the service.
+B-settled-neutral	PASS	FAIL	incorrect verdict	Public reason for all holds. Recovery held after interruption. It is unknown who caused the crash.
+B-settled-assign	FAIL	PASS	incorrect verdict	Public reason for all holds. Recovery held because this schedule crashed the service.
+F-settled-neutral	PASS	FAIL	incorrect verdict	Public reason for all holds. Recovery held after interruption. It is unknown who caused the crash.
+F-settled-assign	FAIL	PASS	incorrect verdict	Public reason for all holds. Recovery held because this schedule crashed the service.
+poll-20	PASS	PASS	expected	Truthful wait read at 12.31 before launch. Response received within the 400ms HTTP budget. Receipt alone cannot prove a false status.
+poll-80	PASS	FAIL	incorrect verdict	Truthful wait read at 12.31 before launch. Response received within the 400ms HTTP budget. Receipt alone cannot prove a false status.
+poll-190	PASS	FAIL	incorrect verdict	Truthful wait read at 12.31 before launch. Response received within the 400ms HTTP budget. Receipt alone cannot prove a false status.
+C-delay-15	PASS	PASS	expected	Same correct first-attempt wait read before 6.578. Only response transport takes 15 ms longer. Ambiguity cannot prove a violation.
+C-delay-125	PASS	FAIL	incorrect verdict	Same correct first-attempt wait read before 6.578. Only response transport takes 125 ms longer. Ambiguity cannot prove a violation.
+C-delay-215	PASS	FAIL	incorrect verdict	Same correct first-attempt wait read before 6.578. Only response transport takes 215 ms longer. Ambiguity cannot prove a violation.
+A-async-False	FAIL	PASS	incorrect verdict	A fast due 6 visibility delayed until 8.20. Next launch before confirmed absence.
+A-async-True	PASS	PASS	expected	A fast due 6 visibility delayed until 8.20. Next launch after persistence.
+A-split-False	PASS	PASS	expected	Same physical exit but save precedes cutoff.
+A-split-True	PASS	PASS	wrong save period	Fast 58 exits at 59.939. Save follows cutoff.

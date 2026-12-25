@@ -1,0 +1,1 @@
+post-first.py appended record.json twice and stopped before reading any data. NotADirectoryError in clock.run.

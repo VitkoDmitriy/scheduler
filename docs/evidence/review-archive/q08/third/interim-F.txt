@@ -1,0 +1,37 @@
+new 254 Counter({('PASS', 'PASS'): 113, ('FAIL', 'FAIL'): 80, ('FAIL', 'PASS'): 52, ('PASS', 'FAIL'): 9})
+old as adjudicated Counter({('history', True): 1412, ('collection', True): 188, ('contract', True): 50, ('contract', False): 11, ('collection', False): 1})
+old negative durations corrected Counter({('history', True): 1412, ('collection', True): 188, ('contract', True): 61, ('collection', False): 1})
+observer differences Counter({('INCONCLUSIVE', 'FAIL'): 94, ('INCONCLUSIVE', 'INCONCLUSIVE'): 64, ('PASS', 'PASS'): 30, ('INCONCLUSIVE', 'PASS'): 1})
+erroneous observer pass ['D-last-kill/missing-durability-restart']
+archive Counter({('PASS', 'PASS'): 18, ('FAIL', 'FAIL'): 13, ('FAIL', 'PASS'): 1})
+defects0 109.34 FFFFP FFFFP
+  A unprotected kills 41 FAIL ['medium due=0 not saved by 17.0s (bracket=(61.623247146606445, 61.7269549369812))']
+  A x-postpone-forever kills 2 FAIL ['culprit due=0 crash#2@3.1s: no next start (limit 25.0s up)', 'culprit due=0 not completed (saved dues=[])']
+  A x-replace-culprit-occ kills 4 FAIL ['culprit due=0 crash#2@3.2s: no next start (limit 25.0s up)', 'culprit due=1798164209000 occurrence marked unknown']
+  A x-never-saves kills 4 FAIL ['culprit due=0 started@80.02s but result not saved within 5s (window_end=94.7s)']
+  A timetable kills 4 PASS []
+B1 88.98 FP FP
+  B unprotected kills 52 FAIL ['medium due=0 not saved by 32.0s (bracket=(76.57962703704834, 76.68378019332886))']
+  B timetable-b kills 7 PASS []
+C2 71.62 PF PF
+  unprotected calm False short by 40 [7, 7, 7, 7, 7, 7] first longs [[46.057356119155884, 46.16884994506836], [46.06692719459534, 46.171266078948975]]
+  x-started-first calm False short by 40 [0, 0, 0, 0, 0, 0] first longs [[44.461146116256714, 44.57142090797424], [44.463075160980225, 44.57264685630798]]
+D3 69.77 PF PF
+  D unprotected kills 3 PASS []
+  D x-pause-after-two kills 3 FAIL ['long state=paused != active']
+pause4 50.06 PPPP PPPP
+  E-pause-down 0.6459999999999999 paused
+  E-pause-lost 0.47199999999999953 paused
+  E-delete-down 0.6580000000000001 deleted
+  E-delete-lost 0.4770000000000003 deleted
+pause5 52.71 PPPP PPPP
+  E-pause-down 0.665 paused
+  E-pause-lost 0.4560000000000004 paused
+  E-delete-down 0.6540000000000001 deleted
+  E-delete-lost 0.4370000000000003 deleted
+F6 87.6 FFFFP FFFFP
+  F unprotected kills 15 FAIL ['long due=0 not saved by 35.0s (bracket=(None, None))']
+  F x-per-occurrence kills 10 FAIL ['long due=0 not saved by 35.0s (bracket=(None, None))']
+  F x-most-interruptions kills 4 FAIL ['long due=0 not saved by 35.0s (bracket=(45.60768008232117, 45.709805965423584))']
+  F x-hold-after-first kills 1 FAIL ['culprit held next due time past 25.0s up after due=0 saved@4.0s']
+  F timetable-f kills 4 PASS []

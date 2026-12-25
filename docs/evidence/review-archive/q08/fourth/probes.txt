@@ -1,0 +1,11 @@
+allowed-inside-bracket PASS PASS
+prefetch-four-ms-before-physical-end FAIL FAIL ['medium due=36 accepted@36.096s before previous due=30 durable>=36.102s']
+prefetch-105ms-before-service-sees-exit FAIL PASS
+wait-returned-before-acceptance FAIL PASS
+exit-processing-after-deadline FAIL INCONCLUSIVE ['long due=30 bracket (54.927, 55.037) crosses 55.0s']
+exit-processing-after-window FAIL INCONCLUSIVE ['fast steady count bracket [16, 17] crosses 17', 'fast missing-in-a-row bracket crosses 0 in [25,60]']
+real-B PASS PASS
+restart-key FAIL PASS
+real-delete PASS PASS
+wrong-gap-reason-delete FAIL PASS
+duration-includes-interruptions FAIL PASS

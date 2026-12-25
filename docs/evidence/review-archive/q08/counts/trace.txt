@@ -1,0 +1,98 @@
+Replay, zero-based index 10014
+epoch=0 job=0 date=0 rank=0 launch=86789
+epoch=0 job=1 date=0 rank=0 launch=91169
+epoch=1 job=2 date=0 rank=0 launch=5541626
+  save=6116743 accept=6165108
+epoch=1 job=3 date=0 rank=0 launch=5536046
+  save=6091984 accept=6114164
+epoch=1 job=4 date=0 rank=0 launch=6069423
+  save=6621640 accept=6644193
+epoch=1 job=5 date=0 rank=0 launch=6122667
+  save=6646681 accept=6697030
+epoch=1 job=6 date=0 rank=0 launch=6644469
+  save=7181512 accept=7231482
+epoch=1 job=7 date=0 rank=0 launch=6655474
+  save=7219920 accept=7231482
+epoch=1 job=0 date=0 rank=86789 launch=7234732
+epoch=1 job=1 date=0 rank=91169 launch=7295521
+epoch=2 job=2 date=6000000 rank=6059174 launch=10317337
+  save=10885644 accept=10896963
+epoch=2 job=3 date=6000000 rank=6059174 launch=10319021
+  save=10865898 accept=10896963
+epoch=2 job=4 date=6000000 rank=6589068 launch=10853843
+  save=11393646 accept=11427035
+epoch=2 job=5 date=6000000 rank=6640193 launch=10852646
+  save=11429842 accept=11482908
+epoch=2 job=6 date=6000000 rank=7172137 launch=11382558
+  save=11968394 accept=12020335
+epoch=2 job=7 date=6000000 rank=7172137 launch=11439107
+  save=12009002 accept=12020335
+epoch=2 job=0 date=0 rank=7234732 launch=11918470
+epoch=2 job=1 date=0 rank=7295521 launch=11968387
+epoch=3 job=2 date=9000000 rank=10837242 launch=15351131
+  save=15898986 accept=15938377
+epoch=3 job=3 date=9000000 rank=10837242 launch=15349008
+  save=15904480 accept=15938377
+epoch=3 job=4 date=9000000 rank=11372077 launch=15900186
+  save=16479174 accept=16513005
+epoch=3 job=5 date=9000000 rank=11372077 launch=15898632
+  save=16515742 accept=16565408
+epoch=3 job=0 date=0 rank=11918470 launch=16512930
+epoch=3 job=1 date=0 rank=11968387 launch=16623975
+epoch=4 job=6 date=12000000 rank=12000000 launch=20500505
+  save=21039799 accept=21079869
+epoch=4 job=7 date=12000000 rank=12000000 launch=20509185
+  save=21047811 accept=21079869
+epoch=4 job=2 date=15000000 rank=15882626 launch=21090083
+  save=21693957 accept=21720635
+epoch=4 job=3 date=15000000 rank=15882626 launch=21093091
+  save=21693261 accept=21720635
+epoch=4 job=4 date=15000000 rank=16457384 launch=21719980
+  save=22282701 accept=22305506
+epoch=4 job=5 date=15000000 rank=16457384 launch=21942678
+  save=22560626 accept=22570968
+epoch=4 job=0 date=0 rank=16512930 launch=22250870
+epoch=4 job=1 date=0 rank=16623975 launch=22571526
+epoch=5 job=6 date=21000000 rank=21020785 launch=25414295
+  save=25966540 accept=25977797
+epoch=5 job=7 date=21000000 rank=21020785 launch=25421400
+  save=25994263 accept=26030487
+epoch=5 job=2 date=21000000 rank=21661662 launch=25988687
+  save=26559126 accept=26565674
+epoch=5 job=3 date=21000000 rank=21661662 launch=26045178
+  save=26612188 accept=26617925
+epoch=5 job=4 date=21000000 rank=22247584 launch=26514366
+  save=27068384 accept=27099691
+epoch=5 job=0 date=0 rank=22250870 launch=26617895
+epoch=5 job=5 date=21000000 rank=22511001 launch=27114519
+  save=27718284 accept=27730367
+epoch=5 job=1 date=0 rank=22571526 launch=27958089
+epoch=6 job=6 date=24000000 rank=25922601 launch=30437403
+  save=30992349 accept=31009944
+epoch=6 job=7 date=24000000 rank=25973797 launch=30438809
+  save=30983109 accept=31009944
+epoch=6 job=2 date=24000000 rank=26509594 launch=31125839
+  save=31705602 accept=31757247
+epoch=6 job=3 date=24000000 rank=26561674 launch=31179918
+  save=31721008 accept=31757247
+epoch=6 job=0 date=0 rank=26617895 launch=31661778
+epoch=6 job=4 date=27000000 rank=27040078 launch=31720505
+  save=32315011 accept=32335963
+epoch=6 job=5 date=27000000 rank=27671512 launch=32445435
+  save=32989865 accept=33036124
+epoch=6 job=1 date=0 rank=27958089 launch=32999673
+epoch=7 job=6 date=30000000 rank=30953463 launch=35446160
+  save=35978523 accept=36026584
+epoch=7 job=7 date=30000000 rank=30953463 launch=35447926
+  save=35982076 accept=36026584
+epoch=7 job=2 date=30000000 rank=31648766 launch=35980723
+  save=36566092 accept=36619339
+epoch=7 job=0 date=0 rank=31661778 launch=36081724
+epoch=7 job=3 date=30000000 rank=31701293 launch=36687960
+  save=37299357 accept=37307229
+epoch=7 job=4 date=30000000 rank=32276965 launch=37520324
+  save=38074733 accept=38104783
+epoch=7 job=1 date=0 rank=32999673 launch=38066334
+160 to 230 ms, 100000 repeats, min 0 combined 1, two sixes 66
+156 to 269 ms, 100000 repeats, min 0 combined 0, two sixes 68
+950 to 1150 ms, 200000 repeats, min 940 combined 1602, two sixes 121

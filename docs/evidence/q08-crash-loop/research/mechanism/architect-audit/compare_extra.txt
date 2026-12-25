@@ -1,0 +1,27 @@
+=== S1-dl (growing wait + 1 probation + deadline yield, NO snap, NO post-rec hold, pure Q07 order) ===
+--- S1-dl (restarts=0.3s (all UID perms)) ---
+  A     :  4/ 4 PASS | cr=5..6 med_ext=3..4 long_ext=2..2 | errs=[]
+  B     :  3/ 5 PASS | cr=10..10 med_ext=3..4 long_ext=3..3 | errs=[(2, ['medium 4<5', 'medium row=2']), (3, ['medium 4<5', 'medium row=2'])]
+  C     :  8/ 8 PASS | cr=7..7 | errs=[]
+  D     :  3/ 3 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     :  4/ 4 PASS | cr=5..5 med_ext=2..3 long_ext=2..2 | errs=[]
+  A-swap:  4/ 4 PASS | cr=5..6 med_ext=3..4 long_ext=2..2 | errs=[]
+--- S1-dl (restarts=0.5..1.2s (20 jittered)) ---
+  A     : 14/20 PASS | cr=5..6 med_ext=2..4 long_ext=2..2 | errs=[(1, ['medium0=17.7']), (5, ['medium0=17.7'])]
+  B     :  7/20 PASS | cr=10..10 med_ext=3..4 long_ext=3..3 | errs=[(2, ['medium 4<5', 'medium row=2']), (3, ['medium 4<5', 'medium row=2'])]
+  C     : 20/20 PASS | cr=7..7 | errs=[]
+  D     : 20/20 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     : 20/20 PASS | cr=5..5 med_ext=3..3 long_ext=2..2 | errs=[]
+  A-swap: 14/20 PASS | cr=5..6 med_ext=2..4 long_ext=2..2 | errs=[(1, ['medium0=17.7']), (5, ['medium0=17.7'])]
+
+=== LONG-TERM 1h (S1-dl, 7d, n=51 trials) ===
+  -- permanent --
+    k=1: d1=33..34 d7=23..24 dl_bad=0 | D=10.0m: never=0/51 max=37.3m ext=8 | D=59.9m: never=51/51 max=0.0m ext=175
+    k=2: d1=42..70 d7=24..48 dl_bad=0 | D=10.0m: never=0/51 max=2.2h ext=12 | D=59.9m: never=51/51 max=0.0m ext=177
+    k=3: d1=100..105 d7=70..72 dl_bad=0 | D=10.0m: never=8/51 max=2.0h ext=177 | D=59.9m: never=51/51 max=0.0m ext=177
+  -- recurring --
+    k=1: d1=17..22 d7=16..17 dl_bad=0 | D=10.0m: never=0/51 max=23.9m ext=3 | D=59.9m: never=0/51 max=3.2h ext=5
+    k=2: d1=26..39 d7=24..30 dl_bad=0 | D=10.0m: never=0/51 max=38.1m ext=3 | D=59.9m: never=0/51 max=3.7h ext=8
+    k=3: d1=39..66 d7=36..40 dl_bad=0 | D=10.0m: never=0/51 max=2.2h ext=7 | D=59.9m: never=0/51 max=4.7h ext=11
+N=20 (AR): d1=40 h_long_saved=29.158452777777793h ext=44 dl_bad=0
+N=20 (R3c): d1=33 h_long_saved=6.002786111111111h ext=13 dl_bad=0

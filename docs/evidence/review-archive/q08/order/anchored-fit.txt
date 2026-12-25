@@ -1,0 +1,6 @@
+anchored pairs and paired offsets
+1155 (54, 59.86, 49.08, 58, 123.23, 174.04, 0.438) early 0.143 0.029 losses 0.0433 0.0017 paired 0.0433 0.0009 rejection % 0.0
+joint empirical timing frequencies identical: True
+anchored pairs and separately sampled offsets
+38115 (54, 59.86, 49.08, 58, 123.23, 174.04, 0.438) early 0.143 0.029 losses 0.0433 0.0017 paired 0.0433 0.0009 rejection % 0.05247277974550702
+joint empirical timing frequencies identical: True

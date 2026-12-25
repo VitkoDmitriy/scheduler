@@ -1,0 +1,46 @@
+== A
+207 runs; same verdict: 206 crashes 0 0
+q08-check/live/H05 ('VERDICT failed', ['FAILED  | The end in the history is not before the real end (API)', 'UNCLEAR | The database record is complete', 'UNCLEAR | The duration is that of this attempt', 'UNCLEAR | The end in the history is not before the real end']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete', 'UNCLEAR | The duration is that of this attempt', 'UNCLEAR | The end in the history is not before the real end'])
+same verdict, other rules: ['H02', 'H04', 'H06', 'K06', 'X29', 'S13', 'S16', 'S25', 'S16', 'EmptySuccess']
+
+== B
+207 runs; same verdict: 207 crashes 0 0
+same verdict, other rules: ['H02', 'H03', 'H04', 'H05', 'H06', 'K06', 'PD', 'PE1', 'PE3', 'U03', 'U04', 'U07', 'U08', 'X03', 'X04', 'X11', 'X12', 'X14', 'X15', 'X16', 'X28', 'X29', 'S05', 'S06', 'S08', 'S12', 'S13', 'S14', 'S15', 'S16', 'S24', 'S25', 'S26', 'S05', 'S06', 'S08', 'S12', 'S14', 'S15', 'S16', 'S24', 'S26', 'EmptySuccess', 'FalseLateLaunch', 'Fifth', 'NoClock', 'PrematureInterruption', 'ShortTimer', 'UnstartedWithHistory', 'WrongEndCode', 'WrongRecovery']
+
+== C
+207 runs; same verdict: 191 crashes 0 0
+q08-check/live/G02 ('VERDICT failed', ['FAILED  | Message contradicts observed state', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check/live/G03 ('VERDICT failed', ['FAILED  | Waiting due times are shown', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check/live/M02 ('VERDICT failed', ['FAILED  | A wait belongs to an accepted due time', 'FAILED  | A wait belongs to an open occurrence in the same answer', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check/live/M03 ('VERDICT failed', ['FAILED  | Message contradicts observed state', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check/live/M04 ('VERDICT failed', ['FAILED  | A wait belongs to an open occurrence in the same answer', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check/live/M07 ('VERDICT failed', ['FAILED  | A wait of more than 2 s is shown with its reason', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check/live/M08 ('VERDICT failed', ['FAILED  | A known end of the wait is shown', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check/live/M09 ('VERDICT failed', ['FAILED  | A recovery is not called a first attempt', 'FAILED  | Message contradicts observed state', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check/live/M11 ('VERDICT failed', ['FAILED  | A known end of the wait is shown', 'FAILED  | A wait belongs to an accepted due time', 'FAILED  | A wait belongs to an open occurrence in the same answer', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check/live/T08 ('VERDICT failed', ['FAILED  | Message contradicts observed state', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+q08-check-2/live/PE1 ('VERDICT review open', []) 
+   -> ('VERDICT passed', [])
+q08-check-2/live/PE3 ('VERDICT review open', []) 
+   -> ('VERDICT passed', [])
+architect-review-q08-verify57/first/S23 ('VERDICT failed', ['FAILED  | A recovery is not called a first attempt', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+architect-review-q08-verify57/adapted/S01 ('VERDICT failed', ['FAILED  | A wait of more than 2 s is shown with its reason', 'UNCLEAR | C: at least four short schedules with 7', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | C: at least four short schedules with 7', 'UNCLEAR | The database record is complete'])
+architect-review-q08-verify57/adapted/S02 ('VERDICT failed', ['FAILED  | A wait of more than 2 s is shown with its reason', 'UNCLEAR | C: at least four short schedules with 7', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | C: at least four short schedules with 7', 'UNCLEAR | The database record is complete'])
+architect-review-q08-verify57/targeted/WaitWithoutPlaces ('VERDICT failed', ['FAILED  | Message contradicts observed state', 'UNCLEAR | The database record is complete']) 
+   -> ('VERDICT inconclusive', ['UNCLEAR | The database record is complete'])
+same verdict, other rules: ['A03', 'A04', 'B03', 'H02', 'H03', 'H04', 'H05', 'H06', 'K06', 'PD', 'PE1', 'PE3', 'XO', 'U03', 'U04', 'U07', 'U08', 'X03', 'X04', 'X11', 'X12', 'X14', 'X15', 'X16', 'X28', 'X29', 'S01', 'S02', 'S03', 'S05', 'S06', 'S08', 'S12', 'S13', 'S14', 'S15', 'S16', 'S18', 'S24', 'S25', 'S26', 'S03', 'S05', 'S06', 'S08', 'S12', 'S14', 'S15', 'S16', 'S24', 'S25', 'S26', 'EmptySuccess', 'FalseLateLaunch', 'Fifth', 'NoClock', 'PrematureInterruption', 'ShortTimer', 'UnstartedWithHistory', 'WrongEndCode', 'WrongRecovery']
+

@@ -1,0 +1,3 @@
+distinct 139 139 original predictions Counter({'failed': 90, 'passed': 32, 'inconclusive': 17})
+Counter({('live', 'failed'): 85, ('live', 'review open'): 17, ('ux', 'inconclusive'): 17, ('adapted', 'inconclusive'): 16, ('first', 'failed'): 14, ('first', 'inconclusive'): 12, ('adapted', 'failed'): 10, ('live', 'passed'): 8, ('targeted', 'inconclusive'): 7, ('ux', 'review open'): 6, ('live-norec', 'no-record-summary'): 6, ('targeted', 'failed'): 6, ('ux', 'failed'): 4, ('ux', 'passed'): 2})
+Old expectations unchanged 26

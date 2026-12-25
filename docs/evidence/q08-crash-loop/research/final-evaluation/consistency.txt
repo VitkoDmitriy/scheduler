@@ -1,0 +1,192 @@
+X16 window end 77.52000594139099
+events [('start', -7.639367), ('die', 1.533417), ('start', 1.649899), ('die', 5.304494), ('start', 5.414179), ('die', 41.5), ('start', 23.930617), ('die', 48.851392), ('start', 48.954928), ('die', 78.534138), ('start', 78.642265), ('die', 78.927208)]
+outages [(1.53342, 1.73828), (5.30449, 5.5246), (41.5, 41.7), (48.85139, 49.05061), (78.53414, 78.74117)]
+kills [(1.53957, 0), (5.30686, 4), (41.505, 40), (48.85582, 44)]
+clock -9.3 88.468
+due, state, begun, commit 0.0 running 0.051 0.055216
+due, state, begun, commit 0.0 interrupted 0.051 1.734245
+due, state, begun, commit 0.0 running 1.74 1.744392
+due, state, begun, commit 0.0 success 1.74 3.261864
+due, state, begun, commit 4.0 running 4.026 4.03144
+due, state, begun, commit 4.0 interrupted 4.026 5.503953
+due, state, begun, commit 4.0 running 21.021 30.518
+due, state, begun, commit 4.0 success 21.021 32.053
+due, state, begun, commit 40.0 running 22.6 40.495
+due, state, begun, commit 40.0 interrupted 22.6 41.8
+due, state, begun, commit 40.0 running 46.046 46.048196
+due, state, begun, commit 40.0 success 46.046 47.571901
+due, state, begun, commit 44.0 running 47.601 47.606037
+due, state, begun, commit 44.0 interrupted 47.601 49.028342
+due, state, begun, commit 44.0 running 74.026 74.029258
+due, state, begun, commit 44.0 success 74.026 75.552076
+due, state, begun, commit 72.0 running 75.568 75.572363
+due, state, begun, commit 72.0 success 75.568 77.088036
+due, state, begun, commit 76.0 running 77.102 77.10561
+due, state, begun, commit 76.0 interrupted 77.102 78.729789
+due, state, begun, commit 76.0 running 78.733 78.735692
+rows visible before commit 7 [135, 145, 146, 147, 148]
+last commit + last sample 78.735741 78.898558
+ledger [('S', 0.0, 0.059), ('S', 0.0, 1.745), ('E', 0.0, 3.251), ('S', 4.0, 4.035), ('S', 4.0, 30.523), ('E', 4.0, 32.028), ('S', 40.0, 40.5), ('S', 40.0, 46.049), ('E', 40.0, 47.553), ('S', 44.0, 47.608), ('S', 44.0, 74.032), ('E', 44.0, 75.535), ('S', 72.0, 75.573), ('E', 72.0, 77.078), ('S', 76.0, 77.107), ('S', 76.0, 78.737)]
+ledger in dead period culprit 46.049 ('die', 41.5)
+ledger in dead period culprit 47.553 ('die', 41.5)
+ledger in dead period culprit 47.608 ('die', 41.5)
+ledger in dead period fast 42.034 ('die', 41.5)
+ledger in dead period fast 42.235 ('die', 41.5)
+ledger in dead period fast 44.031 ('die', 41.5)
+ledger in dead period fast 44.234 ('die', 41.5)
+ledger in dead period fast 46.05 ('die', 41.5)
+ledger in dead period fast 46.251 ('die', 41.5)
+ledger in dead period fast 48.052 ('die', 41.5)
+ledger in dead period fast 48.256 ('die', 41.5)
+ledger in dead period medium 42.035 ('die', 41.5)
+ledger in dead period medium 44.037 ('die', 41.5)
+ledger in dead period medium 48.053 ('die', 41.5)
+trigger start to death 1 1.474417
+trigger start to death 2 1.269494
+trigger start to death 3 1.0
+trigger start to death 4 1.243392
+poll counts Counter({'fast': 23, 'medium': 23, 'long': 23})
+
+X19 window end 83.57795000076294
+events [('start', -7.618846), ('die', 1.449611), ('start', 1.562451), ('die', 4.28234), ('start', 4.388954), ('die', 19.297448), ('start', 19.413386), ('die', 45.315196), ('start', 44.415972), ('die', 84.524432), ('start', 84.634228), ('die', 84.903131)]
+outages [(1.44961, 1.70604), (4.28234, 4.48313), (19.29745, 19.5152), (45.3152, 45.5152), (84.52443, 84.72312)]
+kills [(1.45537, 0), (4.28697, 0), (19.30264, 0), (45.3202, 0)]
+clock -9.3 88.468
+due, state, begun, commit 0.0 running 0.044 0.049024
+due, state, begun, commit 0.0 interrupted 0.044 1.674675
+due, state, begun, commit 0.0 running 3.017 3.01902
+due, state, begun, commit 0.0 interrupted 3.017 4.460267
+due, state, begun, commit 0.0 running 18.038 18.040991
+due, state, begun, commit 0.0 interrupted 18.038 19.483828
+due, state, begun, commit 0.0 running 43.041 44.510196
+due, state, begun, commit 0.0 interrupted 43.041 45.565196
+due, state, begun, commit 0.0 running 80.005 80.006808
+due, state, begun, commit 0.0 success 80.005 82.018639
+due, state, begun, commit 81.0 running 82.047 82.05125
+due, state, begun, commit 81.0 success 82.047 84.066284
+due, state, begun, commit 84.0 running 84.082 84.08603
+due, state, begun, commit 84.0 interrupted 84.082 84.704979
+due, state, begun, commit 84.0 running 84.708 84.710536
+rows visible before commit 3 [216, 221, 222]
+last commit + last sample 84.710536 84.871918
+ledger [('S', 0.0, 0.052), ('S', 0.0, 3.021), ('S', 0.0, 18.043), ('S', 0.0, 44.515), ('S', 0.0, 80.008), ('E', 0.0, 82.011), ('S', 81.0, 82.052), ('E', 81.0, 84.055), ('S', 84.0, 84.087), ('S', 84.0, 84.713)]
+ledger in dead period culprit 80.008 ('die', 45.315196)
+ledger in dead period culprit 82.011 ('die', 45.315196)
+ledger in dead period culprit 82.052 ('die', 45.315196)
+ledger in dead period culprit 84.055 ('die', 45.315196)
+ledger in dead period culprit 84.087 ('die', 45.315196)
+ledger in dead period fast 46.046 ('die', 45.315196)
+ledger in dead period fast 46.247 ('die', 45.315196)
+ledger in dead period fast 48.052 ('die', 45.315196)
+ledger in dead period fast 48.256 ('die', 45.315196)
+ledger in dead period fast 50.019 ('die', 45.315196)
+ledger in dead period fast 50.221 ('die', 45.315196)
+ledger in dead period fast 52.061 ('die', 45.315196)
+ledger in dead period fast 52.265 ('die', 45.315196)
+ledger in dead period fast 54.024 ('die', 45.315196)
+ledger in dead period fast 54.228 ('die', 45.315196)
+ledger in dead period fast 56.023 ('die', 45.315196)
+ledger in dead period fast 56.226 ('die', 45.315196)
+ledger in dead period fast 58.027 ('die', 45.315196)
+ledger in dead period fast 58.231 ('die', 45.315196)
+ledger in dead period fast 60.027 ('die', 45.315196)
+ledger in dead period fast 60.228 ('die', 45.315196)
+ledger in dead period fast 62.029 ('die', 45.315196)
+ledger in dead period fast 62.232 ('die', 45.315196)
+ledger in dead period fast 64.021 ('die', 45.315196)
+ledger in dead period fast 64.223 ('die', 45.315196)
+ledger in dead period fast 66.022 ('die', 45.315196)
+ledger in dead period fast 66.227 ('die', 45.315196)
+ledger in dead period fast 68.046 ('die', 45.315196)
+ledger in dead period fast 68.248 ('die', 45.315196)
+ledger in dead period fast 70.047 ('die', 45.315196)
+ledger in dead period fast 70.249 ('die', 45.315196)
+ledger in dead period fast 72.063 ('die', 45.315196)
+ledger in dead period fast 72.27 ('die', 45.315196)
+ledger in dead period fast 74.031 ('die', 45.315196)
+ledger in dead period fast 74.234 ('die', 45.315196)
+ledger in dead period fast 76.051 ('die', 45.315196)
+ledger in dead period fast 76.255 ('die', 45.315196)
+ledger in dead period fast 78.036 ('die', 45.315196)
+ledger in dead period fast 78.238 ('die', 45.315196)
+ledger in dead period fast 80.01 ('die', 45.315196)
+ledger in dead period fast 80.211 ('die', 45.315196)
+ledger in dead period fast 82.051 ('die', 45.315196)
+ledger in dead period fast 82.254 ('die', 45.315196)
+ledger in dead period fast 84.047 ('die', 45.315196)
+ledger in dead period fast 84.25 ('die', 45.315196)
+ledger in dead period medium 48.055 ('die', 45.315196)
+ledger in dead period medium 50.056 ('die', 45.315196)
+ledger in dead period medium 54.022 ('die', 45.315196)
+ledger in dead period medium 56.025 ('die', 45.315196)
+ledger in dead period medium 60.025 ('die', 45.315196)
+ledger in dead period medium 62.028 ('die', 45.315196)
+ledger in dead period medium 66.021 ('die', 45.315196)
+ledger in dead period medium 68.025 ('die', 45.315196)
+ledger in dead period medium 72.064 ('die', 45.315196)
+ledger in dead period medium 74.068 ('die', 45.315196)
+ledger in dead period medium 78.037 ('die', 45.315196)
+ledger in dead period medium 80.039 ('die', 45.315196)
+ledger in dead period medium 84.048 ('die', 45.315196)
+ledger in dead period long 60.028 ('die', 45.315196)
+ledger in dead period long 70.029 ('die', 45.315196)
+trigger start to death 1 1.397611
+trigger start to death 2 1.26134
+trigger start to death 3 1.254448
+trigger start to death 4 0.800196
+poll counts Counter({'medium': 18, 'long': 18})
+
+X25 window end 77.52000594139099
+events [('start', -7.639367), ('die', 1.533417), ('start', 1.649899), ('die', 5.304494), ('start', 5.414179), ('start', 23.930617), ('die', 48.851392), ('start', 48.954928), ('die', 78.534138), ('start', 78.642265), ('die', 78.927208)]
+outages [(1.53342, 1.73828), (5.30449, 5.5246), (48.85139, 49.05061), (78.53414, 78.74117)]
+kills [(1.53957, 0), (5.30686, 4), (48.85582, 44)]
+clock -9.3 88.468
+due, state, begun, commit 0.0 running 0.051 0.055216
+due, state, begun, commit 0.0 interrupted 0.051 1.734245
+due, state, begun, commit 0.0 running 1.74 1.744392
+due, state, begun, commit 0.0 success 1.74 3.261864
+due, state, begun, commit 4.0 running 4.026 4.03144
+due, state, begun, commit 4.0 interrupted 4.026 5.503953
+due, state, begun, commit 4.0 running 21.021 21.022691
+due, state, begun, commit 4.0 success 21.021 22.828
+due, state, begun, commit 44.0 running 47.601 47.803
+due, state, begun, commit 44.0 interrupted 47.601 49.028342
+due, state, begun, commit 44.0 running 74.026 74.029258
+due, state, begun, commit 44.0 success 74.026 75.552076
+due, state, begun, commit 72.0 running 75.568 75.572363
+due, state, begun, commit 72.0 success 75.568 77.088036
+due, state, begun, commit 76.0 running 77.102 77.10561
+due, state, begun, commit 76.0 interrupted 77.102 78.729789
+due, state, begun, commit 76.0 running 78.733 78.735692
+rows visible before commit 4 [252, 253, 254, 255]
+last commit + last sample 78.735741 78.898558
+ledger [('S', 0.0, 0.059), ('S', 0.0, 1.745), ('E', 0.0, 3.251), ('S', 4.0, 4.035), ('S', 4.0, 21.024), ('E', 4.0, 22.528), ('S', 44.0, 47.808), ('S', 44.0, 74.032), ('E', 44.0, 75.535), ('S', 72.0, 75.573), ('E', 72.0, 77.078), ('S', 76.0, 77.107), ('S', 76.0, 78.737)]
+trigger start to death 1 1.474417
+trigger start to death 2 1.269494
+trigger start to death 3 1.043392
+poll counts Counter({'fast': 23, 'medium': 23, 'long': 23})
+
+X26 window end 85.30799989700319
+events [('start', -7.618846), ('die', 1.449611), ('start', 1.562451), ('die', 4.28234), ('start', 4.388954), ('die', 19.297448), ('start', 19.413386), ('die', 44.311223), ('start', 44.415972), ('die', 85.408), ('start', 84.634228), ('die', 85.908)]
+outages [(1.44961, 1.70604), (4.28234, 4.48313), (19.29745, 19.5152), (44.31122, 44.51211), (85.408, 85.658)]
+kills [(1.45537, 0), (4.28697, 0), (19.30264, 0), (44.31503, 0)]
+clock -9.3 88.468
+due, state, begun, commit 0.0 running 0.044 0.049024
+due, state, begun, commit 0.0 interrupted 0.044 1.674675
+due, state, begun, commit 0.0 running 3.017 3.01902
+due, state, begun, commit 0.0 interrupted 3.017 4.460267
+due, state, begun, commit 0.0 running 18.038 18.040991
+due, state, begun, commit 0.0 interrupted 18.038 19.483828
+due, state, begun, commit 0.0 running 43.041 43.045194
+due, state, begun, commit 0.0 interrupted 43.041 44.488044
+due, state, begun, commit 0.0 running 80.005 80.006808
+due, state, begun, commit 0.0 success 80.005 84.998
+rows visible before commit 0 []
+last commit + last sample 84.998 85.028
+ledger [('S', 0.0, 0.052), ('S', 0.0, 3.021), ('S', 0.0, 18.043), ('S', 0.0, 43.048), ('S', 0.0, 80.008), ('E', 0.0, 82.011)]
+trigger start to death 1 1.397611
+trigger start to death 2 1.26134
+trigger start to death 3 1.254448
+trigger start to death 4 1.263224
+poll counts Counter({'fast': 14, 'medium': 14, 'long': 14})
+

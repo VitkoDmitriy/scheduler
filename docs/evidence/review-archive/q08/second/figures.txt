@@ -1,0 +1,11 @@
+archived Counter({'rows': 155, 'edge': 6, 'physical': 4, 'partial': 2})
+defects0 5 A unprotected FAIL, A x-postpone-forever FAIL, A x-replace-culprit-occ FAIL, A x-never-saves FAIL, A timetable PASS
+B1 2 B unprotected FAIL, B timetable-b PASS
+C2 2 C unprotected PASS, C x-started-first FAIL
+D3 2 D unprotected PASS, D x-pause-after-two FAIL
+pause4 4 E-pause-down unprotected PASS, E-pause-lost unprotected PASS, E-delete-down unprotected PASS, E-delete-lost unprotected PASS
+pause5 4 E-pause-down unprotected PASS, E-pause-lost unprotected PASS, E-delete-down unprotected PASS, E-delete-lost unprotected PASS
+pause6 4 E-pause-down unprotected PASS, E-pause-lost unprotected PASS, E-delete-down unprotected PASS, E-delete-lost unprotected PASS
+F7 5 F unprotected FAIL, F x-per-occurrence FAIL, F x-most-interruptions FAIL, F x-hold-after-first FAIL, F timetable-f PASS
+calm8 4 A unprotected PASS, B unprotected PASS, C unprotected PASS, D unprotected PASS
+live Counter({'rows': 140, 'unsaved-or-edge': 30, 'edge': 17})

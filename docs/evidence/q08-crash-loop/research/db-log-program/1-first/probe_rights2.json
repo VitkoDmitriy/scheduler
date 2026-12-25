@@ -1,0 +1,46 @@
+{
+  "setup_with_schema_create": {
+    "full_setup": {
+      "rc": 0,
+      "stderr": "NOTICE:  relation \"user_number\" already exists, skipping\nNOTICE:  relation \"sched\" already exists, skipping\nNOTICE:  relation \"occ\" already exists, skipping\nNOTICE:  relation \"attempt\" already exists, skipping\nNOTICE:  relation \"gap\" alread"
+    },
+    "dml_insert_sched": {
+      "rc": 0,
+      "stderr": ""
+    },
+    "dml_insert_attempt": {
+      "rc": 0,
+      "stderr": ""
+    },
+    "alter_table_blocked": {
+      "rc": 3,
+      "stderr": "ERROR:  must be owner of table sched"
+    },
+    "drop_table_blocked": {
+      "rc": 3,
+      "stderr": "ERROR:  must be owner of table gap"
+    },
+    "disable_trigger_blocked": {
+      "rc": 3,
+      "stderr": "ERROR:  must be owner of table sched"
+    },
+    "truncate_blocked": {
+      "rc": 3,
+      "stderr": "ERROR:  permission denied for table gap"
+    },
+    "create_new_table_succeeds": {
+      "rc": 0,
+      "stderr": ""
+    }
+  },
+  "set_constraints_immediate_bypass": {
+    "rc": 0,
+    "recorded": [
+      {
+        "seq": 1,
+        "sync_commit": "on",
+        "kind": "deferred"
+      }
+    ]
+  }
+}

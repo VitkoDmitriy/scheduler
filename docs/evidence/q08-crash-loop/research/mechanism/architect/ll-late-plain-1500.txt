@@ -1,0 +1,6 @@
+late-plain   permanent fault= 1500 k=1 crashes d1<=21 d4<=17 | longest gap m 0.0h 10min 1.2h 60min 3.2h | fewest 60min results 65 | deadline breaches 0
+late-plain   permanent fault= 1500 k=2 crashes d1<=38 d4<=34 | longest gap m 0.0h 10min 1.8h 60min 4.4h | fewest 60min results 53 | deadline breaches 0
+late-plain   permanent fault= 1500 k=3 crashes d1<=54 d4<=51 | longest gap m 0.0h 10min 2.7h 60min 96.0h | fewest 60min results 0 | deadline breaches 0
+late-plain   recurring fault= 1500 k=1 crashes d1<=13 d4<=12 | longest gap m 0.0h 10min 1.7h 60min 2.8h | fewest 60min results 64 | deadline breaches 0
+late-plain   recurring fault= 1500 k=2 crashes d1<=22 d4<=18 | longest gap m 0.0h 10min 1.8h 60min 3.6h | fewest 60min results 63 | deadline breaches 0
+late-plain   recurring fault= 1500 k=3 crashes d1<=29 d4<=27 | longest gap m 0.0h 10min 2.3h 60min 20.6h | fewest 60min results 28 | deadline breaches 0

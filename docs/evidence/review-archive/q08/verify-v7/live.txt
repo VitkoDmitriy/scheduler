@@ -1,0 +1,27 @@
+defects2 93.25 s
+unprotected A FAIL False 42 kills window 63.7
+  failures [12, 0, 0, 0, 0]
+x-postpone-forever A FAIL False 2 kills window 68.1
+  failures [0, 1, 2, 0, 0]
+x-replace-culprit-occ A FAIL False 4 kills window 81.5
+  failures [0, 3, 5, 0, 0]
+timetable A PASS True 4 kills window 83.3
+  failures [0, 0, 0, 0, 0]
+pause3 50.97 s
+unprotected E-pause-down PASS True 2 kills window 40.1
+  attempts 5 latency 0.661 starts [0.049, 2.24] kills [1.55, 3.46] loss None ack 2.271
+unprotected E-pause-lost PASS True 3 kills window 40.1
+  attempts 2 latency 0.483 starts [0.049, 1.843, 3.382, 4.827] kills [1.63, 3.12, 4.64] loss 5.054 ack 5.53
+unprotected E-delete-down PASS True 2 kills window 40.1
+  attempts 5 latency 0.669 starts [0.016, 1.999] kills [1.31, 3.27] loss None ack 2.034
+unprotected E-delete-lost PASS True 3 kills window 40.0
+  attempts 2 latency 0.441 starts [0.014, 1.743, 3.278, 4.74] kills [1.43, 2.98, 4.52] loss 5.049 ack 5.483
+pause4 50.65 s
+unprotected E-pause-down PASS True 2 kills window 40.0
+  attempts 5 latency 0.661 starts [0.07, 2.292] kills [1.59, 3.53] loss None ack 2.309
+unprotected E-pause-lost PASS True 3 kills window 40.0
+  attempts 2 latency 0.486 starts [0.068, 1.84, 3.263, 4.667] kills [1.67, 3.07, 4.48] loss 5.03 ack 5.51
+unprotected E-delete-down PASS True 2 kills window 40.1
+  attempts 5 latency 0.654 starts [0.065, 2.147] kills [1.46, 3.34] loss None ack 2.177
+unprotected E-delete-lost PASS True 3 kills window 40.1
+  attempts 2 latency 0.434 starts [0.068, 1.668, 3.115, 4.538] kills [1.37, 2.89, 4.34] loss 5.016 ack 5.444

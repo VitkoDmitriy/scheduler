@@ -1,0 +1,147 @@
+[
+  {
+    "name": "g27",
+    "cases": [
+      "F07",
+      "F08",
+      "R02"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g28",
+    "cases": [
+      "R03",
+      "R04",
+      "R05"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g29",
+    "cases": [
+      "R07",
+      "E01",
+      "E03"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g30",
+    "cases": [
+      "E04",
+      "K01",
+      "K02"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g31",
+    "cases": [
+      "K04",
+      "K06",
+      "H01"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g32",
+    "cases": [
+      "H02",
+      "H04",
+      "H05"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g33",
+    "cases": [
+      "H06",
+      "H07",
+      "G01"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g34",
+    "cases": [
+      "M02",
+      "M03",
+      "M05"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g35",
+    "cases": [
+      "M06",
+      "M07",
+      "M08"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g36",
+    "cases": [
+      "M09",
+      "T03",
+      "T04"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g37",
+    "cases": [
+      "Z01",
+      "T05",
+      "T06"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "g38",
+    "cases": [
+      "T07"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "nr39",
+    "cases": [
+      "PC"
+    ],
+    "record": false,
+    "out_sub": "live-norec"
+  },
+  {
+    "name": "nr40",
+    "cases": [
+      "PA",
+      "PB",
+      "PF"
+    ],
+    "record": false,
+    "out_sub": "live-norec"
+  },
+  {
+    "name": "nr41",
+    "cases": [
+      "PD",
+      "PE1"
+    ],
+    "record": false,
+    "out_sub": "live-norec"
+  }
+]

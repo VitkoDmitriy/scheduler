@@ -1,0 +1,4 @@
+E-pause-down starts [0.032, 1.96] reply loss None confirmed 2.003 injected kills [1.28, 3.21] stale []
+E-pause-lost starts [0.047, 1.809, 3.365, 4.882] reply loss 5.029 confirmed 5.491 injected kills [1.52, 3.14, 4.7, 6.15] stale [6.15]
+E-delete-down starts [0.048, 2.322] reply loss None confirmed 2.363 injected kills [1.65, 3.54] stale []
+E-delete-lost starts [0.034, 1.783, 3.329, 4.805] reply loss 5.037 confirmed 5.55 injected kills [1.42, 3.0, 4.57, 6.04] stale [6.04]

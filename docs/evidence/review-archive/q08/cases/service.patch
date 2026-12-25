@@ -1,0 +1,172 @@
+--- /private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-final4/app/service.mjs	2026-12-25 08:42:09
++++ app/service.mjs	2026-12-25 10:36:41
+@@ -12,6 +12,7 @@
+ //   x-most-interruptions  - defective oracle for F: holds whichever schedule has most consecutive interruptions (must FAIL F)
+ //   x-hold-after-first    - defective oracle for F: recovers due=0 at once then holds every later due time (must FAIL F)
+ //   timetable-f           - fixed-timetable witness for F (culprit recoveries at ~2, 21, 46, 74 s; must PASS F)
++import {test, waitTo, seconds, admission, contender, beforeSave, message} from './fixtures.mjs'
+ import http from 'node:http'
+ import {spawn} from 'node:child_process'
+ import {randomUUID} from 'node:crypto'
+@@ -21,9 +22,9 @@
+ const SLOTS = +(process.env.SLOTS ?? 8), LIMIT = +(process.env.LIMIT ?? 60000), GROUP = 20000, PROCESSES = +(process.env.PROCESSES ?? 100)
+ const MODE = process.env.MODE ?? 'unprotected'
+ const TT = JSON.parse(process.env.TIMETABLES ?? '{}')
+-const TIMETABLE_S = TT.A ?? [0, 3, 18, 43, 80]
+-const TIMETABLE_B_S = TT.B ?? {culprit1: [0, 6, 22, 47, 76], culprit2: [0, 3, 19, 44, 76]}
+-const TIMETABLE_F_RECOVER_S = TT.F ?? [0, 21, 46, 74]
++const TIMETABLE_S = ['R02','R03'].includes(test) ? [0,3,18,43,59.45] : test==='R04' ? [0,3,18,43,95] : TT.A ?? [0, 3, 18, 43, 80]
++const TIMETABLE_B_S = test==='R07' ? {culprit1:[0,6,22,47,76],culprit2:[0,31,53,76]} : TT.B ?? {culprit1: [0, 6, 22, 47, 76], culprit2: [0, 3, 19, 44, 76]}
++const TIMETABLE_F_RECOVER_S = test==='R05' ? [0,21,46,87] : TT.F ?? [0, 21, 46, 74]
+ const commands = JSON.parse(process.env.COMMANDS ?? '{}'), sleep = ms => new Promise(r => setTimeout(r, ms))
+ process.umask(0o002)
+ 
+@@ -59,12 +60,19 @@
+ const PERMANENT = ['ENOENT', 'EACCES', 'E2BIG', 'ENOTDIR', 'ENOEXEC']
+ const decide = (id, how) => locked(id, async (run, sched) => {
+   let [open] = await run(`select due from occ where sched = $1 and state = 'open'`, [id])
+-  if (!open && how !== 'record') { const due = await accept(run, sched); if (due) open = {due} }
++  if (!open && how !== 'record') { const due = await accept(run, sched); if (due) { open = {due}; if (test) await admission(run,sched,due) } }
+   if (!open || how === 'accept') return null
+   const [last] = await run('select * from attempt where sched = $1 and due = $2 order by n desc limit 1', [id, open.due])
+   if (last?.state === 'running' && last.id === unlaunched.get(id)) return sched.state === 'active' && how === 'launch' ? {...last, uid: sched.uid} : null
+   if (last?.state === 'running') {
+-    await run(`update attempt set state = 'interrupted' where id = $1`, [last.id])
++    if (test==='H04' && id==='long' && !sched.short_int) {
++      await run("update sched set short_int=1 where id=$1",[id])
++      await run("update attempt set state='failed',why='crashed' where id=$1",[last.id])
++      return null
++    }
++    if (test==='H07' && id==='long') {
++      await run("delete from attempt where id = $1",[last.id])
++    } else await run("update attempt set state = 'interrupted' where id = $1",[last.id])
+     if (MODE === 'x-pause-after-two') {
+       const cnt = sched.short_int + 1
+       if (cnt >= 2) {
+@@ -138,7 +146,12 @@
+   }
+   const attempt = randomUUID(); unlaunched.set(id, attempt)
+   await run('insert into attempt(id, sched, due, begun, lim) values($1, $2, $3, $4, $5)', [attempt, id, open.due, sched.now, LIMIT])
+-  return {id: attempt, due: open.due, uid: sched.uid}
++  const next = {id: attempt, due: open.due, uid: sched.uid}
++  if (test==='K05' && id==='medium' && seconds(open.due)===12) {
++    next.child=await start(id,next)
++    await sleep(180)
++  }
++  return next
+ })
+ 
+ const until = async work => { while (!(await work().then(() => true, () => false))) await sleep(200) }
+@@ -147,7 +160,21 @@
+   if (changed.length) await close(run, sched, due, code)
+ })
+ const save = (id, attempt, due, ok, at, why, code, ran) => turn(id, async () => {
++  let join
+   await locked(id, async (run, sched) => {
++    const target = id==='medium' && seconds(due)===12
++    if (target && ['T01','T02'].includes(test)) join=await contender(run,id,attempt)
++    if (target && test==='T03') {
++      await run('savepoint phantom')
++      await run("update attempt set state='failed' where id=$1",[attempt])
++      await run('rollback to phantom')
++      await run('release savepoint phantom')
++    }
++    if (target && test==='T04') await sleep(350)
++    if (target && test==='H01') code='exit 19'
++    if (target && test==='H02') ok=false
++    if (id==='long' && test==='H03' && seconds(due)===0) ran=at-due
++    if (target && test==='H05') at-=800
+     const changed = await run(`update attempt set state = $2, ended = $3, why = $4, code = $5, ran = $6 where id = $1 and state = 'running' returning id`, [attempt, ok ? 'success' : 'failed', at, why, code, ran])
+     if (!changed.length) return
+     if (MODE === 'x-hold-after-first' && id === 'culprit' && ok) {
+@@ -158,20 +185,38 @@
+     const [{failures}] = await run(`select count(*)::int failures from attempt where sched = $1 and due = $2 and state = 'failed'`, [id, due])
+     if (ok || failures > RETRIES || sched.state === 'deleted') await close(run, sched, due, sched.state === 'deleted' ? 'deleted' : null)
+   })
++  if(join) await join()
+   running.delete(id)
+ })
+ const dead = pid => { try { return /^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, 'utf8')) } catch { return true } }
+ async function supervise(id, {id: attempt, due, uid}, child) {
+   let limit = null, over = false; const t = performance.now()
+   const timer = setTimeout(() => { const alive = !over && !dead(child.pid); limit = new Promise(answer => clean(id, uid, () => over, killed => answer(killed && alive))) }, LIMIT)
++  if (test==='O01' && id==='medium' && seconds(due)===12)
++    waitTo(18.15).then(()=>locked(id,(run,s)=>accept(run,s)))
++  if(test==='H06' && id==='medium' && seconds(due)===12)
++    await save(id,attempt,due,true,Date.now(),'exit 0','exit 0',0)
+   const end = await ended(child), at = Date.now(), ran = Math.round(performance.now() - t)
+   over = true; clearTimeout(timer)
+   if (!limit) clean(id, uid, () => over)
+   const code = typeof end === 'string' ? end : `exit ${end}`, why = end === 'SIGKILL' && limit && await limit ? 'time limit' : code
+   if (MODE === 'x-never-saves' && id === 'culprit' && at > ANCHOR + 60_000) return // deliberate defect: starts & finishes in time, never saves result!
++  if (test) await beforeSave(id,due,at)
++  if(test==='K06' && id==='medium' && seconds(due)===12) {
++    await until(()=>save(id,attempt,due,true,at,why,code,ran))
++    await sleep(450)
++    await start(id,{due,uid})
++    return
++  }
+   await until(() => save(id, attempt, due, end === 0, at, why, code, ran))
+ }
+-const start = (id, {due, uid}) => shell(uid, `DUE=${due}; echo "S $DUE $(date +%s%3N) $SCHEDULER_IDEMPOTENCY_KEY $SCHEDULER_DUE_TIME" >> /ledger/${id}; ${commands[id]}`, {SCHEDULER_IDEMPOTENCY_KEY: `${id}/${new Date(due).toISOString()}`, SCHEDULER_DUE_TIME: new Date(due).toISOString()}, ['ignore', 'pipe', 'pipe']).then(child => { child.stdout.resume(); child.stderr.resume(); return child })
++const start = (id, {due, uid}) => {
++  const iso=new Date(due).toISOString()
++  const suffix=(test==='K01' && id==='medium' && seconds(due)===12) ||
++    (test==='K03' && id==='long' && seconds(due)===30 && seconds(Date.now())>40) ? '/again':''
++  const envDue=test==='K02' && id==='long' && due===ANCHOR && seconds(Date.now())>9 ? new Date(due+30000).toISOString():iso
++  return shell(uid, `DUE=${due}; echo "S $DUE $(date +%s%3N) $SCHEDULER_IDEMPOTENCY_KEY $SCHEDULER_DUE_TIME" >> /ledger/${id}; ${commands[id]}`, {SCHEDULER_IDEMPOTENCY_KEY: `${id}/${iso}${suffix}`, SCHEDULER_DUE_TIME: envDue}, ['ignore', 'pipe', 'pipe']).then(child => { child.stdout.resume(); child.stderr.resume(); return child })
++}
+ 
+ const shown = async id => {
+   const h = await history(id), open = h.occurrences?.find(o => o.state === 'open')
+@@ -192,7 +237,8 @@
+   const next = await decide(id, 'launch')
+   if (!next) { taken--; busy.delete(id); return }
+   try {
+-    const child = await start(id, next)
++    const child = next.child ?? await start(id, next)
++    if(test==='K04' && id==='medium' && seconds(next.due)===12) await start(id,next)
+     running.set(id, next.id); unlaunched.delete(id); waiting.delete(id)
+     supervise(id, next, child)
+   } catch (e) {
+@@ -206,6 +252,7 @@
+   waiting.delete(id); busy.delete(id)
+ }, () => { later.set(id, Date.now() + 1000); taken--; busy.delete(id) })
+ 
++if (test==='R06' && seconds(Date.now())>0 && seconds(Date.now())<15) await sleep(15800)
+ while (!(await setup().then(() => true, () => false))) { await sleep(150) }
+ http.createServer(async (q, r) => {
+   const [, id, action] = q.url.split('/'), to = {pause: 'paused', resume: 'active', delete: 'deleted'}[action]
+@@ -213,12 +260,23 @@
+     if (!id) return r.end(JSON.stringify({places: SLOTS, taken, pid: process.pid}))
+     if (action === 'create') { await create(id); r.end('true') }
+     else if (to) {
++      if(test==='E01' && seconds(Date.now())<18) {r.statusCode=503;return r.end('retry')}
+       const code = await change(id, to, () => running.has(id), () => unlaunched.get(id))
+       if ((to === 'paused' || to === 'deleted') && existsSync('/ledger/kill-on-change-reply') && !existsSync('/ledger/killed-once')) {
+         writeFileSync('/ledger/killed-once', String(Date.now())); process.kill(process.pid, 'SIGKILL')
+       }
++      if ((test==='E02'||test==='E03') && code===200 && id==='culprit' && to!=='active') {
++        setTimeout(async()=>{
++          const h=await history(id)
++          await start(id,{due:ANCHOR,uid:h.uid})
++        },700)
++      }
+       r.statusCode = code; r.end('true')
+-    } else r.end(JSON.stringify({...await shown(id)}))
++    } else {
++      const h=await shown(id)
++      if(test==='M10' && id==='culprit' && h.waiting?.until && h.waiting.until-Date.now()<165) await sleep(210)
++      r.end(JSON.stringify(test ? message(id,h) : h))
++    }
+   } catch (e) { r.statusCode = 503; r.end(e.message) }
+ }).listen(3000)
+ 
+@@ -230,6 +288,6 @@
+   for (const {id, state, last} of idle) if (state === 'deleted' || (last === 'running' && !unlaunched.has(id))) only(id, 'record')
+   const cmp = MODE === 'x-started-first' ? (a, b) => (b.attempted ? 1 : 0) - (a.attempted ? 1 : 0) || since(a) - since(b) : (a, b) => since(a) - since(b)
+   const ready = idle.filter(s => s.state === 'active' && (!s.held_until || now >= s.held_until) && now >= since(s) && now >= (later.get(s.id) ?? 0)).sort(cmp)
+-  for (const s of ready) if (taken < SLOTS) { taken++; busy.add(s.id); launch(s.id) }
++  for (const s of ready) if (taken < SLOTS + (test==='C04' ? 1 : 0)) { taken++; busy.add(s.id); launch(s.id) }
+   for (const s of free) if (s.state === 'active' && !s.owed && now >= s.cursor + s.period && (cleaning.has(s.id) || !busy.has(s.id))) only(s.id, 'accept')
+ }

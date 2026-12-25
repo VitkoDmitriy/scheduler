@@ -1,0 +1,7 @@
+application events ['start 1798140074494083292', 'oom 1798140079922658003', 'die 1798140080171749837', 'start 1798140080318286545', 'oom 1798140081986165379', 'die 1798140082221449879', 'start 1798140082363684796', 'oom 1798140084032703005', 'die 1798140084164405089']
+report [51, 2625, 4657, 7421] ['interrupted', 'interrupted', 'interrupted', 'success']
+medium [49, 2626, 4658, 7422] ['interrupted', 'interrupted', 'interrupted', 'success']
+quick [50] ['success']
+seconds from repair before restart through first observation of all three successes 3.06
+report command context ['start 1 1798140077863 160000', 'uid=30000 gid=20000 groups=20000', 'CapEff:\t0000000000000000', 'NoNewPrivs:\t1', 'Max processes             512                  512                  processes ', '201326592', '0', '4196']
+medium skips [{'sched': 'medium', 'first': 1798140080810, 'last': 1798140083810, 'count': 2, 'why': 'newer, the one before was unfinished'}]

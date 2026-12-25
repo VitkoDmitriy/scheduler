@@ -1,0 +1,8 @@
+medium-end-59782 PASS PASS
+next due accepted 60250
+observed counts [9, 10] [4, 5]
+expected ([9, 10], [3, 4])
+medium-end-60153 PASS PASS
+next due accepted 60250
+observed counts [9, 10] [4, 5]
+expected (9, 4)

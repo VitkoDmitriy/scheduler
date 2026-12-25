@@ -1,0 +1,14 @@
+1 sources 24 crashes per 24 up hours, largest gap 3600 s
+2 sources 48 crashes per 24 up hours, largest gap 1800 s
+3 sources 72 crashes per 24 up hours, largest gap 1200 s
+4 sources 96 crashes per 24 up hours, largest gap 900 s
+6 sources 144 crashes per 24 up hours, largest gap 600 s
+3-minute period: 480 first starts/day if all due times launch
+m 1 spacing 6 smallest possible largest cyclic gap 6
+m 1 spacing 7 smallest possible largest cyclic gap 7
+m 2 spacing 12 smallest possible largest cyclic gap 6
+m 2 spacing 13 smallest possible largest cyclic gap 7
+m 3 spacing 18 smallest possible largest cyclic gap 6
+m 3 spacing 19 smallest possible largest cyclic gap 7
+m 4 spacing 24 smallest possible largest cyclic gap 6
+m 4 spacing 25 smallest possible largest cyclic gap 7

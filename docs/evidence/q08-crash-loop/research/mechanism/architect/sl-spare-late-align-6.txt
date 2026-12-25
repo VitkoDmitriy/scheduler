@@ -1,0 +1,6 @@
+spare-late-align permanent fault=    6 k=1 crashes d1<=35 d4<=24 | longest gap m 2.3h 10min 1.6h 60min 3.4h | fewest 60min results 82 | deadline breaches 0
+spare-late-align permanent fault=    6 k=2 crashes d1<=76 d4<=48 | longest gap m 0.6h 10min 3.7h 60min 3.7h | fewest 60min results 47 | deadline breaches 0
+spare-late-align permanent fault=    6 k=3 crashes d1<=117 d4<=72 | longest gap m 0.4h 10min 1.3h 60min 3.8h | fewest 60min results 46 | deadline breaches 0
+spare-late-align recurring fault=    6 k=1 crashes d1<=21 d4<=12 | longest gap m 0.1h 10min 1.6h 60min 5.2h | fewest 60min results 81 | deadline breaches 0
+spare-late-align recurring fault=    6 k=2 crashes d1<=59 d4<=29 | longest gap m 0.3h 10min 3.9h 60min 6.3h | fewest 60min results 30 | deadline breaches 0
+spare-late-align recurring fault=    6 k=3 crashes d1<=78 d4<=41 | longest gap m 0.3h 10min 2.0h 60min 14.0h | fewest 60min results 25 | deadline breaches 0

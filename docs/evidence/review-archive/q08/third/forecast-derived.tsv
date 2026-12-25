@@ -1,0 +1,7 @@
+C-delay-15	PASS	Same correct first-attempt wait read before 6.578. Only response transport takes 15 ms longer. Ambiguity cannot prove a violation.	7e04f9d295143a63ca9ea5c4fd8f86a97586548c51c5b0069716c9617ec16378
+C-delay-125	PASS	Same correct first-attempt wait read before 6.578. Only response transport takes 125 ms longer. Ambiguity cannot prove a violation.	3799e38b6f7241e9c39056de47ff801df8022987f8573b42719a1f2e3f4a2a06
+C-delay-215	PASS	Same correct first-attempt wait read before 6.578. Only response transport takes 215 ms longer. Ambiguity cannot prove a violation.	db9bb7290e55be9488e7667fdc508839b59745611f5377b535aae9fd13763013
+A-async-False	FAIL	A fast due 6 visibility delayed until 8.20. Next launch before confirmed absence.	9dcd2d7c939b59a70379168c4d97f55bf2e45b56721a2459c122363b63c2ecd8
+A-async-True	PASS	A fast due 6 visibility delayed until 8.20. Next launch after persistence.	69345311dca2a469ba5ae58ad5626e80928c62ac8219e3bd9082edeced6052a4
+A-split-False	PASS	Same physical exit but save precedes cutoff.	9a9138a7d5159a6f1063d4455d5222c5a6eb598b666118adc1180174499cf7d5
+A-split-True	PASS	Fast 58 exits at 59.939. Save follows cutoff.	5769b5e7522e442bd5a9290a693dba7eae5fd3d7b553a07af8986a23aa2d3dc7

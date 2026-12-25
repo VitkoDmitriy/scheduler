@@ -1,0 +1,26 @@
+S01	inconclusive	failed	failed	inconclusive
+S02	passed	failed	failed	inconclusive
+S03	failed	failed	failed	failed
+S04	passed	review open	passed	-
+S05	inconclusive	inconclusive	inconclusive	-
+S06	inconclusive	passed	passed	-
+S07	failed	failed	failed	-
+S08	passed	passed	passed	-
+S09	inconclusive	failed	inconclusive	-
+S10	failed	failed	failed	-
+S11	passed	review open	passed	-
+S12	failed	failed	failed	-
+S13	failed	review open	passed	-
+S14	passed	review open	passed	-
+S15	inconclusive	inconclusive	inconclusive	-
+S16	failed	failed	passed	-
+S17	inconclusive	failed	passed	-
+S18	passed	failed	passed	-
+S19	inconclusive	inconclusive	inconclusive	-
+S20	failed	failed	failed	-
+S21	passed	review open	passed	-
+S22	failed	review open	failed	-
+S23	passed	failed	passed	-
+S24	inconclusive	failed	failed	-
+S25	failed	failed	failed	-
+S26	passed	passed	passed	-

@@ -1,0 +1,26 @@
+S01 VERDICT failed A wait of more than 2 s is shown with its reason,C: at least four short schedules with 7
+S02 VERDICT failed A wait of more than 2 s is shown with its reason,C: at least four short schedules with 7
+S03 VERDICT failed A wait of more than 2 s is shown with its reason,C: at least four short schedules with 7
+S04 VERDICT passed 
+S05 VERDICT inconclusive Saved in time
+S06 VERDICT passed 
+S07 VERDICT failed Key and due time of the command
+S08 VERDICT passed 
+S09 VERDICT inconclusive Whole run: enough saved
+S10 VERDICT failed Key and due time of the command
+S11 VERDICT passed 
+S12 VERDICT failed The duration is that of this attempt
+S13 VERDICT passed 
+S14 VERDICT passed 
+S15 VERDICT inconclusive E: no start after the confirmation
+S16 VERDICT passed 
+S17 VERDICT passed 
+S18 VERDICT passed 
+S19 VERDICT inconclusive The database record is complete
+S20 VERDICT failed Key and due time of the command,The database record is complete
+S21 VERDICT passed 
+S22 VERDICT failed The message is true (reviewer)
+S23 VERDICT passed 
+S24 VERDICT failed Accepted is the latest due time,Saved results are shown, and only those,Saved in time
+S25 VERDICT failed Never more commands than places,C: everyone gets a result
+S26 VERDICT passed 

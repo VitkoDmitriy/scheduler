@@ -1,0 +1,14 @@
+--- spare-late-align (restarts=0.3s) ---
+  A     :  4/ 4 PASS | cr=5..6 med_ext=3..3 long_ext=2..2 | errs=[]
+  B     :  5/ 5 PASS | cr=10..11 med_ext=4..5 long_ext=4..4 | errs=[]
+  C     :  8/ 8 PASS | cr=7..7 | errs=[]
+  D     :  3/ 3 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     :  4/ 4 PASS | cr=5..5 med_ext=2..2 long_ext=2..2 | errs=[]
+  A-swap:  4/ 4 PASS | cr=5..6 med_ext=3..3 long_ext=2..2 | errs=[]
+--- spare-late-align (restarts=0.5..1.2s) ---
+  A     : 15/20 PASS | cr=5..6 med_ext=2..3 long_ext=2..2 | errs=[(1, ['medium0=17.7']), (5, ['medium0=17.7'])]
+  B     : 20/20 PASS | cr=10..10 med_ext=4..5 long_ext=4..4 | errs=[]
+  C     : 20/20 PASS | cr=7..7 | errs=[]
+  D     : 20/20 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     : 20/20 PASS | cr=5..5 med_ext=2..2 long_ext=2..2 | errs=[]
+  A-swap: 15/20 PASS | cr=5..6 med_ext=2..3 long_ext=2..2 | errs=[(1, ['medium0=17.7']), (5, ['medium0=17.7'])]

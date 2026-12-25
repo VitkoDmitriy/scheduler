@@ -1,0 +1,10 @@
+[6.541279077529907, 6.65398907661438] [[6.654, 'short1', {'due': 1798182227000, 'next': 'first attempt', 'until': None, 'because': 'no place'}, 6.652]]
+extra_kills [40.294650077819824] anchor 1798181913000 window 40.00770902633667
+[['S', '1798181943000', '1798181943061', 'long/2026-12-25T06:59:03.000Z', '2026-12-25T06:59:03.000Z'], ['E', '1798181943000', '1798181953062', '0'], ['S', '1798181943000', '1798181953715', 'long/2026-12-25T06:59:03.000Z', '2026-12-25T06:59:03.000Z']]
+[{'attempt': 'bee2d0d0-c9da-4841-8419-d0fb4286861a', 'due': 1798181943000, 'state': 'interrupted', 'why': None, 'code': None, 'begun': 1798181943057, 'ended': None, 'lim': 3600000, 'ran': None}, {'attempt': '5f32f599-c6ab-47a5-8b34-ac9cecc50041', 'due': 1798181943000, 'state': 'running', 'why': None, 'code': None, 'begun': 1798181953711, 'ended': None, 'lim': 3600000, 'ran': None}]
+base-E2 PASS PASS
+regenerated-key-in-window-date FAIL PASS
+[{'sched': 'culprit', 'first': 1798181916000, 'last': 1798181916000, 'count': 1, 'why': 'busy, deleted'}]
+delete-gap-as-pause FAIL PASS
+duration ms 10013 begun to end ms 10017 since due ms 19504
+interruption-time-in-duration FAIL PASS

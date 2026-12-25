@@ -1,0 +1,6 @@
+{
+ "M01": {"culprit | active | recovery | This schedule caused the crash": false, "culprit | active | skipped | newer, the one before was unfinished": true},
+ "M03": {"culprit | active | recovery | paused": false, "culprit | active | recovery | no place": false, "culprit | active | skipped | newer, the one before was unfinished": true},
+ "M06": {"culprit | active | recovery | Interrupted. Cause unknown": true, "culprit | active | skipped | newer, the one before was unfinished": true},
+ "G02": {"culprit | deleted | skipped | paused": false, "culprit | deleted | unknown | deleted": true}
+}

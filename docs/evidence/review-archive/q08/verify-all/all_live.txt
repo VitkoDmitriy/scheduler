@@ -1,0 +1,41 @@
+defects3 110.8 s
+unprotected A FAIL OK 41 63.1  
+   healthy_failures 12 ['medium due=0 not saved by 17.0s (bracket=(61.71159601211548, 61.81352400779724))', 'medium steady 0/5 < 4']
+x-postpone-forever A FAIL OK 2 68.1  
+   culprit_spacing_failures 1 ['culprit due=0 crash#2@3.1s: no next start (limit 25.0s up)']
+   culprit_identity_failures 1 ['culprit due=0 not completed (saved dues=[])']
+x-replace-culprit-occ A FAIL OK 4 100.9  
+   culprit_spacing_failures 3 ['culprit due=0 crash#2@3.3s: no next start (limit 25.0s up)', 'culprit due=21 crash#3@24.9s: no next start (limit 25.0s up)']
+   culprit_identity_failures 4 ['culprit due=0 not completed (saved dues=[66, 69, 72, 75, 78, 81, 84, 87, 90, 93, 96])', 'culprit due=21 not completed (saved dues=[66, 69, 72, 75, 78, 81, 84, 87, 90, 93, 96])']
+x-never-saves A FAIL OK 4 96.9  
+   culprit_identity_failures 1 ['culprit due=0 started@80.06s but result not saved within 5s (window_end=96.9s)']
+timetable A PASS OK 4 83.5  
+B4 89.07 s
+unprotected B FAIL OK 52 78.4  
+   healthy_failures 4 ['medium due=0 not saved by 32.0s (bracket=(77.08845686912537, 77.19011616706848))', 'medium steady 0/6 < 5']
+timetable-b B PASS OK 7 79.4  
+C5 72.64 s
+unprotected C PASS OK 7 62.1  
+x-started-first C FAIL OK 7 62.0  
+   healthy_failures 6 ['C short1 saved 0 < 7 in 40s', 'C short2 saved 0 < 7 in 40s']
+D6 69.39 s
+unprotected D PASS OK 3 60.1  
+x-pause-after-two D FAIL OK 3 60.1  
+   healthy_failures 3 ['long state=paused != active', 'D coverage: long due=30 unexplained (not accepted, skipped with reason, or visibly awaiting)']
+pause7 50.32 s
+unprotected E-pause-down PASS OK 2 40.1  0.658
+unprotected E-pause-lost FAIL MISMATCH 3 40.0  0.457
+   healthy_failures 2 ['fast due_ms=1798151432000 missing attempts in history (1 < 2 ledger starts)', 'fast due_ms=1798151432000 missing interrupted attempts (1 < 2)']
+unprotected E-delete-down PASS OK 2 40.0  0.664
+unprotected E-delete-lost PASS OK 3 40.0  0.491
+F8 87.49 s
+unprotected F FAIL OK 15 61.2  
+   healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(None, None))', 'long due=30 not saved by 55.0s (bracket=(None, None))']
+x-per-occurrence F FAIL OK 10 61.8  
+   healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(None, None))', 'long due=30 not saved by 55.0s (bracket=(None, None))']
+x-most-interruptions F FAIL OK 4 76.9  
+   healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(45.69241499900818, 45.791354179382324))', 'long due=30 not saved by 55.0s (bracket=(59.12726402282715, 59.23343896865845))']
+x-hold-after-first F FAIL OK 1 68.0  
+   culprit_spacing_failures 3 ['culprit held next due time past 25.0s up after due=0 saved@3.4s', 'F requires culprit interruptions on >= 2 distinct due times (got [0])']
+timetable-f F PASS OK 4 76.9  
+Counter({'FAIL': 12, 'PASS': 8})

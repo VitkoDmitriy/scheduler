@@ -1,0 +1,7 @@
+python3 -B c-floor.py FROM TO RUNS   (every restart in a run takes its own time between FROM and TO seconds)
+0.15-0.50 s, 20000 runs, by lowest count:    6: 831 7: 19169
+0.15-1.00 s, 20000 runs, by lowest count:    5: 7 6: 626 7: 19367
+0.15-2.00 s, 20000 runs, by lowest count:    4: 6 5: 1668 6: 4113 7: 14213
+0.15-0.25 s, 20000 runs, by lowest count:    6: 865 7: 19135
+0.15-2.00 s, 15000 runs, by lowest count:    4: 4 5: 1237 6: 3097 7: 10662   (not used: the same seeds as the first 15000 of the 20000 runs above)
+A first attempt at 0.15-0.25 with 30000 runs was stopped by its time limit of 45 s without a result.

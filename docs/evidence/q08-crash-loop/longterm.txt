@@ -1,0 +1,60 @@
+
+25 s after each crash
+  crashes in 24 h: one culprit 3200
+  crashes in 24 h: two culprits, at most 6342
+  healthy command of 10 s  : saved after 12 s     | two culprits, highest found 23 s
+  healthy command of 10 min: saved after never    | two culprits, highest found never
+  healthy command of 1 h   : saved after never    | two culprits, highest found never
+  healthy command of 3 h   : saved after never    | two culprits, highest found never
+  healthy command of 24 h  : saved after never    | two culprits, highest found never
+  cause repaired after 1 min / 1 h / 24 h: next attempt after at most 25 s / 25 s / 25 s
+
+15 min after each crash
+  crashes in 24 h: one culprit 96
+  crashes in 24 h: two culprits, at most 192
+  healthy command of 10 s  : saved after 12 s     | two culprits, highest found 23 s
+  healthy command of 10 min: saved after 10 min   | two culprits, highest found 148.7 h
+  healthy command of 1 h   : saved after never    | two culprits, highest found never
+  healthy command of 3 h   : saved after never    | two culprits, highest found never
+  healthy command of 24 h  : saved after never    | two culprits, highest found never
+  cause repaired after 1 min / 1 h / 24 h: next attempt after at most 15 min / 15 min / 15 min
+
+1 h after each crash
+  crashes in 24 h: one culprit 24
+  crashes in 24 h: two culprits, at most 48
+  healthy command of 10 s  : saved after 12 s     | two culprits, highest found 23 s
+  healthy command of 10 min: saved after 10 min   | two culprits, highest found 20 min
+  healthy command of 1 h   : saved after 60 min   | two culprits, highest found never
+  healthy command of 3 h   : saved after never    | two culprits, highest found never
+  healthy command of 24 h  : saved after never    | two culprits, highest found never
+  cause repaired after 1 min / 1 h / 24 h: next attempt after at most 60 min / 60 min / 60 min
+
+max(25 s, L)
+  crashes in 24 h: one culprit 13
+  crashes in 24 h: two culprits, at most 26
+  healthy command of 10 s  : saved after 12 s     | two culprits, highest found 23 s
+  healthy command of 10 min: saved after 25 min   | two culprits, highest found 49 min
+  healthy command of 1 h   : saved after 2.9 h    | two culprits, highest found 5.9 h
+  healthy command of 3 h   : saved after 6.8 h    | two culprits, highest found 13.7 h
+  healthy command of 24 h  : saved after 54.7 h   | two culprits, highest found 109.4 h
+  cause repaired after 1 min / 1 h / 24 h: next attempt after at most 60 s / 60 min / 24.0 h
+
+max(25 s, L), at most 1 h
+  crashes in 24 h: one culprit 32
+  crashes in 24 h: two culprits, at most 63
+  healthy command of 10 s  : saved after 12 s     | two culprits, highest found 23 s
+  healthy command of 10 min: saved after 25 min   | two culprits, highest found 49 min
+  healthy command of 1 h   : saved after 2.9 h    | two culprits, highest found never
+  healthy command of 3 h   : saved after never    | two culprits, highest found never
+  healthy command of 24 h  : saved after never    | two culprits, highest found never
+  cause repaired after 1 min / 1 h / 24 h: next attempt after at most 60 s / 60 min / 60 min
+
+max(25 s, L), at most 24 h
+  crashes in 24 h: one culprit 13
+  crashes in 24 h: two culprits, at most 26
+  healthy command of 10 s  : saved after 12 s     | two culprits, highest found 23 s
+  healthy command of 10 min: saved after 25 min   | two culprits, highest found 49 min
+  healthy command of 1 h   : saved after 2.9 h    | two culprits, highest found 5.9 h
+  healthy command of 3 h   : saved after 6.8 h    | two culprits, highest found 13.7 h
+  healthy command of 24 h  : saved after 54.7 h   | two culprits, highest found never
+  cause repaired after 1 min / 1 h / 24 h: next attempt after at most 60 s / 60 min / 24.0 h

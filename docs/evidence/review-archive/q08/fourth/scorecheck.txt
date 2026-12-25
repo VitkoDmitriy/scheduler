@@ -1,0 +1,4 @@
+medium-end-59782 certain <=60 [0, 6, 12, 18, 24, 30, 36, 42, 48] certain >60 [60, 66, 72, 78] uncertain [54]
+reported [9, 10] [4, 5]
+medium-end-60153 certain <=60 [0, 6, 12, 18, 24, 30, 36, 42, 48] certain >60 [54, 60, 66, 72, 78] uncertain []
+reported [9, 10] [4, 5]

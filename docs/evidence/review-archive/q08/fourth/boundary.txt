@@ -1,0 +1,8 @@
+long-end-54783 INCONCLUSIVE INCONCLUSIVE ['long due=30 bracket (54.927, 55.244) crosses 55.0s']
+long max delay bounds 24.927 25.244
+long-end-55161 FAIL INCONCLUSIVE ['long due=30 bracket (54.927, 55.244) crosses 55.0s']
+long max delay bounds 24.927 25.244
+[['S', '1798164263000', '1798164266769', 'medium/2026-12-25T02:04:23.000Z', '2026-12-25T02:04:23.000Z'], ['E', '1798164263000', '1798164268775', '0']]
+{'accepted': 1798164269250, 'due': 1798164269000, 'reason': None, 'state': 'success'} {'attempt': '19c5221c-0fa2-4e4f-8885-8278cae57e65', 'begun': 1798164269269, 'code': 'exit 0', 'due': 1798164269000, 'ended': 1798164271279, 'lim': 3600000, 'ran': 2003, 'state': 'success', 'why': 'exit 0'}
+[['S', '1798164263000', '1798164266769', 'medium/2026-12-25T02:04:23.000Z', '2026-12-25T02:04:23.000Z'], ['E', '1798164263000', '1798164268775', '0']]
+{'accepted': 1798164269250, 'due': 1798164269000, 'reason': None, 'state': 'success'} {'attempt': '19c5221c-0fa2-4e4f-8885-8278cae57e65', 'begun': 1798164269269, 'code': 'exit 0', 'due': 1798164269000, 'ended': 1798164271279, 'lim': 3600000, 'ran': 2003, 'state': 'success', 'why': 'exit 0'}

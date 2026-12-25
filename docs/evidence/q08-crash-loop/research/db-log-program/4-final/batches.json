@@ -1,0 +1,405 @@
+[
+  {
+    "name": "b01",
+    "cases": [
+      "PD",
+      "PE1",
+      "PE3"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b02",
+    "cases": [
+      "PA",
+      "PB",
+      "PF"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b03",
+    "cases": [
+      "H05",
+      "H03",
+      "T08"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b04c",
+    "cases": [
+      "PC",
+      "XC",
+      "C01"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b05c",
+    "cases": [
+      "C02",
+      "C03",
+      "C04"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b06c",
+    "cases": [
+      "C05"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b07",
+    "cases": [
+      "PE2",
+      "PE4",
+      "NA"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b08",
+    "cases": [
+      "NB",
+      "NC",
+      "ND"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b09",
+    "cases": [
+      "XA",
+      "XP",
+      "XR"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b10",
+    "cases": [
+      "XN",
+      "XB",
+      "XD"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b11",
+    "cases": [
+      "XF",
+      "XO",
+      "XW"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b12",
+    "cases": [
+      "XH",
+      "A01",
+      "A02"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b13",
+    "cases": [
+      "A03",
+      "A04",
+      "A05"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b14",
+    "cases": [
+      "A06",
+      "A07",
+      "A08"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b15",
+    "cases": [
+      "A09",
+      "A10",
+      "A11"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b16",
+    "cases": [
+      "A12",
+      "B01",
+      "B02"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b17",
+    "cases": [
+      "B03",
+      "B04",
+      "B05"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b18",
+    "cases": [
+      "B06",
+      "B07",
+      "D01"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b19",
+    "cases": [
+      "D02",
+      "D03",
+      "D04"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b20",
+    "cases": [
+      "F01",
+      "F02",
+      "F03"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b21",
+    "cases": [
+      "F04",
+      "F05",
+      "F06"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b22",
+    "cases": [
+      "F07",
+      "F08",
+      "R01"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b23",
+    "cases": [
+      "R02",
+      "R03",
+      "R04"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b24",
+    "cases": [
+      "R05",
+      "R07",
+      "R06"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b25",
+    "cases": [
+      "E01",
+      "E02",
+      "E03"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b26",
+    "cases": [
+      "E04",
+      "K01",
+      "K02"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b27",
+    "cases": [
+      "K03",
+      "K04",
+      "K05"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b28",
+    "cases": [
+      "K06",
+      "H01",
+      "H02"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b29",
+    "cases": [
+      "H04",
+      "H06",
+      "H07"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b30",
+    "cases": [
+      "G01",
+      "G02",
+      "G03"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b31",
+    "cases": [
+      "M01",
+      "M02",
+      "M03"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b32",
+    "cases": [
+      "M04",
+      "M05",
+      "M06"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b33",
+    "cases": [
+      "M07",
+      "M08",
+      "M09"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b34",
+    "cases": [
+      "M10",
+      "M11",
+      "O01"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b35",
+    "cases": [
+      "O02",
+      "O03",
+      "T01"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b36",
+    "cases": [
+      "T02",
+      "T03",
+      "T04"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b37",
+    "cases": [
+      "Z01",
+      "T05",
+      "T06"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "b38",
+    "cases": [
+      "T07"
+    ],
+    "record": true,
+    "out_sub": "live"
+  },
+  {
+    "name": "nr1",
+    "cases": [
+      "PA",
+      "PB",
+      "PF"
+    ],
+    "record": false,
+    "out_sub": "live-norec"
+  },
+  {
+    "name": "nr2",
+    "cases": [
+      "PD",
+      "PE1"
+    ],
+    "record": false,
+    "out_sub": "live-norec"
+  },
+  {
+    "name": "nr3c",
+    "cases": [
+      "PC"
+    ],
+    "record": false,
+    "out_sub": "live-norec"
+  }
+]

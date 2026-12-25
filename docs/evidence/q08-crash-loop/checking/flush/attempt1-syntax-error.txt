@@ -1,0 +1,29 @@
+/x/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: syntax error at end of input
+    at /x/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///x/flush.mjs:13:58 {
+  length: 92,
+  severity: 'ERROR',
+  code: '42601',
+  detail: undefined,
+  hint: undefined,
+  position: '177',
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'scan.l',
+  line: '1236',
+  routine: 'scanner_yyerror'
+}
+
+Node.js v24.24.0
+{"after_the_kill":[]}

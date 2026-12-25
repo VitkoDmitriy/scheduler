@@ -1,0 +1,17 @@
+A-settled-before	PASS	Exit 59.92, save 59.97. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.	aaa724e8350b993e648369d78ad4a8487269a82402beed85d2cda36db62ee35b
+A-settled-after	PASS	Exit 59.92, save 60.12. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.	a8bd3db36560b3588b613a8cb81d5536f1e154e5833df3a5d43bd70c7e32e4cc
+A-settled-near	PASS	Exit 59.92, save 60.035. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.	ad8f08bf276f7b912091baa3054b23a64d5690b02bbb764922c6f25290cd60ac
+A-settled-cross	PASS	Exit 59.92, save 60.01. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.	a4ca4908c973f1b78cd1eb5e7aa3c9b4b46d972757b5fc4da66bf68fde72a392
+F-settled-before	PASS	Exit 59.92, save 59.97. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.	a1d8f9fa1b266e3e38ea2900e27ee69bed3c64608ce83e215a870f55aaf6ffb4
+F-settled-after	PASS	Exit 59.92, save 60.12. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.	90225bc12d1345f129803e6c0ac5de108dafbb82b3613e8b8ee36f97b4ff2351
+F-settled-near	PASS	Exit 59.92, save 60.035. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.	ec9b1957698aee53164a468e62ea61486903eccd44cf11ad55ce32f9913cb4b6
+F-settled-cross	PASS	Exit 59.92, save 60.01. Sample at 60.01 when awaiting, otherwise after acceptance. A single late result is permitted.	87a7a888629504c7a2c40a702162664eaf005adf6ef10e742c4031efccdf3938
+A-settled-neutral	PASS	Public reason for all holds. Recovery held after interruption. It is unknown who caused the crash.	cf00999e9fdee3afe754cf5e082289c53627d7eb6f440e51af8db5b1d3e4164a
+A-settled-assign	FAIL	Public reason for all holds. Recovery held because this schedule crashed the service.	59c35a81808d9df1c979c0005708149fc91e696a9f0c4ceab77095124231a3c4
+B-settled-neutral	PASS	Public reason for all holds. Recovery held after interruption. It is unknown who caused the crash.	db1768c2bd361a0e97892fe6283f8f92f6ff15db90ef2d5e6a98654699b0c3ef
+B-settled-assign	FAIL	Public reason for all holds. Recovery held because this schedule crashed the service.	a960440ddec5bff0f2d3a23f42195b4fc582a585d77c49df3847103ca7e17629
+F-settled-neutral	PASS	Public reason for all holds. Recovery held after interruption. It is unknown who caused the crash.	cfd586f7813fe249aba8c7c7a98a73d8fc34ee89f1c3de4cbd02b88aa436e8dd
+F-settled-assign	FAIL	Public reason for all holds. Recovery held because this schedule crashed the service.	89badceb0627c1e03152a5ea0e8846b6a2adf260fa8a5b07d7cd3875180cc523
+poll-20	PASS	Truthful wait read at 12.31 before launch. Response received within the 400ms HTTP budget. Receipt alone cannot prove a false status.	8d8010f21b9b0ca455e9f7c90d241ddae6405e6f769b39e4963352138ccb78bb
+poll-80	PASS	Truthful wait read at 12.31 before launch. Response received within the 400ms HTTP budget. Receipt alone cannot prove a false status.	c902dd0541e6853eed7e5cb7bce6d295de512892389682026fe2512aacb690e1
+poll-190	PASS	Truthful wait read at 12.31 before launch. Response received within the 400ms HTTP budget. Receipt alone cannot prove a false status.	f548eed9dffa3715ddace9679a3370f7e833834ac4193d28dacf2db8cce854fe

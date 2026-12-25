@@ -1,0 +1,10 @@
+A crashes [1050, 3100, 5150, 23000, 47000]
+  period 2000 saved 30 extra starts 0 tail 17 / 17 max saved latency 450
+  period 6000 saved 10 extra starts 3 tail 5 / 5 max saved latency 8250
+  period 30000 saved 2 extra starts 3 tail 1 / 1 max saved latency 16250
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-lab/bounds.py", line 63, in <module>
+    kills=check_original(lines,H) if lines else [1000,5000,9000]
+  File "/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-lab/bounds.py", line 24, in check_original
+    if crashes and crashes[-1] <= start: assert start>=crashes[-1]+RESTART
+AssertionError

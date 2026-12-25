@@ -1,0 +1,7 @@
+0-unprotected-C | changes 498 | counts at 40 s [7, 7, 7, 7, 7, 7] | from end to save, ms: median 8.8 max 14.2 | violations 0
+1-x-started-first-C | changes 190 | counts at 40 s [0, 0, 0, 0, 0, 0] | from end to save, ms: median 10.8 max 12.6 | violations 0
+2-x-early-accept-C | changes 498 | counts at 40 s [7, 7, 7, 7, 7, 7] | from end to save, ms: median 16.4 max 23.4 | violations 58
+    long1: 45 accepted at 46.255 before 0 was over
+    long1: 54 accepted at 56.819 before 45 was over
+    long2: 45 accepted at 46.255 before 0 was over
+    long2: 54 accepted at 56.819 before 45 was over

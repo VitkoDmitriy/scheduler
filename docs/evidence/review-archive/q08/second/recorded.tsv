@@ -1,0 +1,156 @@
+history	schedule	starts	extra	total_rep	extra_rep	saves_definite	saves_possible	saves_rep	delay_n	median_hi	max_hi	median_rep	max_rep	skips	skips_rep	flags
+A-running-good	culprit	6	4	6	4	1	1	1	1	61.49	61.49	61.49	61.49	19	19	
+A-running-good	fast	32	0	32	0	32	32	32	32	0.31	1.31	0.31	1.31	0	0	
+A-running-good	long	5	2	5	2	2	2	2	2	12.61	15.11	12.61	15.11	0	0	
+A-running-good	medium	15	4	15	4	11	11	11	11	2.11	7.11	2.11	7.11	0	0	
+A-settled	culprit	6	4	6	4	1	1	1	1	82.09	82.09	82.09	82.09	26	26	
+A-settled	fast	42	0	42	0	42	42	42	42	0.31	1.31	0.31	1.31	0	0	
+A-settled	long	5	2	5	2	3	3	3	3	10.11	15.11	10.11	15.11	0	0	
+A-settled	medium	18	4	18	4	14	14	14	14	2.11	7.11	2.11	7.11	0	0	
+B-committed	culprit1	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-committed	culprit2	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-committed	fast	40	0	41	1	40	40	40	40	0.31	1.81	0.31	1.81	0	0	physical
+B-committed	long	6	3	6	3	3	3	3	3	10.11	18.11	10.11	18.11	0	0	
+B-committed	medium	16	2	16	2	13	13	13	13	2.11	4.11	2.11	4.11	0	0	
+B-first-only	culprit1	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-first-only	culprit2	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-first-only	fast	40	0	40	0	40	40	40	40	0.31	1.31	0.31	1.31	0	0	
+B-first-only	long	5	2	5	2	3	3	3	3	10.11	18.11	10.11	18.11	0	0	
+B-first-only	medium	16	2	16	2	13	13	13	13	2.11	4.11	2.11	4.11	0	0	
+B-prelaunch	culprit1	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-prelaunch	culprit2	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-prelaunch	fast	40	0	40	0	40	40	40	40	0.31	1.81	0.31	1.81	0	0	
+B-prelaunch	long	6	3	6	3	3	3	3	3	10.11	18.11	10.11	18.11	0	0	
+B-prelaunch	medium	16	2	16	2	13	13	13	13	2.11	4.11	2.11	4.11	0	0	
+B-running-good	culprit1	6	4	6	4	1	1	1	1	76.49	76.49	76.49	76.49	24	24	
+B-running-good	culprit2	6	4	6	4	1	1	1	1	76.09	76.09	76.09	76.09	24	24	
+B-running-good	fast	39	0	39	0	39	39	39	39	0.31	1.31	0.31	1.31	0	0	
+B-running-good	long	6	3	6	3	3	3	3	3	10.11	18.11	10.11	18.11	0	0	
+B-running-good	medium	15	2	15	2	13	13	13	13	2.11	4.11	2.11	4.11	0	0	
+B-settled	culprit1	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-settled	culprit2	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-settled	fast	40	0	40	0	40	40	40	40	0.31	1.31	0.31	1.31	0	0	
+B-settled	long	6	3	6	3	3	3	3	3	10.11	18.11	10.11	18.11	0	0	
+B-settled	medium	16	2	16	2	13	13	13	13	2.11	4.11	2.11	4.11	0	0	
+C-pairs	long1	10	7	10	7	2	2	2	2	28.96	46.09	28.96	46.09	16	16	
+C-pairs	long2	10	7	10	7	2	2	2	2	28.96	46.09	28.96	46.09	16	16	
+C-pairs	short1	9	0	9	0	9	9	9	9	6.91	13.65	6.91	13.65	10	10	
+C-pairs	short2	9	0	9	0	9	9	9	9	6.91	13.65	6.91	13.65	10	10	
+C-pairs	short3	9	0	9	0	9	9	9	9	6.47	12.95	6.47	12.95	10	10	
+C-pairs	short4	9	0	9	0	9	9	9	9	6.47	12.95	6.47	12.95	10	10	
+C-pairs	short5	9	0	9	0	9	9	9	9	7.03	13.51	7.03	13.51	10	10	
+C-pairs	short6	9	0	9	0	9	9	9	9	7.03	13.51	7.03	13.51	10	10	
+C-reversed	long1	10	7	10	7	2	2	2	2	29.46	46.59	29.46	46.59	17	17	
+C-reversed	long2	10	7	10	7	2	2	2	2	29.46	46.59	29.46	46.59	17	17	
+C-reversed	short1	9	0	9	0	9	9	9	9	7.53	12.27	7.53	12.27	10	10	
+C-reversed	short2	9	0	9	0	9	9	9	9	7.53	12.27	7.53	12.27	10	10	
+C-reversed	short3	9	0	9	0	9	9	9	9	6.97	13.45	6.97	13.45	10	10	
+C-reversed	short4	9	0	9	0	9	9	9	9	6.97	13.45	6.97	13.45	10	10	
+C-reversed	short5	9	0	9	0	9	9	9	9	6.41	12.89	6.41	12.89	10	10	
+C-reversed	short6	9	0	9	0	9	9	9	9	6.41	12.89	6.41	12.89	10	10	
+D-last-kill	fast	27	0	27	0	27	27	27	27	0.31	0.31	0.31	0.31	3	3	
+D-last-kill	long	5	3	5	3	2	2	2	2	18.11	26.11	18.11	26.11	0	0	
+D-last-kill	medium	11	1	11	1	10	10	10	10	2.11	6.11	2.11	6.11	0	0	
+D-normal	fast	30	0	30	0	30	30	30	30	0.31	0.31	0.31	0.31	0	0	
+D-normal	long	5	3	5	3	2	2	2	2	14.735	19.36	14.735	19.36	0	0	
+D-normal	medium	11	1	11	1	10	10	10	10	2.11	3.36	2.11	3.36	0	0	
+F-first-saved	culprit	8	3	8	3	4	4	4	4	20.77	40.19	20.77	40.19	16	16	
+F-first-saved	fast	41	0	41	0	41	41	41	41	0.31	0.31	0.31	0.31	0	0	
+F-first-saved	long	4	1	4	1	3	3	3	3	10.11	12.11	10.11	12.11	0	0	
+F-first-saved	medium	15	1	15	1	14	14	14	14	2.11	4.11	2.11	4.11	0	0	
+F-later-full	culprit	6	2	6	2	3	3	3	3	24.58	52.455	24.58	52.455	17	17	
+F-later-full	fast	41	0	41	0	41	41	41	41	0.32	0.32	0.32	0.32	0	0	
+F-later-full	long	4	1	4	1	3	3	3	3	10.12	11.62	10.12	11.62	0	0	
+F-later-full	medium	15	1	15	1	14	14	14	14	2.12	3.62	2.12	3.62	0	0	
+F-pre-cutoff-save	culprit	8	3	8	3	4	4	4	4	20.77	40.19	20.77	40.19	16	16	
+F-pre-cutoff-save	fast	41	0	41	0	41	41	41	41	0.31	0.31	0.31	0.31	0	0	
+F-pre-cutoff-save	long	4	1	4	1	3	3	3	3	10.11	12.11	10.11	12.11	0	0	
+F-pre-cutoff-save	medium	15	1	15	1	14	14	14	14	2.11	4.11	2.11	4.11	0	0	
+F-running-good	culprit	9	4	9	4	4	4	4	4	17.79	27.59	17.79	27.59	11	11	
+F-running-good	fast	32	0	32	0	32	32	32	32	0.31	0.89	0.31	0.89	0	0	
+F-running-good	long	5	2	5	2	2	2	2	2	13.11	16.11	13.11	16.11	0	0	
+F-running-good	medium	13	2	13	2	11	11	11	11	2.11	4.11	2.11	4.11	0	0	
+F-settled	culprit	9	4	9	4	4	4	4	4	23.09	31.59	23.09	31.59	14	14	
+F-settled	fast	39	0	39	0	39	39	39	39	0.31	0.89	0.31	0.89	0	0	
+F-settled	long	5	2	5	2	3	3	3	3	10.11	16.11	10.11	16.11	0	0	
+F-settled	medium	15	2	15	2	13	13	13	13	2.11	4.11	2.11	4.11	0	0	
+durability	fast	30	0	30	0	30	30	30	30	0.31	0.31	0.31	0.31	0	0	
+durability	long	5	3	5	3	2	2	2	2	14.735	19.36	14.735	19.36	0	0	
+durability	medium	11	1	11	1	10	10	10	10	2.11	3.36	2.11	3.36	0	0	
+edge-A	culprit	6	4	6	4	1	1	1	1	84.985	84.985	84.985	84.985	27	27	
+edge-A	fast	44	0	44	0	43	43	43	43	0.31	1.31	0.31	1.31	0	0	
+edge-A	long	5	2	5	2	3	3	3	3	10.11	15.11	10.11	15.11	0	0	
+edge-A	medium	19	4	19	4	15	15	15	15	2.11	7.11	2.11	7.11	0	0	
+edge-B	culprit1	7	4	7	4	2	2	2	2	40.12	78.09	40.12	78.09	25	25	
+edge-B	culprit2	6	4	6	4	1	1	1	1	80.985	80.985	80.985	80.985	26	26	
+edge-B	fast	42	0	42	0	41	41	41	41	0.31	1.31	0.31	1.31	0	0	
+edge-B	long	6	3	6	3	3	3	3	3	10.11	18.11	10.11	18.11	0	0	
+edge-B	medium	16	2	16	2	14	14	14	14	2.11	4.11	2.11	4.11	0	0	
+edge-C	long1	10	7	10	7	2	2	2	2	28.96	46.09	28.96	46.09	16	16	
+edge-C	long2	10	7	10	7	2	2	2	2	28.96	46.09	28.96	46.09	16	16	
+edge-C	short1	9	0	9	0	9	9	9	9	6.91	13.65	6.91	13.65	10	10	
+edge-C	short2	9	0	9	0	9	9	9	9	6.91	13.65	6.91	13.65	10	10	
+edge-C	short3	9	0	9	0	9	9	9	9	6.47	12.95	6.47	12.95	10	10	
+edge-C	short4	9	0	9	0	9	9	9	9	6.47	12.95	6.47	12.95	10	10	
+edge-C	short5	9	0	9	0	9	9	9	9	7.03	13.51	7.03	13.51	10	10	
+edge-C	short6	9	0	9	0	9	9	9	9	8.03	13.51	8.03	13.51	10	10	
+edge-D	fast	24	0	24	0	24	24	24	24	0.31	2.21	0.31	2.21	6	6	
+edge-D	long	5	3	5	3	2	2	2	2	24.058	33.985	24.058	33.985	0	0	
+edge-D	medium	10	1	10	1	9	9	9	9	2.11	8.01	2.11	8.01	1	1	
+edge-F	culprit	9	4	9	4	4	4	4	4	23.09	34.985	23.09	34.985	15	15	
+edge-F	fast	41	0	41	0	40	40	40	40	0.31	0.89	0.31	0.89	0	0	
+edge-F	long	5	2	5	2	3	3	3	3	10.11	16.11	10.11	16.11	0	0	
+edge-F	medium	16	2	16	2	14	14	14	14	2.11	4.11	2.11	4.11	0	0	
+live-A	culprit	6	4	6	4	1	1	1	1	82.172	82.172	82.172	82.172	26	26	
+live-A	fast	44	2	44	2	42	42	42	42	0.319	0.748	0.319	0.748	0	0	
+live-A	long	5	2	5	2	3	3	3	3	10.156	14.578	10.156	14.578	0	0	
+live-A	medium	16	2	16	2	14	14	14	14	2.107	3.672	2.107	3.672	0	0	
+live-B	culprit1	6	4	6	4	1	1	1	1	78.177	78.177	78.177	78.177	25	25	
+live-B	culprit2	6	4	6	4	1	1	1	1	78.079	78.079	78.079	78.079	25	25	
+live-B	fast	41	1	41	1	40	40	40	40	0.309	0.686	0.309	0.686	0	0	
+live-B	long	6	3	6	3	3	3	3	3	10.127	17.514	10.127	17.514	0	0	
+live-B	medium	17	3	17	3	13	13	13	13	2.14	3.564	2.14	3.564	0	0	
+live-C	long1	10	7	10	7	2	2	2	2	28.831	46.012	28.831	46.012	16	16	
+live-C	long2	10	7	10	7	2	2	2	2	28.834	46.014	28.834	46.014	16	16	
+live-C	short1	9	0	9	0	9	9	9	9	7.041	13.534	7.041	13.534	10	10	
+live-C	short2	9	0	9	0	9	9	9	9	6.558	12.688	6.558	12.688	10	10	
+live-C	short3	9	0	9	0	9	9	9	9	7.015	13.217	7.015	13.217	10	10	
+live-C	short4	9	0	9	0	9	9	9	9	7.017	13.219	7.017	13.219	10	10	
+live-C	short5	9	0	9	0	9	9	9	9	6.562	12.694	6.562	12.694	10	10	
+live-C	short6	9	0	9	0	9	9	9	9	7.049	13.547	7.049	13.547	10	10	
+live-D	fast	30	0	31	0	30	30	30	30	0.324	0.391	0.324	0.391	0	0	physical
+live-D	long	5	3	6	3	2	2	2	2	14.819	19.54	14.819	19.54	0	0	physical
+live-D	medium	11	1	12	1	10	10	10	10	2.149	3.561	2.149	3.561	0	0	physical
+live-E-delete-down	culprit	2	1	2	1	0	0	0	0					0	0	
+live-E-delete-down	fast	21	0	21	0	20	20	20	20	0.325	0.642	0.325	0.642	0	0	
+live-E-delete-down	long	4	2	4	2	1	2	2	2	11.965	13.817	11.965	13.817	0	0	edge
+live-E-delete-down	medium	9	2	9	2	7	7	7	7	2.14	5.899	2.14	5.899	0	0	
+live-E-delete-lost	culprit	4	3	4	3	0	0	0	0					1	1	
+live-E-delete-lost	fast	21	0	21	0	20	20	20	20	0.296	0.354	0.296	0.354	0	0	
+live-E-delete-lost	long	6	4	6	4	1	2	2	1	15.436	15.436	15.436	15.436	0	0	edge,partial
+live-E-delete-lost	medium	11	4	11	4	7	7	7	7	2.138	7.476	2.138	7.476	0	0	
+live-E-pause-down	culprit	2	1	2	1	0	0	0	0					0	0	
+live-E-pause-down	fast	21	0	21	0	20	20	20	20	0.306	0.353	0.306	0.353	0	0	
+live-E-pause-down	long	4	2	4	2	1	2	2	2	11.847	13.582	11.847	13.582	0	0	edge
+live-E-pause-down	medium	9	2	9	2	7	7	7	7	2.108	5.624	2.108	5.624	0	0	
+live-E-pause-lost	culprit	4	3	4	3	0	0	0	0					1	1	
+live-E-pause-lost	fast	21	0	21	0	20	20	20	20	0.301	0.411	0.301	0.411	0	0	
+live-E-pause-lost	long	6	4	6	4	1	2	2	1	15.54	15.54	15.54	15.54	0	0	edge,partial
+live-E-pause-lost	medium	11	4	11	4	7	7	7	7	2.137	7.476	2.137	7.476	0	0	
+live-F	culprit	9	4	9	4	4	4	4	4	23.13	31.667	23.13	31.667	14	14	
+live-F	fast	39	0	39	0	39	39	39	39	0.308	0.399	0.308	0.399	0	0	
+live-F	long	5	2	5	2	3	3	3	3	10.115	15.581	10.115	15.581	0	0	
+live-F	medium	15	2	15	2	13	13	13	13	2.132	3.563	2.132	3.563	0	0	
+receipt-delete	culprit	2	1	2	1	0	0	0	0					0	0	
+receipt-delete	fast	21	0	21	0	20	20	20	20	0.325	0.642	0.325	0.642	0	0	
+receipt-delete	long	4	2	4	2	1	2	2	2	11.965	13.817	11.965	13.817	0	0	edge
+receipt-delete	medium	9	2	9	2	7	7	7	7	2.14	5.899	2.14	5.899	0	0	
+receipt-pause	culprit	2	1	2	1	0	0	0	0					0	0	
+receipt-pause	fast	21	0	21	0	20	20	20	20	0.306	0.353	0.306	0.353	0	0	
+receipt-pause	long	4	2	4	2	1	2	2	2	11.847	13.582	11.847	13.582	0	0	edge
+receipt-pause	medium	9	2	9	2	7	7	7	7	2.108	5.624	2.108	5.624	0	0	
+B-committed/extra-physical	culprit1	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-committed/extra-physical	culprit2	6	4	6	4	1	1	1	1	78.09	78.09	78.09	78.09	25	25	
+B-committed/extra-physical	fast	41	1	41	1	40	40	40	40	0.31	1.81	0.31	1.81	0	0	
+B-committed/extra-physical	long	6	3	6	3	3	3	3	3	10.11	18.11	10.11	18.11	0	0	
+B-committed/extra-physical	medium	16	2	16	2	13	13	13	13	2.11	4.11	2.11	4.11	0	0	

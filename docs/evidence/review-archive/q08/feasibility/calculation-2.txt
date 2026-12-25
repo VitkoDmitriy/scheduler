@@ -1,0 +1,23 @@
+A crashes [1050, 3100, 5150, 23000, 47000]
+  period 2000 saved 30 extra starts 0 tail 17 / 17 max saved latency 450
+  period 6000 saved 10 extra starts 3 tail 5 / 5 max saved latency 8250
+  period 30000 saved 2 extra starts 3 tail 1 / 1 max saved latency 16250
+B crashes [1050, 3600, 5650, 17100, 21600, 41100, 45600, 55100, 59600]
+  period 2000 saved 38 extra starts 0 tail 17 / 17 max saved latency 950
+  period 6000 saved 13 extra starts 4 tail 6 / 6 max saved latency 8750
+  period 30000 saved 3 extra starts 3 tail 1 / 1 max saved latency 16750
+D crashes [1000, 5000, 9000]
+  period 2000 saved 30 extra starts 0 tail 17 / 17 max saved latency 300
+  period 6000 saved 10 extra starts 1 tail 5 / 5 max saved latency 4100
+  period 30000 saved 2 extra starts 3 tail 1 / 1 max saved latency 20100
+C: seven each by 37800 both long by 46900
+repair check same pass
+repair check open forever fail
+repair check late fail
+repair check wrong key fail
+repair check newer only fail
+Maximum stable interval for a universal 25 s launch bound: 26 s
+Minimum crashes per steady day at that bound: 3323
+Three hours: need at least 10800 s plus overhead
+v3 ordinary A/B/D nominal healthy load 0.7666666666666666 slots
+v3 C control nominal demand if no skips 7.0 slots

@@ -1,0 +1,50 @@
+original loss events by size Counter({0: 23, 2: 1})
+restart min/median/max ms 156.058 209.347 232.223 within 1 ms 0
+Docker return offset min/median/max ms 249.924 278.873 312.642 within 1 ms 0
+long max min/median/max ms 1989.0 2047.5 2677.0 within 1 ms 0
+long delta min/median/max ms 0.0 0.0 1097.0 within 1 ms 23
+last two ends delta min/median/max ms 1.0 2.0 540.0 within 1 ms 7
+last two accepts delta min/median/max ms 0.0 0.0 552.0 within 1 ms 23
+last accept - max long min/median/max ms 0.0 0.0 57.0 within 1 ms 19
+resampled p[>=1,2] at 12,27 0.14553211757114964 0.14434164138067412 0.0011904761904776454 0.0011904761904776454
+if independent and disjoint two plus one or more: 0.000173252520918247 upper assuming iid pooling 0.005381879880034878
+if independent within same observed run, paired times 3.23270940456614e-05
+prospective loss events by size Counter({0: 20})
+restart min/median/max ms 167.485 209.293 268.248 within 1 ms 0
+Docker return offset min/median/max ms 236.506 276.952 306.332 within 1 ms 0
+long max min/median/max ms 1971.0 2047.0 2089.0 within 1 ms 0
+long delta min/median/max ms 0.0 0.0 1.0 within 1 ms 20
+last two ends delta min/median/max ms 1.0 1.0 2.0 within 1 ms 12
+last two accepts delta min/median/max ms 0.0 0.0 1.0 within 1 ms 20
+last accept - max long min/median/max ms 0.0 0.0 51.0 within 1 ms 19
+resampled p[>=1,2] at 12,27 0.07428571428571625 0.07285714285714308 0.0014285714285731744 0.0
+if independent and disjoint two plus one or more: 0.00010408163265318873 upper assuming iid pooling 0.001433163265306263
+if independent within same observed run, paired times 0.0
+pooled loss events by size Counter({0: 43, 2: 1})
+restart min/median/max ms 156.058 209.347 268.248 within 1 ms 0
+Docker return offset min/median/max ms 236.506 278.509 312.642 within 1 ms 0
+long max min/median/max ms 1971.0 2047.5 2677.0 within 1 ms 0
+long delta min/median/max ms 0.0 0.0 1097.0 within 1 ms 43
+last two ends delta min/median/max ms 1.0 2.0 540.0 within 1 ms 19
+last two accepts delta min/median/max ms 0.0 0.0 552.0 within 1 ms 43
+last accept - max long min/median/max ms 0.0 0.0 57.0 within 1 ms 38
+resampled p[>=1,2] at 12,27 0.11314738880504356 0.11184868750634183 0.0012987012987028858 0.0006493506493514429
+if independent and disjoint two plus one or more: 0.0001461013482543249 upper assuming iid pooling 0.0032744768850087123
+if independent within same observed run, paired times 1.763296038854258e-05
+P at least one two-loss tuple /12 if p=147/200000 0.00878443236009041
+conditional iid binary moments incidence^2 and one sided 95% squared
+1 24 0.001736111111111111 0.18289246975564638 0.033449655493320025 zero actual rejections 95% upper 0.2209221919455559
+0 20 0.0 0.13910834066826525 0.019351130443478137 zero actual rejections 95% upper 0.2588655508930523
+1 44 0.0005165289256198347 0.10333500111522381 0.010678122455483307 zero actual rejections 95% upper 0.1273054316548387
+zero rejected needed 598
+12000 0.0002496131975701643
+200000 1.4978549188138237e-05
+example matching measured timing scale at both boundaries, in ms
+5000 [('X', 0, 5430), ('Y', 0, 5950), ('Z', 0, 6470), ('L', 20, 6990)]
+10000 [('X', 5938, 10430), ('Y', 6458, 10950), ('Z', 6978, 11470), ('L', 6990, 11990)]
+15000 [('X', 10938, 15430), ('Y', 11458, 15950), ('L', 11990, 16470)]
+20000 [('Z', 12000, 20430), ('X', 15938, 20950), ('Y', 16458, 21470), ('L', 16470, 21990)]
+25000 [('Z', 20938, 25430), ('X', 21458, 25950), ('Y', 21978, 26470), ('L', 21990, 26990)]
+30000 [('Z', 25938, 30430), ('X', 26458, 30950), ('L', 26990, 31470)]
+35000 [('Y', 27000, 35430), ('Z', 30938, 35950), ('X', 31458, 36470), ('L', 31470, 36990)]
+Counter({'X': 7, 'Y': 6, 'Z': 6})

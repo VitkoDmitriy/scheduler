@@ -1,0 +1,4 @@
+{
+ "culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2": true,
+ "culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2": true
+}

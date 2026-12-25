@@ -1,0 +1,14 @@
+forecast.tsv: OK
+paired.jsonl.gz: OK
+forecast-edge.tsv: OK
+paired-edge.jsonl.gz: OK
+forecast-derived.tsv: OK
+paired-derived.jsonl.gz: OK
+defects0 checked 48 hashes and archived ledger
+B1 checked 48 hashes and archived ledger
+C2 checked 48 hashes and archived ledger
+D3 checked 48 hashes and archived ledger
+pause4 checked 48 hashes and archived ledger
+pause5 checked 48 hashes and archived ledger
+F6 checked 48 hashes and archived ledger
+calm7 checked 48 hashes and archived ledger

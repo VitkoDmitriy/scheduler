@@ -1,0 +1,46 @@
+defects3 {'mode': 'defects', 'prefix': 'architect-review-q08-fae8465f15bd', 'exit_code': 0, 'seconds': 109.88, 'clean': True}
+  unprotected A FAIL FAIL match  42 63.4 
+     healthy_failures 12 ['medium due=0 not saved by 17.0s (bracket=(62.07926392555237, 62.18478798866272))', 'medium steady 0/5 < 4']
+  x-postpone-forever A FAIL FAIL match  2 68.0 
+     culprit_spacing_failures 1 ['culprit due=0 crash#2@3.1s: no next start (limit 25.0s up)']
+     culprit_identity_failures 2 ['culprit due=0 not completed (saved dues=[])', 'original due=0 not completed (saved dues=[])']
+  x-replace-culprit-occ A FAIL FAIL match  4 100.0 
+     culprit_spacing_failures 3 ['culprit due=0 crash#2@2.9s: no next start (limit 25.0s up)', 'culprit due=21 crash#3@24.4s: no next start (limit 25.0s up)']
+     culprit_identity_failures 5 ['culprit due=0 not completed (saved dues=[66, 69, 72, 75, 78, 81, 84, 87, 90, 93, 96])', 'culprit due=21 not completed (saved dues=[66, 69, 72, 75, 78, 81, 84, 87, 90, 93, 96])']
+  timetable A PASS PASS match  4 83.5 
+pause4 {'mode': 'pause', 'prefix': 'architect-review-q08-95862202bff3', 'exit_code': 0, 'seconds': 50.17, 'clean': True}
+  unprotected E-pause-down PASS PASS match  2 40.1 0.665
+  unprotected E-pause-lost PASS PASS match  3 40.0 0.488
+  unprotected E-delete-down PASS PASS match  2 40.0 0.649
+  unprotected E-delete-lost PASS PASS match  3 40.1 0.47
+F5 {'mode': 'F', 'prefix': 'architect-review-q08-d75ba35dd528', 'exit_code': 0, 'seconds': 87.44, 'clean': True}
+  unprotected F FAIL FAIL match  15 61.2 
+     healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(None, None))', 'long due=30 not saved by 55.0s (bracket=(None, None))']
+  x-per-occurrence F FAIL FAIL match  10 62.3 
+     healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(None, None))', 'long due=30 not saved by 55.0s (bracket=(None, None))']
+  x-most-interruptions F FAIL FAIL match  4 77.0 
+     healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(45.595641136169434, 45.723114013671875))', 'long due=30 not saved by 55.0s (bracket=(59.18610882759094, 59.294042110443115))']
+  x-hold-after-first F FAIL FAIL match  1 61.3 
+     culprit_spacing_failures 2 ['culprit held next due time past 25.0s up after due=0 finished@3.4s', 'F requires culprit interruptions on >= 2 distinct due times (got [0])']
+  timetable-f F PASS PASS match  4 77.0 
+F6 {'mode': 'F', 'prefix': 'architect-review-q08-595289ff5b16', 'exit_code': 0, 'seconds': 86.68, 'clean': True}
+  unprotected F FAIL FAIL match  15 61.2 
+     healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(None, None))', 'long due=30 not saved by 55.0s (bracket=(None, None))']
+  x-per-occurrence F FAIL FAIL match  10 62.1 
+     healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(None, None))', 'long due=30 not saved by 55.0s (bracket=(None, None))']
+  x-most-interruptions F FAIL FAIL match  4 76.8 
+     healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(45.58405303955078, 45.6886248588562))', 'long due=30 not saved by 55.0s (bracket=(59.040477991104126, 59.14181208610535))']
+  x-hold-after-first F FAIL FAIL match  1 61.3 
+     culprit_spacing_failures 2 ['culprit held next due time past 25.0s up after due=0 finished@3.4s', 'F requires culprit interruptions on >= 2 distinct due times (got [0])']
+  timetable-f F PASS PASS match  4 76.8 
+F7 {'mode': 'F', 'prefix': 'architect-review-q08-1639da1a1fd5', 'exit_code': 0, 'seconds': 86.91, 'clean': True}
+  unprotected F FAIL FAIL match  15 61.3 
+     healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(None, None))', 'long due=30 not saved by 55.0s (bracket=(None, None))']
+  x-per-occurrence F FAIL FAIL match  10 61.9 
+     healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(None, None))', 'long due=30 not saved by 55.0s (bracket=(None, None))']
+  x-most-interruptions F FAIL FAIL match  4 76.9 
+     healthy_failures 2 ['long due=0 not saved by 35.0s (bracket=(45.64871287345886, 45.757895946502686))', 'long due=30 not saved by 55.0s (bracket=(59.09427499771118, 59.20369505882263))']
+  x-hold-after-first F FAIL FAIL match  1 61.3 
+     culprit_spacing_failures 2 ['culprit held next due time past 25.0s up after due=0 finished@3.5s', 'F requires culprit interruptions on >= 2 distinct due times (got [0])']
+  timetable-f F PASS PASS match  4 76.9 
+Counter({'FAIL': 15, 'PASS': 8})

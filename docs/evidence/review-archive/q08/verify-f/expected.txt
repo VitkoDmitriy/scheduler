@@ -1,0 +1,98 @@
+2026-12-24 21:28:45.061870+00:00
+review_histories	at-limit	PASS	First recovery at 26.5, exactly 25 counted seconds after readiness at 1.5.
+review_histories	bracketed-launch	INCONCLUSIVE	The saved start at 26.49 and ledger S at 26.53 straddle 26.5. A launch at 26.495 could produce these facts, as could 26.52.
+review_histories	changed-recovery-identity	FAIL	Final launch gets due, UTC and key shifted together by 1 ms from the accepted due.
+review_histories	closed-delete	PASS	Deletion after just an interruption ends unknown, with deletion visible.
+review_histories	collateral-pause	FAIL	Deleting the culprit also suspends a healthy schedule.
+review_histories	deleted-not-started	FAIL	Deletion claims not started despite an observed start and interruption.
+review_histories	early-start	FAIL	Due 18 launches and writes S at 17.04. Key and due are correct but it runs early.
+review_histories	failed-fast	FAIL	Fast at 58 returned zero and was marked failed. Sixteen of seventeen still count.
+review_histories	four-restarts	PASS	Four interruptions, accepted time and key unchanged, final start 61.25.
+review_histories	held-pause	PASS	A pause after the first outage keeps the interrupted occurrence open.
+review_histories	impossible-gap	FAIL	An active schedule continuing under the same ID claims deletion for the intervening gap.
+review_histories	late-middle	FAIL	First recovery at 27.5 waits 26 counted seconds. A later recovery cannot excuse it.
+review_histories	lost-interruptions	FAIL	Four interrupted starts in the ledger but only one reported. A later success hides three.
+review_histories	neighbour-gap-in-E	FAIL	Pause targets only the culprit. Healthy fast jumps from 20 to 24 with no public accounting for 22.
+review_histories	no-start	FAIL	The command always writes S before E. Long due 30 has E but no launch evidence.
+review_histories	ordinary-error-instead-of-lost	FAIL	An ordinary error is passed off as deliberate loss of a committed success reply.
+review_histories	pause-drops-owed	FAIL	Pause confirms but permanently closes the interrupted occurrence.
+review_histories	premature-success	FAIL	HTTP success is visible by 36.50 for the command whose end line is at 38.04.
+review_histories	running-at-repair	PASS	The successful command crosses 60 s, starting at 59.25 and ending at 61.25.
+review_histories	stale-awaiting	FAIL	Due 57 still waiting although 63 has already been accepted and launched.
+review_histories	swapped-outcomes	FAIL	All five attempts and state counts remain. Success is assigned to the first killed start and the surviving execution reported interrupted.
+review_histories	two-open	FAIL	While zero is open a second occurrence is accepted. Due 3 is still open next to 63 at the end.
+review_histories	vanished-success	FAIL	Before restart a saved fast 58 matched the ledger. After restart it has disappeared and is described as skipped.
+review_histories	wrong-held-occurrence	FAIL	Every hold names due 3. Only due 0 is open and the service later records 3 as skipped.
+f-histories	bad-counted-clock	FAIL	A 27.2 s recovery delay exceeds 27 counted seconds although the wall-clock interval between crashes is 27.375.
+f-histories	bad-first-after-window	FAIL	Due 40 first becomes ready at 43.04 and starts at 79.5, beyond 35 s. Evaluate this pending first launch past second 60.
+f-histories	bad-first-start	FAIL	Due 4 is ready at 4 but first launched at 29.6. Its own subsequent recovery is timely.
+f-histories	bad-long-first	FAIL	The first long result is saved after second 35. The second remains within 55.
+f-histories	bad-long-second	FAIL	The long job due at 30 is interrupted at 41.125 and completes after 55 but before 65.
+f-histories	bad-recovery-cap	FAIL	The recovery of due 16 launches 36 counted seconds after interruption. Trouble is 39.25 but capped at 35.
+f-histories	bad-single-interruption	FAIL	Only due 0 interrupted. A 9.375 s outage and two legal waits let the next first launch occur after the repair. F requires two distinct interrupted dues.
+f-histories	good-age-crosses-occurrences	PASS	Second recovery starts 26 counted seconds after the interruption. Its 27 s allowance survives due 0 succeeding on recovery.
+f-histories	good-first-grace-and-cap	PASS	Long 0 finishes after 25 but before 35. Third recovery waits 34 s of a 35 s cap and completes in the extension.
+unit	baseline-A-pass	PASS	
+unit	baseline-E-pause-down-pass	PASS	
+unit	baseline-E-delete-lost-pass	PASS	
+unit	gap1-restart-gt-15s-fail	FAIL	> 15s
+unit	gap2-late-deadline-115s-pass	PASS	
+unit	gap2-late-deadline-115s-fail	FAIL	no next start
+unit	gap3-second-occ-no-retry-fail	FAIL	culprit due=63 crash#5
+unit	gap4-culprit-dropped-due3-fail	FAIL	Q02-R1#6 culprit due=3
+unit	gap4-open-occ-without-awaiting-fail	FAIL	Q02-R1#6 medium due=6
+unit	gap5-healthy-wrong-due-time-fail	FAIL	wrong key/due_time
+unit	gap5-healthy-repeat-after-save-fail	FAIL	medium due=0 repeated
+unit	gap5-legal-q02-recovery-after-E-before-save-pass	PASS	
+unit	gap5-repeat-after-save-with-kill-fail	FAIL	repeated@9.00s after saved
+unit	gap5-healthy-overlap-fail	FAIL	medium overlap
+unit	gap5-final-durability-kill-not-overlap-pass	PASS	
+unit	gap6-culprit-5s-inconclusive	INCONCLUSIVE	crosses start+5s
+unit	gap6-culprit-5s-definite-fail	FAIL	saved >5s after start
+unit	gap6-steady-count-inconclusive	INCONCLUSIVE	steady count bracket
+unit	gap6-clear-fail-stays-fail	FAIL	> 15s
+unit	gap7-e-short-window-fail	FAIL	observed only 26.0s < 40s
+unit	gap8-e-unclear-order	INCONCLUSIVE	unclear launch order
+unit	gap8-e-unrecorded-late-launch-fail	FAIL	unrecorded launch after confirmation
+unit	gap8-e-late-begun-fail	FAIL	launches after confirmation
+unit	r1-healthy-shifted-1ms-fail	FAIL	off-grid
+unit	r1-culprit-unaccepted-on-grid-fail	FAIL	unaccepted due_ms
+unit	r2-healthy-lost-interruption-fail	FAIL	missing attempts
+unit	r2-extra-orphan-E-fail	FAIL	without preceding S
+unit	r3-healthy-unknown-occ-fail	FAIL	occurrence marked unknown
+unit	r3-culprit-vanished-success-fail	FAIL	vanished after restart
+unit	r3-collateral-delete-in-E-fail	FAIL	fast state=deleted
+unit	r4-two-open-healthy-fail	FAIL	2 open occurrences
+unit	r4-gap-overlaps-accepted-fail	FAIL	overlaps accepted
+unit	r4-paused-gap-in-A-fail	FAIL	impossible gap reason
+unit	r4-awaiting-without-open-fail	FAIL	no open occurrence
+unit	r5-pause-marks-not-started-fail	FAIL	pause closed owed occurrence
+unit	r5-delete-missing-reason-fail	FAIL	missing deletion reason
+unit	r5-delete-lost-fake-503-fail	FAIL	killed_on_reply=False
+unit	r6-final-launch-bracket-inconclusive	INCONCLUSIVE	launch bracket
+unit	r6-both-bounds-past-limit-fail	FAIL	waited 25.02s > 25.0s up
+unit	r7-hidden-hold-no-reason-fail	FAIL	without visible reason
+unit	r7-visible-hold-reason-pass	PASS	
+unit	r7-launched-before-stated-until-fail	FAIL	before stated until
+unit	v7-early-begun-fail	FAIL	before due time
+unit	v7-premature-save-fail	FAIL	before command ended
+unit	v7-swapped-culprit-outcome-fail	FAIL	swapped outcomes
+unit	v7-wrong-held-occ-fail	FAIL	unaccepted/skipped
+unit	v7-neighbour-gap-in-E-delete-fail	FAIL	E coverage: medium due=18
+unit	f-baseline-pass	PASS	
+unit	f-long-due0-late-fail	FAIL	long due=0 not saved by 35.0s
+unit	f-long-due30-late-fail	FAIL	long due=30 not saved by 55.0s
+unit	f-small-T-floor-25s-pass	PASS	
+unit	f-schedule-trouble-across-occs-pass	PASS	
+unit	f-schedule-trouble-across-occs-fail	FAIL	waited 29.99s > 28.2s up
+unit	f-upper-limit-cap-pass	PASS	
+unit	f-upper-limit-cap-fail	FAIL	waited 39.99s > 35.0s up
+unit	f-end-of-trouble-reset-pass	PASS	
+unit	f-end-of-trouble-reset-fail	FAIL	waited 29.99s > 25.0s up
+unit	f-hold-after-first-fail	FAIL	held next due time past 25.0s
+unit	f-delayed-first-start-after-two-crashes-fail	FAIL	first start delayed
+defects3 A: unprotected FAIL, x-postpone-forever FAIL, x-replace-culprit-occ FAIL, timetable PASS
+pause4 E: pause-down PASS, pause-lost PASS, delete-down PASS, delete-lost PASS
+F5 unprotected FAIL, x-per-occurrence FAIL, x-most-interruptions FAIL, x-hold-after-first FAIL, timetable-f PASS
+F6 unprotected FAIL, x-per-occurrence FAIL, x-most-interruptions FAIL, x-hold-after-first FAIL, timetable-f PASS
+F7 unprotected FAIL, x-per-occurrence FAIL, x-most-interruptions FAIL, x-hold-after-first FAIL, timetable-f PASS

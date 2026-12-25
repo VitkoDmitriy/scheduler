@@ -1,0 +1,10 @@
+observed loss 1 2 ['s5', 's6'] next at ['s5', 's6']
+observed loss 33 2 ['s3', 's5'] next at ['s3', 's5']
+replayed rounds Counter({0: 196, 2: 2})
+1 latest L range 6908 7323 max n 7375
+3 latest L range 16348 17635 max n 17634
+4 latest L range 21838 22704 max n 22704
+6 latest L range 31817 32661 max n 32662
+phase 2 gap range 0 57 total checks 10395
+phase 5 gap range 0 52 total checks 10395
+No repeated victim under the stipulated quick-wave envelope. Two missed phases are separated by a full round of catch-up.

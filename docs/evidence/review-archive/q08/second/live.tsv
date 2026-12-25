@@ -1,0 +1,141 @@
+suite	mode	kind	status	schedule	end	starts_L	starts_U	total_rep	extra_L	extra_U	extra_rep	unique_E0	saves_rep	skips_holes	skips_max	skips_rep	median_end_min	max_end_min	median_rep	max_rep	flags
+defects0	unprotected	A	FAIL	culprit	63.6	43	43	43	41	41	41	2	1	19	20	19	6.13	6.13	62.368	62.368	unsaved-or-edge
+defects0	unprotected	A	FAIL	fast	63.6	35	35	35	3	3	3	32	32	0	0	0	0.251	0.777	0.34	0.85	
+defects0	unprotected	A	FAIL	medium	63.6	43	43	43	41	41	41	2	1	9	9	9	6.13	6.13	62.374	62.374	unsaved-or-edge
+defects0	unprotected	A	FAIL	long	63.6	42	42	42	41	41	41	1	0	0	2	0					unsaved-or-edge
+defects0	x-postpone-forever	A	FAIL	culprit	68.0	2	2	2	1	1	1	0	0	0	22	0					
+defects0	x-postpone-forever	A	FAIL	fast	68.0	34	35	35	0	0	0	35	34	0	1	0	0.229	0.263	0.303	0.362	edge,unsaved-or-edge
+defects0	x-postpone-forever	A	FAIL	medium	68.0	14	14	14	2	2	2	12	12	0	0	0	2.032	5.455	2.101	5.486	
+defects0	x-postpone-forever	A	FAIL	long	68.0	5	5	5	2	2	2	3	2	0	0	0	11.736	13.456	11.758	13.465	unsaved-or-edge
+defects0	x-replace-culprit-occ	A	FAIL	culprit	98.8	15	15	15	1	1	1	11	11	19	19	19	2.049	2.707	2.099	2.794	
+defects0	x-replace-culprit-occ	A	FAIL	fast	98.8	51	51	51	1	1	1	50	50	0	0	0	0.233	0.264	0.303	0.914	
+defects0	x-replace-culprit-occ	A	FAIL	medium	98.8	20	20	20	3	3	3	17	17	0	0	0	2.035	5.508	2.105	5.563	
+defects0	x-replace-culprit-occ	A	FAIL	long	98.8	6	6	6	2	2	2	3	3	0	0	0	10.063	13.508	10.079	13.521	
+defects0	x-never-saves	A	FAIL	culprit	94.9	5	5	5	4	4	4	1	0	0	31	0					unsaved-or-edge
+defects0	x-never-saves	A	FAIL	fast	94.9	50	50	50	2	2	2	48	48	0	0	0	0.233	0.835	0.289	0.895	
+defects0	x-never-saves	A	FAIL	medium	94.9	18	18	18	2	2	2	16	16	0	0	0	2.024	3.763	2.088	3.784	
+defects0	x-never-saves	A	FAIL	long	94.9	6	6	6	2	2	2	3	3	0	0	0	10.018	14.499	10.123	14.581	
+defects0	timetable	A	PASS	culprit	83.3	6	6	6	4	4	4	2	1	26	26	26	4.83	4.83	82.089	82.089	unsaved-or-edge
+defects0	timetable	A	PASS	fast	83.3	44	44	44	2	2	2	42	42	0	0	0	0.236	0.78	0.281	0.828	
+defects0	timetable	A	PASS	medium	83.3	16	16	16	2	2	2	14	14	0	0	0	2.037	3.915	2.109	3.978	
+defects0	timetable	A	PASS	long	83.3	5	5	5	2	2	2	3	3	0	0	0	10.063	14.579	10.077	14.667	
+B1	unprotected	B	FAIL	culprit1	77.9	54	54	54	52	52	52	1	1	24	24	24	76.554	76.554	76.657	76.657	
+B1	unprotected	B	FAIL	culprit2	77.9	54	54	54	52	52	52	1	1	24	24	24	76.553	76.553	76.66	76.66	
+B1	unprotected	B	FAIL	fast	77.9	45	45	45	6	6	6	39	39	0	0	0	0.253	0.753	0.337	0.832	
+B1	unprotected	B	FAIL	medium	77.9	54	54	54	52	52	52	1	1	11	11	11	76.553	76.553	76.664	76.664	
+B1	unprotected	B	FAIL	long	77.9	53	53	53	52	52	52	0	0	0	2	0					
+B1	timetable-b	B	PASS	culprit1	79.4	6	6	6	4	4	4	1	1	25	25	25	78.022	78.022	78.033	78.033	
+B1	timetable-b	B	PASS	culprit2	79.4	6	6	6	4	4	4	1	1	25	25	25	78.023	78.023	78.035	78.035	
+B1	timetable-b	B	PASS	fast	79.4	41	41	41	1	1	1	40	40	0	0	0	0.24	0.636	0.29	0.663	
+B1	timetable-b	B	PASS	medium	79.4	17	17	17	3	3	3	13	13	0	0	0	2.045	3.63	2.126	3.685	
+B1	timetable-b	B	PASS	long	79.4	6	6	6	3	3	3	3	3	0	0	0	10.041	17.511	10.086	17.59	
+C2	unprotected	C	PASS	long1	62.1	10	10	10	7	7	7	2	2	16	18	16	28.898	46.072	28.947	46.154	
+C2	unprotected	C	PASS	long2	62.1	10	10	10	7	7	7	2	2	16	18	16	28.948	46.122	29.002	46.157	
+C2	unprotected	C	PASS	short1	62.1	9	9	9	0	0	0	9	9	7	12	10	7.037	13.31	7.099	13.336	
+C2	unprotected	C	PASS	short2	62.1	9	9	9	0	0	0	9	9	7	12	10	6.062	12.252	6.14	12.266	
+C2	unprotected	C	PASS	short3	62.1	9	9	9	0	0	0	9	9	7	12	10	6.576	12.824	6.657	12.912	
+C2	unprotected	C	PASS	short4	62.1	9	9	9	0	0	0	9	9	7	12	10	7.072	13.361	7.103	13.445	
+C2	unprotected	C	PASS	short5	62.1	9	9	9	0	0	0	9	9	7	12	10	6.062	12.303	6.145	12.38	
+C2	unprotected	C	PASS	short6	62.1	9	9	9	0	0	0	9	9	7	12	10	6.576	12.785	6.662	12.812	
+C2	x-started-first	C	FAIL	long1	62.0	10	10	10	7	7	7	2	2	16	18	16	28.902	44.608	28.949	44.65	
+C2	x-started-first	C	FAIL	long2	62.0	10	10	10	7	7	7	2	2	16	18	16	28.904	44.609	28.953	44.653	
+C2	x-started-first	C	FAIL	short1	62.0	2	2	2	0	0	0	2	2	14	19	16	27.944	45.128	27.979	45.164	
+C2	x-started-first	C	FAIL	short2	62.0	2	2	2	0	0	0	2	2	14	19	16	28.471	45.653	28.511	45.693	
+C2	x-started-first	C	FAIL	short3	62.0	2	2	2	0	0	0	2	2	14	19	16	28.995	46.18	29.046	46.24	
+C2	x-started-first	C	FAIL	short4	62.0	2	2	2	0	0	0	2	2	14	19	16	27.944	45.128	27.983	45.167	
+C2	x-started-first	C	FAIL	short5	62.0	2	2	2	0	0	0	2	2	14	19	16	28.995	46.182	29.049	46.245	
+C2	x-started-first	C	FAIL	short6	62.0	2	2	2	0	0	0	2	2	14	19	16	28.471	45.651	28.518	45.7	
+D3	unprotected	D	PASS	fast	60.0	30	31	30	0	0	0	30	30	0	1	0	0.245	0.26	0.316	0.362	edge
+D3	unprotected	D	PASS	medium	60.0	11	12	11	1	1	1	10	10	0	1	0	2.05	3.487	2.116	3.539	edge
+D3	unprotected	D	PASS	long	60.0	5	6	5	3	3	3	2	2	0	1	0	14.819	19.591	14.864	19.613	edge
+D3	x-pause-after-two	D	FAIL	fast	60.0	30	31	30	0	0	0	31	30	0	1	0	0.246	0.261	0.323	0.371	edge,unsaved-or-edge
+D3	x-pause-after-two	D	FAIL	medium	60.0	11	12	11	1	1	1	10	10	0	1	0	2.057	3.535	2.111	3.623	edge
+D3	x-pause-after-two	D	FAIL	long	60.0	2	2	2	1	1	1	0	0	0	2	0					
+pause4	unprotected	E-pause-down	PASS	culprit	40.1	2	2	2	1	1	1	0	0	0	13	0					
+pause4	unprotected	E-pause-down	PASS	fast	40.1	20	21	21	0	0	0	21	20	0	1	0	0.242	0.482	0.318	0.555	edge,unsaved-or-edge
+pause4	unprotected	E-pause-down	PASS	medium	40.1	9	9	9	2	2	2	7	7	0	0	0	2.049	5.702	2.129	5.797	
+pause4	unprotected	E-pause-down	PASS	long	40.1	4	4	4	2	2	2	2	2	0	0	0	11.875	13.706	13.804	13.804	
+pause4	unprotected	E-pause-lost	PASS	culprit	40.1	4	4	4	3	3	3	0	0	0	13	1					
+pause4	unprotected	E-pause-lost	PASS	fast	40.1	21	22	21	1	1	1	21	20	0	1	0	0.236	0.826	0.302	0.885	edge,unsaved-or-edge
+pause4	unprotected	E-pause-lost	PASS	medium	40.1	11	11	11	4	4	4	7	7	0	0	0	2.045	7.429	2.084	7.466	
+pause4	unprotected	E-pause-lost	PASS	long	40.1	6	6	6	4	4	4	2	2	0	0	0	12.736	15.432	15.508	15.508	
+pause4	unprotected	E-delete-down	PASS	culprit	40.0	2	2	2	1	1	1	0	0	0	13	0					
+pause4	unprotected	E-delete-down	PASS	fast	40.0	20	21	20	0	0	0	21	20	0	1	0	0.247	0.266	0.296	0.346	edge,unsaved-or-edge
+pause4	unprotected	E-delete-down	PASS	medium	40.0	9	9	9	2	2	2	7	7	0	0	0	2.057	5.45	2.113	5.524	
+pause4	unprotected	E-delete-down	PASS	long	40.0	4	4	4	2	2	2	2	2	0	0	0	11.749	13.45	13.52	13.52	
+pause4	unprotected	E-delete-lost	PASS	culprit	40.1	4	4	4	3	3	3	0	0	0	13	1					
+pause4	unprotected	E-delete-lost	PASS	fast	40.1	21	22	22	1	1	1	20	20	0	1	0	0.236	0.799	0.311	0.843	edge
+pause4	unprotected	E-delete-lost	PASS	medium	40.1	11	11	11	4	4	4	7	7	0	0	0	2.058	7.497	2.158	7.574	
+pause4	unprotected	E-delete-lost	PASS	long	40.1	6	6	6	4	4	4	2	2	0	0	0	12.775	15.5	12.827	15.592	
+pause5	unprotected	E-pause-down	PASS	culprit	40.0	2	2	2	1	1	1	0	0	0	13	0					
+pause5	unprotected	E-pause-down	PASS	fast	40.0	20	20	20	0	0	0	20	20	0	1	0	0.239	0.44	0.321	0.533	
+pause5	unprotected	E-pause-down	PASS	medium	40.0	9	9	9	2	2	2	7	7	0	0	0	2.057	5.654	2.124	5.731	
+pause5	unprotected	E-pause-down	PASS	long	40.0	4	4	4	2	2	2	2	2	0	0	0	11.855	13.654	13.697	13.697	
+pause5	unprotected	E-pause-lost	PASS	culprit	40.0	4	4	4	3	3	3	0	0	0	13	1					
+pause5	unprotected	E-pause-lost	PASS	fast	40.0	20	20	20	0	0	0	20	20	0	1	0	0.241	0.263	0.305	0.36	
+pause5	unprotected	E-pause-lost	PASS	medium	40.0	11	11	11	4	4	4	7	7	0	0	0	2.061	7.433	2.149	7.525	
+pause5	unprotected	E-pause-lost	PASS	long	40.0	6	6	6	4	4	4	2	2	0	0	0	12.745	15.434	15.501	15.501	
+pause5	unprotected	E-delete-down	PASS	culprit	40.1	2	2	2	1	1	1	0	0	0	13	0					
+pause5	unprotected	E-delete-down	PASS	fast	40.1	21	21	21	0	0	0	20	20	0	0	0	0.24	0.263	0.31	0.372	
+pause5	unprotected	E-delete-down	PASS	medium	40.1	9	9	9	2	2	2	7	7	0	0	0	2.057	5.536	2.095	5.599	
+pause5	unprotected	E-delete-down	PASS	long	40.1	4	4	4	2	2	2	2	2	0	0	0	11.795	13.532	13.569	13.569	
+pause5	unprotected	E-delete-lost	PASS	culprit	40.0	4	4	4	3	3	3	0	0	0	13	1					
+pause5	unprotected	E-delete-lost	PASS	fast	40.0	20	21	21	0	0	0	21	20	0	1	0	0.24	0.261	0.315	0.355	edge,unsaved-or-edge
+pause5	unprotected	E-delete-lost	PASS	medium	40.0	11	11	11	4	4	4	7	7	0	0	0	2.058	7.477	2.148	7.566	
+pause5	unprotected	E-delete-lost	PASS	long	40.0	6	6	6	4	4	4	2	2	0	0	0	12.752	15.479	15.503	15.503	
+pause6	unprotected	E-pause-down	PASS	culprit	40.1	2	2	2	1	1	1	0	0	0	13	0					
+pause6	unprotected	E-pause-down	PASS	fast	40.1	21	21	21	0	0	0	20	20	0	0	0	0.244	0.552	0.308	0.645	
+pause6	unprotected	E-pause-down	PASS	medium	40.1	9	9	9	2	2	2	7	7	0	0	0	2.045	5.776	2.121	5.798	
+pause6	unprotected	E-pause-down	PASS	long	40.1	4	4	4	2	2	2	2	2	0	0	0	11.909	13.774	11.983	13.88	
+pause6	unprotected	E-pause-lost	PASS	culprit	40.1	4	4	4	3	3	3	0	0	0	13	1					
+pause6	unprotected	E-pause-lost	PASS	fast	40.1	21	21	21	0	0	0	21	20	0	0	0	0.24	0.263	0.299	0.774	unsaved-or-edge
+pause6	unprotected	E-pause-lost	PASS	medium	40.1	11	11	11	4	4	4	7	7	0	0	0	2.047	7.413	2.118	7.457	
+pause6	unprotected	E-pause-lost	PASS	long	40.1	6	6	6	4	4	4	2	2	0	0	0	12.728	15.413	15.498	15.498	
+pause6	unprotected	E-delete-down	PASS	culprit	40.0	2	2	2	1	1	1	0	0	0	13	0					
+pause6	unprotected	E-delete-down	PASS	fast	40.0	20	21	21	0	0	0	21	20	0	1	0	0.246	0.402	0.307	0.465	edge,unsaved-or-edge
+pause6	unprotected	E-delete-down	PASS	medium	40.0	9	9	9	2	2	2	7	7	0	0	0	2.045	5.672	2.123	5.741	
+pause6	unprotected	E-delete-down	PASS	long	40.0	4	4	4	2	2	2	2	2	0	0	0	11.858	13.673	13.683	13.683	
+pause6	unprotected	E-delete-lost	PASS	culprit	40.0	4	4	4	3	3	3	0	0	0	13	1					
+pause6	unprotected	E-delete-lost	PASS	fast	40.0	21	22	22	1	1	1	21	20	0	1	0	0.244	0.844	0.306	0.887	edge,unsaved-or-edge
+pause6	unprotected	E-delete-lost	PASS	medium	40.0	11	11	11	4	4	4	7	7	0	0	0	2.058	7.464	2.127	7.534	
+pause6	unprotected	E-delete-lost	PASS	long	40.0	6	6	6	4	4	4	2	2	0	0	0	12.75	15.461	15.5	15.5	
+F7	unprotected	F	FAIL	culprit	61.3	31	31	31	15	15	15	16	15	0	0	0	2.996	3.286	3.052	3.52	unsaved-or-edge
+F7	unprotected	F	FAIL	fast	61.3	31	31	31	0	0	0	31	31	0	0	0	0.236	0.31	0.309	0.425	
+F7	unprotected	F	FAIL	medium	61.3	16	16	16	5	5	5	11	10	0	0	0	2.767	3.785	2.832	3.955	unsaved-or-edge
+F7	unprotected	F	FAIL	long	61.3	16	16	16	15	15	15	1	0	0	2	0					unsaved-or-edge
+F7	x-per-occurrence	F	FAIL	culprit	62.3	21	21	21	10	10	10	11	10	5	5	5	7.077	8.776	7.768	9.027	unsaved-or-edge
+F7	x-per-occurrence	F	FAIL	fast	62.3	33	33	33	1	1	1	32	32	0	0	0	0.243	0.605	0.31	0.68	
+F7	x-per-occurrence	F	FAIL	medium	62.3	20	20	20	9	9	9	11	11	0	0	0	4.057	4.346	4.139	4.401	
+F7	x-per-occurrence	F	FAIL	long	62.3	11	11	11	10	10	10	1	0	0	2	0					unsaved-or-edge
+F7	x-most-interruptions	F	FAIL	culprit	77.0	9	9	9	4	4	4	5	4	14	15	14	11.786	27.539	23.113	31.611	unsaved-or-edge
+F7	x-most-interruptions	F	FAIL	fast	77.0	39	39	39	0	0	0	39	39	0	0	0	0.236	0.313	0.295	0.404	
+F7	x-most-interruptions	F	FAIL	medium	77.0	15	15	15	2	2	2	13	13	0	0	0	2.049	3.967	2.124	4.058	
+F7	x-most-interruptions	F	FAIL	long	77.0	6	6	6	3	3	3	3	3	0	0	0	29.263	45.68	29.278	45.704	
+F7	x-hold-after-first	F	FAIL	culprit	68.1	2	2	2	1	1	1	1	1	0	17	0	3.337	3.337	3.426	3.426	
+F7	x-hold-after-first	F	FAIL	fast	68.1	35	35	35	0	0	0	35	34	0	0	0	0.24	0.305	0.311	0.425	unsaved-or-edge
+F7	x-hold-after-first	F	FAIL	medium	68.1	13	13	13	1	1	1	12	12	0	0	0	2.032	3.839	2.112	3.947	
+F7	x-hold-after-first	F	FAIL	long	68.1	4	4	4	1	1	1	2	2	0	0	0	10.926	11.842	11.002	11.901	
+F7	timetable-f	F	PASS	culprit	77.0	9	9	9	4	4	4	4	4	14	15	14	23.048	31.52	23.105	31.61	
+F7	timetable-f	F	PASS	fast	77.0	39	39	39	0	0	0	39	39	0	0	0	0.24	0.35	0.294	0.397	
+F7	timetable-f	F	PASS	medium	77.0	15	15	15	2	2	2	13	13	0	0	0	2.05	3.867	2.123	3.933	
+F7	timetable-f	F	PASS	long	77.0	5	5	5	2	2	2	3	3	0	0	0	10.053	15.606	10.099	15.624	
+calm8	unprotected	A	PASS	culprit	60.1	20	21	21	0	0	0	21	20	0	1	0	2.035	2.065	2.095	2.182	edge,unsaved-or-edge
+calm8	unprotected	A	PASS	fast	60.1	30	31	31	0	0	0	31	30	0	1	0	0.237	0.265	0.308	0.385	edge,unsaved-or-edge
+calm8	unprotected	A	PASS	medium	60.1	10	11	11	0	0	0	11	10	0	1	0	2.036	2.063	2.08	2.137	edge,unsaved-or-edge
+calm8	unprotected	A	PASS	long	60.1	2	3	3	0	0	0	3	2	0	1	0	10.031	10.032	10.078	10.111	edge,unsaved-or-edge
+calm8	unprotected	B	PASS	culprit1	75.0	25	25	25	0	0	0	25	25	0	1	0	2.038	2.074	2.11	2.18	
+calm8	unprotected	B	PASS	culprit2	75.0	25	25	25	0	0	0	25	25	0	1	0	2.037	2.073	2.103	2.183	
+calm8	unprotected	B	PASS	fast	75.0	38	38	38	0	0	0	38	38	0	0	0	0.237	0.28	0.307	0.384	
+calm8	unprotected	B	PASS	medium	75.0	13	13	13	0	0	0	13	13	0	0	0	2.035	2.075	2.114	2.153	
+calm8	unprotected	B	PASS	long	75.0	3	3	3	0	0	0	3	3	0	0	0	10.056	10.077	10.089	10.117	
+calm8	unprotected	C	PASS	long1	62.0	6	6	6	0	0	0	6	5	12	15	12	10.914	12.535	10.981	12.619	unsaved-or-edge
+calm8	unprotected	C	PASS	long2	62.0	6	6	6	0	0	0	6	5	12	15	12	10.914	12.535	10.982	12.621	unsaved-or-edge
+calm8	unprotected	C	PASS	short1	62.0	5	5	5	0	0	0	5	5	9	16	12	11.466	13.052	11.508	13.153	
+calm8	unprotected	C	PASS	short2	62.0	5	5	5	0	0	0	5	5	9	16	12	11.466	13.052	11.51	13.154	
+calm8	unprotected	C	PASS	short3	62.0	5	5	5	0	0	0	5	5	10	16	12	11.701	13.338	11.735	13.387	
+calm8	unprotected	C	PASS	short4	62.0	5	5	5	0	0	0	5	5	10	16	12	11.091	12.517	11.205	12.572	
+calm8	unprotected	C	PASS	short5	62.0	5	5	5	0	0	0	5	5	10	16	12	11.7	13.338	11.738	13.391	
+calm8	unprotected	C	PASS	short6	62.0	5	5	5	0	0	0	5	5	10	16	12	11.091	12.514	11.212	12.575	
+calm8	unprotected	D	PASS	fast	60.1	31	31	31	0	0	0	31	31	0	0	0	0.235	0.261	0.307	0.38	
+calm8	unprotected	D	PASS	medium	60.1	11	11	11	0	0	0	11	10	0	0	0	2.037	2.063	2.117	2.183	unsaved-or-edge
+calm8	unprotected	D	PASS	long	60.1	3	3	3	0	0	0	3	2	0	0	0	10.021	10.025	10.114	10.142	unsaved-or-edge

@@ -1,0 +1,6 @@
+late-full    permanent fault=    1 k=1 crashes d1<=33 d4<=24 | longest gap m 95.8h 10min 79.0h 60min 96.0h | fewest 60min results 0 | deadline breaches 0
+late-full    permanent fault=    1 k=2 crashes d1<=69 d4<=48 | longest gap m 1.0h 10min 94.8h 60min 96.0h | fewest 60min results 0 | deadline breaches 0
+late-full    permanent fault=    1 k=3 crashes d1<=105 d4<=72 | longest gap m 0.6h 10min 94.2h 60min 96.0h | fewest 60min results 0 | deadline breaches 0
+late-full    recurring fault=    1 k=1 crashes d1<=20 d4<=12 | longest gap m 0.1h 10min 1.6h 60min 3.0h | fewest 60min results 84 | deadline breaches 0
+late-full    recurring fault=    1 k=2 crashes d1<=37 d4<=24 | longest gap m 1.0h 10min 4.7h 60min 12.1h | fewest 60min results 57 | deadline breaches 0
+late-full    recurring fault=    1 k=3 crashes d1<=56 d4<=36 | longest gap m 4.1h 10min 5.8h 60min 92.7h | fewest 60min results 1 | deadline breaches 0

@@ -1,0 +1,19 @@
+defects0 architect-review-q08-97c397ca1946 start 2026-12-25T07:23:43Z
+defects0 exit 0 seconds 108.27 clean
+B1 architect-review-q08-8aff32954b37 start 2026-12-25T07:25:33Z
+B1 exit 0 seconds 89.23 clean
+C2 architect-review-q08-0fc92a825a8d start 2026-12-25T07:27:03Z
+C2 exit 0 seconds 71.76 clean
+D3 waiting for lock
+D3 architect-review-q08-862dd407e19d start 2026-12-25T07:29:28Z
+D3 exit 0 seconds 70.43 clean
+pause4 waiting for lock
+pause4 architect-review-q08-b3ca8dfbb2d0 start 2026-12-25T07:31:52Z
+pause4 exit 0 seconds 50.08 clean
+pause5 architect-review-q08-05c0e5540421 start 2026-12-25T07:32:44Z
+pause5 exit 0 seconds 50.77 clean
+F6 waiting for lock
+F6 architect-review-q08-3c3374c060ea start 2026-12-25T07:34:48Z
+F6 exit 0 seconds 87.38 clean
+calm7 architect-review-q08-173a7151ff9a start 2026-12-25T07:36:16Z
+calm7 exit 0 seconds 84.62 clean

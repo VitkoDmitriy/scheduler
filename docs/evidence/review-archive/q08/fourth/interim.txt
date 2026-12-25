@@ -1,0 +1,12 @@
+defects0 108.27 FFFFP FFFFP
+  A unprotected kills 41 FAIL ['medium due=0 not saved by 17.0s (bracket=(62.253000020980835, 62.321871757507324))']
+  A x-postpone-forever kills 2 FAIL ['culprit due=0 crash#2@3.0s: no next start (limit 25.0s up)', 'culprit due=0 not completed (saved dues=[])']
+  A x-replace-culprit-occ kills 4 FAIL ['culprit due=0 crash#2@3.2s: no next start (limit 25.0s up)', 'culprit due=1798183432000 occurrence marked unknown']
+  A x-never-saves kills 4 FAIL ['culprit due=0 started@80.03s but result not saved within 5s (window_end=94.6s)']
+  A timetable kills 4 PASS []
+B1 89.23 FP FP
+  B unprotected kills 52 FAIL ['medium due=0 not saved by 32.0s (bracket=(76.87400007247925, 76.97866916656494))']
+  B timetable-b kills 7 PASS []
+C2 71.76 PF PF
+  unprotected calm False short by 40 [7, 7, 7, 7, 7, 7] first longs [[46.13616681098938, 46.240488052368164], [46.138745069503784, 46.2419798374176]]
+  x-started-first calm False short by 40 [0, 0, 0, 0, 0, 0] first longs [[44.425445795059204, 44.537776947021484], [44.43125510215759, 44.540152072906494]]

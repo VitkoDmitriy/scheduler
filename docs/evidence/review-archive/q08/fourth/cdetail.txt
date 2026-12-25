@@ -1,0 +1,18 @@
+C2/ledger/0-unprotected-C/record.json [0.202, 0.287, 0.215, 0.236, 0.209, 0.261, 0.207]
+short1 7 7 [0, 6, 9, 15, 21, 24, 30]
+short2 7 7 [0, 6, 9, 15, 21, 24, 30]
+short3 7 7 [0, 6, 9, 15, 21, 24, 30]
+short4 7 7 [0, 6, 12, 15, 21, 27, 30]
+short5 7 7 [0, 6, 12, 15, 21, 27, 30]
+short6 7 7 [0, 6, 9, 15, 21, 24, 30]
+C2/ledger/1-x-started-first-C/record.json [0.247, 0.209, 0.227, 0.21, 0.227, 0.165, 0.257]
+short1 0 0 []
+short2 0 0 []
+short3 0 0 []
+short4 0 0 []
+short5 0 0 []
+short6 0 0 []
+saved=0; due=0:saved_after_40@46.16s; due=3:skipped(busy:long1@0.10s,long2@0.10s); due=6:skipped(busy:long1@5.54s,long2@5.54s); due=9:skipped(busy:long1@5.54s,long2@5.54s); due=12:skipped(busy:long1@10.63s,long2@10.63s); due=15:skipped(busy:long1@10.63s,long1@15.46s); due=18:skipped(busy:long1@15.46s,long2@15.45s); due=21:skipped(busy:long1@20.57s,long2@20.57s)
+long starts either side of third kill {'t': 15.251734972000122, 'trigger': 'fixed-timer', 'running': {'long1': 0, 'long2': 0}}
+long1 [10.635, 15.456]
+long2 [10.634, 15.455]

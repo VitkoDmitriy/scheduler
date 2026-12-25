@@ -1,0 +1,7 @@
+{"k":"read committed lock before separate independent writes","v":[{"seq":"1","later":"2","new":{"v":1,"id":10},"other":{"v":2,"id":11},"earlier_seen":true,"later_seen":false}]}
+{"k":"repeatable read lock before separate independent writes","v":[{"seq":"3","later":"4","new":{"v":1,"id":12},"other":{"v":2,"id":13},"earlier_seen":false,"later_seen":false}]}
+{"k":"serializable lock before separate independent writes","v":[{"seq":"5","later":"6","new":{"v":1,"id":14},"other":{"v":2,"id":15},"earlier_seen":false,"later_seen":false}]}
+{"k":"single statement counted preceding row?","v":[{"seq":"7","later":"8","new":{"v":1,"id":20},"other":{"v":0,"id":21},"earlier_seen":true,"later_seen":false}]}
+{"k":"savepoint","v":[{"seq":"10","tx":"749","new":{"v":1,"id":31}},{"seq":"11","tx":"749","new":{"v":1,"id":32}}]}
+{"k":"two committed changes invisible","v":[{"v":0,"tgenabled":"O","records":"0"}]}
+{"k":"async visibility","v":[{"id":40,"wal_outstanding":true}]}

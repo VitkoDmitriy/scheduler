@@ -1,0 +1,9 @@
+6136 12000 95% one-sided percent 51.88781474557238 iid pair upper percent 26.923453190708386 iid pair estimate percent 26.146177777777773
+7445 12000 95% one-sided percent 62.77229029223166 iid pair upper percent 39.40360428532201 iid pair estimate percent 38.49168402777777
+1 24 95% one-sided percent 18.28924697559084 iid pair upper percent 3.3449655493415866 iid pair estimate percent 0.1736111111111111
+1 44 95% one-sided percent 10.333500111525238 iid pair upper percent 1.067812245548921 iid pair estimate percent 0.05165289256198347
+ten new 70 0.156331 0.268248
+long starts + short acceptances paired to 1ms 86 of 88
+unique within cohort original 23 of 24
+unique within cohort prospective 20 of 20
+unique within cohort pooled 43 of 44

@@ -1,0 +1,5 @@
+each restart on its own (s)   runs by lowest count
+0.15-0.25, 30000 runs:    6: 3 7: 29997
+0.15-0.50, 20000 runs:    7: 20000
+0.15-1.00, 20000 runs:    5: 2 6: 13 7: 19985
+The planned fourth row (restarts of 0.15-2.00 s) did not finish within the time limit of the script and has no result.

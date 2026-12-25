@@ -1,0 +1,62 @@
+{
+  "initial_setup_rc": 0,
+  "restart_without_ddl": {
+    "create_seq_if_not_exists": {
+      "rc": 3,
+      "stderr": "ERROR:  permission denied for schema public"
+    },
+    "create_table_sched": {
+      "rc": 3,
+      "stderr": "ERROR:  permission denied for schema public\nLINE 1: create table if not exists sched(id text primary key, state ...\n                                   ^"
+    },
+    "create_table_attempt_serial": {
+      "rc": 3,
+      "stderr": "ERROR:  permission denied for schema public\nLINE 1: create table if not exists attempt(id text primary key, n se...\n                                   ^"
+    },
+    "dml_insert_sched": {
+      "rc": 0,
+      "stderr": ""
+    },
+    "dml_insert_attempt": {
+      "rc": 0,
+      "stderr": ""
+    },
+    "dml_truncate_blocked": {
+      "rc": 3,
+      "stderr": "ERROR:  permission denied for table gap"
+    },
+    "ddl_disable_trigger_blocked": {
+      "rc": 3,
+      "stderr": "ERROR:  must be owner of table sched"
+    }
+  },
+  "set_local_after_dml": {
+    "rc": 0,
+    "stderr": "",
+    "recorded": [
+      {
+        "seq": 1,
+        "tx": "764",
+        "sync_commit": "on",
+        "isolation": "read committed",
+        "kind": "row_trigger"
+      },
+      {
+        "seq": 2,
+        "tx": "764",
+        "sync_commit": "off",
+        "isolation": "read committed",
+        "kind": "deferred_commit_trigger"
+      }
+    ]
+  },
+  "pg_blocking_pids_as_svc_app": {
+    "rc": 0,
+    "stdout": "{}",
+    "stderr": ""
+  },
+  "svc_read_test_record_blocked": {
+    "rc": 3,
+    "stderr": "ERROR:  permission denied for schema test_record\nLINE 1: SELECT count(*) FROM test_record.change;\n                             ^"
+  }
+}

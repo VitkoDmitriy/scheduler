@@ -1,0 +1,18 @@
+archive accepted
+(2, 1, 1) accepted
+(1, 2, 1) accepted
+(1, 1, 2) accepted
+(3, 2, 2) accepted
+(0, 2, 1) rejected
+(2, 0, 1) rejected
+(1, 2, 0) rejected
+kill before end 1 rejected
+kill before end 2 rejected
+kill before end 3 rejected
+stop before end 1 rejected
+stop before end 2 rejected
+stop before end 3 rejected
+stray OOM rejected
+partial rejected
+out of order timestamps rejected
+later kill rejected

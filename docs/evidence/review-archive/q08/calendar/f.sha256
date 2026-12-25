@@ -1,0 +1,9 @@
+43c943fe892eb655145a6f402efceb7ed5199ca2f2debe2a4a7ecf99eb882ca9  f-histories/bad-counted-clock.json
+c2342931ce0e5617c855d5d11283d8d189c24304d304eeb95ade456b24a0b858  f-histories/bad-first-after-window.json
+ce7267d726ca9c830842ef27697e37ed650d23cfacafde8f389eeb23698ad5da  f-histories/bad-first-start.json
+e7f1cf5ec1a550cfaae60da65ba21ef892261e080b7aabc6dc159101cc702db6  f-histories/bad-long-first.json
+95e4c59bf616ccd70ddc60cbe7d2d6733d6114ae544048295346c581df357ae7  f-histories/bad-long-second.json
+fc72897c7b6884cba48890f5c2e189f3d5da6d55b75bbf542ef425af7d58373d  f-histories/bad-recovery-cap.json
+d44a0c833040650698cec7218b7caa7704d172f439c8898e845b9ef941c29c1e  f-histories/bad-single-interruption.json
+c3f9f67433db712ff107b69d2a0a9544a728ad9d7ab6c9c4f13f3c8f89e9f71f  f-histories/good-age-crosses-occurrences.json
+6976c035f5df000e682948be05ce9decba9676c2fbd5f83f5ac1a82786e07446  f-histories/good-first-grace-and-cap.json

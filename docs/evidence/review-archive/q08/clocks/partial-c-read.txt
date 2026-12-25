@@ -1,0 +1,8 @@
+count 33 missing Counter({(-7, 54): 1, (-4, 66): 1, (-9, 21): 1, (-1, -25): 1, (-6, 9): 1}) new Counter({(176, 243): 1, (253, 322): 1, (424, 272): 1})
+38: Counter({777777: 33}) upper 7.580765168296455
+pairs >=2 if independent runs 0.04906842846061232
+first model zero singles 0.1927130173800037
+q8log2/run-log/0-unprotected-C [253, 322] [7, 7, 7, 7, 7, 7] maxE 37401 kills 7 outages [358, 391, 227, 229, 403, 197, 264]
+architect-review/q08/architect-review-q08-verify47/copy/run-log/0-unprotected-C [424, 272] [7, 7, 7, 7, 7, 7] maxE 37234 kills 7 outages [228, 216, 205, 265, 383, 326, 318]
+architect-audit/q08-harness/runs/C-rec/0-unprotected-C [48, 166] [7, 7, 7, 7, 7, 7] maxE 37100 kills 7 outages [188, 206, 187, 241, 210, 189, 201]
+architect-audit/q08-harness/runs/C-norec/0-unprotected-C [149, 169] [7, 7, 7, 7, 7, 7] maxE 37008 kills 7 outages [174, 197, 187, 188, 205, 185, 170]

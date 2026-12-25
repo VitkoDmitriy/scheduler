@@ -1,0 +1,5 @@
+check-976 207 [] Counter({'failed': 120, 'inconclusive': 84, 'review open': 2, 'passed': 1})
+cmp-A 206 ['size/live/H05'] Counter({'failed': 119, 'inconclusive': 85, 'review open': 2, 'passed': 1})
+cmp-B 207 [] Counter({'failed': 120, 'inconclusive': 84, 'review open': 2, 'passed': 1})
+cmp-C 191 ['size/live/G02', 'size/live/G03', 'size/live/M02', 'size/live/M03', 'size/live/M04', 'size/live/M07', 'size/live/M08', 'size/live/M09', 'size/live/M11', 'size/live/T08', 'size/canary/PE1', 'size/canary/PE3', 'previous/first/S23', 'previous/adapted/S01', 'previous/adapted/S02', 'previous/targeted/WaitWithoutPlaces'] Counter({'failed': 106, 'inconclusive': 98, 'passed': 3})
+cmp-D 206 ['size/live/H05'] Counter({'failed': 119, 'inconclusive': 85, 'review open': 2, 'passed': 1})

@@ -1,0 +1,126 @@
+--- architect-audit/q08-final4/app/store.mjs	2026-12-25 08:42:09
++++ q8log2/app/store.mjs	2026-12-25 09:53:01
+@@ -12,6 +12,10 @@
+   await pool.query(`create table if not exists occ(sched text, due float8, state text not null default 'open', reason text, accepted float8, primary key(sched, due))`)
+   await pool.query(`create table if not exists attempt(id text primary key, n serial, sched text, due float8 not null, state text not null default 'running', begun float8, ended float8, why text, code text, lim int, ran int)`)
+   await pool.query(`create table if not exists gap(sched text, first float8, last float8, count int, why text)`)
++  // observation only: the test database records every change of every row, in order, on its own clock
++  await pool.query(`create table if not exists change(seq bigserial primary key, at float8 not null, tx xid8 not null, tbl text, op text, row jsonb)`)
++  await pool.query(`create or replace function note() returns trigger language plpgsql as $f$ begin insert into change(tx, at, tbl, op, row) values (pg_current_xact_id(), extract(epoch from clock_timestamp()) * 1000, tg_table_name, tg_op, to_jsonb(coalesce(new, old))); return null; end $f$`)
++  for (const t of ['sched', 'occ', 'attempt', 'gap']) await pool.query(`create or replace trigger note after insert or update or delete on ${t} for each row execute function note()`)
+ }
+ export const create = id => {
+   const period = +(PERIODS[id] ?? 3000)
+@@ -42,8 +46,10 @@
+   await run('update sched set cursor = $2 where id = $1', [sched.id, upTo])
+   sched.cursor = upTo
+ }
+-export async function accept(run, sched) {
+-  const due = lastDue(sched.now, sched.period), before = due - sched.period
++export async function accept(run, sched, stale = false) {
++  const latest = lastDue(sched.now, sched.period)
++  const due = (stale && latest > sched.cursor + sched.period) ? (sched.cursor + sched.period) : latest
++  const before = due - sched.period
+   if (sched.state !== 'active' || due <= sched.cursor) return null
+   const [last] = await run('select min(begun) begun, max(ended) ended from attempt where sched = $1 and due = (select max(due) from occ where sched = $1)', [sched.id])
+   if (last?.ended) {
+--- architect-audit/q08-final4/app/service.mjs	2026-12-25 08:42:09
++++ q8log2/app/service.mjs	2026-12-25 09:53:01
+@@ -15,7 +15,7 @@
+ import http from 'node:http'
+ import {spawn} from 'node:child_process'
+ import {randomUUID} from 'node:crypto'
+-import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
++import {appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
+ import {ANCHOR, RETRIES, WAIT, accept, change, close, create, history, locked, pool, setup, turn} from './store.mjs'
+ 
+ const SLOTS = +(process.env.SLOTS ?? 8), LIMIT = +(process.env.LIMIT ?? 60000), GROUP = 20000, PROCESSES = +(process.env.PROCESSES ?? 100)
+@@ -57,9 +57,9 @@
+ }
+ 
+ const PERMANENT = ['ENOENT', 'EACCES', 'E2BIG', 'ENOTDIR', 'ENOEXEC']
+-const decide = (id, how) => locked(id, async (run, sched) => {
++const decide = (id, how, onInserted = null) => locked(id, async (run, sched) => {
+   let [open] = await run(`select due from occ where sched = $1 and state = 'open'`, [id])
+-  if (!open && how !== 'record') { const due = await accept(run, sched); if (due) open = {due} }
++  if (!open && how !== 'record') { const due = await accept(run, sched, MODE === 'x-stale-accept'); if (due) open = {due} }
+   if (!open || how === 'accept') return null
+   const [last] = await run('select * from attempt where sched = $1 and due = $2 order by n desc limit 1', [id, open.due])
+   if (last?.state === 'running' && last.id === unlaunched.get(id)) return sched.state === 'active' && how === 'launch' ? {...last, uid: sched.uid} : null
+@@ -138,7 +138,9 @@
+   }
+   const attempt = randomUUID(); unlaunched.set(id, attempt)
+   await run('insert into attempt(id, sched, due, begun, lim) values($1, $2, $3, $4, $5)', [attempt, id, open.due, sched.now, LIMIT])
+-  return {id: attempt, due: open.due, uid: sched.uid}
++  const info = {id: attempt, due: open.due, uid: sched.uid}
++  if (onInserted) await onInserted(info)
++  return info
+ })
+ 
+ const until = async work => { while (!(await work().then(() => true, () => false))) await sleep(200) }
+@@ -157,6 +159,7 @@
+     }
+     const [{failures}] = await run(`select count(*)::int failures from attempt where sched = $1 and due = $2 and state = 'failed'`, [id, due])
+     if (ok || failures > RETRIES || sched.state === 'deleted') await close(run, sched, due, sched.state === 'deleted' ? 'deleted' : null)
++    if (MODE === 'slow-commit') await run('select pg_sleep(0.3)') // correct, but the commit comes late
+   })
+   running.delete(id)
+ })
+@@ -169,6 +172,7 @@
+   if (!limit) clean(id, uid, () => over)
+   const code = typeof end === 'string' ? end : `exit ${end}`, why = end === 'SIGKILL' && limit && await limit ? 'time limit' : code
+   if (MODE === 'x-never-saves' && id === 'culprit' && at > ANCHOR + 60_000) return // deliberate defect: starts & finishes in time, never saves result!
++  if (MODE === 'x-early-accept') await turn(id, () => locked(id, accept)).catch(() => {}) // deliberate defect: next due time before this result
+   await until(() => save(id, attempt, due, end === 0, at, why, code, ran))
+ }
+ const start = (id, {due, uid}) => shell(uid, `DUE=${due}; echo "S $DUE $(date +%s%3N) $SCHEDULER_IDEMPOTENCY_KEY $SCHEDULER_DUE_TIME" >> /ledger/${id}; ${commands[id]}`, {SCHEDULER_IDEMPOTENCY_KEY: `${id}/${new Date(due).toISOString()}`, SCHEDULER_DUE_TIME: new Date(due).toISOString()}, ['ignore', 'pipe', 'pipe']).then(child => { child.stdout.resume(); child.stderr.resume(); return child })
+@@ -189,10 +193,15 @@
+     because: h.state === 'paused' ? 'paused' : held ? h.held_why : waiting.has(id) ? `cannot be started: ${waiting.get(id)}` : cleaning.has(id) ? 'last run not cleaned up' : 'no place'}}
+ }
+ const launch = id => turn(id, async () => {
+-  const next = await decide(id, 'launch')
++  let spawned = null
++  const next = await decide(id, 'launch', MODE === 'x-launch-before-commit' ? async info => {
++    spawned = await start(id, info) // deliberate defect: command spawned & writes S BEFORE COMMIT!
++    await sleep(80)
++  } : null)
+   if (!next) { taken--; busy.delete(id); return }
++  if (spawned) appendFileSync(`/ledger/commit-ts-${id}`, `${next.due} ${Date.now()}\n`)
+   try {
+-    const child = await start(id, next)
++    const child = spawned ?? await start(id, next)
+     running.set(id, next.id); unlaunched.delete(id); waiting.delete(id)
+     supervise(id, next, child)
+   } catch (e) {
+--- architect-audit/q08-final4/defects_and_measurement.py	2026-12-25 09:11:31
++++ q8log2/defects_and_measurement.py	2026-12-25 09:53:01
+@@ -442,6 +442,7 @@
+     if len(H) < len(ids):
+         outages.append([t_final_kill, at(), True])
+ 
++    open(f'{d}/change.jsonl', 'w').write(sh('docker', 'exec', f'{P}-db', 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-d', f'd{idx}', '-Atc', 'select row_to_json(x) from (select c.*, extract(epoch from pg_xact_commit_timestamp(tx::xid)) * 1000 as saved from change c order by seq) x'))
+     L = {i: [l.split() for l in open(f'{d}/{i}') if l.endswith('\n')] for i in ids}
+     brackets = {f'{s}:{due_s}': [last_without_send.get((s, due_s), 0.0), tr] for (s, due_s), tr in first_with_recv.items()}
+     lw_map = {f'{s}:{due_s}': round(ts, 6) for (s, due_s), ts in last_without_send.items()}
+@@ -526,6 +527,12 @@
+             ('unprotected', 'C'),
+             ('x-started-first', 'C'),
+         ],
++        'log': [
++            ('unprotected', 'C'),
++            ('x-early-accept', 'C'),
++            ('x-launch-before-commit', 'C'),
++            ('slow-commit', 'C'),
++        ],
+         'D': [
+             ('unprotected', 'D'),
+             ('x-pause-after-two', 'D'),
+@@ -558,7 +565,7 @@
+         sh('docker', 'network', 'create', '--label', RUN, P)
+         net = True
+         sh('docker', 'run', '-d', '--label', RUN, *DB_LIMITS, '--name', f'{P}-db', '--network', P,
+-           '-e', 'POSTGRES_PASSWORD=x', 'postgres:17-alpine', '-c', f'max_connections={DOCKER_LIMITS["db_max_connections"]}')
++           '-e', 'POSTGRES_PASSWORD=x', 'postgres:17-alpine', '-c', 'track_commit_timestamp=on', '-c', f'max_connections={DOCKER_LIMITS["db_max_connections"]}')
+         while sp.run(['docker', 'exec', f'{P}-db', 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-qc', 'select 1'], capture_output=True).returncode:
+             time.sleep(0.25)
+         sh('docker', 'exec', f'{P}-db', 'sh', '-c', ' && '.join(f'createdb -h 127.0.0.1 -U postgres d{i}' for i in range(len(plan))))

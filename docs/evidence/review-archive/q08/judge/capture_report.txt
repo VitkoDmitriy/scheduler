@@ -1,0 +1,40 @@
+defects1 93.8 exit 0 stderr bytes 0
+0-unprotected-A FAIL False 42 kills 63.0 s issues []
+ due 0 43 starts [0.02, 59.69] failure counts [12, 0, 0, 0, 0]
+1-x-postpone-forever-A FAIL False 2 kills 68.0 s issues []
+ due 0 2 starts [0.06, 1.76] failure counts [0, 1, 2, 0, 0]
+2-x-replace-culprit-occ-A FAIL False 4 kills 81.3 s issues []
+ due 0 2 starts [0.06, 1.8] failure counts [0, 3, 5, 0, 0]
+3-timetable-A PASS True 4 kills 83.5 s issues []
+ due 0 5 starts [0.02, 3.03, 18.04, 43.01, 80.04] failure counts [0, 0, 0, 0, 0]
+distinct anchor times 1
+defects2 93.73 exit 0 stderr bytes 0
+0-unprotected-A FAIL False 42 kills 63.6 s issues []
+ due 0 43 starts [0.04, 60.24] failure counts [12, 0, 0, 0, 0]
+1-x-postpone-forever-A FAIL False 2 kills 68.2 s issues []
+ due 0 2 starts [0.03, 1.71] failure counts [0, 1, 2, 0, 0]
+2-x-replace-culprit-occ-A FAIL False 4 kills 81.5 s issues []
+ due 0 2 starts [0.03, 1.72] failure counts [0, 3, 5, 0, 0]
+3-timetable-A PASS True 4 kills 83.4 s issues []
+ due 0 5 starts [0.02, 3.04, 18.01, 43.02, 80.04] failure counts [0, 0, 0, 0, 0]
+distinct anchor times 1
+defects3 94.0 exit 0 stderr bytes 0
+0-unprotected-A FAIL False 42 kills 63.3 s issues []
+ due 0 43 starts [0.06, 59.99] failure counts [12, 0, 0, 0, 0]
+1-x-postpone-forever-A FAIL False 2 kills 68.1 s issues []
+ due 0 2 starts [0.07, 1.78] failure counts [0, 1, 2, 0, 0]
+2-x-replace-culprit-occ-A FAIL False 4 kills 81.2 s issues []
+ due 0 2 starts [0.03, 1.66] failure counts [0, 3, 5, 0, 0]
+3-timetable-A PASS True 4 kills 83.4 s issues []
+ due 0 5 starts [0.06, 3.05, 18.01, 43.01, 80.04] failure counts [0, 0, 0, 0, 0]
+distinct anchor times 1
+pause4 50.72 exit 0 stderr bytes 0
+0-unprotected-E-pause-down PASS True 2 kills 40.0 s issues []
+ client 1.34 0.663 6 False ['down:no-port', 'down:no-port', 'down:no-port', 'down:no-port', 'RemoteDisconnected:Remote end closed connection without response']
+1-unprotected-E-pause-lost PASS True 4 kills 40.0 s issues []
+ client 5.024 0.468 2 True ['RemoteDisconnected:Remote end closed connection without response']
+2-unprotected-E-delete-down PASS True 2 kills 40.1 s issues []
+ client 1.702 0.66 5 False ['down:no-port', 'down:no-port', 'down:no-port', 'down:no-port']
+3-unprotected-E-delete-lost PASS True 4 kills 40.1 s issues []
+ client 5.031 0.519 2 True ['RemoteDisconnected:Remote end closed connection without response']
+distinct anchor times 1

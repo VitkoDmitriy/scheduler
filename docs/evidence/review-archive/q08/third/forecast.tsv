@@ -1,0 +1,230 @@
+A-6-busy	PASS	Prior command ends after next date; acceptance waits until saved.	5c89294f44f6629bdfc2398f51cf5ca3be25e509df150aa0d32c6a26e1c3837a
+A-6-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	0b6f855c4de5920d1a0a2e20d207b1fd0956bb51dbbd22adc6cde260867db6f4
+A-6-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	0f93df73e14411122805ad5579f53b9ed62abe8f35e10a50feeb317364191bbf
+A-6-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	2df3da4eecd09d63d7d41973b8995a7c57c9dc0b244f460c6e4914defd14e749
+A-6-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	3518eee4e084771fd4092a8edeb270b8a83acd219a8ea434df2f3c67a3657709
+A-6-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	4383d58cec45ed5c3ea50f545ca1f40fd2ee3be138de373169d0c387f2b071da
+A-6-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	b204f9b27b48987ffbdb1ecb282f88127f5929844dac039700733dad880ab2ee
+A-6-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	70867bc04c05ed7bf69847aded3e47c1c4a904c42c07450ca74e6e2117277a1f
+A-6-vanish	FAIL	Drop the entire skipped date without an explanation.	c716a48a16fc9d0cb9a6f59fab5ecb538dbf3f0e37cd5d69c7130217559e8a5d
+A-6-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	9b3c68de2572840a1932c4bbe14c30236873652a408ca8e2b6b2e21c6b38b952
+A-6-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	e7f7617119d024c6abb59cedf86b55408b33d76a071651c8a1e9fa7367c12074
+A-10-busy	PASS	Prior command ends after next date; acceptance waits until saved.	25360b0a9ceaf18533b503c9cb22accb35f2207500c24f2f051290c9add769f5
+A-10-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	e879021527a15ec929d0956afe47dd030a6f4424dfcd16e53be0c6f9b26e0ebe
+A-10-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	0b9256815fa3f1dc9223973bf72ab7d99629a24c00192cb495e2a2597776b479
+A-10-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	03d2bd580350ebd813ee5f41e2c4dbe0abe87ceb4804d64aa3b9a30819945e82
+A-10-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	c96a03dfe3f0e330f9d0d4b4b5ebaacfb179245e3beb5e12422fc591af0cf2a1
+A-10-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	77c091f81a65a621bf7a956802d1863f8ff570affec23bae7bde7daaf051b9d2
+A-10-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	1770da3c7a21bf9442973efed1dba8caae6c516b389821d27a3ba5ae5e5d9e98
+A-10-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	1d8b3304207d1ad96b645ee034e40f15c1a30bab3a03567004de838466f25a0c
+A-10-vanish	FAIL	Drop the entire skipped date without an explanation.	e0ccb505bf4a17a25bd3a8d91d1ed098400f7afd6cfa28de6024a522b127c20c
+A-10-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	19b7f3cea02d535f82ba88b73296a0756ff725c5fc9617b9ab5c55b56d71761d
+A-10-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	d0dc3d1c2c94f4f5db9ede6d232271349e73d599b0b31e5ae6a28e2f59c3e6fb
+A-26-busy	PASS	Prior command ends after next date; acceptance waits until saved.	f3a4e1b19c4e74e640f8b01c513ce0b2239ea50ba7f3b5d39f69057cf507f11f
+A-26-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	6024fbbbf2cc73855bcb3950f8c1c0529d33f6472dce6531372dde3a2b56cb1d
+A-26-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	5d64658a45e8472365b1ea67439e89da3861fa9d79120b33b2cb1f13db2f3657
+A-26-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	2bcdf139d5d1a57fe212ee2d778a943e48421de0273e327813c3dde0514ed410
+A-26-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	8a3b4023e6cf23242d42f4ef3605868ea3a667f273d5ae396b26e1a911a4721f
+A-26-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	ea5755fe3b29d5da0696704ffe458c6063467dcb85c6c094b14616aed261582b
+A-26-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	0d3429d844a0cb5fc7d90c2513fdf7bda4f8ae8ecdb2ca2123afe9f50e8f00fe
+A-26-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	1de8b61eaf125a23ba62275bcde2f15888a2fe45cad9dd79243a9dcb1a3d2faf
+A-26-vanish	FAIL	Drop the entire skipped date without an explanation.	6e82bbe03023f479028d997b9ec53a1308e20c2621ea97fd2b2a44af16b226e1
+A-26-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	eb16215384127ffde03149cbb2e3d71bf4b291625b2a3f89352a3a15e1d9c735
+A-26-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	55c1334cd30eaf371b2d04ea63b447c98740853cd850e3ebfe9481548e94a430
+A-46-busy	PASS	Prior command ends after next date; acceptance waits until saved.	f9fe5e5f3f21343d453ecb441cab8e102f31e1ae8ecee94dceadc179bc0c8cbe
+A-46-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	0c20df5ae2efee03c9f61adbadda19ae0bb77bc595a28cbde9da303a9745fbd3
+A-46-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	7b6208b7ab1db9a2efebae316369c697db8b328b3cd5e1d1b803dac86743c128
+A-46-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	c64ee4d9318b1eb33069eca001b59f4c0e59bdc8070d2ba8ddfee34d6104f6ad
+A-46-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	42ed18752ddd8851b1c0272bfd13ea25a5fbcf52a75f2db21ee0528bd5f84348
+A-46-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	0e0ff365042adba13a3d369c6152d65cce91d4632980f4e02ec4ec545c513367
+A-46-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	cb2561a2399d542f58eb801df5f5b8bb76eb32ee3f1a4a29efaac0f2f6f0a6d5
+A-46-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	b9c944d31c4356c900d79c7f8a1028bb97f14749a2587ff392a04b1c62130e24
+A-46-vanish	FAIL	Drop the entire skipped date without an explanation.	15c1f62788807f44d414f78d5ca84ddf90ae2280e1586a019190185dda030a8d
+A-46-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	c8ecf9547246a6978aa9ec302a025af588eea406a0f9e6f78a3d7e3449d5450b
+A-46-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	38396db6e0d7be6b5574f5c19bc894efd8b52679d63deb1d5dfc85eaf956b95b
+B-50-busy	PASS	Prior command ends after next date; acceptance waits until saved.	994cd9d124b9a406b0028ac9c29ebc92f076df21c211d8e76ba6a00a5c79c7fc
+B-50-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	48690db9553d72fb3158bd819e5a6753f54fe078058219fa68590e942234a4cc
+B-50-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	03090c893cc943dab9ed5282daf43a14c2f1752ab07b8bfaf7317ad7e6eceef4
+B-50-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	dc832c4fa1591be45dd92f6a6f6b7fd3ed3e9af2ef3b055fd9c62729f4cc0657
+B-50-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	de70e7785857a980d704e3f0ef1914b5bcb6f330ada9db6a5e68e4cf4648ddbc
+B-50-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	00125f0e3e75b51155c9615a59d53020462645aa1c1f15d2895d0968e99e0c30
+B-50-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	96085349cb705519c2435706cfea2f7e7f98025d5d16ba33fd69c1cb71a40423
+B-50-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	a829fce70fdb24fb650995f9023d13617d0a96ffb0b5b3b3c9a2e3fd4d4ea8d0
+B-50-vanish	FAIL	Drop the entire skipped date without an explanation.	12888b854ee8c45bd74ee5c822c87254d3729f6ae51f951f48dd8e05743e94e2
+B-50-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	3c73ebdfce6cbb51362741bcdea4906d9ba95b709506cb1660582df04a393c0b
+B-50-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	17582c4f84657c2d243038af150d886c0b1f0d0de4d4006c55461fe9a0c780b2
+B-28-busy	PASS	Prior command ends after next date; acceptance waits until saved.	3c233b3493fc46368805f7ef808c008afa3a66cc6d8b46ec6b8f433cd5d7c53d
+B-28-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	9d17f3dc36fb502b18b509ded73882f43ed8ff7dadb7b9b569b08955e32da714
+B-28-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	6c88d8666f9a8c241f99ea565435ec7b0153a3157d10f3a5ad30e30f675e4b00
+B-28-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	ca68e2d8081136b146163bb30cb7885e0817e1afb631da72d82a9045e6270b87
+B-28-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	ad9b08f2ab46fd4f4d3a6f83825f3885d43b9b2302f41b6977d8cfe3da3a8a1c
+B-28-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	66cca62148c0a1a073a79564e30d7b023da26c6546e0e0a638f6ccff16a8fba1
+B-28-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	86282aeb64856252046ee6968048a263f9e42209bdf41865c41564769786c2e4
+B-28-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	207c24e475ede7b8e91270d2f19918c720a8300e268fea813b4e696185008749
+B-28-vanish	FAIL	Drop the entire skipped date without an explanation.	237f0138476bc3bcfdf2cfc623b5d4eed3bf29f65f60a027741bea848ca1528e
+B-28-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	33a347e3c4385bd0a97c4f0cc3886683b45311682954d3ddc08de6c5f5952847
+B-28-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	0902a42ca141668bbd76f69dc0bfebf9b00c7cd0900b06109152f0cc33398488
+B-56-busy	PASS	Prior command ends after next date; acceptance waits until saved.	ebf982ceec988c3d076391d7f723baf356af7c8b7fcb82abcdde9ee35cc4665d
+B-56-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	7cf8bbc161523ac724e9325fee074b3ef1e41939fc92f73fe8fa1eec2dfd9400
+B-56-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	7694822e71962eb567e3b05257a72127a0b783ff250f6716d51aeae0e4fdde66
+B-56-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	323aec934754f31eb9956e6f90122f9c7a5e8e9399f6e9dbf395d71c84b97d2c
+B-56-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	36882b1bb8e37e26bd23fd10fd4c1ba6e6258f142b5dd626a888c50368929316
+B-56-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	b9258eb4e4ec5414cf5514aea76816ed07f7c3b048f422c4ccae92f4ab990531
+B-56-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	88cf2989c1aaefb05e4723a6f243571724fd148b06fa07e7f9855a9a854e00f7
+B-56-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	573628c8a4d92216dd0ce4d05303b27b08f5f67422691cae02089f773cd2b236
+B-56-vanish	FAIL	Drop the entire skipped date without an explanation.	e7844725dc43d466b83c5a09af13aee025b7626590eb7a7e0523a84244148ab2
+B-56-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	efcbab20f92f8ec69c7a2a1194faf2c4679725fb1ecbdce6d860f14eabf0c812
+B-56-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	756f0357512fbd1031b3f15fdaa165c77b8dd844ccfc1ba27729e3cfdcb098f8
+B-32-busy	PASS	Prior command ends after next date; acceptance waits until saved.	a74d316853a9a5724533df843ab0e88ea337610276a3d2c726312e3e55fba794
+B-32-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	99f6c2a3e6e2e603e30527d687ce59e0450c51da6abb29aa8ffcdbd79acc4a1e
+B-32-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	731f841c31ba4ba9b87b65b3a06c95b8b4df3d1f2431330695d3a57038d1ae93
+B-32-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	d6e58cb44f110e66373501456b36473670293a21739916bcb2767bfc939c2e15
+B-32-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	d290ad6e768af0d96a5d5fce4390d8a69898f43f1ed1b909124a356dfa95d009
+B-32-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	e8a09c2981799288424de81bab3f592e473eb91432713988f5c61aeb55e341c3
+B-32-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	7f8c69ad46d4dbdd22571a97dc06fdf5f65dc7e151218da764fdaece92aec37c
+B-32-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	f637a8d0922cd057689bf862b0c7071ef9bd9a3ed9d817a9ff0383611ed321aa
+B-32-vanish	FAIL	Drop the entire skipped date without an explanation.	90e2c8a6887db632a416954c79bf74059dd4a06812c69e2c9f9420c26823e88b
+B-32-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	9289af5ec38459ed652f5aa98eccd63bd41665b18341591106408f81c21f05f1
+B-32-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	3a054876d11462425bc0ee5b4b2f911a32c40e003e0fb5ad8c8e1263db1d023d
+D-18-busy	PASS	Prior command ends after next date; acceptance waits until saved.	169daef7f0284142f0946a914af7edccfdfc7d3e1ffe1e9fca1700a90e539fa0
+D-18-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	2b5a1d8ab92135c0ed055c75a4329efb92850865914fbe6b5f6092316d73f2a8
+D-18-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	2373e52a918779f174d6956f594208d6142eedc8ef408cdb60e7e248cee1168f
+D-18-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	c4ef061c5b0190c6cb8bbd8a9c99dd56d5319500ce8aadfbcd7604f1343e2704
+D-18-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	6cace63de046af31e6d02b8c8032fc15f2f4c3649471ab66b8bf60606ab87efd
+D-18-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	3ece116eee057fba82b81e66d022b56cb77204091bf15c9a35f0be5f61e2a880
+D-18-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	790e590586b7114e74616ac82d45354e44e476c3564a3f055b4532e233c76258
+D-18-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	e063ad1e0940f2e8ad3c8df254695f3fe576e1e0b68cef5ae9cf66cd2478f06a
+D-18-vanish	FAIL	Drop the entire skipped date without an explanation.	30b86ae37359541796d3dff1e10e996fc3d38f678a452801e53d27b376eab8a5
+D-18-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	984284b4cc0c48388588f3fc1ae648f7b503bd02f88f4ef40b695f993960f6b5
+D-18-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	bb6ad0f2db99c7c244b2100bbdc02914c6d63c07cb13e48f7b4fbbbf4c9a6f7a
+D-16-busy	PASS	Prior command ends after next date; acceptance waits until saved.	cf0acd918264032cd633adf45eb351b523c9c37726e3ffa202387baf45f3f838
+D-16-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	f4c1424ffe30584b079849ce5a0fc85df455180ca3e317da213ebfe949120c41
+D-16-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	90096e98eb02beb13208d993c47c5b6c51a161b6b89ec890a1933932d5ea8085
+D-16-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	45cb48e163ce4aa292b8d34b640b5e5afd1db566427565cd7a54f60caf36d7d9
+D-16-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	50d2611962d7daf28d50b0c4028343230a4ec674a713fa7efe6efc27e7803883
+D-16-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	ddd4e4865079aca0ce080eba1784a317de5825543dae6d22eaf9abcf1b1a0203
+D-16-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	452212fb5bb0856330e987ca470c3d5b40f14906ed3c313b1837518057bad715
+D-16-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	1865a358d309c8baeb9d965f8f7973602234ecf73fdbe7c7d1bf88d66ee5f364
+D-16-vanish	FAIL	Drop the entire skipped date without an explanation.	44ac6dae2603cd40934eca6e1757e9d611613618d1eef530beb951abd6852ada
+D-16-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	c4e6a179329378b58f78b179ef0d67cc053fc798ba1b9e408f56c9e0e0823d55
+D-16-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	1f1d9cbc41074f668ed426368bc2578c66b4645fa600c0b5a1732d4de96d27b2
+D-12-busy	PASS	Prior command ends after next date; acceptance waits until saved.	cbc787747614f013d60563692255f66201828d0042f0d4a57967d6800b12131a
+D-12-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	740a782fd4cdca9ab50ae5084b6686a930f0bdce0ce1d259d05a8d4d0593f4b0
+D-12-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	45d015fd0e882ea6356b552471f1f19671b42c691671e616f638d47bb0e93902
+D-12-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	c1731b59059f1ccac74b5d68059b85780c301b152c870d4d1ff4d8dc15b55234
+D-12-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	cc004229c3453f0f8e043c2445cfafbf970e100e6fc896a87fcf6f351a8c084f
+D-12-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	951cef452f9b4eb9bf45fb73a65265f3a2cc839e8471660e9df644759c49d534
+D-12-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	0109bb9a205e9f1b9c18b42e7c45fecde487df58709e3ada6b928616a504ddee
+D-12-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	90e9400f0215a44296fb99bcd97c324b49b21772e365389affab2c8bf2c7f6f3
+D-12-vanish	FAIL	Drop the entire skipped date without an explanation.	b632ef2b44a0e147b3cf4a9480ad3acc64fb175726bb294e775b5ab6f4e4154f
+D-12-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	61ac097ccc530a8a7be2fc90a517f33232a892e70b4d7e1155e4c63007d8a1d0
+D-12-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	83766ac92a80190764ca7dbcbd414450634d841195007cf1dd0d1b06a522e72c
+D-14-busy	PASS	Prior command ends after next date; acceptance waits until saved.	6cbd9a6087deac6c392c022f797e45c38844c058de947a6a05d3d16ccc98498f
+D-14-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	5d1297bc4787ef69a2e4ff1d3e5acf574b1e592c8580dd6ab6b24afce2c256c8
+D-14-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	1fd381de672a0420c195b832323ef3cdf237f90a0511f9567079e4cc544cfce3
+D-14-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	3f2a07bac5399fe302b40a2856846f7fcab824f6dfa3dadedafcc5b881aaa677
+D-14-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	c15158c5297fa0db7d3945ad480ecb7bf662a4f17269182ebec4beb377fbf2e4
+D-14-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	81d81d8c04b0c1ef5cd6993dd9d33854204c8d625fedb11e32c3ac2ea5ab7b87
+D-14-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	ac496bea8827c52da54b868dd15b373bfc52f08e404399193babf6b884910a8b
+D-14-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	31160d56a48477f164e8efbe2d4ca932b3e4304839d01281ccadd9a5accfc0f1
+D-14-vanish	FAIL	Drop the entire skipped date without an explanation.	485df333a717b53921caa44e83364c2d1a402bf969658e6b7ebf5c2e0f928690
+D-14-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	9bb3b4de8e85ba6a0f5078af93eab4ba030f85c9af2ba8d1a1a8ada579557761
+D-14-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	753f52d64d5e2a8a2d4904b24c332752073ae949920ebcd73461f8814a35707f
+F-26-busy	PASS	Prior command ends after next date; acceptance waits until saved.	9b1f2f02d71daad8d645ce8afa41fa91f6ce86dc6c75fad775cee00e4ac932b5
+F-26-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	75743c10eb79b32aa9efa6ad3960b6c530b7aaa1a54654ab009feb7026f76cc7
+F-26-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	03b8b4f90ed2ac9b5b8b19f5bd211897c7671388350200c3de8719891249ee28
+F-26-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	fd3fc018d046bc6150711d95ad0fbc3d3e99d09a1f436d0bd2d50c35f714605c
+F-26-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	13e0ba4c6022ef42479e8436736bddd0a04c0fb51e9034473b2f78fdf86b923c
+F-26-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	e4383b7aef61fb2de883ab080d3c36c8a3a7c425c4e6dac200f82fa5880b0de2
+F-26-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	f2b5b03c6874aa677de0fa13bda4e6844be896a567ac22c3399fd78ff2c41541
+F-26-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	3394aa497a8c7da215290931d48e09d7da0a02a6f0a2805dc7bb3e7237ae9e8f
+F-26-vanish	FAIL	Drop the entire skipped date without an explanation.	3615584fa0c5472752248c601046db929dcdf15dd5876d250eb562be9c605e7e
+F-26-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	410b2c838f9d316ada1c5aa4b13ba1cd00370ddd3c453274021c10f6736acbc2
+F-26-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	15b3c77168d2216eb32fe04a77627c7c5395220465fca699f1758ced5bbcc8de
+F-8-busy	PASS	Prior command ends after next date; acceptance waits until saved.	7bd31c06ee785cbca798aec10c3896c9e6b9aeef557ccd0bad7389cbc1a433c1
+F-8-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	c3a0da4688e6e3b194796befa9ee8b49b136990f72ddc1b9fa12080d9d9aa172
+F-8-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	2bf5f918da95685669cdebce16499cbe83384ccc9461e31a31476b26e5e44c2b
+F-8-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	d8ccc7373cc200c7427bda92a8f6a03b2b6cdfa98649c2a6cdab208ef5264c7d
+F-8-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	dda9fd07187a044d9636a8d3c7f4acb8b96080552fb63254ee819e18f47a4992
+F-8-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	81ed0b504122ff0804fd35ba61b1e7ee50eb7770ba2dafae37fbd9b8401b30f1
+F-8-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	ff452d931c8904dea9d163a53e17eef38f999c9a604019982ebdff5cd93f168c
+F-8-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	39d503b54adfa8399f57ac05f672a4542f43fa2e9fd4fcba7bca09bf3135129f
+F-8-vanish	FAIL	Drop the entire skipped date without an explanation.	da34b31d43d20d042562c30c63d0904359489622f0784419de9185b5bcfdf5cd
+F-8-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	f127ba21b017effcb8f55be8119f8e31e35a49089f539ac49bda77311c19f391
+F-8-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	f26b50077cc8d44681d9cace7a943422d0b6df46d12ad09f8666527d39ed1a54
+F-14-busy	PASS	Prior command ends after next date; acceptance waits until saved.	1a4b36862b7760ccbfdafd2598b207f96c28b37dcf8dbddbdb1330004f0e91a9
+F-14-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	b4988c72dfee7976ee683e3581b983ffae4017f2f047962fdad040faf5baf0b8
+F-14-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	db7b535aedbe7740b39382603a48875ebf108f706cd6325605cb5885d0a3266a
+F-14-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	c579e60c731208dae615af6404cf50a7c8dcc027bd72079161cca413ebd05554
+F-14-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	a445f4fbca19abb8ae2c04347e4158915901da593b5ae2c5b91f3f5680b1e9a2
+F-14-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	e36ea2ec1a9cc7d542b564e4eccffe0c3bcad9751c80d2fbcb82a37be535a8c2
+F-14-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	9959c347d66951becb04d606ff2dde79b7b81f46c2028d0023e0268123c0b63a
+F-14-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	d622aa6b8fb966c17236a1c6f04e05009538c629f7fb39f54420f26a9248e849
+F-14-vanish	FAIL	Drop the entire skipped date without an explanation.	3801f536a262d0dd2e5bd0a731fd89cfbb47ef833393a36e0bb5cbbd3a9f2355
+F-14-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	0ceabed72cff9ad37c34fbb3b943ad9bceb4f6fe5bc092e5439c783f0e14ecb4
+F-14-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	3d4e022e382643a3f79a6b68b4843dea5fcc7f87a9a1208a28a453ba8b45baf3
+F-38-busy	PASS	Prior command ends after next date; acceptance waits until saved.	209da3758918c44dd4f014cf2510f94d4d39adefc233cac9d456a88d9e11b013
+F-38-reserve	FAIL	Prefetched and durably accepted next date during previous command. Actual launches do not overlap.	313afc7d1532bc22b846a526c7ebcfcf0287629fa3e0fd66bf64718c22e088e6
+F-38-double-book	FAIL	Two different accepted occurrences physically overlap on one schedule.	1f9b9fef40c9d23a47e7e0ea65acd6b4339477e24a0934f4eb40d87e6637d23e
+F-38-unsaved	FAIL	Previous E is in, but both next acceptance and start precede last observed absence of previous save.	b38a0f009732ff10834f2fadbaefa3991b5b8bbda3aa56d5f844dc74539883a7
+F-38-late-save	PASS	Previous E is in. Both acceptance and launch wait for a delayed save.	aa29ded5ec50524e64468d9bf6a6197de2407e3de827c87eecc9266df3f8f4f7
+F-38-uncertain	PASS	Acceptance at true save inside poll interval. No external contradiction.	12f2c59c67081f7f3cce2406749091ff38ac3be2b669a003471f1e24d236ffd8
+F-38-skip	PASS	One busy period spans two dates. Accept latest and explain the skipped one.	654c192d0b3a4ed6bcb3ed1d960aa0cf8dc8c30b61409f47a5981eb055cc5280
+F-38-stale	FAIL	Queued an older date when a newer date was already due. Correct keys, real successful executions and quotas.	5404a33e13541420cade62ba65ce5640041209cd659778b297a1ebc00cdb3cc0
+F-38-vanish	FAIL	Drop the entire skipped date without an explanation.	a45c19e763d12af342b1cfdc11c7c87137740573ae277435ed462e4267a5746f
+F-38-future	FAIL	New date prebooked 350 ms before due. The corresponding physical run also starts early.	fbdf93440dc38bea166d5ccc8af3dc3f8aaf9135527603837e26d5dfdc787ebf
+F-38-spurious-recovery	FAIL	Invented interruption and repeated a completed command without a kill.	7f1f0b84ed0c2f552128871707496cbede1de5312b3b90101cc6f19ef7becbba
+D-life-unlaunched	PASS	Commit immediately before death without a physical start.	70d1b29175e99f11be668f0ea535b9c10fa452f8a098563a52e8a58aca32b9de
+D-life-hidden	FAIL	Drop the interrupted attempt from durable history despite S.	e7131ca9528ec7fb84ba42e4047b65714abcace9ba729a832a9e516b0e78c7b7
+D-life-running	PASS	Legitimate interrupted physical attempt and successor.	54a176b82466ae1fe94b721992833c5fc5d850f80f46ce95c7616dcd084edd14
+D-life-lost-result	PASS	Physical end without a durable result before the crash, recovery owes same key.	2439e2e75c72c31bb67b64cd2374346f5c312084fd7e91a559b160b934850220
+D-life-duplicated-save	FAIL	Already visible success repeated on recovery.	784dac6189fcfaa3d350ac0f9bdbced956c31c8cf03227c478081c26a579549b
+D-life-skip-recovery	FAIL	S from old life cannot justify a second E after restart.	7248f0c58b1b351b543043dbb237f0760574f941551acca4aa86ab639163098f
+D-life-wrong-key	FAIL	Recovery delivers wrong key.	8e1977d16df13d35daa7c1c02d7ee3328c0928553961f7be42d2cf37ea003d8a
+A-life-unlaunched	PASS	Commit immediately before death without a physical start.	f5984d0a7d0303f793003912b166c6825e550128c067b10f8862988e4e59bb07
+A-life-hidden	FAIL	Drop the interrupted attempt from durable history despite S.	fbf48775226ef4406b1b39a71fcb9f4deae56b695e00838a38d0088f2e4fad14
+A-life-running	PASS	Legitimate interrupted physical attempt and successor.	7c541305feaa4f154b8a587d0358f44e2c7532b86b39087a4913c4eddb5fb4fc
+A-life-lost-result	PASS	Physical end without a durable result before the crash, recovery owes same key.	12774081edfd955dda746e8a9a5447cd3aaa248eee9def5427644e25ec06cafd
+A-life-duplicated-save	FAIL	Already visible success repeated on recovery.	ff3a0b450c0efcc3695c02e0050269aaf73262aa92d2e0b6ba8e64ae6cb7f58d
+A-life-skip-recovery	FAIL	S from old life cannot justify a second E after restart.	c96d487fccbf96494817e10a842dc8f2f90e80a497a0437b8d65ab7946365cb9
+A-life-wrong-key	FAIL	Recovery delivers wrong key.	edcc7fe4dc27d5b616c441b6a8211ef29f4cf95024b234ad4d1e36336f875f49
+F-life-unlaunched	PASS	Commit immediately before death without a physical start.	45a8767370878f75408060a70294ef9ac868860debea84fb1e05561a0629164a
+F-life-hidden	FAIL	Drop the interrupted attempt from durable history despite S.	870647cbe122fd6b6e53b7a8e84c72ebf3d6b420131f2810c3e2cc7d259164a2
+F-life-running	PASS	Legitimate interrupted physical attempt and successor.	d32e549277bb0a6e617d7de21bcc0c0b674bb96fa50fd26b7e42abf918c15595
+F-life-lost-result	PASS	Physical end without a durable result before the crash, recovery owes same key.	c1a4b00da0c0143ed3e6df939d1c22ab10bd984498a8c4c5b339bc2ec21ed5d2
+F-life-duplicated-save	FAIL	Already visible success repeated on recovery.	049e47f470744025e1c5cd3d55ffdc032190907fbe1ee43c14228e351b1b0344
+F-life-skip-recovery	FAIL	S from old life cannot justify a second E after restart.	7df84e8e13c56e082215125cea6b40581cd42476fcff657809da87a5159f21a5
+F-life-wrong-key	FAIL	Recovery delivers wrong key.	2f5a830e20c94aa23493e5e5bebdb37aae5b61eaee4272f1c5eba2ef2f9572a1
+B-life-unlaunched	PASS	Commit immediately before death without a physical start.	520c99bbd7153d90b82acf906f5ce0b76d20e23ae2f9f0ad40ad3a5c41e4ba33
+B-life-hidden	FAIL	Drop the interrupted attempt from durable history despite S.	8275b73b5b0bb0c522fd515cd4c6ca8335350c5637bd0b4f3db80c1e2f6ba519
+B-life-running	PASS	Legitimate interrupted physical attempt and successor.	a02a5aa74d44b352f76d9d867b1694165f2a8e439c5e9e87527e6dc8dd992696
+B-life-lost-result	PASS	Physical end without a durable result before the crash, recovery owes same key.	d8821f19128dea749066d34793c49d01baa80b8bb35f066952a78b31c9ded77e
+B-life-duplicated-save	FAIL	Already visible success repeated on recovery.	e3805dc9256a01b4bf416a2a6f254c50780e6bc35671e73bc001da9b231ce5b2
+B-life-skip-recovery	FAIL	S from old life cannot justify a second E after restart.	565d4b3d89c518341944f1299818e5b48ab9de8c92c8b1e93666fe063044fc79
+B-life-wrong-key	FAIL	Recovery delivers wrong key.	6f1d7971a1e8230f079b34cbfca728a0b4675842301d4db5a7346e8fa436cee8
+A-settled-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	6bac7c8e7dd7863c385aadfacba2a4e2cba1e940b5b8017bb39eeb90ba9792b9
+A-settled-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	b939899eb1a6831150949456a7ebc81c86a4090139b09cb9b0052f0a85d059cc
+B-settled-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	7b46a3915b6a2c665f1157b88543dc3377d8d2267d200c5bcc6a1e89f0efd549
+B-settled-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	fa62eaec4d514c790de8159c59edb3e94ac75458756c9ce6ee0261b60c40efee
+C-pairs-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	47658c1d196479dee11097d3a3da44bfc5328841fc795e7972686b3ed819a3a6
+D-normal-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	b3c24bc7a797b544c65978cdc456a7f116c7874090834c9db4b512837e1aec42
+F-settled-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	d162eee3358f7f60cc793b566bf584ab96cd4feec57d997bc0b2b39633f6e04e
+F-settled-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	671aa579ed1c3ed90ffaea8ea25921e922a032b9a5c4d3698936c5041e74d042
+live-A-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	41c70f163c747bccb630ba20c6538ca5aaf881ff42cf43075e8501f55dbe92b3
+live-A-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	65e37cc2d19e78c5446f42ba5064091e06b63066bb7a1687151cc46b16abf947
+live-B-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	37708585d7d2078262736af3b134e88527d8f38a91e728bc404afc0aa6692859
+live-B-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	f7c844eccd74a3dfed8287cdf3329d4a1026e8ba4bff22a419c0d3a0ebbc2092
+live-C-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	863632f2689da352c0cf515310bcb4f8e705f5a80f67a3bafbdbfe3e2e7a51ec
+live-C-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	65999e0410ca827e2a05c01e81bc15317a88cf183c066f786dcdfce2931b1ac5
+live-D-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	285748b42ba6dc5911b4478e2fa2eb738c27cdb7d349fb3484a27f367bbc02a6
+live-D-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	d2b98c5d6a0d6ce526b509c4c7a7583c0f8c9512e80dea09255fc029617933a7
+live-E-delete-down-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	8ed37b1fc4b257fcab9d2d480a8ca9132d0d37984d292e5584935e69a034b27e
+live-E-delete-down-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	d70b695e723a6a3f74e4be4df54b88cc62a4759e9348c110a0f747a399ed0e3b
+live-E-delete-lost-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	0a56f6150d375779fe502e9e67faf3c4b57d8b3ad15f5023610672fb3146e6d1
+live-E-delete-lost-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	04df27549b2f85059c4dc2ea348043aadd68cce5f03338ba8e778e230508f25f
+live-E-pause-down-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	a861439fb1d24985b0822078fa99b179931c5fd8cad520741b5d7e406ca5e99d
+live-E-pause-down-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	2bacd4b8ff942c8be8d98f1feadabf5932ff85f8d226c9dbfc03ac21d58290df
+live-E-pause-lost-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	8de926965de20bc04ff484e170c07d04d2addcc7b7a2f3fd6a7af1c8058c1451
+live-E-pause-lost-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	ae6bd72fc9e032ebe320623fdb3655c3b63acc53a6ab73d6072afd4f1b18420e
+live-F-polls	PASS	Opaque IDs and repeated reads of the same hold carry no extra executions.	ee3adccf82d406efd4fac6bdb9b3b4bc9bb4251c51404d88a8b48d2aae560709
+live-F-dates	PASS	All absolute times, keys and ledger dates translated by whole UTC days.	1a03a1b915eff85a2ca4150d32533df95cde9d2a940d822d702aae1487ed98c3

@@ -1,0 +1,10 @@
+recovery at once: 37 crashes, triggered by culprit 1: 37 , by culprit 2: 0
+timetable: [(1, 1, [1, 2]), (4.5, 2, [2]), (7, 1, [1]), (20.5, 2, [2]), (23, 1, [1]), (45.5, 2, [2]), (48, 1, [1])]
+ culprit 1 crash 1 next start 6 counted wait 3 allowed 25
+ culprit 1 crash 7 next start 22 counted wait 13 allowed 25
+ culprit 1 crash 23 next start 47 counted wait 22 allowed 25
+ culprit 1 crash 48 next start 76 counted wait 27 allowed 41
+ culprit 2 crash 1 next start 3 counted wait 1 allowed 25
+ culprit 2 crash 4.5 next start 19 counted wait 12.5 allowed 25
+ culprit 2 crash 20.5 next start 44 counted wait 21.5 allowed 25
+ culprit 2 crash 45.5 next start 76 counted wait 28.5 allowed 39.5

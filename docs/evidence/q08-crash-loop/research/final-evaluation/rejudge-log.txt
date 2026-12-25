@@ -1,0 +1,6 @@
+raw/live Counter({'failed': 85, 'review open': 17, 'passed': 8})
+raw/ux Counter({'inconclusive': 17, 'review open': 6, 'failed': 4, 'passed': 2})
+raw/live-norec Counter({'no-record-summary': 6})
+previous/first Counter({'failed': 14, 'inconclusive': 12})
+previous/adapted Counter({'inconclusive': 16, 'failed': 10})
+previous/targeted Counter({'inconclusive': 7, 'failed': 6})

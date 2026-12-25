@@ -1,0 +1,27 @@
+runs,batches,unique,failed,listing matches 116 41 116 0 True
+svc count, revoked, preexisting Counter({(0, True, 0): 116})
+Old handover Counter({1: 110})
+H05 size/live samples 0 end E, reported, error 14065 13266 -799
+H05 raw/live samples 296 end E, reported, error 14064 13265 -799
+maximum backward allowance by second sample brackets 1.65576171875
+H05 fresh/record samples 296 end E, reported, error 14055 13255 -800
+maximum backward allowance by second sample brackets 1.40673828125
+raw/live Counter({True: 110})
+incomplete change export U01
+incomplete change export U02
+incomplete change export U03
+incomplete change export U04
+incomplete change export U06
+incomplete change export U07
+incomplete change export U08
+raw/ux Counter({True: 22, False: 5, 'none': 2})
+Detail of X controls
+X16 seq 135 running commit 30518.0 first visible 21058.801
+X16 seq 148 running commit 40495.0 first visible 22634.282
+X16 seq 149 interrupted commit 41800.0 first visible 24035.342
+X16 first two recovery uptimes at line, s 0.006718873977661133 24.99840497970581
+X19 seq 216 running commit 44510.196 first visible 43061.727
+X19 seq 221 interrupted commit 45565.196 first visible 44531.568
+X25 seq 255 running commit 47803.0 first visible 47623.942
+X25 next S vs commit vs E 47808 22828.0 22528
+Historical names: pre-change and new H05 distinguished by source.

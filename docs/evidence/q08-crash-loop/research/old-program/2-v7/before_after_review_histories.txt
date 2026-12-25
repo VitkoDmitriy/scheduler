@@ -1,0 +1,47 @@
+# Original judge_before.py vs corrected judge.py on the 19 frozen review_histories/*.json
+
+## 1. Original judge_before.py (exit 1: 19 histories, 13 discrepancies)
+
+at-limit                         expected=PASS         got=PASS         [OK]
+bracketed-launch                 expected=INCONCLUSIVE got=FAIL         [MISMATCH]
+changed-recovery-identity        expected=FAIL         got=PASS         [MISMATCH]
+closed-delete                    expected=PASS         got=PASS         [OK]
+collateral-pause                 expected=FAIL         got=PASS         [MISMATCH]
+deleted-not-started              expected=FAIL         got=PASS         [MISMATCH]
+failed-fast                      expected=FAIL         got=PASS         [MISMATCH]
+four-restarts                    expected=PASS         got=PASS         [OK]
+held-pause                       expected=PASS         got=PASS         [OK]
+impossible-gap                   expected=FAIL         got=PASS         [MISMATCH]
+late-middle                      expected=FAIL         got=FAIL         [OK]
+lost-interruptions               expected=FAIL         got=PASS         [MISMATCH]
+no-start                         expected=FAIL         got=PASS         [MISMATCH]
+ordinary-error-instead-of-lost   expected=FAIL         got=PASS         [MISMATCH]
+pause-drops-owed                 expected=FAIL         got=PASS         [MISMATCH]
+running-at-repair                expected=PASS         got=PASS         [OK]
+stale-awaiting                   expected=FAIL         got=PASS         [MISMATCH]
+two-open                         expected=FAIL         got=PASS         [MISMATCH]
+vanished-success                 expected=FAIL         got=PASS         [MISMATCH]
+judge_before: 19 histories, 13 discrepancies
+
+## 2. Corrected judge.py (exit 0: 19 histories, 0 discrepancies)
+
+at-limit                         expected=PASS         got=PASS         [OK]
+bracketed-launch                 expected=INCONCLUSIVE got=INCONCLUSIVE [OK]
+changed-recovery-identity        expected=FAIL         got=FAIL         [OK]
+closed-delete                    expected=PASS         got=PASS         [OK]
+collateral-pause                 expected=FAIL         got=FAIL         [OK]
+deleted-not-started              expected=FAIL         got=FAIL         [OK]
+failed-fast                      expected=FAIL         got=FAIL         [OK]
+four-restarts                    expected=PASS         got=PASS         [OK]
+held-pause                       expected=PASS         got=PASS         [OK]
+impossible-gap                   expected=FAIL         got=FAIL         [OK]
+late-middle                      expected=FAIL         got=FAIL         [OK]
+lost-interruptions               expected=FAIL         got=FAIL         [OK]
+no-start                         expected=FAIL         got=FAIL         [OK]
+ordinary-error-instead-of-lost   expected=FAIL         got=FAIL         [OK]
+pause-drops-owed                 expected=FAIL         got=FAIL         [OK]
+running-at-repair                expected=PASS         got=PASS         [OK]
+stale-awaiting                   expected=FAIL         got=FAIL         [OK]
+two-open                         expected=FAIL         got=FAIL         [OK]
+vanished-success                 expected=FAIL         got=FAIL         [OK]
+judge: 19 histories, 0 discrepancies

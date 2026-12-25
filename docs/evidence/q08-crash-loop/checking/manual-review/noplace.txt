@@ -1,0 +1,5 @@
+Counter({'no place': 6999}) runs with no place: 48
+places free vs full Counter({'full': 6854, 'free': 145})
+runs with a false one 47
+[(('A', 'free'), 20), (('B', 'free'), 13), (('C', 'free'), 61), (('C', 'full'), 3977), (('D', 'free'), 5), (('E', 'free'), 3), (('F', 'free'), 3), (('H', 'free'), 2), (('K', 'free'), 1), (('M', 'free'), 5), (('N', 'full'), 1035), (('PA', 'free'), 2), (('PB', 'free'), 1), (('PC', 'free'), 9), (('PC', 'full'), 928), (('PE3', 'free'), 1), (('R', 'free'), 3), (('T', 'free'), 2), (('X', 'free'), 12), (('X', 'full'), 914), (('Z', 'free'), 2)]
+[('A02', 'medium', 14.04, 1, 8, 'recovery'), ('A03', 'culprit', 3.01, 2, 8, 'recovery'), ('A03', 'culprit', 4.59, 0, 8, 'recovery'), ('A03', 'culprit', 17.99, 0, 8, 'recovery'), ('A03', 'culprit', 44.57, 0, 8, 'recovery'), ('A03', 'fast', 44.58, 0, 8, 'recovery')]

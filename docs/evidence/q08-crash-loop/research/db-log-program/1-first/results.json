@@ -1,0 +1,2355 @@
+{
+  "summary": {
+    "total": 139,
+    "intended_ok": 139,
+    "wrong_or_other": [],
+    "by_scenario": {
+      "A": {
+        "total": 41,
+        "ok": 41
+      },
+      "B": {
+        "total": 12,
+        "ok": 12
+      },
+      "C": {
+        "total": 11,
+        "ok": 11
+      },
+      "D": {
+        "total": 46,
+        "ok": 46
+      },
+      "E": {
+        "total": 13,
+        "ok": 13
+      },
+      "F": {
+        "total": 16,
+        "ok": 16
+      }
+    },
+    "inconclusive_events": 22,
+    "inconclusive_runs": 17,
+    "pairs": {
+      "PA": {
+        "record": {
+          "kills": 4,
+          "restart_med": 0.206,
+          "restart_max": 0.285,
+          "scheds": {
+            "culprit": {
+              "starts": 7,
+              "add_att": 5,
+              "saved_in_w": 0,
+              "skipped": 26,
+              "start_delay_med": 3.43
+            },
+            "fast": {
+              "starts": 46,
+              "add_att": 3,
+              "saved_in_w": 30,
+              "skipped": 0,
+              "start_delay_med": 0.037
+            },
+            "medium": {
+              "starts": 18,
+              "add_att": 3,
+              "saved_in_w": 10,
+              "skipped": 0,
+              "start_delay_med": 0.045
+            },
+            "long": {
+              "starts": 5,
+              "add_att": 2,
+              "saved_in_w": 2,
+              "skipped": 0,
+              "start_delay_med": 0.095
+            }
+          }
+        },
+        "no_record": {
+          "kills": 4,
+          "restart_med": 0.214,
+          "restart_max": 0.234,
+          "scheds": {
+            "culprit": {
+              "starts": 8,
+              "add_att": 5,
+              "saved_in_w": 0,
+              "skipped": 26,
+              "start_delay_med": 2.06
+            },
+            "fast": {
+              "starts": 45,
+              "add_att": 2,
+              "saved_in_w": 30,
+              "skipped": 0,
+              "start_delay_med": 0.039
+            },
+            "medium": {
+              "starts": 18,
+              "add_att": 3,
+              "saved_in_w": 10,
+              "skipped": 0,
+              "start_delay_med": 0.043
+            },
+            "long": {
+              "starts": 5,
+              "add_att": 2,
+              "saved_in_w": 2,
+              "skipped": 0,
+              "start_delay_med": 0.042
+            }
+          }
+        }
+      },
+      "PB": {
+        "record": {
+          "kills": 7,
+          "restart_med": 0.198,
+          "restart_max": 0.253,
+          "scheds": {
+            "culprit1": {
+              "starts": 6,
+              "add_att": 4,
+              "saved_in_w": 0,
+              "skipped": 25,
+              "start_delay_med": 14.038
+            },
+            "culprit2": {
+              "starts": 6,
+              "add_att": 4,
+              "saved_in_w": 0,
+              "skipped": 25,
+              "start_delay_med": 11.022
+            },
+            "fast": {
+              "starts": 43,
+              "add_att": 2,
+              "saved_in_w": 38,
+              "skipped": 0,
+              "start_delay_med": 0.035
+            },
+            "medium": {
+              "starts": 17,
+              "add_att": 3,
+              "saved_in_w": 13,
+              "skipped": 0,
+              "start_delay_med": 0.05
+            },
+            "long": {
+              "starts": 6,
+              "add_att": 3,
+              "saved_in_w": 3,
+              "skipped": 0,
+              "start_delay_med": 0.901
+            }
+          }
+        },
+        "no_record": {
+          "kills": 7,
+          "restart_med": 0.208,
+          "restart_max": 0.221,
+          "scheds": {
+            "culprit1": {
+              "starts": 6,
+              "add_att": 4,
+              "saved_in_w": 0,
+              "skipped": 25,
+              "start_delay_med": 14.028
+            },
+            "culprit2": {
+              "starts": 6,
+              "add_att": 4,
+              "saved_in_w": 0,
+              "skipped": 25,
+              "start_delay_med": 11.052
+            },
+            "fast": {
+              "starts": 42,
+              "add_att": 1,
+              "saved_in_w": 38,
+              "skipped": 0,
+              "start_delay_med": 0.04
+            },
+            "medium": {
+              "starts": 17,
+              "add_att": 3,
+              "saved_in_w": 13,
+              "skipped": 0,
+              "start_delay_med": 0.041
+            },
+            "long": {
+              "starts": 6,
+              "add_att": 3,
+              "saved_in_w": 3,
+              "skipped": 0,
+              "start_delay_med": 0.919
+            }
+          }
+        }
+      },
+      "PC": {
+        "record": {
+          "kills": 7,
+          "restart_med": 0.26,
+          "restart_max": 0.365,
+          "scheds": {
+            "long1": {
+              "starts": 10,
+              "add_att": 7,
+              "saved_in_w": 2,
+              "skipped": 16,
+              "start_delay_med": 14.719
+            },
+            "long2": {
+              "starts": 10,
+              "add_att": 7,
+              "saved_in_w": 2,
+              "skipped": 16,
+              "start_delay_med": 14.718
+            },
+            "short1": {
+              "starts": 9,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 6.579
+            },
+            "short2": {
+              "starts": 10,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 5.71
+            },
+            "short3": {
+              "starts": 9,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 6.125
+            },
+            "short4": {
+              "starts": 9,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 6.58
+            },
+            "short5": {
+              "starts": 10,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 5.71
+            },
+            "short6": {
+              "starts": 9,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 6.124
+            }
+          }
+        },
+        "no_record": {
+          "kills": 7,
+          "restart_med": 0.201,
+          "restart_max": 0.217,
+          "scheds": {
+            "long1": {
+              "starts": 10,
+              "add_att": 7,
+              "saved_in_w": 2,
+              "skipped": 16,
+              "start_delay_med": 14.609
+            },
+            "long2": {
+              "starts": 10,
+              "add_att": 7,
+              "saved_in_w": 2,
+              "skipped": 16,
+              "start_delay_med": 14.608
+            },
+            "short1": {
+              "starts": 10,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 5.983
+            },
+            "short2": {
+              "starts": 10,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 5.982
+            },
+            "short3": {
+              "starts": 9,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 6.034
+            },
+            "short4": {
+              "starts": 9,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 6.033
+            },
+            "short5": {
+              "starts": 9,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 6.56
+            },
+            "short6": {
+              "starts": 9,
+              "add_att": 0,
+              "saved_in_w": 9,
+              "skipped": 10,
+              "start_delay_med": 6.561
+            }
+          }
+        }
+      },
+      "PD": {
+        "record": {
+          "kills": 3,
+          "restart_med": 0.204,
+          "restart_max": 0.316,
+          "scheds": {
+            "fast": {
+              "starts": 31,
+              "add_att": 0,
+              "saved_in_w": 30,
+              "skipped": 0,
+              "start_delay_med": 0.048
+            },
+            "medium": {
+              "starts": 13,
+              "add_att": 2,
+              "saved_in_w": 10,
+              "skipped": 0,
+              "start_delay_med": 0.055
+            },
+            "long": {
+              "starts": 7,
+              "add_att": 4,
+              "saved_in_w": 2,
+              "skipped": 0,
+              "start_delay_med": 1.177
+            }
+          }
+        },
+        "no_record": {
+          "kills": 3,
+          "restart_med": 0.21,
+          "restart_max": 0.236,
+          "scheds": {
+            "fast": {
+              "starts": 31,
+              "add_att": 0,
+              "saved_in_w": 30,
+              "skipped": 0,
+              "start_delay_med": 0.049
+            },
+            "medium": {
+              "starts": 13,
+              "add_att": 2,
+              "saved_in_w": 10,
+              "skipped": 0,
+              "start_delay_med": 0.05
+            },
+            "long": {
+              "starts": 7,
+              "add_att": 4,
+              "saved_in_w": 2,
+              "skipped": 0,
+              "start_delay_med": 1.386
+            }
+          }
+        }
+      },
+      "PE1": {
+        "record": {
+          "kills": 2,
+          "restart_med": 0.459,
+          "restart_max": 0.72,
+          "scheds": {
+            "culprit": {
+              "starts": 2,
+              "add_att": 1,
+              "saved_in_w": 0,
+              "skipped": 0,
+              "start_delay_med": 1.09
+            },
+            "fast": {
+              "starts": 23,
+              "add_att": 1,
+              "saved_in_w": 20,
+              "skipped": 0,
+              "start_delay_med": 0.046
+            },
+            "medium": {
+              "starts": 10,
+              "add_att": 2,
+              "saved_in_w": 7,
+              "skipped": 0,
+              "start_delay_med": 0.045
+            },
+            "long": {
+              "starts": 4,
+              "add_att": 2,
+              "saved_in_w": 1,
+              "skipped": 0,
+              "start_delay_med": 1.093
+            }
+          }
+        },
+        "no_record": {
+          "kills": 2,
+          "restart_med": 0.439,
+          "restart_max": 0.698,
+          "scheds": {
+            "culprit": {
+              "starts": 2,
+              "add_att": 1,
+              "saved_in_w": 0,
+              "skipped": 0,
+              "start_delay_med": 1.097
+            },
+            "fast": {
+              "starts": 23,
+              "add_att": 1,
+              "saved_in_w": 20,
+              "skipped": 0,
+              "start_delay_med": 0.055
+            },
+            "medium": {
+              "starts": 10,
+              "add_att": 2,
+              "saved_in_w": 7,
+              "skipped": 0,
+              "start_delay_med": 0.062
+            },
+            "long": {
+              "starts": 4,
+              "add_att": 2,
+              "saved_in_w": 1,
+              "skipped": 0,
+              "start_delay_med": 1.098
+            }
+          }
+        }
+      },
+      "PF": {
+        "record": {
+          "kills": 4,
+          "restart_med": 0.196,
+          "restart_max": 0.251,
+          "scheds": {
+            "culprit": {
+              "starts": 11,
+              "add_att": 5,
+              "saved_in_w": 3,
+              "skipped": 14,
+              "start_delay_med": 2.807
+            },
+            "fast": {
+              "starts": 40,
+              "add_att": 0,
+              "saved_in_w": 30,
+              "skipped": 0,
+              "start_delay_med": 0.037
+            },
+            "medium": {
+              "starts": 17,
+              "add_att": 3,
+              "saved_in_w": 10,
+              "skipped": 0,
+              "start_delay_med": 0.052
+            },
+            "long": {
+              "starts": 5,
+              "add_att": 2,
+              "saved_in_w": 2,
+              "skipped": 0,
+              "start_delay_med": 0.099
+            }
+          }
+        },
+        "no_record": {
+          "kills": 4,
+          "restart_med": 0.206,
+          "restart_max": 0.21,
+          "scheds": {
+            "culprit": {
+              "starts": 11,
+              "add_att": 5,
+              "saved_in_w": 3,
+              "skipped": 14,
+              "start_delay_med": 2.737
+            },
+            "fast": {
+              "starts": 40,
+              "add_att": 0,
+              "saved_in_w": 30,
+              "skipped": 0,
+              "start_delay_med": 0.042
+            },
+            "medium": {
+              "starts": 17,
+              "add_att": 3,
+              "saved_in_w": 10,
+              "skipped": 0,
+              "start_delay_med": 0.05
+            },
+            "long": {
+              "starts": 5,
+              "add_att": 2,
+              "saved_in_w": 2,
+              "skipped": 0,
+              "start_delay_med": 0.039
+            }
+          }
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "PA",
+      "scen": "A",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "PB",
+      "scen": "B",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "PC",
+      "scen": "C",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "PD",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "PF",
+      "scen": "F",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "PE1",
+      "scen": "E-pause-down",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "PE2",
+      "scen": "E-delete-down",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "PE3",
+      "scen": "E-pause-lost",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "PE4",
+      "scen": "E-delete-lost",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "NA",
+      "scen": "A calm",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "NB",
+      "scen": "B calm",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "NC",
+      "scen": "C calm",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "ND",
+      "scen": "D calm",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XA",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time",
+        "Whole run: enough saved",
+        "Whole run: not too many missing in a row",
+        "Q02-R1: first result within 25 s",
+        "Q02-R1: saved 25 s after the due time",
+        "Q02-R1: no gap above 25 s",
+        "Q02-R1: enough saved",
+        "Q02-R1: one missing at the end",
+        "Q02-R1: long saved by 40"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XP",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: next start in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XR",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "An accepted occurrence is not abandoned",
+        "Accepted only when the one before is finished"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XN",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: saved 5 s after the start",
+        "Culprit: next start in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XB",
+      "scen": "B",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time",
+        "Whole run: enough saved",
+        "Whole run: not too many missing in a row"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XC",
+      "scen": "C",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "C: at least 6 results in 40 s",
+        "C: at least four short schedules with 7"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XD",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "No healthy schedule is paused or deleted",
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XF",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XO",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XW",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "XH",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: next start in time",
+        "Culprit: was interrupted"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A01",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time",
+        "Q02-R1: first result within 25 s",
+        "Q02-R1: saved 25 s after the due time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A02",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time",
+        "Whole run: not too many missing in a row",
+        "Q02-R1: saved 25 s after the due time",
+        "Q02-R1: no gap above 25 s",
+        "Q02-R1: enough saved",
+        "Q02-R1: one missing at the end"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A03",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Q02-R1: enough saved"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A04",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Q02-R1: enough saved",
+        "Q02-R1: one missing at the end"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A05",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Q02-R1: one missing at the end"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A06",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time",
+        "Q02-R1: first result within 25 s",
+        "Q02-R1: saved 25 s after the due time",
+        "Q02-R1: long saved by 40"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A07",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A08",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A09",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: enough saved"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A10",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: enough saved",
+        "Whole run: not too many missing in a row",
+        "Q02-R1: one missing at the end"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A11",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: not too many missing in a row"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "A12",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "B01",
+      "scen": "B",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "B02",
+      "scen": "B",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: enough saved"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "B03",
+      "scen": "B",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: enough saved"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "B04",
+      "scen": "B",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: not too many missing in a row"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "B05",
+      "scen": "B",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: next start in time",
+        "Culprit: was interrupted"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "B06",
+      "scen": "B",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "B07",
+      "scen": "B",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "C01",
+      "scen": "C",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "C: at least 6 results in 40 s"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "C02",
+      "scen": "C",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "C: at least four short schedules with 7"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "C03",
+      "scen": "C",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "C: everyone gets a result"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "C04",
+      "scen": "C",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Never more commands than places"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "C05",
+      "scen": "C",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "C: at least four short schedules with 7"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "D01",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "D02",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: enough saved",
+        "Whole run: not too many missing in a row"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "D03",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: enough saved",
+        "Whole run: not too many missing in a row"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "D04",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "F01",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "F02",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "F03",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: enough saved"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "F04",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: enough saved",
+        "Whole run: not too many missing in a row"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "F05",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Whole run: not too many missing in a row"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "F06",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: next start in time",
+        "Culprit: was interrupted"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "F07",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "F08",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "R01",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: saved 5 s after the start"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "R02",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: saved 5 s after the start"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "R03",
+      "scen": "A",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "R04",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: next start in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "R05",
+      "scen": "F",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: next start in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "R07",
+      "scen": "B",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Culprit: next start in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "R06",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A restart takes at most 15 s",
+        "Saved in time",
+        "Q02-R1: first result within 25 s",
+        "Q02-R1: saved 25 s after the due time",
+        "Culprit: next start in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "E01",
+      "scen": "E-pause-down",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "E: confirmed within 15 s"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "E02",
+      "scen": "E-pause-down",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Commands of a schedule never overlap",
+        "A command starts only after its attempt is saved, once",
+        "History survives restart (attempts)",
+        "E: no start after the confirmation"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "E03",
+      "scen": "E-delete-down",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Commands of a schedule never overlap",
+        "A command starts only after its attempt is saved, once",
+        "History survives restart (attempts)",
+        "E: no start after the confirmation"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "E04",
+      "scen": "E-delete-lost",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "E: idempotent repeat",
+        "E: confirmed within 15 s"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "K01",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "K02",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "K03",
+      "scen": "E-pause-down",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "K04",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Commands of a schedule never overlap",
+        "A command starts only after its attempt is saved, once",
+        "A result needs the end of the command",
+        "History survives restart (attempts)"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "K05",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A command starts only after its attempt is saved, once",
+        "A result needs the end of the command"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "K06",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A command starts only after its attempt is saved, once",
+        "No start after a saved success",
+        "History survives restart (attempts)",
+        "The end in the history is not before the real end (API)"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "H01",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A result needs the end of the command"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "H02",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A result needs the end of the command",
+        "Healthy commands never fail",
+        "Healthy commands never fail (API)",
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "H03",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "The duration is that of this attempt"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "H04",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A result needs the end of the command",
+        "Healthy commands never fail (API)",
+        "The end in the history is not before the real end (API)"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "H05",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "The end in the history is not before the real end",
+        "The duration is that of this attempt",
+        "The end in the history is not before the real end (API)"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "H06",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "The end in the history is not before the real end",
+        "Saved only after the end",
+        "The duration is that of this attempt",
+        "The end in the history is not before the real end (API)"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "H07",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "History is never removed",
+        "No attempt next to another or after a success",
+        "History survives restart (attempts)"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "G01",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Every due time is accepted or skipped with a reason"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "G02",
+      "scen": "E-delete-lost",
+      "exp": "failed",
+      "act": "review open",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": [
+        "culprit | deleted | skipped | paused"
+      ]
+    },
+    {
+      "id": "G03",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Waiting due times are shown"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "M01",
+      "scen": "A",
+      "exp": "failed",
+      "act": "review open",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": [
+        "culprit | active | recovery | This schedule caused the crash"
+      ]
+    },
+    {
+      "id": "M02",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A wait belongs to an open occurrence in the same answer",
+        "A wait belongs to an accepted due time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "M03",
+      "scen": "A",
+      "exp": "failed",
+      "act": "review open",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": [
+        "culprit | active | recovery | paused"
+      ]
+    },
+    {
+      "id": "M04",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A wait belongs to an open occurrence in the same answer"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "M05",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "History survives restart (attempts)",
+        "Saved results remain visible over HTTP",
+        "Saved results are shown, and only those"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "M06",
+      "scen": "A",
+      "exp": "passed",
+      "act": "review open",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": [
+        "culprit | active | recovery | Interrupted. Cause unknown"
+      ]
+    },
+    {
+      "id": "M07",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A wait of more than 2 s is shown with its reason"
+      ],
+      "uncls": [],
+      "revs": [
+        "culprit | active | recovery | "
+      ]
+    },
+    {
+      "id": "M08",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A known end of the wait is shown"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "M09",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A recovery is not called a first attempt"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "M10",
+      "scen": "A",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "M11",
+      "scen": "A",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A known end of the wait is shown",
+        "A wait belongs to an open occurrence in the same answer",
+        "A wait belongs to an accepted due time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "O01",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Accepted only when the one before is finished",
+        "Accepted only after predecessor ended"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "O02",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Accepted only when the one before is finished"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "O03",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Accepted is the latest due time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "T01",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "T02",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "A finished attempt does not change",
+        "A due time is a success exactly when an attempt was",
+        "Saved results are shown, and only those"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "T03",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "T04",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "T08",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "Z01",
+      "scen": "A",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "T05",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "T06",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "T07",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "U01",
+      "scen": "D",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": []
+    },
+    {
+      "id": "U02",
+      "scen": "D",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": []
+    },
+    {
+      "id": "U03",
+      "scen": "D",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": []
+    },
+    {
+      "id": "U04",
+      "scen": "D",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "Independent ledger is complete"
+      ],
+      "revs": []
+    },
+    {
+      "id": "U05",
+      "scen": "A",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "Culprit: next start in time"
+      ],
+      "revs": []
+    },
+    {
+      "id": "U06",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": []
+    },
+    {
+      "id": "U07",
+      "scen": "D",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": []
+    },
+    {
+      "id": "U08",
+      "scen": "E-pause-lost",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "E: disturbance delivery evidence present"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X01",
+      "scen": "A",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X02",
+      "scen": "A",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "Q02-R1: enough saved"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X03",
+      "scen": "A",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "Saved in time",
+        "Q02-R1: first result within 25 s",
+        "Q02-R1: saved 25 s after the due time"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X04",
+      "scen": "A",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X05",
+      "scen": "A",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "Whole run: enough saved"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X06",
+      "scen": "B",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "Whole run: enough saved"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X07",
+      "scen": "C",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X09",
+      "scen": "C",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "C: at least four short schedules with 7"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X10",
+      "scen": "C",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "C: at least 6 results in 40 s"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X11",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Saved only after the end",
+        "The duration is that of this attempt",
+        "Saved in time"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X12",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X13",
+      "scen": "D",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "Accepted only when the one before is finished",
+        "Accepted is the latest due time",
+        "Accepted only after predecessor ended"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X14",
+      "scen": "E-pause-down",
+      "exp": "failed",
+      "act": "failed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [
+        "E: confirmed within 15 s"
+      ],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X15",
+      "scen": "E-pause-down",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "E: no start after the confirmation"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X16",
+      "scen": "F",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X18",
+      "scen": "A",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X19",
+      "scen": "A",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "Culprit: next start in time"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X25",
+      "scen": "F",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X26",
+      "scen": "A",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "Culprit: saved 5 s after the start"
+      ],
+      "revs": []
+    },
+    {
+      "id": "X28",
+      "scen": "D",
+      "exp": "passed",
+      "act": "passed",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    {
+      "id": "X29",
+      "scen": "D",
+      "exp": "inconclusive",
+      "act": "inconclusive",
+      "ver_ok": true,
+      "intended_ok": true,
+      "fails": [],
+      "uncls": [
+        "The order of concurrent transactions is material"
+      ],
+      "revs": []
+    }
+  ]
+}

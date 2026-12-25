@@ -1,0 +1,50 @@
+A max restart 0.230174, spare 14.769826
+trigger order: ['culprit@1.329', 'culprit@4.297', 'culprit@19.358', 'culprit@44.273']
+fast limiting deadline (spare,due,upper,limit) (14.45197, 4, 4.74803, 19.2) steady definite/possible/required 17 17 14 last upper 58.359171, to close 1.640829 to close on required count 7.615386
+  Q02-R1 first upper 0.317326, spare 24.682674 worst accepted spare 24.251970 gap spare 22.497970 count by 40 20 of 20 steady 7 of 7
+medium limiting deadline (spare,due,upper,limit) (13.327515, 18, 21.672485, 35) steady definite/possible/required 5 5 4 last upper 56.094474, to close 3.905526 to close on required count 9.898201
+  Q02-R1 first upper 3.543138, spare 21.456862 worst accepted spare 21.327515 gap spare 17.364515 count by 40 7 of 7 steady 2 of 2
+long limiting deadline (spare,due,upper,limit) (10.421594, 0, 14.578406, 25) steady definite/possible/required 1 1 0 last upper 40.104803, to close 19.895197 no count floor
+  Q02-R1 first upper 14.578406, spare 10.421594 worst accepted spare 10.421594 gap n/a count by 40 1 of 1 steady 0 of 0
+culprit interruptions 4 required 1
+  due 0 recovery S 3.042 wait<=1.516157 bound 25.000000 spare>=23.483843
+  due 0 recovery S 18.063 wait<=13.548773 bound 25.000000 spare>=11.451227
+  due 0 recovery S 43.018 wait<=23.445245 bound 25.000000 spare>=1.554755
+  due 0 recovery S 80.071 wait<=35.567526 bound 42.315043 spare>=6.747517
+  from start to owed save <=2.106016, spare>=2.893984
+B max restart 0.227754, spare 14.772246
+trigger order: ['culprit1@1.353', 'culprit2@4.846', 'culprit1@7.252', 'culprit2@20.843', 'culprit1@23.276', 'culprit2@45.781', 'culprit1@48.283']
+fast limiting deadline (spare,due,upper,limit) (29.805777, 42, 42.394223, 72.2) steady definite/possible/required 17 17 14 last upper 72.280016, to close 2.719984 to close on required count 8.693541
+medium limiting deadline (spare,due,upper,limit) (28.436337, 0, 3.563663, 32) steady definite/possible/required 6 6 5 last upper 74.139932, to close 0.860068 to close on required count 6.943222
+long limiting deadline (spare,due,upper,limit) (22.486392, 0, 17.513608, 40) steady definite/possible/required 1 1 0 last upper 70.124839, to close 4.875161 no count floor
+culprit1 interruptions 4 required 1
+  due 0 recovery S 6.026 wait<=4.234377 bound 25.000000 spare>=20.765623
+  due 0 recovery S 22.011 wait<=14.329435 bound 25.000000 spare>=10.670565
+  due 0 recovery S 47.045 wait<=23.396142 bound 25.000000 spare>=1.603858
+  due 0 recovery S 76.058 wait<=27.600265 bound 45.688581 spare>=18.088316
+  from start to owed save <=2.127619, spare>=2.872381
+culprit2 interruptions 4 required 1
+  due 0 recovery S 3.052 wait<=1.488131 bound 25.000000 spare>=23.511869
+  due 0 recovery S 19.028 wait<=13.747522 bound 25.000000 spare>=11.252478
+  due 0 recovery S 44.042 wait<=22.801722 bound 25.000000 spare>=2.198278
+  due 0 recovery S 76.056 wait<=29.901864 bound 43.384982 spare>=13.483118
+  from start to owed save <=2.029791, spare>=2.970209
+D max restart 0.219438, spare 14.780562
+trigger order: ['fixed-timer@1.258', 'fixed-timer@5.237', 'fixed-timer@9.261']
+fast limiting deadline (spare,due,upper,limit) (14.809165, 24, 24.390835, 39.2) steady definite/possible/required 17 17 17 last upper 58.288460, to close 1.711540 to close on required count 1.711540
+medium limiting deadline (spare,due,upper,limit) (14.846906, 24, 26.153094, 41) steady definite/possible/required 5 5 5 last upper 56.109511, to close 3.890489 to close on required count 3.890489
+long limiting deadline (spare,due,upper,limit) (14.460259, 0, 19.539741, 34) steady definite/possible/required 1 1 1 last upper 40.096550, to close 19.903450 to close on required count 19.903450
+F max restart 0.211269, spare 14.788731
+trigger order: ['culprit@1.342', 'culprit@5.327', 'culprit@23.825', 'culprit@48.896']
+fast limiting deadline (spare,due,upper,limit) (14.800546, 4, 4.399454, 19.2) steady definite/possible/required 17 17 14 last upper 58.312577, to close 1.687423 to close on required count 7.683353
+medium limiting deadline (spare,due,upper,limit) (13.436577, 0, 3.563423, 17) steady definite/possible/required 5 5 4 last upper 56.154637, to close 3.845363 to close on required count 8.809433
+long limiting deadline (spare,due,upper,limit) (14.885352, 30, 40.114648, 55) steady definite/possible/required 1 1 0 last upper 40.114648, to close 19.885352 no count floor
+culprit interruptions 4 required 2
+  due 0 recovery S 1.536 wait<=0.000000 bound 25.000000 spare>=25.000000
+  due 4 first since save S 4.072 wait<=0.072000 bound 25.000000 spare>=24.928000
+  due 4 recovery S 21.029 wait<=15.509850 bound 25.000000 spare>=9.490150
+  due 20 first since save S 22.567 wait<=0.028000 bound 25.000000 spare>=24.972000
+  due 20 recovery S 46.055 wait<=22.018309 bound 25.000000 spare>=2.981691
+  due 44 first since save S 47.600 wait<=0.041000 bound 25.000000 spare>=24.959000
+  due 44 recovery S 74.036 wait<=24.945804 bound 35.000000 spare>=10.054196
+  from start to owed save <=1.635946, spare>=3.364054

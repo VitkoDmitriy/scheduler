@@ -1,0 +1,13 @@
+counted: [('frozen/check.py', 496), ('frozen/export.sql', 40), ('frozen/record.sql', 39), ('frozen/rights.sql', 19)]
+base 594
+harness.py sampling SQL [(174, 175)] 2 cumulative 596
+harness.py start check and proof of settlement [(213, 259)] 46 cumulative 642
+harness.py rights / setup assertions [(381, 389)] 9 cumulative 651
+harness.py restart test [(441, 450), (701, 702)] 12 cumulative 663
+harness.py success or lost response predicates [(574, 575), (590, 592), (595, 596)] 7 cumulative 670
+harness.py observation endpoint / debts [(94, 97), (618, 663)] 50 cumulative 720
+harness.py remaining 743
+verify_all.py comparison figures [(182, 209)] 28 cumulative 748
+verify_all.py remaining 264
+frozen fixture builders, runners 531 71
+external harness limits.py 85 case definitions 175 fixture app 646

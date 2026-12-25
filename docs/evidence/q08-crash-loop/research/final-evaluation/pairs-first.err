@@ -1,0 +1,1 @@
+pairs-first.py reported KeyError: 'window' at line 19 while rendering the first archived pair. Read the fixed workload length explicitly from the scenario. No live run affected.

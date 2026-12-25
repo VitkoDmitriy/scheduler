@@ -1,0 +1,10 @@
+35 observed (54, 59.86, 49.08, 58, 123.23, 174.04, 0.438)
+33 observed
+33 (52, 56.15, 46.31, 57, 103.18, 144.57, 0.273) early 0.152 0.03 losses 0.0606 0.0 paired 0.0606 0.0 rejection % 0.0
+paired first,paired service
+1089 (50, 56.15, 46.22, 58, 103.18, 145.66, 0.442) early 0.074 0.05 losses 0.0468 0.0046 paired 0.0468 0.0046 rejection % 0.0
+paired first,independent service
+35937 (50, 56.15, 46.22, 58, 103.18, 145.66, 0.248) early 0.074 0.05 losses 0.0468 0.0046 paired 0.0468 0.0046 rejection % 0.061218243036424855
+first covariance (47, 55, 38.92, 46, 64.39, 56.25, 0.764)
+lag covariance (-6, -2.91, 25.05, -3, 34.79, 134.38, 0.385)
+overall median end notice 504.0

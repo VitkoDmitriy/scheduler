@@ -1,0 +1,1388 @@
+{
+  "sizes": {
+    "files": {
+      "check.py": {
+        "non_empty": 709,
+        "over120": [],
+        "semis": []
+      },
+      "rights.sql": {
+        "non_empty": 18,
+        "over120": [],
+        "semis": []
+      },
+      "record.sql": {
+        "non_empty": 39,
+        "over120": [],
+        "semis": []
+      },
+      "export.sql": {
+        "non_empty": 40,
+        "over120": [],
+        "semis": []
+      }
+    },
+    "harness_counted": [
+      {
+        "name": "VM clock sampler CLK_JS",
+        "start": 47,
+        "end": 49,
+        "non_empty": 3,
+        "over120": []
+      },
+      {
+        "name": "up_time_between",
+        "start": 75,
+        "end": 80,
+        "non_empty": 6,
+        "over120": []
+      },
+      {
+        "name": "sampling SQL",
+        "start": 147,
+        "end": 150,
+        "non_empty": 4,
+        "over120": []
+      },
+      {
+        "name": "wait_svc_drained + query_start_proof + wait_no_open_tx",
+        "start": 183,
+        "end": 238,
+        "non_empty": 54,
+        "over120": []
+      },
+      {
+        "name": "handover barrier & rights assertions",
+        "start": 340,
+        "end": 351,
+        "non_empty": 12,
+        "over120": []
+      },
+      {
+        "name": "wait_ready restart test",
+        "start": 373,
+        "end": 382,
+        "non_empty": 10,
+        "over120": []
+      },
+      {
+        "name": "E client success & lost-reply predicates",
+        "start": 525,
+        "end": 550,
+        "non_empty": 25,
+        "over120": []
+      },
+      {
+        "name": "observation endpoint / owed settlement",
+        "start": 571,
+        "end": 614,
+        "non_empty": 44,
+        "over120": []
+      },
+      {
+        "name": "final restart outcome",
+        "start": 653,
+        "end": 655,
+        "non_empty": 3,
+        "over120": []
+      },
+      {
+        "name": "bind_die_events",
+        "start": 709,
+        "end": 717,
+        "non_empty": 9,
+        "over120": []
+      }
+    ],
+    "core_total": 806,
+    "harness_counted_total": 170,
+    "grand_total": 976,
+    "harness_remaining": 658
+  },
+  "canary": {
+    "PD": {
+      "verdict": "passed",
+      "fails": [],
+      "uncls": [],
+      "revs": []
+    },
+    "PE1": {
+      "verdict": "review open",
+      "fails": [],
+      "uncls": [],
+      "revs": [
+        "culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2",
+        "culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2"
+      ]
+    },
+    "PE3": {
+      "verdict": "review open",
+      "fails": [],
+      "uncls": [],
+      "revs": [
+        "culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2",
+        "culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2",
+        "culprit | paused | skipped | busy, paused | paused_ever=1"
+      ]
+    }
+  },
+  "old139_counts": {
+    "passed->inconclusive": 31,
+    "failed->failed": 88,
+    "failed->inconclusive": 2,
+    "passed->failed": 1,
+    "inconclusive->inconclusive": 16,
+    "inconclusive->failed": 1
+  },
+  "old139_anomalies": [
+    [
+      "H03",
+      "failed",
+      "inconclusive",
+      [],
+      [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ]
+    ],
+    [
+      "M01",
+      "failed",
+      "inconclusive",
+      [],
+      [
+        "The database record is complete"
+      ]
+    ],
+    [
+      "T08",
+      "passed",
+      "failed",
+      [
+        "Message contradicts observed state"
+      ],
+      [
+        "The database record is complete"
+      ]
+    ],
+    [
+      "X19",
+      "inconclusive",
+      "failed",
+      [
+        "Interrupted only by a crash"
+      ],
+      [
+        "The database record is complete",
+        "Culprit: next start in time"
+      ]
+    ]
+  ],
+  "targeted": {
+    "DropOneKill": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "Planned disturbance occurred"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for F | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=1 full=0 ints=2",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "EmptySuccess": {
+      "verdict": "failed",
+      "fails": [
+        "API attempts have unique IDs",
+        "API has at most one success per due",
+        "HTTP saved results have no duplicate dues",
+        "HTTP saved attempts have unique IDs"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "FalseLateLaunch": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": [
+        "culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2",
+        "culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2",
+        "culprit | paused | skipped | busy, paused | paused_ever=1",
+        "fast | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "Fifth": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "NoClock": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "History survives restart (attempts)",
+        "The duration is that of this attempt",
+        "Clock calibration available for HTTP checks",
+        "E: no start after the confirmation"
+      ],
+      "revs": []
+    },
+    "NoDisturbance": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "Planned disturbance occurred"
+      ],
+      "revs": []
+    },
+    "PrematureInterruption": {
+      "verdict": "failed",
+      "fails": [
+        "Interrupted only by a crash"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "ShortTimer": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "SilentApiGap": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "UnstartedWithHistory": {
+      "verdict": "failed",
+      "fails": [
+        "API attempt matches database ID and due"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "WaitWithoutPlaces": {
+      "verdict": "failed",
+      "fails": [
+        "Message contradicts observed state"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | recovery | no place | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | no place | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | no place | held=1 long=1 full=0 ints=2",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "WrongEndCode": {
+      "verdict": "failed",
+      "fails": [
+        "API saved result matches database attempt",
+        "Saved attempt survives restart in API",
+        "HTTP saved attempts match database"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "WrongRecovery": {
+      "verdict": "failed",
+      "fails": [
+        "Interrupted only by a crash"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    }
+  },
+  "adapted26": {
+    "S01": {
+      "verdict": "failed",
+      "fails": [
+        "A wait of more than 2 s is shown with its reason"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "C: at least four short schedules with 7"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S02": {
+      "verdict": "failed",
+      "fails": [
+        "A wait of more than 2 s is shown with its reason"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "C: at least four short schedules with 7"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S03": {
+      "verdict": "failed",
+      "fails": [
+        "A wait of more than 2 s is shown with its reason",
+        "C: at least four short schedules with 7"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S04": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S05": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt",
+        "Saved in time"
+      ],
+      "revs": []
+    },
+    "S06": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S07": {
+      "verdict": "failed",
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S08": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S09": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "Whole run: enough saved"
+      ],
+      "revs": [
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit1 | active | recovery | no place | held=0 long=1 full=0 ints=2",
+        "culprit1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S10": {
+      "verdict": "failed",
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit1 | active | recovery | no place | held=0 long=1 full=0 ints=2",
+        "culprit1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit2 | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S11": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S12": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S13": {
+      "verdict": "failed",
+      "fails": [
+        "Every due time is explained at most once"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | deleted | skipped | busy, deleted | paused_ever=0",
+        "culprit | deleted | unknown | deleted | ints=2"
+      ]
+    },
+    "S14": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": [
+        "culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2",
+        "culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2",
+        "culprit | paused | skipped | busy, paused | paused_ever=1",
+        "fast | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S15": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt",
+        "E: no start after the confirmation"
+      ],
+      "revs": [
+        "culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2",
+        "culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2"
+      ]
+    },
+    "S16": {
+      "verdict": "failed",
+      "fails": [
+        "API saved result matches database attempt",
+        "API has at most one success per due",
+        "HTTP saved results have no duplicate dues",
+        "HTTP saved attempts match database"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S17": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "Planned disturbance occurred"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for F | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=1 full=0 ints=2",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S18": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S19": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S20": {
+      "verdict": "failed",
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S21": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | A crash interrupted this attempt. This schedule may be involved. Cause unproved. | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=1 full=0 ints=2",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S22": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | A crash interrupted this attempt. This schedule alone caused it, confirmed. | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | A crash interrupted this attempt. This schedule may be involved. Cause unproved. | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=1 full=0 ints=2",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S23": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=1",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "culprit2 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S24": {
+      "verdict": "failed",
+      "fails": [
+        "Accepted is the latest due time",
+        "Saved results are shown, and only those",
+        "Saved in time"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S25": {
+      "verdict": "failed",
+      "fails": [
+        "Never more commands than places",
+        "Message contradicts observed state",
+        "C: everyone gets a result"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "short1 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S26": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    }
+  },
+  "first26": {
+    "S01": {
+      "verdict": "failed",
+      "fails": [
+        "Accepted is the latest due time",
+        "Saved results are shown, and only those",
+        "Waiting due times are shown"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "C: at least four short schedules with 7"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S02": {
+      "verdict": "failed",
+      "fails": [
+        "Accepted is the latest due time",
+        "Saved results are shown, and only those",
+        "Waiting due times are shown",
+        "A wait belongs to an accepted due time"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "C: at least four short schedules with 7"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S03": {
+      "verdict": "failed",
+      "fails": [
+        "Accepted is the latest due time",
+        "Saved results are shown, and only those",
+        "Waiting due times are shown",
+        "C: at least four short schedules with 7"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S04": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S05": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt",
+        "Saved in time"
+      ],
+      "revs": []
+    },
+    "S06": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S07": {
+      "verdict": "failed",
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S08": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S09": {
+      "verdict": "failed",
+      "fails": [
+        "Accepted is the latest due time",
+        "Saved results are shown, and only those"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "Whole run: enough saved",
+        "Whole run: not too many missing in a row"
+      ],
+      "revs": [
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit1 | active | recovery | no place | held=0 long=1 full=0 ints=2",
+        "culprit1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit2 | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S10": {
+      "verdict": "failed",
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit1 | active | recovery | no place | held=0 long=1 full=0 ints=2",
+        "culprit1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit2 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit2 | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S11": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S12": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S13": {
+      "verdict": "failed",
+      "fails": [
+        "Every due time is explained at most once"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | deleted | skipped | busy, deleted | paused_ever=0",
+        "culprit | deleted | unknown | deleted | ints=2"
+      ]
+    },
+    "S14": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": [
+        "culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2",
+        "culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2",
+        "culprit | paused | skipped | busy, paused | paused_ever=1",
+        "fast | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S15": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt",
+        "E: no start after the confirmation"
+      ],
+      "revs": [
+        "culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2",
+        "culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2"
+      ]
+    },
+    "S16": {
+      "verdict": "failed",
+      "fails": [
+        "API saved result matches database attempt",
+        "The end in the history is not before the real end (API)",
+        "API has at most one success per due",
+        "HTTP saved results have no duplicate dues",
+        "HTTP saved attempts match database"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S17": {
+      "verdict": "failed",
+      "fails": [
+        "Commands of a schedule never overlap",
+        "Interrupted only by a crash"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for F | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=1 full=0 ints=2",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S18": {
+      "verdict": "failed",
+      "fails": [
+        "Accepted is the latest due time",
+        "Saved results are shown, and only those",
+        "Waiting due times are shown"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S19": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S20": {
+      "verdict": "failed",
+      "fails": [
+        "Key and due time of the command"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2",
+        "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "medium | active | recovery | no place | held=0 long=0 full=0 ints=1"
+      ]
+    },
+    "S21": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | A crash interrupted this attempt. This schedule may be involved. Cause unproved. | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=1 full=0 ints=2",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S22": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit | active | recovery | A crash interrupted this attempt. This schedule alone caused it, confirmed. | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | A crash interrupted this attempt. This schedule may be involved. Cause unproved. | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=0 full=0 ints=2",
+        "culprit | active | recovery | fixed timetable for F | held=1 long=1 full=0 ints=2",
+        "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0"
+      ]
+    },
+    "S23": {
+      "verdict": "failed",
+      "fails": [
+        "A recovery is not called a first attempt"
+      ],
+      "uncls": [
+        "The database record is complete"
+      ],
+      "revs": [
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=1",
+        "culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=2",
+        "culprit1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "culprit2 | active | first attempt | fixed timetable | held=1 long=0 full=0 ints=0",
+        "culprit2 | active | first attempt | fixed timetable | held=1 long=0 full=0 ints=1",
+        "culprit2 | active | first attempt | fixed timetable | held=1 long=0 full=0 ints=2",
+        "culprit2 | active | first attempt | fixed timetable | held=1 long=1 full=0 ints=1",
+        "culprit2 | active | first attempt | fixed timetable | held=1 long=1 full=0 ints=2",
+        "culprit2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "culprit2 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S24": {
+      "verdict": "failed",
+      "fails": [
+        "Accepted is the latest due time",
+        "Saved results are shown, and only those",
+        "Saved in time"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    },
+    "S25": {
+      "verdict": "failed",
+      "fails": [
+        "Accepted is the latest due time",
+        "Accepted only after predecessor ended",
+        "The end in the history is not before the real end (API)",
+        "Never more commands than places",
+        "Saved results are shown, and only those"
+      ],
+      "uncls": [
+        "The database record is complete",
+        "The end in the history is not before the real end",
+        "The duration is that of this attempt"
+      ],
+      "revs": [
+        "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long1 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=0 ints=2",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=1",
+        "long2 | active | recovery | no place | held=0 long=0 full=1 ints=2",
+        "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0",
+        "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short1 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short2 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short2 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short3 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short3 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short3 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short4 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=0 ints=0",
+        "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short4 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=0 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short5 | active | skipped | newer, the one before waited to start | paused_ever=0",
+        "short6 | active | first attempt | no place | held=0 long=0 full=1 ints=0",
+        "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0",
+        "short6 | active | skipped | newer, the one before waited to start | paused_ever=0"
+      ]
+    },
+    "S26": {
+      "verdict": "inconclusive",
+      "fails": [],
+      "uncls": [
+        "The database record is complete",
+        "The duration is that of this attempt"
+      ],
+      "revs": []
+    }
+  }
+}

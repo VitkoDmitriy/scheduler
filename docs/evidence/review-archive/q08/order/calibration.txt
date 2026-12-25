@@ -1,0 +1,12 @@
+calibration on existing 35, paired trigger offsets
+(54, 59.86, 49.08, 58, 123.23, 174.04, 0.438)
+paired
+1155 (52, 59.98, 48.74, 61, 108.91, 147.28, 0.451) early 0.069 0.049 losses 0.0468 0.0035 paired 0.0459 0.0035 rejection % 0.0
+loss counts Counter({(0, 0): 1097, (2, 0): 53, (0, 2): 4, (1, 0): 1})
+conditional
+38115 (52, 59.98, 48.74, 61, 108.91, 147.28, 0.269) early 0.069 0.049 losses 0.0468 0.0035 paired 0.0459 0.0035 rejection % 0.04197822379640562
+loss counts Counter({(0, 0): 36217, (2, 0): 1733, (0, 2): 116, (1, 0): 33, (2, 2): 16})
+trace
+33 (52, 56.15, 46.31, 57, 103.18, 144.57, 0.273) early 0.152 0.03 losses 0.0606 0.0 paired 0.0606 0.0 rejection % 0.0
+loss counts Counter({(0, 0): 31, (2, 0): 2})
+direct first/second turn shared lag >1 ms [10, 2]

@@ -1,0 +1,21 @@
+{
+ "long1 | active | first attempt | no place | held=0 long=0 full=0 ints=0": true,
+ "long1 | active | first attempt | no place | held=0 long=0 full=1 ints=0": true,
+ "long1 | active | skipped | newer, the one before waited to start | paused_ever=0": true,
+ "long1 | active | skipped | newer, the one before was unfinished | paused_ever=0": true,
+ "long2 | active | first attempt | no place | held=0 long=0 full=1 ints=0": true,
+ "long2 | active | skipped | newer, the one before waited to start | paused_ever=0": true,
+ "long2 | active | skipped | newer, the one before was unfinished | paused_ever=0": true,
+ "short1 | active | first attempt | no place | held=0 long=0 full=1 ints=0": true,
+ "short1 | active | first attempt | no place | held=0 long=1 full=0 ints=0": true,
+ "short1 | active | first attempt | no place | held=0 long=1 full=1 ints=0": true,
+ "short1 | active | skipped | newer, the one before waited to start | paused_ever=0": true,
+ "short2 | active | skipped | newer, the one before waited to start | paused_ever=0": true,
+ "short3 | active | skipped | newer, the one before waited to start | paused_ever=0": true,
+ "short4 | active | first attempt | no place | held=0 long=1 full=1 ints=0": true,
+ "short4 | active | skipped | newer, the one before waited to start | paused_ever=0": true,
+ "short5 | active | first attempt | no place | held=0 long=1 full=1 ints=0": true,
+ "short5 | active | skipped | newer, the one before waited to start | paused_ever=0": true,
+ "short6 | active | first attempt | no place | held=0 long=1 full=1 ints=0": true,
+ "short6 | active | skipped | newer, the one before waited to start | paused_ever=0": true
+}

@@ -1,0 +1,13 @@
+immediate-1 injected [388, 3371, 6376, 9380, 12380, 15376, 18380, 21381]
+X accepted [0, 3000, 6000, 9000, 12000, 15000, 18000, 21000] skipped [] interruptions [0, 3000, 6000, 9000, 12000, 15000, 18000, 21000] first positive HTTP ms {0: 1863, 3000: 4785, 6000: 7830, 9000: 10844, 12000: 13841, 15000: 16836, 18000: 19869, 21000: 22836}
+Y accepted [0, 12000] skipped [] interruptions [0, 0, 0, 0, 0, 0, 0, 0] first positive HTTP ms {0: 27844, 12000: 33859}
+matches predeclared observation
+wrong-1 injected [384, 3376, 12373, 21376, 30372]
+X accepted [0, 3000, 6000, 12000, 21000] skipped [9000, 15000, 18000] interruptions [0, 3000, 6000, 12000, 21000] first positive HTTP ms {0: 1850, 3000: 4848, 6000: 13825, 12000: 22860, 21000: 31827}
+Y accepted [0] skipped [] interruptions [0, 0] first positive HTTP ms {}
+held {'due': 0, 'until': 60000, 'reason': 'wrong suspect'}
+matches predeclared observation
+witness-1 injected [376, 3369, 12372, 21379, 30396]
+X accepted [0, 3000, 6000, 12000, 21000] skipped [9000, 15000, 18000] interruptions [0, 3000, 6000, 12000, 21000] first positive HTTP ms {0: 1851, 3000: 4818, 6000: 13805, 12000: 22795, 21000: 31899}
+Y accepted [0, 12000] skipped [] interruptions [0, 0, 12000] first positive HTTP ms {0: 9842, 12000: 18802}
+matches predeclared observation

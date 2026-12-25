@@ -1,0 +1,9 @@
+pause7 50.32 s
+unprotected E-pause-down PASS True 2 kills window 40.1
+  attempts 5 latency 0.658 starts [0.027, 2.144] kills [1.44, 3.39] loss None ack 2.157
+unprotected E-pause-lost FAIL False 3 kills window 40.0
+  attempts 2 latency 0.457 starts [0.028, 1.788, 3.225, 4.676] kills [1.59, 3.02, 4.49] loss 5.044 ack 5.493
+unprotected E-delete-down PASS True 2 kills window 40.0
+  attempts 5 latency 0.664 starts [0.034, 2.199] kills [1.52, 3.49] loss None ack 2.235
+unprotected E-delete-lost PASS True 3 kills window 40.0
+  attempts 2 latency 0.491 starts [0.045, 1.63, 3.12, 4.589] kills [1.33, 2.88, 4.35] loss 5.051 ack 5.537

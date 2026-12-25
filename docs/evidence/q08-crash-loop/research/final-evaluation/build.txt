@@ -1,0 +1,19 @@
+J01 failed 280 1225
+J02 passed 279 1225
+J03 failed 209 893
+J04 passed 225 889
+J05 passed 310 1261
+J06 failed 319 1260
+J07 failed 310 1260
+J08 passed 498 1260
+J09 failed 419 1579
+J10 passed 419 1579
+J 11 start, proof,commit 93735 98750 98748
+J11 failed 392 1944
+J 12 start, proof,commit 93735 98750 98725
+J12 inconclusive 392 1944
+J13 passed 407 1544
+J14 failed 412 1648
+J15 passed 407 1649
+J16 failed 414 1648
+J17 failed 279 1225

@@ -1,0 +1,63 @@
+# Q08-architect-60 Progress Log (`q08-check-3/`)
+
+Started: 2026-12-25. Limit: **900 counted non-empty lines** (final, `conditions-q08-8.md`).
+
+## Steps
+- [x] Entry 143 (`Q08-architect-60`) appended verbatim to `llm-log/architect-audit.md`
+- [x] Read `conditions-q08-8.md`, `short-base/`, and `docs/evidence/q08-crash-loop/checking/size/correction/`
+- [x] Verified `short-base.sha256` (5/5 OK) and audited `short-base/` critically:
+  - Found Bug 1: `short-base/check.py` crashes with `AttributeError: 'list' object has no attribute 'get'` on legacy 3-element `outages` lists (all 26 unsealed `S01..S26` and 13 `targeted/` cases) -> fixed (+2 lines)
+  - Found Bug 2: `short-base/check.py` `while rest:` silently breaks visibility cycles -> fixed (+2 lines, plus cap `len(unseen) <= 16`)
+  - Found Bug 3: `harness.py` `bind_die_events` sorted by `kill_req_host_s` instead of `kill_ret_host_s` -> fixed (0 extra lines)
+- [ ] Verify final `q08-check-3/` line count (`<= 900`), formatting (`<= 120` chars, zero `;`), and offline check on 26 unsealed + 13 targeted
+- [ ] Re-record ALL 116 live runs (`110 --record` + `6 --no-record`), `<= 3`/batch, C only with C, under `measuring.lock`, logged in `live/run_log.jsonl`
+- [ ] Rebuild 8 U (`U01-U08`) and 21 X (`X01-X29`) including temporally coherent `X16`, `X19`, `X25`, `X26`
+- [ ] Run full regression on 139 + 26 (`adapted/` & `first/`) + 13 `targeted/` + 6 paired `--record`/`--no-record` runs
+- [ ] Write `MANIFEST.md`, `results.md`, `findings-table.md`, `check.sha256`, and append `Q08-architect-audit-27`
+- Batch `b01` (live, rec=True, 77.7s): PD:passed, PE1:review open, PE3:review open
+- Batch `b02` (live, rec=True, 98.8s): PA:review open, PB:review open, PF:review open
+- Batch `b03` (live, rec=True, 75.5s): H05:failed, H03:failed, T08:review open
+- Batch `b04c` (live, rec=True, 77.1s): PC:review open, XC:failed, C01:failed
+- Batch `b05c` (live, rec=True, 77.0s): C02:failed, C03:failed, C04:failed
+- Batch `b06c` (live, rec=True, 76.6s): C05:failed
+- Batch `b07` (live, rec=True, 75.3s): PE2:review open, PE4:review open, NA:passed
+- Batch `b08` (live, rec=True, 90.6s): NB:passed, NC:review open, ND:passed
+- Batch `b09` (live, rec=True, 168.5s): XA:failed, XP:failed, XR:failed
+- Batch `b10` (live, rec=True, 168.4s): XN:failed, XB:failed, XD:failed
+- Batch `b11` (live, rec=True, 93.0s): XF:failed, XO:failed, XW:failed
+- Batch `b12` (live, rec=True, 168.0s): XH:failed, A01:failed, A02:failed
+- Batch `b13` (live, rec=True, 99.2s): A03:failed, A04:failed, A05:failed
+- Batch `b14` (live, rec=True, 98.6s): A06:failed, A07:failed, A08:failed
+- Batch `b15` (live, rec=True, 98.7s): A09:failed, A10:failed, A11:failed
+- Batch `b16` (live, rec=True, 98.5s): A12:failed, B01:failed, B02:failed
+- Batch `b17` (live, rec=True, 94.9s): B03:failed, B04:failed, B05:failed
+- Batch `b18` (live, rec=True, 95.6s): B06:failed, B07:failed, D01:failed
+- Batch `b19` (live, rec=True, 75.2s): D02:failed, D03:failed, D04:failed
+- Batch `b20` (live, rec=True, 93.1s): F01:failed, F02:failed, F03:failed
+- Batch `b21` (live, rec=True, 92.8s): F04:failed, F05:failed, F06:failed
+- Batch `b22` (live, rec=True, 103.6s): F07:failed, F08:failed, R01:failed
+- Batch `b23` (live, rec=True, 114.1s): R02:failed, R03:review open, R04:failed
+- Batch `b24` (live, rec=True, 105.3s): R05:failed, R07:failed, R06:failed
+- Batch `b25` (live, rec=True, 56.9s): E01:failed, E02:failed, E03:failed
+- Batch `b26` (live, rec=True, 75.5s): E04:failed, K01:failed, K02:failed
+- Batch `b27` (live, rec=True, 75.7s): K03:failed, K04:failed, K05:failed
+- Batch `b28` (live, rec=True, 75.3s): K06:failed, H01:failed, H02:failed
+- Batch `b29` (live, rec=True, 75.4s): H04:failed, H06:failed, H07:failed
+- Batch `b30` (live, rec=True, 75.6s): G01:failed, G02:failed, G03:failed
+- Batch `b31` (live, rec=True, 99.2s): M01:review open, M02:failed, M03:failed
+- Batch `b32` (live, rec=True, 98.3s): M04:failed, M05:failed, M06:review open
+- Batch `b33` (live, rec=True, 99.0s): M07:failed, M08:failed, M09:failed
+- Batch `b34` (live, rec=True, 98.4s): M10:review open, M11:failed, O01:failed
+- Batch `b35` (live, rec=True, 75.5s): O02:failed, O03:failed, T01:review open
+- Batch `b36` (live, rec=True, 75.7s): T02:failed, T03:passed, T04:passed
+- Batch `b37` (live, rec=True, 98.9s): Z01:review open, T05:passed, T06:passed
+- Batch `b38` (live, rec=True, 75.3s): T07:review open
+- Batch `nr1` (live-norec, rec=False, 98.1s): PA:no-record-summary, PB:no-record-summary, PF:no-record-summary
+- Batch `nr2` (live-norec, rec=False, 75.4s): PD:no-record-summary, PE1:no-record-summary
+- Batch `nr3c` (live-norec, rec=False, 76.3s): PC:no-record-summary
+- Batch `b19`..`b38` & `nr1`..`nr3c`: all 41 batches (110 `--record` + 6 `--no-record` = 116 runs) completed with `rc=0`, zero repeats, all logged in `live/run_log.jsonl`.
+- [x] Verified final `q08-check-3/` line count: **889 counted non-empty lines** (`<= 900`, 0 lines > 120, 0 `;`).
+- [x] Rebuilt all 8 `U01–U08` and 21 `X01–X29` (including temporally coherent `X16`, `X19`, `X25`, `X26`).
+- [x] Ran full regression (`verify_all.py`): 116/116 non-review exact matches + 23 `review open` (`F=[]`, `U=[]`); 26 unsealed (`adapted/` & `first/`), 13 `targeted/`, 6 paired runs verified.
+- [x] Wrote `MANIFEST.md`, `findings-table.md`, `results.md`, updated `changes-after-results.md` (Entry 9: `H05` `vm_step_bounds` arg order).
+- [ ] Generate `check.sha256` and append `Q08-architect-audit-27` (next).

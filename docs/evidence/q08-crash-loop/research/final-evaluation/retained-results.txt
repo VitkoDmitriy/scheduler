@@ -1,0 +1,5 @@
+misclassified 191cac94-ad85-4527-83ee-ed8d2b807419 passed []
+still-running 191cac94-ad85-4527-83ee-ed8d2b807419 passed []
+failed-read 191cac94-ad85-4527-83ee-ed8d2b807419 passed []
+verify-order commit 12021.55078125 S before 12024 S with step 12016 sampled [(11483.0, 1798205203882.5), (11737.0, 1798205203882.3), (11991.0, 1798205203882.4), (12233.0, 1798205203874.5), (12492.0, 1798205203881.8)]
+verify-order 191cac94-ad85-4527-83ee-ed8d2b807419 failed ['A command starts only after its attempt is saved, once', 'A result needs the end of the command']

@@ -1,0 +1,7 @@
+[6.541279077529907, 6.65398907661438] [[6.654, 'short1', {'due': 1798182227000, 'next': 'first attempt', 'until': None, 'because': 'no place'}, 6.652]]
+baseline PASS PASS
+same-interval PASS PASS
+four-ms-early FAIL PASS
+status-early FAIL PASS
+delayed-exit-callback FAIL PASS
+single-response FAIL FAIL ['short1 due=6 accepted@6.598s before previous due=0 durable>=6.652s']

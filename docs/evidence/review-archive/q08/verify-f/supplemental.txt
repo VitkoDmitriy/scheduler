@@ -1,0 +1,5 @@
+start 2026-12-24T21:36:02Z
+make.py 0
+diagnose.py 0
+save-before-ready PASS FAIL
+short-observation INCONCLUSIVE PASS

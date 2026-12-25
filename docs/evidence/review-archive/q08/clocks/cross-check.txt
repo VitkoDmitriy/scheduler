@@ -1,0 +1,14 @@
+runs/A-rec2/0-unprotected-A/record.json PostgreSQL 17.12  41 [] 86
+VM host -1.19287109375 0.47607421875
+S 169 attempts 169
+runs/A-rec2/1-timetable-A/record.json PostgreSQL 17.12  4 [] 12
+VM host -1.2939453125 0.288818359375
+S 76 attempts 76
+runs/C-rec/0-unprotected-C/record.json PostgreSQL 17.12  7 [] 18
+VM host -2.906982421875 1.376953125
+S 76 attempts 76
+short saved before 40 [7, 7, 7, 7, 7, 7]
+runs/C-rec/1-x-started-first-C/record.json PostgreSQL 17.12  7 [] 18
+VM host -3.48291015625 1.10302734375
+S 34 attempts 34
+short saved before 40 [0, 0, 0, 0, 0, 0]

@@ -1,0 +1,46 @@
+fresh/record/PA	332	0.1133	256.5601	0	0	0.3848	1.4821	-1.4762	1.4879
+fresh/record/PB	317	0.1133	256.5601	0	0	0.3838	1.3175	-2.0323	0.6027
+fresh/record/PC	246	0.0995	284.0002	0	0	0.2336	1.1891	-1.72	1.0221
+fresh/record/PD	238	0.1968	256.5334	0	0	0.2671	1.1664	-1.5221	0.838
+fresh/record/PE1	159	0.0138	255.5615	0	0	0.1316	1.2059	-1.2198	1.192
+fresh/record/PF	308	0.1133	256.5601	0	0	0.3774	1.3481	-1.4202	1.2761
+fresh/no-record/PA	331	0.0839	257.244	0	0	0.3772	1.4369	-1.8271	1.066
+fresh/no-record/PB	315	0.094	256.1775	0	0	0.4006	1.7046	-2.4978	0.9114
+fresh/no-record/PC	245	0.0889	256.0458	0	0	0.3215	1.6825	-2.3019	1.0631
+independent C timings in ms, second long, commit and line offsets from 12 and 27 and nearest acceptance
+record 12000 long1 commit 212.479 S 214
+record 12000 long2 commit 212.56 S 215
+short decisions [('short1', 4811), ('short2', 4241), ('short3', 210), ('short4', 4241), ('short5', 210), ('short6', 4811)]
+record 27000 long1 commit 272.342 S 274
+record 27000 long2 commit 272.072 S 273
+short decisions [('short1', 4714), ('short2', 4149), ('short3', 320), ('short4', 4149), ('short5', 320), ('short6', 4714)]
+short ends [7, 7, 7, 7, 7, 7]
+no-record 12000 long1 commit None S 7
+no-record 12000 long2 commit None S 8
+short decisions [('short1', 3973), ('short2', 3973), ('short3', 4498), ('short4', 4499), ('short5', 61), ('short6', 61)]
+no-record 27000 long1 commit None S 45
+no-record 27000 long2 commit None S 44
+short decisions [('short1', 3988), ('short2', 3988), ('short3', 4515), ('short4', 4515), ('short5', 42), ('short6', 42)]
+short ends [7, 7, 7, 7, 7, 7]
+live batches
+A05 VERDICT failed ['Q02-R1: one missing at the end']
+B04 VERDICT failed ['Whole run: not too many missing in a row']
+C02 VERDICT failed ['C: at least four short schedules with 7']
+D02 VERDICT failed ['Whole run: enough saved', 'Whole run: not too many missing in a row']
+E04 VERDICT failed ['E: confirmed within 15 s', 'E: idempotent repeat']
+F06 VERDICT failed ['Culprit: next start in time', 'Culprit: was interrupted']
+G03 VERDICT failed ['Waiting due times are shown']
+H05 VERDICT failed ['The duration is that of this attempt', 'The end in the history is not before the real end']
+K04 VERDICT failed ['A command starts only after its attempt is saved, once', 'A result needs the end of the command', 'Commands of a schedule never overlap', 'History survives restart (attempts)']
+M09 VERDICT failed ['A recovery is not called a first attempt']
+O02 VERDICT failed ['Accepted only when the one before is finished']
+PA VERDICT review open []
+PB VERDICT review open []
+PC VERDICT review open []
+PD VERDICT passed []
+PE1 VERDICT review open []
+PF VERDICT review open []
+R02 VERDICT failed ['Culprit: saved 5 s after the start', 'Message contradicts observed state']
+R07 VERDICT failed ['Culprit: next start in time']
+T02 VERDICT failed ['A due time is a success exactly when an attempt was', 'A finished attempt does not change', 'Saved results are shown, and only those']
+XC VERDICT failed ['C: at least 6 results in 40 s', 'C: at least four short schedules with 7']

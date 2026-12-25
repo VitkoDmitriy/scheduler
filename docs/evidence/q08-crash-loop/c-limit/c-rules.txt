@@ -1,0 +1,132 @@
+python3 -B c-rules.py FROM TO RUNS FIRST_SEED [VARIANT]   (calculated, not measured; each line of counts: number of runs, then the results of the six short schedules, highest first)
+
+Large run at the observed restart times (first version of the program, same model and same rules, 95 % bound per run)
+restart 0.15-0.25 s, 200000 runs, seeds 100000-299999
+   191372  (7, 7, 7, 7, 7, 7)
+     8481  (7, 7, 7, 7, 7, 6)
+      147  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.001 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.01 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.001 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.01 %)
+
+restart 0.15-0.25 s, 6000 runs, seeds 500000-505999, model as_is
+     5765  (7, 7, 7, 7, 7, 7)
+      234  (7, 7, 7, 7, 7, 6)
+        1  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.050 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.50 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.050 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.50 %)
+
+restart 0.15-0.50 s, 12000 runs, seeds 500000-511999, model as is
+    11491  (7, 7, 7, 7, 7, 7)
+      501  (7, 7, 7, 7, 7, 6)
+        8  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+
+restart 0.15-1.00 s, 12000 runs, seeds 500000-511999, model as is
+    11639  (7, 7, 7, 7, 7, 7)
+      355  (7, 7, 7, 7, 7, 6)
+        5  (7, 7, 7, 7, 6, 6)
+        1  (6, 6, 6, 6, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+   combined rule  : rejected     1 = 0.008 % per run (95 % upper bound 0.040 %), 5 runs 0.04 %, 10 runs 0.08 % (bound 0.39 %)
+
+restart 0.15-2.00 s, 12000 runs, seeds 500000-511999, model as is
+     8415  (7, 7, 7, 7, 7, 7)
+     1963  (7, 7, 7, 7, 7, 6)
+      859  (7, 7, 6, 6, 6, 5)
+      351  (7, 7, 6, 6, 6, 6)
+      157  (7, 7, 7, 7, 6, 6)
+      111  (6, 6, 6, 6, 6, 5)
+       73  (7, 6, 6, 6, 6, 5)
+       40  (7, 6, 6, 6, 6, 6)
+   at least 6 each: rejected  1060 = 8.833 % per run (95 % upper bound 9.271 %), 5 runs 37.02 %, 10 runs 60.34 % (bound 62.20 %)
+   combined rule  : rejected  1465 = 12.208 % per run (95 % upper bound 12.711 %), 5 runs 47.85 %, 10 runs 72.80 % (bound 74.32 %)
+
+restart 0.40-0.60 s, 12000 runs, seeds 500000-511999, model as is
+    11641  (7, 7, 7, 7, 7, 7)
+      358  (7, 7, 7, 7, 7, 6)
+        1  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+
+restart 0.90-1.10 s, 12000 runs, seeds 500000-511999, model as is
+    11419  (7, 7, 7, 7, 7, 7)
+      527  (7, 7, 7, 7, 7, 6)
+       25  (6, 6, 6, 6, 6, 6)
+       18  (6, 6, 6, 6, 6, 5)
+        7  (7, 7, 7, 7, 6, 6)
+        3  (7, 7, 7, 7, 7, 5)
+        1  (7, 7, 6, 6, 6, 6)
+   at least 6 each: rejected    21 = 0.175 % per run (95 % upper bound 0.252 %), 5 runs 0.87 %, 10 runs 1.74 % (bound 2.49 %)
+   combined rule  : rejected    47 = 0.392 % per run (95 % upper bound 0.499 %), 5 runs 1.94 %, 10 runs 3.85 % (bound 4.88 %)
+
+restart 1.40-1.60 s, 12000 runs, seeds 500000-511999, model as is
+     8536  (7, 7, 7, 7, 7, 7)
+     2376  (7, 7, 7, 7, 7, 6)
+      392  (7, 7, 6, 6, 6, 6)
+      257  (6, 6, 6, 6, 6, 5)
+      239  (7, 7, 6, 6, 6, 5)
+      111  (7, 7, 7, 7, 6, 6)
+       28  (7, 6, 6, 6, 6, 6)
+       25  (6, 6, 6, 6, 6, 6)
+   at least 6 each: rejected   530 = 4.417 % per run (95 % upper bound 4.738 %), 5 runs 20.22 %, 10 runs 36.35 % (bound 38.45 %)
+   combined rule  : rejected   977 = 8.142 % per run (95 % upper bound 8.564 %), 5 runs 34.60 %, 10 runs 57.23 % (bound 59.15 %)
+
+restart 1.90-2.10 s, 12000 runs, seeds 500000-511999, model as is
+     4360  (7, 7, 6, 6, 6, 5)
+     2390  (7, 7, 7, 7, 7, 6)
+     1828  (7, 7, 7, 7, 7, 7)
+     1226  (7, 6, 6, 6, 6, 5)
+      976  (7, 7, 6, 6, 6, 6)
+      337  (7, 7, 7, 7, 6, 6)
+      247  (7, 6, 6, 6, 6, 6)
+      126  (6, 6, 6, 6, 6, 5)
+   at least 6 each: rejected  6136 = 51.133 % per run (95 % upper bound 51.888 %), 5 runs 97.21 %, 10 runs 99.92 % (bound 99.93 %)
+   combined rule  : rejected  7445 = 62.042 % per run (95 % upper bound 62.772 %), 5 runs 99.21 %, 10 runs 99.99 % (bound 99.99 %)
+
+restart 0.15-0.25 s, 12000 runs, seeds 500000-511999, model paired
+    11478  (7, 7, 7, 7, 7, 7)
+      515  (7, 7, 7, 7, 7, 6)
+        7  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+
+restart 0.15-0.25 s, 2000 runs, seeds 500000-501999, model events
+     1971  (7, 7, 7, 7, 7, 7)
+       28  (7, 7, 7, 7, 7, 6)
+        1  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.150 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 1.49 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.150 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 1.49 %)
+
+restart 0.15-0.25 s, 2000 runs, seeds 500000-501999, model both
+     1980  (7, 7, 7, 7, 7, 7)
+       19  (7, 7, 7, 7, 7, 6)
+        1  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.150 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 1.49 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.150 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 1.49 %)
+
+The 12 live runs (q08 capacity runs by architect-review, unprotected service, restarts 0.16-0.23 s): 11 x 7,7,7,7,7,7 and 1 x 7,7,7,7,6,6. Both rules pass 12 of 12.
+
+Correction: in the 1.9-2.1 s lines, the program first printed the estimate as its own upper bound (every count from 2,000 on). Found by architect-review. The bounds are recalculated from the same counts.
+
+--- Why two sixes: does it matter that commands which end together are cleaned up together? (0.15-0.27 s, the measured range) ---
+restart 0.15-0.27 s, 12000 runs, seeds 700000-711999, model as_is
+    11504  (7, 7, 7, 7, 7, 7)
+      491  (7, 7, 7, 7, 7, 6)
+        5  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+
+restart 0.15-0.27 s, 12000 runs, seeds 700000-711999, model paired
+    11497  (7, 7, 7, 7, 7, 7)
+      493  (7, 7, 7, 7, 7, 6)
+       10  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+
+restart 0.15-0.27 s, 12000 runs, seeds 700000-711999, model pairs
+    11888  (7, 7, 7, 7, 7, 7)
+      112  (7, 7, 7, 7, 6, 6)
+   at least 6 each: rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+   combined rule  : rejected     0 = 0.000 % per run (95 % upper bound 0.025 %), 5 runs 0.00 %, 10 runs 0.00 % (bound 0.25 %)
+

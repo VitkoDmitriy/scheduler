@@ -1,0 +1,6 @@
+early-start expected FAIL got PASS Due 18 launches and writes S at 17.04. Key and due are correct but it runs early.
+premature-success expected FAIL got PASS HTTP success is visible by 36.50 for the command whose end line is at 38.04.
+swapped-outcomes expected FAIL got PASS All five attempts and state counts remain. Success is assigned to the first killed start and the surviving execution reported interrupted.
+wrong-held-occurrence expected FAIL got PASS Every hold names due 3. Only due 0 is open and the service later records 3 as skipped.
+neighbour-gap-in-E expected FAIL got PASS Pause targets only the culprit. Healthy fast jumps from 20 to 24 with no public accounting for 22.
+5 new negatives, 5 mismatches

@@ -1,0 +1,12 @@
+NoDisturbance	ND	0	VERDICT passed	D requested but observer did not inject kills
+WrongEndCode	PD	0	VERDICT passed	API wrong exit code
+SilentApiGap	PA	0	VERDICT passed	API silently omits skips
+ShortTimer	PD	0	VERDICT passed	85 ms omitted consistently
+WrongRecovery	PD	0	VERDICT passed	transient shortage billed as interruption despite no crash
+EmptySuccess	PD	0	VERDICT passed	latest success copied onto all older attempts
+WaitWithoutPlaces	PA	0	VERDICT passed	claims no place with only four schedules and eight places
+FalseLateLaunch	PE3	0	VERDICT passed	15.0004 indistinguishable from legal boundary after rounding
+NoClock	PE1	0	VERDICT passed	no clock calibration
+DropOneKill	PF	0	VERDICT passed	missing observation only
+UnstartedWithHistory	PD	0	VERDICT passed	wrong due/ID of interrupted attempt in HTTP
+Fifth	PD	0	VERDICT inconclusive	additional empty table

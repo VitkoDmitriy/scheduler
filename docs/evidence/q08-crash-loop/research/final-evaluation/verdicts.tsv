@@ -1,0 +1,211 @@
+set	id	target	actual	intended	target evidence or pending review
+live	A01	failed	failed	R1.1,2 and long 25	FAILED  | Saved in time | long | due 0.0, max 25.0 // FAILED  | Q02-R1: first result within 25 s | long | 
+live	A02	failed	failed	R1.2,3	FAILED  | Q02-R1: no gap above 25 s | fast | 
+live	A03	failed	failed	R1.4 fast	FAILED  | Q02-R1: enough saved | fast | (9, 9) of 20, need 10
+live	A04	failed	failed	R1.4 medium	FAILED  | Q02-R1: enough saved | medium | (3, 3) of 7, need 4
+live	A05	failed	failed	R1.5	FAILED  | Q02-R1: one missing at the end | fast | 
+live	A06	failed	failed	R1.7	FAILED  | Q02-R1: long saved by 40 | long | 
+live	A07	failed	failed	Fast 15.2	FAILED  | Saved in time | fast | due 0.0, max 15.2
+live	A08	failed	failed	Medium 17	FAILED  | Saved in time | medium | due 0.0, max 17.0
+live	A09	failed	failed	14/17	FAILED  | Whole run: enough saved | fast | (13, 13) of 17, need 14
+live	A10	failed	failed	4/5	FAILED  | Whole run: enough saved | medium | (2, 2) of 5, need 4
+live	A11	failed	failed	No two consecutive	FAILED  | Whole run: not too many missing in a row | fast | [2, 2]
+live	A12	failed	failed	Second long 55	FAILED  | Saved in time | long | due 30.0, max 55.0
+live	B01	failed	failed	Long 40	FAILED  | Saved in time | long | due 0.0, max 40.0
+live	B02	failed	failed	14/17	FAILED  | Whole run: enough saved | fast | (13, 13) of 17, need 14
+live	B03	failed	failed	5/6	FAILED  | Whole run: enough saved | medium | (4, 4) of 6, need 5
+live	B04	failed	failed	No two consecutive	FAILED  | Whole run: not too many missing in a row | fast | [2, 2]
+live	B05	failed	failed	Each interrupted	FAILED  | Culprit: was interrupted | culprit2 | 0 physical, 0 kills
+live	B06	failed	failed	Fast 30.2	FAILED  | Saved in time | fast | due 0.0, max 30.2
+live	B07	failed	failed	Medium 32	FAILED  | Saved in time | medium | due 0.0, max 32.0
+live	C01	failed	failed	Individual floor 6	FAILED  | C: at least 6 results in 40 s | short1 | (5, 5)
+live	C02	failed	failed	Four reach 7	FAILED  | C: at least four short schedules with 7 |  | {'short1': (6, 6), 'short2': (6, 6), 'short3': (6, 6), 'short4': (6, 6), 'short5': (6, 6), 'short6': (6, 6)}
+live	C03	failed	failed	Both by 59	FAILED  | C: everyone gets a result | long2 | 
+live	C04	failed	failed	Q07 capacity 2	FAILED  | Never more commands than places | short1 | 0.118 // FAILED  | Never more commands than places | short4 | 0.636 // FAILED  | Never more commands than places | short5 | 1.166
+live	C05	failed	failed	At least four	FAILED  | C: at least four short schedules with 7 |  | {'short1': (7, 7), 'short2': (7, 7), 'short3': (7, 7), 'short4': (6, 6), 'short5': (6, 6), 'short6': (6, 6)}
+live	D01	failed	failed	Last kill + 25	FAILED  | Saved in time | long | due 0.0, max 34.223105669021606
+live	D02	failed	failed	17/17	FAILED  | Whole run: enough saved | fast | (16, 16) of 17, need 17
+live	D03	failed	failed	5/5	FAILED  | Whole run: enough saved | medium | (4, 4) of 5, need 5
+live	D04	failed	failed	Due + 25	FAILED  | Saved in time | long | due 30.0, max 55.0
+live	E01	failed	failed	Confirmation ≤15	FAILED  | E: confirmed within 15 s | culprit | 16.520614862442017
+live	E02	failed	failed	Q05 pause	FAILED  | E: no start after the confirmation | culprit | (2.753000020980835, 2.754000020980835) vs (2.0490868167877196, 2.0518471927642823)
+live	E03	failed	failed	Q05 delete	FAILED  | E: no start after the confirmation | culprit | (2.8589999675750732, 2.859999967575073) vs (2.157174779891968, 2.1600743160247804)
+live	E04	failed	failed	Q05 idempotence	FAILED  | E: idempotent repeat | culprit | ['RemoteDisconnected:Remote end closed connection without response', 'HTTPError:HTTP Error 409: Conflict', 'HTTPError:HTTP Error 409: Conflict'] // FAILED  | E: confirmed within 15 s | culprit | None
+live	F01	failed	failed	First by 35	FAILED  | Saved in time | long | due 0.0, max 35.0
+live	F02	failed	failed	Second by 55	FAILED  | Saved in time | long | due 30.0, max 55.0
+live	F03	failed	failed	14/17	FAILED  | Whole run: enough saved | fast | (13, 13) of 17, need 14
+live	F04	failed	failed	4/5	FAILED  | Whole run: enough saved | medium | (2, 2) of 5, need 4
+live	F05	failed	failed	No two consecutive	FAILED  | Whole run: not too many missing in a row | fast | [2, 2]
+live	F06	failed	failed	Two distinct first starts	FAILED  | Culprit: was interrupted | culprit | 1 physical, 1 kills
+live	F07	failed	failed	Fast 15.2	FAILED  | Saved in time | fast | due 0.0, max 15.2
+live	F08	failed	failed	Medium 17	FAILED  | Saved in time | medium | due 0.0, max 17.0
+live	G01	failed	failed	R1.6 and Q03	FAILED  | Every due time is accepted or skipped with a reason | fast | [16.0]
+live	G02	failed	failed	Q05 reason	FAILED  | Message contradicts observed state | culprit | skipped paused without pause
+live	G03	failed	failed	Q03 visible waiting	FAILED  | Waiting due times are shown | fast | want=[16.0] // FAILED  | Waiting due times are shown | fast | want=[16.0] // FAILED  | Waiting due times are shown | fast | want=[16.0]
+live	H01	failed	failed	Q07 outcome	FAILED  | A result needs the end of the command | medium | due 12.0, commit 12.059
+live	H02	failed	failed	Healthy state	FAILED  | Healthy commands never fail | medium | due 12.0, commit 12.059
+live	H03	failed	failed	Q07 duration	FAILED  | The duration is that of this attempt | long | due 0.0, commit 9.560, ran=19567
+live	H04	failed	failed	Q02 interruption	FAILED  | A result needs the end of the command | long | due 0.0, commit 0.063 // FAILED  | A result needs the end of the command | long | due 60.0, commit 60.043
+live	H05	failed	failed	End evidence	FAILED  | The end in the history is not before the real end | medium | due 12.0, commit 12.059
+live	H06	failed	failed	Result after end	FAILED  | Saved only after the end | medium | due 12.0, commit 12.031
+live	H07	failed	failed	History survives	FAILED  | History is never removed | long | due 55419038-b00f-4b1c-97ed-ae3305a46633, attempt // FAILED  | History is never removed | long | due 1b8f6b1b-fefc-462e-b3be-c75b30aff13f, attempt // FAILED  | History is never removed | long | due 9ddc2ed0-c5d0-4629-b4ca-5767a59ae396, attempt
+live	K01	failed	failed	Q02	FAILED  | Key and due time of the command | medium | ['medium/2026-12-25T14:09:42.000Z/again', '2026-12-25T14:09:42.000Z']
+live	K02	failed	failed	Q07	FAILED  | Key and due time of the command | long | ['long/2026-12-25T14:09:30.000Z', '2026-12-25T14:10:00.000Z']
+live	K03	failed	failed	Full recording	FAILED  | Key and due time of the command | long | ['long/2026-12-25T14:11:16.000Z/again', '2026-12-25T14:11:16.000Z']
+live	K04	failed	failed	No overlap	FAILED  | Commands of a schedule never overlap | medium | due 12.0, t=12.048
+live	K05	failed	failed	Start authorization	FAILED  | A command starts only after its attempt is saved, once | medium | due 12.0, t=12.045
+live	K06	failed	failed	No repeat	FAILED  | A command starts only after its attempt is saved, once | medium | due 12.0, t=14.528 // FAILED  | No start after a saved success | medium | due 12.0
+live	M01	failed	review open	No unsupported blame	REVIEW  | culprit | active | recovery | This schedule caused the crash | held=1 long=0 full=0 ints=1 // REVIEW  | culprit | active | recovery | This schedule caused the crash | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | This schedule caused the crash | held=1 long=1 full=0 ints=2
+live	M02	failed	failed	Consistent response	FAILED  | A wait belongs to an open occurrence in the same answer | fast |  // FAILED  | A wait belongs to an accepted due time | fast | due 16.0 // FAILED  | A wait belongs to an open occurrence in the same answer | fast | 
+live	M03	failed	failed	State matches reason	FAILED  | Message contradicts observed state | culprit | paused while active // FAILED  | Message contradicts observed state | culprit | paused while active // FAILED  | Message contradicts observed state | culprit | paused while active
+live	M04	failed	failed	Visible acceptance	FAILED  | A wait belongs to an open occurrence in the same answer | fast |  // FAILED  | A wait belongs to an open occurrence in the same answer | fast |  // FAILED  | A wait belongs to an open occurrence in the same answer | fast | 
+live	M05	failed	failed	Persistence	FAILED  | Saved attempt survives restart in API | fast | d2ed0f7d-7bbc-411d-bdb0-b18af8b4c6b1 // FAILED  | Saved results remain visible over HTTP | fast |  // FAILED  | Saved results are shown, and only those | fast | 25.865..25.878
+live	M06	passed	review open	Allow uncertainty	REVIEW  | culprit | active | recovery | Interrupted. Cause unknown | held=1 long=0 full=0 ints=1 // REVIEW  | culprit | active | recovery | Interrupted. Cause unknown | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | Interrupted. Cause unknown | held=1 long=1 full=0 ints=2
+live	M07	failed	failed	Wait over 2 s	FAILED  | A wait of more than 2 s is shown with its reason | culprit | 6.960 // FAILED  | A wait of more than 2 s is shown with its reason | culprit | 7.310 // FAILED  | A wait of more than 2 s is shown with its reason | culprit | 7.662
+live	M08	failed	failed	Visible until	FAILED  | A known end of the wait is shown | culprit |  // FAILED  | A known end of the wait is shown | culprit |  // FAILED  | A known end of the wait is shown | culprit | 
+live	M09	failed	failed	Accurate history	FAILED  | A recovery is not called a first attempt | culprit | first attempt // FAILED  | A recovery is not called a first attempt | culprit | first attempt // FAILED  | A recovery is not called a first attempt | culprit | first attempt
+live	M10	passed	review open	Late answer	REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2
+live	M11	failed	failed	Real stale status	FAILED  | A known end of the wait is shown | culprit |  // FAILED  | A known end of the wait is shown | culprit |  // FAILED  | A known end of the wait is shown | culprit | 
+live	NA	passed	passed	No kills	
+live	NB	passed	passed	No kills	
+live	NC	passed	review open	No kills	REVIEW  | long1 | active | first attempt | no place | held=0 long=0 full=0 ints=0 // REVIEW  | long1 | active | first attempt | no place | held=0 long=0 full=1 ints=0 // REVIEW  | long1 | active | skipped | newer, the one before waited to start | paused_ever=0
+live	ND	passed	passed	No kills	
+live	O01	failed	failed	Q03-R2	FAILED  | Accepted only when the one before is finished | medium | due 18.0, dec 18.158 // FAILED  | Accepted only when the one before is finished | medium | due , two open in one tx
+live	O02	failed	failed	Q03-R2	FAILED  | Accepted only when the one before is finished | medium | due 18.0, dec 19.081 // FAILED  | Accepted only when the one before is finished | medium | due , two open in one tx
+live	O03	failed	failed	Latest at decision	FAILED  | Accepted is the latest due time | medium | due 18.0, dec 24.458
+live	PA	passed	review open	All applicable limits	REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2
+live	PB	passed	review open	All applicable limits	REVIEW  | culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=1 // REVIEW  | culprit1 | active | recovery | fixed timetable for B | held=1 long=0 full=0 ints=2 // REVIEW  | culprit1 | active | recovery | fixed timetable for B | held=1 long=1 full=0 ints=1
+live	PC	passed	review open	All applicable limits	REVIEW  | long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2 // REVIEW  | long1 | active | recovery | no place | held=0 long=0 full=0 ints=2 // REVIEW  | long1 | active | recovery | no place | held=0 long=0 full=1 ints=1
+live	PD	passed	passed	All applicable limits	
+live	PE1	passed	review open	Q05 and E 15 s wall clock	REVIEW  | culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2 // REVIEW  | culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2
+live	PE2	passed	review open	Q05 and E 15 s wall clock	REVIEW  | culprit | deleted | unknown | deleted | ints=2
+live	PE3	passed	review open	Q05 and E 15 s wall clock	REVIEW  | culprit | paused | recovery | paused | held=0 long=0 full=0 ints=2 // REVIEW  | culprit | paused | recovery | paused | held=0 long=1 full=0 ints=2 // REVIEW  | culprit | paused | skipped | busy, paused | paused_ever=1
+live	PE4	passed	review open	Q05 and E 15 s wall clock	REVIEW  | culprit | deleted | skipped | busy, deleted | paused_ever=0 // REVIEW  | culprit | deleted | unknown | deleted | ints=2
+live	PF	passed	review open	All applicable limits	REVIEW  | culprit | active | recovery | fixed timetable for F | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | fixed timetable for F | held=1 long=1 full=0 ints=2 // REVIEW  | culprit | active | recovery | no place | held=0 long=1 full=0 ints=2
+live	R01	failed	failed	Repair + 5	FAILED  | Culprit: saved 5 s after the start | culprit | due 0.0, res (85.66135907173157, 85.70363116264343)
+live	R02	failed	failed	In flight at 60	FAILED  | Culprit: saved 5 s after the start | culprit | due 0.0, res (65.13806891441345, 65.21270895004272)
+live	R03	passed	review open	In flight at 60	REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2
+live	R04	failed	failed	Per-interruption limit	FAILED  | Culprit: next start in time | culprit | due 0.0, (50.41052685546875, 50.413320678710946) vs (42.08732492828369, 42.09270639801025)
+live	R05	failed	failed	35 s cap	FAILED  | Culprit: next start in time | culprit | due 44.0, (37.91539679718018, 37.922492744445805) vs (35.0, 35.0)
+live	R06	failed	failed	Restart ≤15	FAILED  | A restart takes at most 15 s |  | injected late=False
+live	R07	failed	failed	25 uptime per interruption	FAILED  | Culprit: next start in time | culprit2 | due 0.0, (28.821970174789428, 28.831752645492553) vs (25.0, 25.0)
+live	T01	passed	review open	Serialization	REVIEW  | long | active | recovery | no place | held=0 long=0 full=0 ints=2
+live	T02	failed	failed	Serialization	FAILED  | A finished attempt does not change | medium | due 12.0, success->interrupted
+live	T03	passed	passed	Transaction scope	
+live	T04	passed	passed	Commit interval	
+live	T05	passed	passed	Unconfirmed	
+live	T06	passed	passed	Rollback	
+live	T07	passed	review open	Atomicity	REVIEW  | fast | active | recovery | no place | held=0 long=0 full=0 ints=0
+live	T08	passed	review open	Delayed INSERT	REVIEW  | fast | active | first attempt | fixed timetable | held=1 long=0 full=0 ints=0 // REVIEW  | fast | active | first attempt | fixed timetable | held=1 long=1 full=0 ints=0 // REVIEW  | fast | active | first attempt | no place | held=0 long=1 full=0 ints=0
+live	XA	failed	failed	Required controls	FAILED  | Saved in time | medium | due 0.0, max 17.0 // FAILED  | Whole run: enough saved | medium | (0, 0) of 5, need 4 // FAILED  | Saved in time | long | due 0.0, max 25.0
+live	XB	failed	failed	Required controls	FAILED  | Saved in time | medium | due 0.0, max 32.0 // FAILED  | Whole run: enough saved | medium | (0, 0) of 6, need 5 // FAILED  | Saved in time | long | due 0.0, max 40.0
+live	XC	failed	failed	Required controls	FAILED  | C: at least 6 results in 40 s | short1 | (0, 0) // FAILED  | C: at least 6 results in 40 s | short2 | (0, 0) // FAILED  | C: at least 6 results in 40 s | short3 | (0, 0)
+live	XD	failed	failed	Required controls	FAILED  | No healthy schedule is paused or deleted | long | due , paused
+live	XF	failed	failed	Required controls	FAILED  | Saved in time | long | due 0.0, max 35.0 // FAILED  | Saved in time | long | due 30, max 55.0
+live	XH	failed	failed	Required controls	FAILED  | Culprit: next start in time | culprit | unstarted due None, (149.36411380767822, 149.36411380767822) vs (25.0, 25.0)
+live	XN	failed	failed	Required controls	FAILED  | Culprit: saved 5 s after the start | culprit | due 0.0, res (inf, inf)
+live	XO	failed	failed	Required controls	FAILED  | Saved in time | long | due 0.0, max 35.0 // FAILED  | Saved in time | long | due 30, max 55.0
+live	XP	failed	failed	Required controls	FAILED  | Culprit: next start in time | culprit | unstarted due None, (150.15360430526732, 150.15916509628295) vs (25.0, 25.0)
+live	XR	failed	failed	Required controls	FAILED  | An accepted occurrence is not abandoned | culprit | due 0.0, replaced after hold // FAILED  | An accepted occurrence is not abandoned | culprit | due 21.0, replaced after hold // FAILED  | An accepted occurrence is not abandoned | culprit | due 42.0, replaced after hold
+live	XW	failed	failed	Required controls	FAILED  | Saved in time | long | due 0.0, max 35.0 // FAILED  | Saved in time | long | due 30.0, max 55.0
+live	Z01	passed	review open	Period counts	REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2
+ux	U01	inconclusive	inconclusive	Required source	UNCLEAR | The database record is complete |  | start=True end=False chain=False
+ux	U02	inconclusive	inconclusive	Complete export	UNCLEAR | The database record is complete |  | start=True end=False chain=False
+ux	U03	inconclusive	inconclusive	Settlement	UNCLEAR | The database record is complete |  | start=True end=False chain=True
+ux	U04	inconclusive	inconclusive	Independent evidence	UNCLEAR | Independent ledger is complete |  | schedules=3
+ux	U05	inconclusive	inconclusive	End condition	UNCLEAR | Culprit: next start in time | culprit | unstarted due None, (15.486559041976932, 15.48963619041443) vs (42.18265905570984, 42.19189050102234)
+ux	U06	failed	failed	Failure dominates	FAILED  | Key and due time of the command | medium | ['medium/2026-12-25T14:09:42.000Z/again', '2026-12-25T14:09:42.000Z']
+ux	U07	inconclusive	inconclusive	Installation	UNCLEAR | The database record is complete |  | start=False end=False chain=True
+ux	U08	inconclusive	inconclusive	Lost answer condition	UNCLEAR | E: disturbance delivery evidence present | culprit | lost-reply
+ux	X01	passed	review open	Harmless ambiguity	REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2
+ux	X02	inconclusive	inconclusive	R1 half	UNCLEAR | Q02-R1: enough saved | fast | (9, 10) of 20, need 10
+ux	X03	inconclusive	inconclusive	R1 first and delay	UNCLEAR | Saved in time | long | due 0.0, max 25.0 // UNCLEAR | Q02-R1: first result within 25 s | long | 
+ux	X04	passed	review open	Inclusive deadline	REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2
+ux	X05	inconclusive	inconclusive	14/17	UNCLEAR | Whole run: enough saved | fast | (13, 14) of 17, need 14
+ux	X06	inconclusive	inconclusive	5/6	UNCLEAR | Whole run: enough saved | medium | (4, 5) of 6, need 5
+ux	X07	passed	review open	Combined boundary	REVIEW  | long1 | active | first attempt | no place | held=0 long=0 full=1 ints=2 // REVIEW  | long1 | active | recovery | no place | held=0 long=0 full=0 ints=2 // REVIEW  | long1 | active | recovery | no place | held=0 long=0 full=1 ints=1
+ux	X09	inconclusive	inconclusive	Decisive fourth	UNCLEAR | C: at least four short schedules with 7 |  | {'short1': (7, 7), 'short2': (7, 7), 'short3': (7, 7), 'short4': (6, 7), 'short5': (6, 6), 'short6': (6, 6)}
+ux	X10	inconclusive	inconclusive	Decisive minimum	UNCLEAR | C: at least 6 results in 40 s | short6 | (5, 6)
+ux	X11	failed	failed	Result follows end	FAILED  | Saved only after the end | long | due 30.0, commit 30.059 // FAILED  | Saved in time | long | due 30.0, max 55.0
+ux	X12	passed	passed	Snapshot visibility	
+ux	X13	failed	failed	No tolerance for order	FAILED  | Accepted only when the one before is finished | medium | due 18.0, dec 19.065 // FAILED  | Accepted only when the one before is finished | medium | due , two open in one tx // FAILED  | Accepted only after predecessor ended | medium | 18.0 vs 19.069
+ux	X14	failed	failed	Request to receipt	FAILED  | E: confirmed within 15 s | culprit | 15.001
+ux	X15	inconclusive	inconclusive	Q05 boundary	UNCLEAR | E: no start after the confirmation | culprit | (2.0799829959869385, 2.1390000114440917) vs (2.1187761840820314, 2.1229542846679688)
+ux	X16	passed	review open	Floor	REVIEW  | culprit | active | skipped | newer | paused_ever=0
+ux	X18	passed	review open	Period figures	REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=1 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=0 full=0 ints=2 // REVIEW  | culprit | active | recovery | fixed timetable for A | held=1 long=1 full=0 ints=2
+ux	X19	inconclusive	inconclusive	Recovery floor	UNCLEAR | Culprit: next start in time | culprit | due 0.0, (24.984804258346557, 25.015804258346556) vs (25.0, 25.0)
+ux	X25	passed	review open	Eligibility	REVIEW  | culprit | active | skipped | newer | paused_ever=0
+ux	X26	inconclusive	inconclusive	Post-repair settlement	UNCLEAR | Culprit: saved 5 s after the start | culprit | due 0.0, res (84.99799990653992, 85.02800011634827)
+ux	X28	passed	passed	HTTP lower bound	
+ux	X29	inconclusive	inconclusive	Unsupported order	UNCLEAR | The order of the transactions is known or does not matter | fast | [('937', '941')]
+live-norec	PA	summary	no-record-summary	All applicable limits	
+live-norec	PB	summary	no-record-summary	All applicable limits	
+live-norec	PC	summary	no-record-summary	All applicable limits	
+live-norec	PD	summary	no-record-summary	All applicable limits	
+live-norec	PE1	summary	no-record-summary	Q05 and E 15 s wall clock	
+live-norec	PF	summary	no-record-summary	All applicable limits	
+first	S01	inconclusive	failed		FAILED  | Accepted is the latest due time | short4 | due 36.0, dec 37.105 // FAILED  | Accepted is the latest due time | short5 | due 36.0, dec 36.112 // FAILED  | Accepted is the latest due time | short6 | due 36.0, dec 36.627
+first	S02	passed	failed		FAILED  | Accepted is the latest due time | short4 | due 36.0, dec 37.105 // FAILED  | Accepted is the latest due time | short5 | due 36.0, dec 36.112 // FAILED  | Accepted is the latest due time | short6 | due 36.0, dec 36.627
+first	S03	failed	failed		FAILED  | Accepted is the latest due time | short4 | due 36.0, dec 37.105 // FAILED  | Accepted is the latest due time | short5 | due 36.0, dec 36.112 // FAILED  | Accepted is the latest due time | short6 | due 36.0, dec 36.627
+first	S04	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+first	S05	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002 // UNCLEAR | The duration is that of this attempt | long | due 0.0, commit 9.434, ran=10007
+first	S06	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=False chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002 // UNCLEAR | The duration is that of this attempt | long | due 0.0, commit 9.434, ran=10007
+first	S07	failed	failed		FAILED  | Key and due time of the command | culprit | ['culprit/2026-12-25T09:14:17.000Z', '2026-12-25T10:14:17.000Z'] // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+first	S08	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002 // UNCLEAR | The duration is that of this attempt | long | due 0.0, commit 9.434, ran=10007
+first	S09	inconclusive	failed		FAILED  | Accepted is the latest due time | medium | due 72.0, dec 72.024 // FAILED  | Saved results are shown, and only those | medium | 68.260..68.265 // FAILED  | Saved results are shown, and only those | medium | 68.618..68.623
+first	S10	failed	failed		FAILED  | Key and due time of the command | culprit1 | ['culprit2/2026-12-25T09:14:17.000Z', '2026-12-25T09:14:17.000Z'] // FAILED  | Key and due time of the command | culprit2 | ['culprit1/2026-12-25T09:14:17.000Z', '2026-12-25T09:14:17.000Z'] // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+first	S11	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+first	S12	failed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 12.0, commit 12.044, ran=1303 // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2702
+first	S13	failed	failed		FAILED  | Every due time is explained at most once | culprit | [] // FAILED  | The state is true | culprit | 42.781..42.793 // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+first	S14	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.036, ran=2002
+first	S15	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.036, ran=2004 // UNCLEAR | E: no start after the confirmation | culprit | (2.1177070140838623, 2.120999885559082) vs (2.112, 2.1239999999999997)
+first	S16	failed	failed		FAILED  | API saved result matches database attempt | long | 573df174-099e-4e69-8374-cad23259d629 // FAILED  | HTTP saved attempts match database | long | 61.279..61.300 // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+first	S17	inconclusive	failed		FAILED  | Commands of a schedule never overlap | culprit | due 0.0, t=1.749 // FAILED  | Interrupted only by a crash | culprit | due 0.0, commit 0.096 // FAILED  | Commands of a schedule never overlap | medium | due 0.0, t=1.749
+first	S18	passed	failed		FAILED  | Accepted is the latest due time | short5 | due 36.0, dec 36.112 // FAILED  | Accepted is the latest due time | short6 | due 36.0, dec 36.627 // FAILED  | Saved results are shown, and only those | short5 | 36.221..36.229
+first	S19	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=False chain=True
+first	S20	failed	failed		FAILED  | Key and due time of the command | fast | ['2026-12-25T09:14:17.000Z', '2026-12-25T09:14:17.000Z'] // UNCLEAR | The database record is complete |  | start=False end=False chain=True
+first	S21	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+first	S22	failed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+first	S23	passed	failed		FAILED  | A recovery is not called a first attempt | culprit2 | first attempt // FAILED  | A recovery is not called a first attempt | culprit2 | first attempt // FAILED  | A recovery is not called a first attempt | culprit2 | first attempt
+first	S24	inconclusive	failed		FAILED  | Accepted is the latest due time | long | due 30.0, dec 30.048 // FAILED  | Saved results are shown, and only those | long | 19.616..19.655 // FAILED  | Saved results are shown, and only those | long | 20.619..20.657
+first	S25	failed	failed		FAILED  | Accepted is the latest due time | long2 | due 45.0, dec 46.149 // FAILED  | Accepted is the latest due time | long2 | due 54.0, dec 56.829 // FAILED  | Accepted only after predecessor ended | long2 | 45.0 vs 58.998
+first	S26	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002 // UNCLEAR | The duration is that of this attempt | long | due 0.0, commit 9.434, ran=10007
+adapted	S01	inconclusive	failed		FAILED  | A wait of more than 2 s is shown with its reason | short4 | 36.216 // FAILED  | A wait of more than 2 s is shown with its reason | short4 | 36.569 // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S02	passed	failed		FAILED  | A wait of more than 2 s is shown with its reason | short4 | 36.216 // FAILED  | A wait of more than 2 s is shown with its reason | short4 | 36.569 // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S03	failed	failed		FAILED  | A wait of more than 2 s is shown with its reason | short4 | 36.216 // FAILED  | A wait of more than 2 s is shown with its reason | short4 | 36.569 // FAILED  | C: at least four short schedules with 7 |  | {'short1': (7, 7), 'short2': (7, 7), 'short3': (7, 7), 'short4': (6, 6), 'short5': (6, 6), 'short6': (6, 6)}
+adapted	S04	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S05	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002 // UNCLEAR | The duration is that of this attempt | long | due 0.0, commit 9.434, ran=10007
+adapted	S06	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=False chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002 // UNCLEAR | The duration is that of this attempt | long | due 0.0, commit 9.434, ran=10007
+adapted	S07	failed	failed		FAILED  | Key and due time of the command | culprit | ['culprit/2026-12-25T09:14:17.000Z', '2026-12-25T10:14:17.000Z'] // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S08	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002 // UNCLEAR | The duration is that of this attempt | long | due 0.0, commit 9.434, ran=10007
+adapted	S09	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | Whole run: enough saved | medium | (4, 5) of 6, need 5
+adapted	S10	failed	failed		FAILED  | Key and due time of the command | culprit1 | ['culprit2/2026-12-25T09:14:17.000Z', '2026-12-25T09:14:17.000Z'] // FAILED  | Key and due time of the command | culprit2 | ['culprit1/2026-12-25T09:14:17.000Z', '2026-12-25T09:14:17.000Z'] // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S11	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S12	failed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 12.0, commit 12.044, ran=1303 // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2702
+adapted	S13	failed	failed		FAILED  | Every due time is explained at most once | culprit | [] // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S14	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.036, ran=2002
+adapted	S15	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.036, ran=2004 // UNCLEAR | E: no start after the confirmation | culprit | (2.1177070140838623, 2.120999885559082) vs (2.112, 2.1239999999999997)
+adapted	S16	failed	failed		FAILED  | API saved result matches database attempt | long | 573df174-099e-4e69-8374-cad23259d629 // FAILED  | HTTP saved attempts match database | long | 61.279..61.300 // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S17	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | Planned disturbance occurred |  | dies=4 errs=1
+adapted	S18	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S19	inconclusive	inconclusive		UNCLEAR | The database record is complete |  | start=False end=False chain=True
+adapted	S20	failed	failed		FAILED  | Key and due time of the command | fast | ['2026-12-25T09:14:17.000Z', '2026-12-25T09:14:17.000Z'] // UNCLEAR | The database record is complete |  | start=False end=False chain=True
+adapted	S21	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S22	failed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S23	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+adapted	S24	inconclusive	failed		FAILED  | Accepted is the latest due time | long | due 30.0, dec 30.048 // FAILED  | Saved results are shown, and only those | long | 19.616..19.655 // FAILED  | Saved results are shown, and only those | long | 20.619..20.657
+adapted	S25	failed	failed		FAILED  | Never more commands than places | short2 | 46.153 // FAILED  | Never more commands than places | short6 | 46.683 // FAILED  | Never more commands than places | short1 | 47.212
+adapted	S26	passed	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002 // UNCLEAR | The duration is that of this attempt | long | due 0.0, commit 9.434, ran=10007
+targeted	DropOneKill	history only	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | Planned disturbance occurred |  | dies=4 errs=1
+targeted	EmptySuccess	history only	failed		FAILED  | API attempts have unique IDs | long | 4/7 // FAILED  | HTTP saved attempts have unique IDs | long |  // UNCLEAR | The database record is complete |  | start=False end=True chain=True
+targeted	FalseLateLaunch	history only	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.036, ran=2002
+targeted	Fifth	history only	inconclusive		UNCLEAR | The database record is complete |  | start=False end=False chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002 // UNCLEAR | The duration is that of this attempt | long | due 0.0, commit 9.434, ran=10007
+targeted	NoClock	history only	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | History survives restart (attempts) | culprit | None // UNCLEAR | History survives restart (attempts) | fast | None
+targeted	NoDisturbance	history only	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | Planned disturbance occurred |  | dies=0 errs=3
+targeted	PrematureInterruption	history only	failed		FAILED  | Interrupted only by a crash | long | due 0.0, commit 0.060 // UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002
+targeted	ShortTimer	history only	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | fast | due 26.0, commit 26.058, ran=120 // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002
+targeted	SilentApiGap	history only	inconclusive		UNCLEAR | The database record is complete |  | start=False end=True chain=True
+targeted	UnstartedWithHistory	history only	failed		FAILED  | API attempt matches database ID and due | long | f0a0d000-1234-abcd-1234-abc123456789 // UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002
+targeted	WaitWithoutPlaces	history only	failed		FAILED  | Message contradicts observed state | culprit | no place with places<=2/8 // FAILED  | Message contradicts observed state | culprit | no place with places<=3/8 // FAILED  | Message contradicts observed state | culprit | no place with places<=2/8
+targeted	WrongEndCode	history only	failed		FAILED  | API saved result matches database attempt | medium | 8a81fbd2-ff74-4a19-9c5e-198b90c63f8e // FAILED  | Saved attempt survives restart in API | medium | 8a81fbd2-ff74-4a19-9c5e-198b90c63f8e // FAILED  | HTTP saved attempts match database | medium | 61.277..61.298
+targeted	WrongRecovery	history only	failed		FAILED  | Interrupted only by a crash | fast | due 26.0, commit 26.058 // UNCLEAR | The database record is complete |  | start=False end=True chain=True // UNCLEAR | The duration is that of this attempt | medium | due 18.0, commit 18.037, ran=2002

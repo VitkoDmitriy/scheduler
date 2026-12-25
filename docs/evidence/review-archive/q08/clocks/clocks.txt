@@ -1,0 +1,32 @@
+CHECK A-rec2/0-unprotected-A: rec=True open_tx=0 trig_start=4 trig_end=4 removed={'dropped': True, 'remaining_triggers': 0} rebuild_diffs={}
+CHECK A-rec2/1-timetable-A: rec=True open_tx=0 trig_start=4 trig_end=4 removed={'dropped': True, 'remaining_triggers': 0} rebuild_diffs={}
+CHECK C-rec/0-unprotected-C: rec=True open_tx=0 trig_start=4 trig_end=4 removed={'dropped': True, 'remaining_triggers': 0} rebuild_diffs={}
+CHECK C-rec/1-x-started-first-C: rec=True open_tx=0 trig_start=4 trig_end=4 removed={'dropped': True, 'remaining_triggers': 0} rebuild_diffs={}
+
+=== 1. Host <-> VM Clock Offset (t_vm - t_host, ms) ===
+  phase=start : {'n': 4, 'min': -0.791, 'p50': -0.717, 'p95': -0.59, 'p99': -0.59, 'max': -0.59}
+  phase=during: {'n': 18, 'min': -1.4, 'p50': -0.412, 'p95': -0.056, 'p99': -0.056, 'max': -0.056}
+  phase=end   : {'n': 4, 'min': -1.217, 'p50': -1.158, 'p95': -0.357, 'p99': -0.357, 'max': -0.357}
+  ALL       : {'n': 26, 'min': -1.4, 'p50': -0.604, 'p95': -0.198, 'p99': -0.056, 'max': -0.056}
+  half_rtt  : {'n': 26, 'min': 0.213, 'p50': 0.43, 'p95': 2.035, 'p99': 2.082, 'max': 2.082}
+  bounds    : worst_lo=-3.483ms, worst_hi=1.377ms, run_drifts=[0.242, -0.197, -0.367, -0.5]
+
+=== 2. In-VM Clock Differences (ms) ===
+  db_at - svc_accepted (Date.now) : {'n': 193, 'min': 1.438, 'p50': 3.342, 'p95': 8.077, 'p99': 11.661, 'max': 11.95}
+  db_at - svc_begun    (Date.now) : {'n': 355, 'min': 1.371, 'p50': 2.441, 'p95': 4.979, 'p99': 9.104, 'max': 13.319}
+  db_at - svc_ended    (Date.now) : {'n': 172, 'min': 4.243, 'p50': 6.843, 'p95': 15.813, 'p99': 18.319, 'max': 26.367}
+  svc_ended - cmd_E    (both ms)  : {'n': 172, 'min': 0, 'p50': 1, 'p95': 6, 'p99': 7, 'max': 7}
+  cmd_S - att_commit   (ms - us)  : {'n': 355, 'min': 0.263, 'p50': 1.795, 'p95': 3.428, 'p99': 5.083, 'max': 6.348}
+  save_commit - cmd_E  (us - ms)  : {'n': 172, 'min': 6.247, 'p50': 9.316, 'p95': 22.576, 'p99': 24.791, 'max': 28.791}
+  vm_die - host_kill   (VM - Host): {'n': 63, 'min': -10.385, 'p50': -4.683, 'p95': -1.019, 'p99': 0.102, 'max': 0.102}
+
+=== 3. Commit -> Saving Upper Bound (method.md Sec 1, ms) ===
+  ALL commit -> next visible DB change (missing=0): {'n': 172, 'min': 0.546, 'p50': 182.73, 'p95': 1794.113, 'p99': 1821.177, 'max': 1829.887}
+  ALL commit -> first 1Hz HTTP answer               : {'n': 172, 'min': 1.392, 'p50': 432.477, 'p95': 1204.58, 'p99': 1977.213, 'max': 1978.588}
+  ALL commit -> method Sec 1 min(DB, HTTP)          : {'n': 172, 'min': 0.546, 'p50': 50.648, 'p95': 722.868, 'p99': 1275.618, 'max': 1319.619}
+  Workload A: DB={'n': 98, 'min': 4.149, 'p50': 1195.618, 'p95': 1804.876, 'p99': 1829.887, 'max': 1829.887}
+  Workload A: HTTP={'n': 98, 'min': 8.958, 'p50': 355.771, 'p95': 1909.716, 'p99': 1978.588, 'max': 1978.588}
+  Workload A: Method={'n': 98, 'min': 4.149, 'p50': 265.388, 'p95': 1191.286, 'p99': 1319.619, 'max': 1319.619}
+  Workload C: DB={'n': 74, 'min': 0.546, 'p50': 17.869, 'p95': 50.648, 'p99': 53.468, 'max': 53.468}
+  Workload C: HTTP={'n': 74, 'min': 1.392, 'p50': 522.801, 'p95': 1002.987, 'p99': 1020.136, 'max': 1020.136}
+  Workload C: Method={'n': 74, 'min': 0.546, 'p50': 17.03, 'p95': 50.648, 'p99': 53.468, 'max': 53.468}

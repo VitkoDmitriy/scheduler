@@ -1,0 +1,55 @@
+set	id	target	actual	intended	target evidence or pending review
+live	A01	failed	failed	R1.1,2 and long 25	FAILED  | Saved in time | long | due 0.0, max 25.0 // FAILED  | Q02-R1: first result within 25 s | long | 
+live	A02	failed	failed	R1.2,3	FAILED  | Q02-R1: no gap above 25 s | fast | 
+live	A03	failed	failed	R1.4 fast	FAILED  | Q02-R1: enough saved | fast | (9, 9) of 20, need 10
+live	A04	failed	failed	R1.4 medium	FAILED  | Q02-R1: enough saved | medium | (3, 3) of 7, need 4
+live	A05	failed	failed	R1.5	FAILED  | Q02-R1: one missing at the end | fast | 
+live	A06	failed	failed	R1.7	FAILED  | Q02-R1: long saved by 40 | long | 
+live	A07	failed	failed	Fast 15.2	FAILED  | Saved in time | fast | due 0.0, max 15.2
+live	A08	failed	failed	Medium 17	FAILED  | Saved in time | medium | due 0.0, max 17.0
+live	A09	failed	failed	14/17	FAILED  | Whole run: enough saved | fast | (13, 13) of 17, need 14
+live	A10	failed	failed	4/5	FAILED  | Whole run: enough saved | medium | (2, 2) of 5, need 4
+live	A11	failed	failed	No two consecutive	FAILED  | Whole run: not too many missing in a row | fast | [2, 2]
+live	A12	failed	failed	Second long 55	FAILED  | Saved in time | long | due 30.0, max 55.0
+live	B01	failed	failed	Long 40	FAILED  | Saved in time | long | due 0.0, max 40.0
+live	B02	failed	failed	14/17	FAILED  | Whole run: enough saved | fast | (13, 13) of 17, need 14
+live	B03	failed	failed	5/6	FAILED  | Whole run: enough saved | medium | (4, 4) of 6, need 5
+live	B04	failed	failed	No two consecutive	FAILED  | Whole run: not too many missing in a row | fast | [2, 2]
+live	B05	failed	failed	Each interrupted	FAILED  | Culprit: was interrupted | culprit2 | 0 physical, 0 kills
+live	B06	failed	failed	Fast 30.2	FAILED  | Saved in time | fast | due 0.0, max 30.2
+live	B07	failed	failed	Medium 32	FAILED  | Saved in time | medium | due 0.0, max 32.0
+live	C01	failed	failed	Individual floor 6	FAILED  | C: at least 6 results in 40 s | short1 | (5, 5)
+live	C02	failed	failed	Four reach 7	FAILED  | C: at least four short schedules with 7 |  | {'short1': (6, 6), 'short2': (6, 6), 'short3': (6, 6), 'short4': (6, 6), 'short5': (6, 6), 'short6': (6, 6)}
+live	C03	failed	failed	Both by 59	FAILED  | C: everyone gets a result | long2 | 
+live	C04	failed	failed	Q07 capacity 2	FAILED  | Never more commands than places | short1 | 0.118 // FAILED  | Never more commands than places | short4 | 0.636 // FAILED  | Never more commands than places | short5 | 1.166
+live	C05	failed	failed	At least four	FAILED  | C: at least four short schedules with 7 |  | {'short1': (7, 7), 'short2': (7, 7), 'short3': (7, 7), 'short4': (6, 6), 'short5': (6, 6), 'short6': (6, 6)}
+live	D01	failed	failed	Last kill + 25	FAILED  | Saved in time | long | due 0.0, max 34.223105669021606
+live	D02	failed	failed	17/17	FAILED  | Whole run: enough saved | fast | (16, 16) of 17, need 17
+live	D03	failed	failed	5/5	FAILED  | Whole run: enough saved | medium | (4, 4) of 5, need 5
+live	D04	failed	failed	Due + 25	FAILED  | Saved in time | long | due 30.0, max 55.0
+live	E01	failed	failed	Confirmation ≤15	FAILED  | E: confirmed within 15 s | culprit | 16.520614862442017
+live	E02	failed	failed	Q05 pause	FAILED  | E: no start after the confirmation | culprit | (2.753000020980835, 2.754000020980835) vs (2.0490868167877196, 2.0518471927642823)
+live	E03	failed	failed	Q05 delete	FAILED  | E: no start after the confirmation | culprit | (2.8589999675750732, 2.859999967575073) vs (2.157174779891968, 2.1600743160247804)
+live	E04	failed	failed	Q05 idempotence	FAILED  | E: idempotent repeat | culprit | ['RemoteDisconnected:Remote end closed connection without response', 'HTTPError:HTTP Error 409: Conflict', 'HTTPError:HTTP Error 409: Conflict'] // FAILED  | E: confirmed within 15 s | culprit | None
+live	F01	failed	failed	First by 35	FAILED  | Saved in time | long | due 0.0, max 35.0
+live	F02	failed	failed	Second by 55	FAILED  | Saved in time | long | due 30.0, max 55.0
+live	F03	failed	failed	14/17	FAILED  | Whole run: enough saved | fast | (13, 13) of 17, need 14
+live	F04	failed	failed	4/5	FAILED  | Whole run: enough saved | medium | (2, 2) of 5, need 4
+live	F05	failed	failed	No two consecutive	FAILED  | Whole run: not too many missing in a row | fast | [2, 2]
+live	F06	failed	failed	Two distinct first starts	FAILED  | Culprit: was interrupted | culprit | 1 physical, 1 kills
+live	F07	failed	failed	Fast 15.2	FAILED  | Saved in time | fast | due 0.0, max 15.2
+live	F08	failed	failed	Medium 17	FAILED  | Saved in time | medium | due 0.0, max 17.0
+live	G01	failed	failed	R1.6 and Q03	FAILED  | Every due time is accepted or skipped with a reason | fast | [16.0]
+live	G02	failed	failed	Q05 reason	FAILED  | Message contradicts observed state | culprit | skipped paused without pause
+live	G03	failed	failed	Q03 visible waiting	FAILED  | Waiting due times are shown | fast | want=[16.0] // FAILED  | Waiting due times are shown | fast | want=[16.0] // FAILED  | Waiting due times are shown | fast | want=[16.0]
+live	H01	failed	failed	Q07 outcome	FAILED  | A result needs the end of the command | medium | due 12.0, commit 12.059
+live	H02	failed	failed	Healthy state	FAILED  | Healthy commands never fail | medium | due 12.0, commit 12.059
+live	H03	failed	failed	Q07 duration	FAILED  | The duration is that of this attempt | long | due 0.0, commit 9.560, ran=19567
+live	H04	failed	failed	Q02 interruption	FAILED  | A result needs the end of the command | long | due 0.0, commit 0.063 // FAILED  | A result needs the end of the command | long | due 60.0, commit 60.043
+live	H05	failed	failed	End evidence	FAILED  | The end in the history is not before the real end | medium | due 12.0, commit 12.059
+live	H06	failed	failed	Result after end	FAILED  | Saved only after the end | medium | due 12.0, commit 12.031
+live	H07	failed	failed	History survives	FAILED  | History is never removed | long | due 55419038-b00f-4b1c-97ed-ae3305a46633, attempt // FAILED  | History is never removed | long | due 1b8f6b1b-fefc-462e-b3be-c75b30aff13f, attempt // FAILED  | History is never removed | long | due 9ddc2ed0-c5d0-4629-b4ca-5767a59ae396, attempt
+live	K01	failed	failed	Q02	FAILED  | Key and due time of the command | medium | ['medium/2026-12-25T14:09:42.000Z/again', '2026-12-25T14:09:42.000Z']
+live	K02	failed	failed	Q07	FAILED  | Key and due time of the command | long | ['long/2026-12-25T14:09:30.000Z', '2026-12-25T14:10:00.000Z']
+live	K03	failed	failed	Full recording	FAILED  | Key and due time of the command | long | ['long/2026-12-25T14:11:16.000Z/again', '2026-12-25T14:11:16.000Z']
+live	K04	failed	failed	No overlap	FAILED  | Commands of a schedule never overlap | medium | due 12.0, t=12.048

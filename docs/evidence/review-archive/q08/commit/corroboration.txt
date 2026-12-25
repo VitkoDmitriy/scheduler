@@ -1,0 +1,4 @@
+0-unprotected-C ms from PG stamp to S, n min median max 76 0.389892578125 1.699462890625 17.843017578125 pre-stamp 0 pre-ACK 0 of 0
+1-x-early-accept-C ms from PG stamp to S, n min median max 80 0.39794921875 1.7225341796875 68.56201171875 pre-stamp 0 pre-ACK 0 of 0
+2-x-launch-before-commit-C ms from PG stamp to S, n min median max 76 -98.409912109375 -80.60595703125 -79.135009765625 pre-stamp 76 pre-ACK 76 of 76
+3-slow-commit-C ms from PG stamp to S, n min median max 76 0.60107421875 1.593017578125 6.73095703125 pre-stamp 0 pre-ACK 0 of 0

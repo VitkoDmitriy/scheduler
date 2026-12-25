@@ -1,0 +1,7 @@
+J18 passed 412 1648
+J19 failed 412 1648
+J20 passed 279 1225
+J21 inconclusive 279 1165
+J22 inconclusive 207 884
+J23 passed 419 1579
+J24 inconclusive 419 1579

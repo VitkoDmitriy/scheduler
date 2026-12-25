@@ -1,0 +1,123 @@
+================ 1. WORKLOADS (A, B, C, D, F + A-swap) ================
+--- AR (restarts=0.3s (all UID perms)) ---
+  A     :  4/ 4 PASS | cr=4..4 med_ext=2..2 long_ext=2..2 | errs=[]
+  B     :  5/ 5 PASS | cr=5..5 med_ext=3..3 long_ext=3..3 | errs=[]
+  C     :  4/ 8 PASS | cr=7..7 | errs=[(0, ['C [5, 5, 4, 4, 4, 4]']), (1, ['C [6, 6, 6, 6, 5, 7]'])]
+  D     :  3/ 3 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     :  4/ 4 PASS | cr=4..4 med_ext=1..1 long_ext=2..2 | errs=[]
+  A-swap:  0/ 4 PASS | cr=36..36 med_ext=19..19 long_ext=36..36 | errs=[(0, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<4', 'medium row=5', 'R1 medium 0<4', 'R1 medium gap', 'R1 long0']), (1, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<4', 'medium row=5', 'R1 medium 0<4', 'R1 medium gap', 'R1 long0'])]
+--- AR (restarts=0.5..1.2s (20 jittered)) ---
+  A     : 20/20 PASS | cr=4..4 med_ext=3..3 long_ext=2..2 | errs=[]
+  B     : 20/20 PASS | cr=5..5 med_ext=3..3 long_ext=3..3 | errs=[]
+  C     :  8/20 PASS | cr=7..7 | errs=[(0, ['C [5, 5, 4, 4, 4, 4]']), (1, ['C [6, 6, 6, 6, 5, 7]'])]
+  D     : 20/20 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     : 20/20 PASS | cr=4..4 med_ext=1..1 long_ext=2..2 | errs=[]
+  A-swap:  0/20 PASS | cr=26..28 med_ext=14..15 long_ext=26..28 | errs=[(0, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'fast 13<14', 'fast row=4', 'medium 0<4', 'medium row=5', 'R1 medium 0<4', 'R1 medium gap', 'R1 long0']), (1, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'fast 13<14', 'fast row=4', 'medium 0<4', 'medium row=5', 'R1 medium 0<4', 'R1 medium gap', 'R1 long0'])]
+--- S1 (restarts=0.3s (all UID perms)) ---
+  A     :  4/ 4 PASS | cr=5..6 med_ext=3..4 long_ext=2..2 | errs=[]
+  B     :  2/ 5 PASS | cr=10..10 med_ext=3..4 long_ext=3..3 | errs=[(0, [('culprit1', 'int', 51.36, '48.1>48.0')]), (2, ['medium 4<5', 'medium row=2'])]
+  C     :  8/ 8 PASS | cr=7..7 | errs=[]
+  D     :  3/ 3 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     :  4/ 4 PASS | cr=5..5 med_ext=2..3 long_ext=2..2 | errs=[]
+  A-swap:  4/ 4 PASS | cr=5..6 med_ext=3..4 long_ext=2..2 | errs=[]
+--- S1 (restarts=0.5..1.2s (20 jittered)) ---
+  A     : 14/20 PASS | cr=5..6 med_ext=2..4 long_ext=2..2 | errs=[(1, ['medium0=17.7']), (5, ['medium0=17.7'])]
+  B     :  7/20 PASS | cr=10..10 med_ext=3..4 long_ext=3..3 | errs=[(2, ['medium 4<5', 'medium row=2']), (3, ['medium 4<5', 'medium row=2'])]
+  C     : 20/20 PASS | cr=7..7 | errs=[]
+  D     : 20/20 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     : 20/20 PASS | cr=5..5 med_ext=3..3 long_ext=2..2 | errs=[]
+  A-swap: 14/20 PASS | cr=5..6 med_ext=2..4 long_ext=2..2 | errs=[(1, ['medium0=17.7']), (5, ['medium0=17.7'])]
+--- R3c (restarts=0.3s (all UID perms)) ---
+  A     :  4/ 4 PASS | cr=5..6 med_ext=3..3 long_ext=2..2 | errs=[]
+  B     :  5/ 5 PASS | cr=10..11 med_ext=4..7 long_ext=3..3 | errs=[]
+  C     :  8/ 8 PASS | cr=7..7 | errs=[]
+  D     :  3/ 3 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     :  4/ 4 PASS | cr=5..5 med_ext=2..2 long_ext=2..2 | errs=[]
+  A-swap:  4/ 4 PASS | cr=5..6 med_ext=3..3 long_ext=2..2 | errs=[]
+--- R3c (restarts=0.5..1.2s (20 jittered)) ---
+  A     : 15/20 PASS | cr=5..6 med_ext=2..3 long_ext=2..2 | errs=[(1, ['medium0=17.7']), (5, ['medium0=17.7'])]
+  B     : 20/20 PASS | cr=10..10 med_ext=3..7 long_ext=3..3 | errs=[]
+  C     : 20/20 PASS | cr=7..7 | errs=[]
+  D     : 20/20 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     : 20/20 PASS | cr=5..5 med_ext=2..2 long_ext=2..2 | errs=[]
+  A-swap: 15/20 PASS | cr=5..6 med_ext=2..3 long_ext=2..2 | errs=[(1, ['medium0=17.7']), (5, ['medium0=17.7'])]
+--- R3c-top (restarts=0.3s (all UID perms)) ---
+  A     :  3/ 4 PASS | cr=6..6 med_ext=3..4 long_ext=3..4 | errs=[(0, ['long0=41.5', 'long30=61.6', 'R1 long0'])]
+  B     :  0/ 5 PASS | cr=10..11 med_ext=6..6 long_ext=3..7 | errs=[(0, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<5', 'medium row=6']), (1, ['medium0=1000000000.0', 'medium 0<5', 'medium row=6'])]
+  C     :  8/ 8 PASS | cr=7..7 | errs=[]
+  D     :  3/ 3 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     :  4/ 4 PASS | cr=5..5 med_ext=3..3 long_ext=2..2 | errs=[]
+  A-swap:  3/ 4 PASS | cr=6..6 med_ext=3..4 long_ext=3..4 | errs=[(0, ['long0=41.5', 'long30=61.6', 'R1 long0'])]
+--- R3c-top (restarts=0.5..1.2s (20 jittered)) ---
+  A     : 10/20 PASS | cr=6..6 med_ext=2..4 long_ext=3..4 | errs=[(0, ['long0=44.6', 'long30=64.7', 'R1 long0']), (1, ['medium0=17.7'])]
+  B     :  0/20 PASS | cr=10..12 med_ext=6..6 long_ext=3..7 | errs=[(0, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<5', 'medium row=6']), (1, ['medium0=1000000000.0', 'medium 0<5', 'medium row=6'])]
+  C     : 20/20 PASS | cr=7..7 | errs=[]
+  D     : 20/20 PASS | cr=3..3 med_ext=1..1 long_ext=3..3 | errs=[]
+  F     : 20/20 PASS | cr=5..5 med_ext=2..3 long_ext=2..2 | errs=[]
+  A-swap: 10/20 PASS | cr=6..6 med_ext=2..4 long_ext=3..4 | errs=[(0, ['long0=44.6', 'long30=64.7', 'R1 long0']), (1, ['medium0=17.7'])]
+--- R3c-p1 (restarts=0.3s (all UID perms)) ---
+  A     :  4/ 4 PASS | cr=5..5 med_ext=1..2 long_ext=1..1 | errs=[]
+  B     :  5/ 5 PASS | cr=11..11 med_ext=3..4 long_ext=3..3 | errs=[]
+  C     :  8/ 8 PASS | cr=7..7 | errs=[]
+  D     :  3/ 3 PASS | cr=3..3 med_ext=1..2 long_ext=2..3 | errs=[]
+  F     :  4/ 4 PASS | cr=5..5 med_ext=1..3 long_ext=1..1 | errs=[]
+  A-swap:  4/ 4 PASS | cr=5..5 med_ext=1..2 long_ext=1..1 | errs=[]
+--- R3c-p1 (restarts=0.5..1.2s (20 jittered)) ---
+  A     : 20/20 PASS | cr=5..5 med_ext=1..3 long_ext=1..1 | errs=[]
+  B     : 20/20 PASS | cr=10..11 med_ext=4..6 long_ext=2..3 | errs=[]
+  C     : 10/20 PASS | cr=7..7 | errs=[(0, ['C long2>59']), (4, ['C long2>59'])]
+  D     : 20/20 PASS | cr=3..3 med_ext=1..2 long_ext=2..3 | errs=[]
+  F     : 20/20 PASS | cr=5..5 med_ext=1..4 long_ext=1..1 | errs=[]
+  A-swap: 20/20 PASS | cr=5..5 med_ext=1..3 long_ext=1..1 | errs=[]
+
+================ 2. LONG-TERM 1h (7d, n=51) ================
+
+=== LONG-TERM 1h (AR, 7d, n=51 trials) ===
+  -- permanent --
+    k=1: d1=51..88 d7=31..34 dl_bad=0 | D=10.0m: never=0/51 max=39.0m ext=34 | D=59.9m: never=0/51 max=6.1h ext=37
+    k=2: d1=64..160 d7=37..40 dl_bad=0 | D=10.0m: never=0/51 max=2.2h ext=59 | D=59.9m: never=0/51 max=9.0h ext=79
+    k=3: d1=105..215 d7=41..48 dl_bad=0 | D=10.0m: never=0/51 max=5.1h ext=92 | D=59.9m: never=0/51 max=10.9h ext=109
+  -- recurring --
+    k=1: d1=17..41 d7=17..34 dl_bad=0 | D=10.0m: never=0/51 max=36.1m ext=7 | D=59.9m: never=0/51 max=7.5h ext=13
+    k=2: d1=30..68 d7=28..40 dl_bad=0 | D=10.0m: never=0/51 max=55.3m ext=9 | D=59.9m: never=0/51 max=12.8h ext=36
+    k=3: d1=43..95 d7=34..48 dl_bad=0 | D=10.0m: never=0/51 max=4.1h ext=42 | D=59.9m: never=0/51 max=14.9h ext=52
+
+=== LONG-TERM 1h (S1, 7d, n=51 trials) ===
+  -- permanent --
+    k=1: d1=23..25 d7=16..17 dl_bad=51 | D=10.0m: never=0/51 max=19.7m ext=2 | D=59.9m: never=0/51 max=119.6m ext=2
+    k=2: d1=38..48 d7=24..36 dl_bad=51 | D=10.0m: never=0/51 max=76.8m ext=3 | D=59.9m: never=0/51 max=2.2h ext=3
+    k=3: d1=59..62 d7=36..39 dl_bad=51 | D=10.0m: never=0/51 max=27.1m ext=4 | D=59.9m: never=0/51 max=119.6m ext=4
+  -- recurring --
+    k=1: d1=17..21 d7=15..18 dl_bad=51 | D=10.0m: never=0/51 max=19.8m ext=2 | D=59.9m: never=0/51 max=2.8h ext=2
+    k=2: d1=26..31 d7=24..27 dl_bad=40 | D=10.0m: never=0/51 max=85.1m ext=3 | D=59.9m: never=0/51 max=3.3h ext=4
+    k=3: d1=38..50 d7=36..39 dl_bad=47 | D=10.0m: never=0/51 max=66.5m ext=4 | D=59.9m: never=0/51 max=3.3h ext=6
+
+=== LONG-TERM 1h (R3c, 7d, n=51 trials) ===
+  -- permanent --
+    k=1: d1=33..34 d7=23..25 dl_bad=0 | D=10.0m: never=0/51 max=37.3m ext=8 | D=59.9m: never=0/51 max=17.1h ext=23
+    k=2: d1=66..73 d7=46..50 dl_bad=0 | D=10.0m: never=0/51 max=66.6m ext=10 | D=59.9m: never=0/51 max=16.2h ext=24
+    k=3: d1=104..111 d7=69..72 dl_bad=0 | D=10.0m: never=0/51 max=109.3m ext=12 | D=59.9m: never=0/51 max=14.1h ext=22
+  -- recurring --
+    k=1: d1=15..20 d7=11..12 dl_bad=0 | D=10.0m: never=0/51 max=35.7m ext=4 | D=59.9m: never=0/51 max=3.2h ext=5
+    k=2: d1=26..41 d7=22..25 dl_bad=0 | D=10.0m: never=0/51 max=67.8m ext=5 | D=59.9m: never=0/51 max=3.7h ext=9
+    k=3: d1=39..66 d7=33..38 dl_bad=0 | D=10.0m: never=0/51 max=108.3m ext=6 | D=59.9m: never=0/51 max=4.5h ext=12
+
+=== LONG-TERM 1h (R3c-top, 7d, n=51 trials) ===
+  -- permanent --
+    k=1: d1=34..35 d7=24..24 dl_bad=0 | D=10.0m: never=0/51 max=79.6m ext=11 | D=59.9m: never=51/51 max=0.0m ext=177
+    k=2: d1=46..69 d7=23..48 dl_bad=0 | D=10.0m: never=23/51 max=92.0m ext=178 | D=59.9m: never=51/51 max=0.0m ext=178
+    k=3: d1=57..82 d7=23..48 dl_bad=0 | D=10.0m: never=20/51 max=10.0m ext=178 | D=59.9m: never=51/51 max=0.0m ext=179
+  -- recurring --
+    k=1: d1=16..23 d7=11..12 dl_bad=0 | D=10.0m: never=0/51 max=57.2m ext=9 | D=59.9m: never=0/51 max=5.1h ext=11
+    k=2: d1=30..43 d7=11..24 dl_bad=0 | D=10.0m: never=0/51 max=5.0h ext=15 | D=59.9m: never=0/51 max=21.1h ext=22
+    k=3: d1=40..54 d7=11..24 dl_bad=0 | D=10.0m: never=0/51 max=5.0h ext=15 | D=59.9m: never=0/51 max=19.1h ext=27
+
+================ 3. REFUTATION: 600s + culprit & 6s slow-leak + h3595 ================
+  AR      600s+1s: cr=22 h600=1743.23 starts=19 dl_bad=[]
+  AR      h3595+6s: d1= 62 h3595=14796.53 starts=295 dl_bad=0
+  S1      600s+1s: cr=12 h600=603.93 starts=4 dl_bad=[('culprit', 'int', 3.6, '600.0>25.0')]
+  S1      h3595+6s: d1= 28 h3595=3613.9300000000003 starts=254 dl_bad=50
+  R3c     600s+1s: cr=12 h600=1659.23 starts=10 dl_bad=[]
+  R3c     h3595+6s: d1= 33 h3595=None starts=175 dl_bad=0
+  R3c-top 600s+1s: cr=12 h600=None starts=12 dl_bad=[]
+  R3c-top h3595+6s: d1= 35 h3595=None starts=177 dl_bad=0

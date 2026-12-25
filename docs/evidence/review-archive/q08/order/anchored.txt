@@ -1,0 +1,16 @@
+anchored pairs and paired offsets
+1155 (54, 59.86, 49.08, 58, 123.23, 174.04, 0.438) early 0.143 0.029 losses 0.0433 0.0017 paired 0.0433 0.0009 rejection % 0.0
+joint empirical timing frequencies identical: True
+anchored pairs and separately sampled offsets
+38115 (54, 59.86, 49.08, 58, 123.23, 174.04, 0.438) early 0.143 0.029 losses 0.0433 0.0017 paired 0.0433 0.0009 rejection % 0.05247277974550702
+joint empirical timing frequencies identical: True
+Delta paired paired-long-tie conditional conditional-long-tie dependency-envelope
+-100 0.0 0.0 0.26761 0.26761 0.95238
+-75 0.0 0.0 0.57982 0.60344 1.90476
+-50 0.0 0.0 0.20989 0.20989 0.69264
+-25 0.0 0.0 0.15742 0.15742 0.51948
+0 0.0 0.0 0.05247 0.05247 0.17316
+25 0.0 0.0 0.0 0.0 0.0
+50 0.0 0.0 0.0 0.0 0.0
+75 0.0 0.0 0.0 0.0 0.0
+100 0.0 0.0 0.0 0.0 0.0

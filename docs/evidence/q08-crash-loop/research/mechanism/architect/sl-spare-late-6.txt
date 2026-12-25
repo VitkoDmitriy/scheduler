@@ -1,0 +1,6 @@
+spare-late   permanent fault=    6 k=1 crashes d1<=34 d4<=24 | longest gap m 2.3h 10min 1.6h 60min 3.4h | fewest 60min results 47 | deadline breaches 0
+spare-late   permanent fault=    6 k=2 crashes d1<=72 d4<=48 | longest gap m 0.6h 10min 3.3h 60min 92.0h | fewest 60min results 2 | deadline breaches 0
+spare-late   permanent fault=    6 k=3 crashes d1<=109 d4<=72 | longest gap m 0.5h 10min 1.2h 60min 96.0h | fewest 60min results 0 | deadline breaches 0
+spare-late   recurring fault=    6 k=1 crashes d1<=21 d4<=12 | longest gap m 0.1h 10min 1.6h 60min 5.2h | fewest 60min results 81 | deadline breaches 0
+spare-late   recurring fault=    6 k=2 crashes d1<=57 d4<=29 | longest gap m 0.3h 10min 3.9h 60min 92.8h | fewest 60min results 1 | deadline breaches 0
+spare-late   recurring fault=    6 k=3 crashes d1<=76 d4<=42 | longest gap m 0.3h 10min 2.3h 60min 96.0h | fewest 60min results 0 | deadline breaches 0

@@ -1,0 +1,58 @@
+
+X16 77.5887 outages [[1.5294, 1.7807, False], [5.2278, 5.4215, False], [23.7722, 23.9699, False], [48.8804, 49.0685, False]]
+trigger records [(1.5294, 0), (5.2278, 4), (23.7722, 20), (48.8804, 44)]
+actual deaths [1.5230371093750001, 5.22314990234375, 23.769089111328125, 48.875613037109375, 78.61467309570313, 79.01534399414062]
+command S 0.0 0.098
+command S 0.0 27.164
+command E 0.0 28.684
+command S 44.0 47.619
+command S 44.0 74.02
+command E 44.0 75.528
+command S 72.0 75.599
+command E 72.0 77.101
+command S 76.0 77.152
+command S 76.0 78.807
+success due, committed (s) 0.0 28.714
+success due, committed (s) 44.0 75.542712890625
+success due, committed (s) 72.0 77.11578100585938
+
+X19 83.3851 outages [[1.3756, 1.6608, False], [4.3088, 4.5004, False], [19.2956, 19.4829, False], [45.2768, 45.4768, False]]
+trigger records [(1.3756, 0), (4.3088, 0), (19.2956, 0), (44.3011, 0)]
+actual deaths [1.36924609375, 4.2989951171875, 19.289511962890625, 45.276812011718754, 84.25547412109376, 84.73117602539062]
+command S 0.0 0.096
+command S 0.0 3.025
+command S 0.0 18.027
+command S 0.0 44.477
+command S 0.0 80.021
+command E 0.0 82.023
+command S 81.0 82.1
+command S 81.0 84.43
+success due, committed (s) 0.0 82.03082299804687
+
+X25 77.5887 outages [[1.5294, 1.7807, False], [5.2278, 5.4215, False], [23.7722, 23.9699, False], [48.8804, 49.0685, False]]
+trigger records [(1.5294, 0), (5.2278, 4), (23.7722, 20), (48.8804, 44)]
+actual deaths [1.5230371093750001, 5.22314990234375, 23.769089111328125, 48.875613037109375, 78.61467309570313, 79.01534399414062]
+command S 0.0 0.098
+command S 0.0 1.749
+command E 0.0 3.251
+command S 28.0 28.922
+command S 28.0 74.02
+command E 28.0 75.528
+command S 72.0 75.599
+command E 72.0 77.101
+command S 76.0 77.152
+command S 76.0 78.807
+success due, committed (s) 0.0 3.551
+success due, committed (s) 28.0 75.542712890625
+success due, committed (s) 72.0 77.11578100585938
+
+X26 85.121 outages [[1.3756, 1.6608, False], [4.3088, 4.5004, False], [19.2956, 19.4829, False], [44.3011, 44.5198, False]]
+trigger records [(1.3756, 0), (4.3088, 0), (19.2956, 0), (44.3011, 0)]
+actual deaths [1.36924609375, 4.2989951171875, 19.289511962890625, 44.29553198242188, 84.25547412109376, 84.73117602539062]
+command S 0.0 0.096
+command S 0.0 3.025
+command S 0.0 18.027
+command S 0.0 43.016
+command S 0.0 80.021
+command E 0.0 82.023
+success due, committed (s) 0.0 85.011

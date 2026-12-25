@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-eval63/blind.py", line 301, in <module>
+    h=r['history'];L=r['ledger'];R=r['record_proof']['end'];edit(i)
+  File "/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-eval63/blind.py", line 272, in edit
+    p=next(p for p in r['http_polls'] if p['sched']=='fast' and b+11900<p['t_send_ms']<b+12300)
+StopIteration

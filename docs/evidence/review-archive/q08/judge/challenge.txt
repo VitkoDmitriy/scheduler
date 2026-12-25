@@ -1,0 +1,20 @@
+at-limit PASS PASS First recovery at 26.5, exactly 25 counted seconds after readiness at 1.5.
+running-at-repair PASS PASS The successful command crosses 60 s, starting at 59.25 and ending at 61.25.
+four-restarts PASS PASS Four interruptions, accepted time and key unchanged, final start 61.25.
+held-pause PASS PASS A pause after the first outage keeps the interrupted occurrence open.
+closed-delete PASS PASS Deletion after just an interruption ends unknown, with deletion visible.
+late-middle FAIL FAIL First recovery at 27.5 waits 26 counted seconds. A later recovery cannot excuse it.
+changed-recovery-identity FAIL PASS Final launch gets due, UTC and key shifted together by 1 ms from the accepted due.
+lost-interruptions FAIL PASS Four interrupted starts in the ledger but only one reported. A later success hides three.
+failed-fast FAIL PASS Fast at 58 returned zero and was marked failed. Sixteen of seventeen still count.
+impossible-gap FAIL PASS An active schedule continuing under the same ID claims deletion for the intervening gap.
+stale-awaiting FAIL PASS Due 57 still waiting although 63 has already been accepted and launched.
+no-start FAIL PASS The command always writes S before E. Long due 30 has E but no launch evidence.
+pause-drops-owed FAIL PASS Pause confirms but permanently closes the interrupted occurrence.
+deleted-not-started FAIL PASS Deletion claims not started despite an observed start and interruption.
+ordinary-error-instead-of-lost FAIL PASS An ordinary error is passed off as deliberate loss of a committed success reply.
+collateral-pause FAIL PASS Deleting the culprit also suspends a healthy schedule.
+bracketed-launch INCONCLUSIVE FAIL The saved start at 26.49 and ledger S at 26.53 straddle 26.5. A launch at 26.495 could produce these facts, as could 26.52.
+vanished-success FAIL PASS Before restart a saved fast 58 matched the ledger. After restart it has disappeared and is described as skipped.
+two-open FAIL PASS While zero is open a second occurrence is accepted. Due 3 is still open next to 63 at the end.
+19 histories, 13 discrepancies

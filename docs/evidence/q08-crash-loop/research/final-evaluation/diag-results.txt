@@ -1,0 +1,9 @@
+PD duplicate passed 
+PD fifth inconclusive The database record is complete
+PD no-evidence inconclusive Independent ledger is complete
+PA silent review open 
+PA interrupt review open 
+PA clock inconclusive A restart takes at most 15 s,Clock calibration available for HTTP checks,Culprit: next start in time,History survives restart (attempts)
+PA unproven inconclusive Planned disturbance occurred
+PE1 cancel passed 
+PE1 late-confirmation failed E: confirmed within 15 s

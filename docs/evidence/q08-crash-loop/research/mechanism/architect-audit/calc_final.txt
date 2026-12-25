@@ -1,0 +1,89 @@
+=== 1. WORKLOAD COMPARISON (A, B, C, D, F) ===
+--- Workloads (R0, restarts=0.3s (all UID perms)) ---
+  A: 0/4 PASS | crashes=46..46 | sample_errs=[(0, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<4', 'medium row=5', 'R1 medium 0<4', 'R1 medium gap', 'R1 long0']), (1, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<4', 'medium row=5', 'R1 medium 0<4', 'R1 medium gap', 'R1 long0'])]
+  B: 0/5 PASS | crashes=57..57 | sample_errs=[(0, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<5', 'medium row=6']), (1, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<5', 'medium row=6'])]
+  C: 4/8 PASS | crashes=7..7 | sample_errs=[(0, ['C [5, 5, 4, 4, 4, 4]']), (1, ['C [6, 6, 6, 6, 6, 7]'])]
+  D: 3/3 PASS | crashes=3..3 | sample_errs=[]
+  F: 0/4 PASS | crashes=15..15 | sample_errs=[(0, ['long0=1000000000.0', 'long30=1000000000.0']), (1, ['long0=1000000000.0', 'long30=1000000000.0'])]
+--- Workloads (R1, restarts=0.3s (all UID perms)) ---
+  A: 0/4 PASS | crashes=6..6 | sample_errs=[(0, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<4', 'medium row=5', 'R1 medium 0<4', 'R1 medium gap', 'R1 long0']), (1, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<4', 'medium row=5', 'R1 medium 0<4', 'R1 medium gap', 'R1 long0'])]
+  B: 0/5 PASS | crashes=6..6 | sample_errs=[(0, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<5', 'medium row=6']), (1, ['medium0=1000000000.0', 'long0=1000000000.0', 'long30=1000000000.0', 'medium 0<5', 'medium row=6'])]
+  C: 8/8 PASS | crashes=7..7 | sample_errs=[]
+  D: 3/3 PASS | crashes=3..3 | sample_errs=[]
+  F: 0/4 PASS | crashes=6..6 | sample_errs=[(0, ['long0=1000000000.0', 'long30=1000000000.0']), (1, ['long0=1000000000.0', 'long30=1000000000.0'])]
+--- Workloads (R3c, restarts=0.3s (all UID perms)) ---
+  A: 4/4 PASS | crashes=5..6 | sample_errs=[]
+  B: 5/5 PASS | crashes=10..11 | sample_errs=[]
+  C: 8/8 PASS | crashes=7..7 | sample_errs=[]
+  D: 3/3 PASS | crashes=3..3 | sample_errs=[]
+  F: 4/4 PASS | crashes=5..5 | sample_errs=[]
+--- Workloads (R3c, restarts=0.5..1.2s (20 jittered)) ---
+  A: 15/20 PASS | crashes=5..6 | sample_errs=[(1, ['medium0=17.7']), (5, ['medium0=17.7'])]
+  B: 20/20 PASS | crashes=10..10 | sample_errs=[]
+  C: 20/20 PASS | crashes=7..7 | sample_errs=[]
+  D: 20/20 PASS | crashes=3..3 | sample_errs=[]
+  F: 20/20 PASS | crashes=5..5 | sample_errs=[]
+--- Workloads (R3c-p1, restarts=0.3s (all UID perms)) ---
+  A: 4/4 PASS | crashes=5..5 | sample_errs=[]
+  B: 5/5 PASS | crashes=11..11 | sample_errs=[]
+  C: 8/8 PASS | crashes=7..7 | sample_errs=[]
+  D: 3/3 PASS | crashes=3..3 | sample_errs=[]
+  F: 4/4 PASS | crashes=5..5 | sample_errs=[]
+--- Workloads (R3c-p1, restarts=0.5..1.2s (20 jittered)) ---
+  A: 20/20 PASS | crashes=5..5 | sample_errs=[]
+  B: 20/20 PASS | crashes=10..11 | sample_errs=[]
+  C: 10/20 PASS | crashes=7..7 | sample_errs=[(0, ['C long2>59']), (4, ['C long2>59'])]
+  D: 20/20 PASS | crashes=3..3 | sample_errs=[]
+  F: 20/20 PASS | crashes=5..5 | sample_errs=[]
+
+=== 2. FAST REFUTATION EXPERIMENTS (CALCULATION ONLY) ===
+  Refutation A (T=20s, 240s, fault= 1.0s, D=15s): crashes=11 healthy15_saved=18.93 starts=6 dl_bad=0
+  Refutation A (T=20s, 240s, fault= 4.0s, D=15s): crashes=10 healthy15_saved=27.930000000000003 starts=7 dl_bad=0
+  Refutation A (T=20s, 240s, fault= 6.0s, D=15s): crashes=10 healthy15_saved=33.93000000000001 starts=7 dl_bad=0
+  Refutation A (T=20s, 240s, fault=10.0s, D=15s): crashes=9 healthy15_saved=45.93000000000001 starts=6 dl_bad=0
+  Refutation B (T=1h, 7d, fault= 1.0s, D=3595s): d1=34 h3595_saved=21610.03 starts=277 dl_bad=0
+  Refutation B (T=1h, 7d, fault= 4.0s, D=3595s): d1=33 h3595_saved=23189.529999999995 starts=276 dl_bad=0
+  Refutation B (T=1h, 7d, fault= 6.0s, D=3595s): d1=33 h3595_saved=None starts=175 dl_bad=0
+  Refutation B (T=1h, 7d, fault=12.0s, D=3595s): d1=32 h3595_saved=None starts=174 dl_bad=0
+  Refutation C (R3a, 600s + culprit 1s): crashes=12 h600_saved=603.93 starts=4 culprit_dl_bad=[('culprit', 'int', 3.6, '600.0>25.0')]
+  Refutation C (R3c, 600s + culprit 1s): crashes=12 h600_saved=1659.23 starts=10 culprit_dl_bad=[]
+
+=== LONG-TERM (R1, T=1h, horizon=7d, n=51 trials) ===
+  -- permanent --
+    k=1: d1=34..35 d_last=24..24 dl_bad=0 | D=10.0m: never=12/51 max=10.0m ext=178 | D=59.9m: never=51/51 max=0.0m ext=178
+    k=2: d1=68..70 d_last=47..48 dl_bad=0 | D=10.0m: never=25/51 max=10.0m ext=178 | D=59.9m: never=51/51 max=0.0m ext=178
+    k=3: d1=102..105 d_last=70..72 dl_bad=0 | D=10.0m: never=20/51 max=10.0m ext=178 | D=59.9m: never=51/51 max=0.0m ext=178
+  -- recurring --
+    k=1: d1=17..35 d_last=17..24 dl_bad=0 | D=10.0m: never=4/51 max=19.6m ext=177 | D=59.9m: never=45/51 max=116.1m ext=177
+    k=2: d1=35..69 d_last=34..48 dl_bad=0 | D=10.0m: never=6/51 max=2.2h ext=177 | D=59.9m: never=51/51 max=0.0m ext=177
+    k=3: d1=64..103 d_last=58..72 dl_bad=0 | D=10.0m: never=9/51 max=3.7h ext=177 | D=59.9m: never=51/51 max=0.0m ext=177
+
+=== LONG-TERM (R3c, T=1h, horizon=7d, n=51 trials) ===
+  -- permanent --
+    k=1: d1=33..34 d_last=23..25 dl_bad=0 | D=10.0m: never=0/51 max=37.3m ext=8 | D=59.9m: never=0/51 max=17.1h ext=23
+    k=2: d1=66..73 d_last=46..50 dl_bad=0 | D=10.0m: never=0/51 max=66.6m ext=10 | D=59.9m: never=0/51 max=16.2h ext=24
+    k=3: d1=104..111 d_last=69..72 dl_bad=0 | D=10.0m: never=0/51 max=109.3m ext=12 | D=59.9m: never=0/51 max=14.1h ext=22
+  -- recurring --
+    k=1: d1=15..20 d_last=11..12 dl_bad=0 | D=10.0m: never=0/51 max=35.7m ext=4 | D=59.9m: never=0/51 max=3.2h ext=5
+    k=2: d1=26..41 d_last=22..25 dl_bad=0 | D=10.0m: never=0/51 max=67.8m ext=5 | D=59.9m: never=0/51 max=3.7h ext=9
+    k=3: d1=39..66 d_last=33..38 dl_bad=0 | D=10.0m: never=0/51 max=108.3m ext=6 | D=59.9m: never=0/51 max=4.5h ext=12
+
+=== LONG-TERM (R1, T=24h, horizon=14d, n=21 trials) ===
+  -- permanent --
+    k=1: d1=12..17 d_last=1..1 dl_bad=0 | D=60.0m: never=2/21 max=60.0m ext=29 | D=24.0h: never=21/21 max=0.0m ext=29
+    k=2: d1=21..34 d_last=2..2 dl_bad=0 | D=60.0m: never=2/21 max=60.0m ext=29 | D=24.0h: never=21/21 max=0.0m ext=29
+    k=3: d1=38..49 d_last=3..3 dl_bad=0 | D=60.0m: never=4/21 max=60.0m ext=29 | D=24.0h: never=21/21 max=0.0m ext=29
+  -- recurring --
+    k=1: d1=1..16 d_last=1..1 dl_bad=0 | D=60.0m: never=2/21 max=60.0m ext=29 | D=24.0h: never=17/21 max=40.8h ext=29
+    k=2: d1=2..31 d_last=1..2 dl_bad=0 | D=60.0m: never=1/21 max=63.4m ext=29 | D=24.0h: never=21/21 max=0.0m ext=29
+    k=3: d1=3..47 d_last=2..3 dl_bad=0 | D=60.0m: never=1/21 max=90.5m ext=29 | D=24.0h: never=21/21 max=0.0m ext=29
+
+=== LONG-TERM (R3c, T=24h, horizon=14d, n=21 trials) ===
+  -- permanent --
+    k=1: d1=10..16 d_last=1..1 dl_bad=0 | D=60.0m: never=0/21 max=6.6h ext=12 | D=24.0h: never=0/21 max=190.9h ext=18
+    k=2: d1=20..35 d_last=2..2 dl_bad=0 | D=60.0m: never=0/21 max=6.4h ext=12 | D=24.0h: never=0/21 max=137.5h ext=18
+    k=3: d1=36..53 d_last=3..3 dl_bad=0 | D=60.0m: never=0/21 max=6.2h ext=12 | D=24.0h: never=0/21 max=123.7h ext=18
+  -- recurring --
+    k=1: d1=1..6 d_last=0..2 dl_bad=0 | D=60.0m: never=0/21 max=2.3h ext=3 | D=24.0h: never=0/21 max=67.2h ext=6
+    k=2: d1=2..23 d_last=0..2 dl_bad=0 | D=60.0m: never=0/21 max=2.3h ext=3 | D=24.0h: never=0/21 max=89.5h ext=11
+    k=3: d1=3..35 d_last=0..3 dl_bad=0 | D=60.0m: never=0/21 max=2.3h ext=3 | D=24.0h: never=0/21 max=94.5h ext=14

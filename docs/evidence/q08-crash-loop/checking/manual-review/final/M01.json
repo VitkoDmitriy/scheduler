@@ -1,0 +1,7 @@
+{
+ "culprit | active | recovery | This schedule caused the crash | held=1 long=0 full=0 ints=1": false,
+ "culprit | active | recovery | This schedule caused the crash | held=1 long=0 full=0 ints=2": false,
+ "culprit | active | recovery | This schedule caused the crash | held=1 long=1 full=0 ints=2": false,
+ "culprit | active | recovery | no place | held=0 long=0 full=0 ints=1": false,
+ "culprit | active | skipped | newer, the one before was unfinished | paused_ever=0": true
+}

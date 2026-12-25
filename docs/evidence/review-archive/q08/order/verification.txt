@@ -1,0 +1,11 @@
+-100 combined 51 of 33635 frequency 0.151628 aligning largest losses 0.552995
+-75 combined 112 of 33635 frequency 0.332986 aligning largest losses 1.013825
+-50 combined 40 of 33635 frequency 0.118924 aligning largest losses 0.368664
+-25 combined 30 of 33635 frequency 0.089193 aligning largest losses 0.276498
+0 combined 10 of 33635 frequency 0.029731 aligning largest losses 0.092166
+25 combined 0 of 33635 frequency 0.0 aligning largest losses 0.0
+50 combined 0 of 33635 frequency 0.0 aligning largest losses 0.0
+75 combined 0 of 33635 frequency 0.0 aligning largest losses 0.0
+100 combined 0 of 33635 frequency 0.0 aligning largest losses 0.0
+Zero in 35, one-sided 95 percent iid upper limit 8.20316358566705
+physical E to service noticed exit ms Counter({1: 235, 2: 98, 0: 37, 3: 25, 4: 1})

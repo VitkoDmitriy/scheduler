@@ -1,0 +1,12 @@
+25 3200 first four [1, 28, 55, 82]
+duration 3600 first saved no gap
+duration 10800 first saved no gap
+900 96 first four [1, 903, 1805, 2707]
+duration 3600 first saved no gap
+duration 10800 first saved no gap
+3600 24 first four [1, 3603, 7205, 10807]
+duration 3600 first saved 3602.1
+duration 10800 first saved no gap
+growing 13 first four [1, 28, 56, 111]
+duration 3600 first saved 10522.1
+duration 10800 first saved 24635.1

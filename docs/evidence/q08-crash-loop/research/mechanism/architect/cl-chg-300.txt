@@ -1,0 +1,6 @@
+chg          permanent fault=  300 k=1 crashes d1<=30 d4<=23 | longest gap m 0.0h 10min 1.2h 60min 3.1h | fewest 60min results 82 | deadline breaches 0
+chg          permanent fault=  300 k=2 crashes d1<=68 d4<=45 | longest gap m 0.0h 10min 2.6h 60min 96.0h | fewest 60min results 0 | deadline breaches 0
+chg          permanent fault=  300 k=3 crashes d1<=102 d4<=67 | longest gap m 0.0h 10min 3.5h 60min 96.0h | fewest 60min results 0 | deadline breaches 0
+chg          recurring fault=  300 k=1 crashes d1<=20 d4<=12 | longest gap m 0.0h 10min 1.2h 60min 5.2h | fewest 60min results 80 | deadline breaches 0
+chg          recurring fault=  300 k=2 crashes d1<=48 d4<=23 | longest gap m 0.0h 10min 1.3h 60min 16.3h | fewest 60min results 37 | deadline breaches 0
+chg          recurring fault=  300 k=3 crashes d1<=62 d4<=38 | longest gap m 0.0h 10min 1.3h 60min 96.0h | fewest 60min results 0 | deadline breaches 0

@@ -1,0 +1,5 @@
+{
+ "fast | active | first attempt | fixed timetable | held=1 long=0 full=0 ints=0": true,
+ "fast | active | first attempt | fixed timetable | held=1 long=1 full=0 ints=0": true,
+ "fast | active | first attempt | no place | held=0 long=1 full=0 ints=0": false
+}

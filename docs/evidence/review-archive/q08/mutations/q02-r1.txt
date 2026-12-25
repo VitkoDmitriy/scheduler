@@ -1,0 +1,10 @@
+*Provisional acceptance criterion.* Conditions as in the [Q02 experiment](docs/evidence/q02-recovery-limits/README.md) with one crashing command: an immediate restart, observed for 40 s from the first due time. An occurrence counts only when its result is durably saved. For every healthy schedule:
+
+1. The first result is saved within 25 s.
+2. No accepted occurrence is delayed by more than 25 s.
+3. A recurring schedule never goes more than 25 s without a saved result.
+4. At least half of its due times have a saved result: 10 of 20 for the 0.2 s job, 4 of 7 for the 2 s job.
+5. From second 25 on, at most one due time has no saved result. Only those that can end by second 39 count.
+6. Every due time is accepted, skipped with a reason, or visibly awaiting.
+7. The 10 s job completes and its result is saved.
+8. None is suspended or given up.

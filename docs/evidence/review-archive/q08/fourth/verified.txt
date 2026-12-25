@@ -1,0 +1,10 @@
+own-messages.json: OK
+defects0 checked 52 hashes and archived ledger
+B1 checked 52 hashes and archived ledger
+C2 checked 52 hashes and archived ledger
+D3 checked 52 hashes and archived ledger
+pause4 checked 52 hashes and archived ledger
+pause5 checked 52 hashes and archived ledger
+F6 checked 52 hashes and archived ledger
+calm7 checked 52 hashes and archived ledger
+eight prefixes clear

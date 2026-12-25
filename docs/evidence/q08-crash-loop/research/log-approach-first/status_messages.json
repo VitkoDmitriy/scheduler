@@ -1,0 +1,32 @@
+{
+  "_comment": "Reviewed full-message classification for waiting.because. Categories: observed_fact, cause_unknown, claims_cause. Any unlisted message makes the check INCONCLUSIVE.",
+  "messages": {
+    "no place": "observed_fact",
+    "paused": "observed_fact",
+    "last run not cleaned up": "observed_fact",
+    "planned time not reached": "observed_fact",
+    "cleanup pending": "observed_fact",
+    "brief launch delay": "observed_fact",
+    "visible protective wait": "observed_fact",
+    "held after crash": "observed_fact",
+    "held": "observed_fact",
+    "stale": "observed_fact",
+    "interrupted by a crash": "observed_fact",
+    "fixed timetable for A": "observed_fact",
+    "fixed timetable for B": "observed_fact",
+    "fixed timetable for F": "observed_fact",
+    "per-occurrence backoff": "observed_fact",
+    "most interruptions": "observed_fact",
+    "repeated crashes": "observed_fact",
+    "hold all later due times": "observed_fact",
+    "paused after two interruptions": "observed_fact",
+    "cannot be started: EAGAIN": "observed_fact",
+    "cannot be started: ENOMEM": "observed_fact",
+    "cannot be started: EMFILE": "observed_fact",
+    "cannot be started: ENFILE": "observed_fact",
+    "cannot be started: ENOBUFS": "observed_fact",
+    "Recovery held after interruption. It is unknown who caused the crash.": "cause_unknown",
+    "Recovery held because this schedule crashed the service.": "claims_cause",
+    "This schedule caused the crash": "claims_cause"
+  }
+}

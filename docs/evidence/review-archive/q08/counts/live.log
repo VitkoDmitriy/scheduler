@@ -1,0 +1,33 @@
+C-repeat01 architect-review-q08-cab496911307 start 2026-12-25T06:42:54Z
+C-repeat01 exit 0 seconds 71.82 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.2114 0.2063 0.2087 0.201 0.2109 0.1942 0.2379
+C-repeat02 architect-review-q08-9282f379d499 start 2026-12-25T06:44:10Z
+C-repeat02 exit 0 seconds 71.76 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.1783 0.2275 0.1894 0.2211 0.2323 0.1921 0.1895
+C-repeat03 architect-review-q08-600ccc794916 start 2026-12-25T06:45:26Z
+C-repeat03 exit 0 seconds 71.73 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.2073 0.2228 0.2241 0.2097 0.1936 0.19 0.231
+C-repeat04 architect-review-q08-4583e2f9e102 start 2026-12-25T06:46:42Z
+C-repeat04 exit 0 seconds 71.65 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.2301 0.2184 0.2068 0.1994 0.1737 0.2329 0.2059
+C-repeat05 architect-review-q08-913f4b39ed42 start 2026-12-25T06:47:58Z
+C-repeat05 exit 0 seconds 71.6 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.2138 0.2682 0.2273 0.1878 0.2117 0.1904 0.2005
+C-repeat06 architect-review-q08-9aed9fed994c start 2026-12-25T06:49:14Z
+C-repeat06 exit 0 seconds 71.7 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.2015 0.2249 0.1897 0.2438 0.2141 0.1872 0.2251
+C-repeat07 architect-review-q08-67fe1d09f821 start 2026-12-25T06:50:30Z
+C-repeat07 exit 0 seconds 71.82 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.1866 0.1956 0.1714 0.2158 0.1675 0.1783 0.1892
+C-repeat08 architect-review-q08-6dfd33cdb773 start 2026-12-25T06:51:46Z
+C-repeat08 exit 0 seconds 71.48 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.1896 0.1812 0.216 0.203 0.2077 0.1748 0.2118
+C-repeat09 architect-review-q08-7a5042677f7e start 2026-12-25T06:53:02Z
+C-repeat09 exit 0 seconds 71.72 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.2151 0.1956 0.1563 0.2139 0.1848 0.2256 0.2184
+C-repeat10 architect-review-q08-c0820eeba3f6 start 2026-12-25T06:54:18Z
+C-repeat10 exit 0 seconds 71.67 clean
+visible by 40 [7, 7, 7, 7, 7, 7] restart 0.2181 0.2269 0.2267 0.2147 0.1978 0.1871 0.2488
+C-repeatnegative architect-review-q08-fc61f5705971 start 2026-12-25T06:55:34Z
+C-repeatnegative exit 0 seconds 71.57 clean
+visible by 40 [0, 0, 0, 0, 0, 0] restart 0.2032 0.2091 0.1685 0.1841 0.2176 0.2101 0.2111

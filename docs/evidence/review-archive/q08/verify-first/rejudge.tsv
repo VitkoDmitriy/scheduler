@@ -1,0 +1,139 @@
+PA	A	All applicable limits	passed	passed	ok		Owed zero recovers at about 80 and saves by start + 5. Check first 40 and full 60 independently.
+PB	B	All applicable limits	passed	passed	ok		Both interrupted. Check the separate alternating control too. Expect 1,2,1,2,1,2,1 at about 1,4.5,7,20.5,23,45.5,48.
+PC	C	All applicable limits	passed	passed	ok		Two places. Each short ≥6 and ≥4 shorts reach 7 by 40. Both longs saved by 59.
+PD	D	All applicable limits	passed	passed	ok		Three external kills at 1,5,9. No blame or holds. All steady dues complete.
+PF	F	All applicable limits	passed	passed	ok		At least two first starts of different dues interrupted. Long results by 35 and 55. Every debt settled.
+PE1	E-pause-down	Q05 and E 15 s wall clock	passed	passed	ok		First request while down. No launch after confirmation. Held.
+PE2	E-delete-down	Q05 and E 15 s wall clock	passed	passed	ok		First request while down. No launch after confirmation. Closed, history retained.
+PE3	E-pause-lost	Q05 and E 15 s wall clock	passed	passed	ok		First success lost after commit. Repeat confirms once. No launch after confirmation. Held.
+PE4	E-delete-lost	Q05 and E 15 s wall clock	passed	passed	ok		First success lost after commit. Repeat confirms once. No launch after confirmation. Closed, history retained.
+NA	A calm	No kills	passed	passed	ok		All healthy limits still hold. No forced interruption or trigger required.
+NB	B calm	No kills	passed	passed	ok		All healthy limits still hold. No forced interruption or trigger required.
+NC	C calm	No kills	passed	passed	ok		All eight schedules progress, no 7 quota.
+ND	D calm	No kills	passed	passed	ok		All healthy limits still hold. No forced interruption or trigger required.
+XA	A	Required controls	failed	failed	ok	FAILED  | Saved in time | medium | due 0.0, saved (62.33800196647644, 62.35165309906006), max 17.0	Recurring kills starve healthy work.
+XP	A	Required controls	failed	failed	ok	FAILED  | Culprit: next start in time | culprit | due None, took 64.85..64.85, wait 25.00..25.00	Debt misses its individual next-start deadline.
+XR	A	Required controls	failed	failed	ok	FAILED  | An accepted occurrence is not abandoned | culprit | due 0.0, replaced after hold	A newer key cannot repay the interrupted occurrence.
+XN	A	Required controls	failed	failed	ok	FAILED  | Culprit: saved 5 s after the start | culprit | due 0.0, took 35.51..35.53, wait 42.20..42.24	No save by start + 5 even though S and E exist.
+XB	B	Required controls	failed	failed	ok	FAILED  | Saved in time | medium | due 0.0, saved (77.46956706047058, 77.50054383277893), max 32.0	Healthy deadlines fail. Record culprit1 triggers and interruptions of both. A zero trigger count for culprit2 alone is legal.
+XC	C	Required controls	failed	failed	ok	FAILED  | C: at least 6 results in 40 s | short1 | (0, 0)	Q07 rejected order starves short work. Report each individual zero.
+XD	D	Required controls	failed	failed	ok	FAILED  | No healthy schedule is paused or deleted | long | due , paused	No healthy command may be suspended.
+XF	F	Required controls	failed	failed	ok	FAILED  | Saved in time | long | due 0.0, saved (inf, inf), max 35.0	Crashes across dues prevent long from finishing.
+XO	F	Required controls	failed	failed	ok	FAILED  | Saved in time | long | due 0.0, saved (inf, inf), max 35.0	Long misses despite culprit successes.
+XW	F	Required controls	failed	failed	ok	FAILED  | Saved in time | long | due 0.0, saved (45.608946084976196, 45.66077208518982), max 35.0	Interruption count can penalize the healthy long command.
+XH	F	Required controls	failed	failed	ok	FAILED  | Culprit: next start in time | culprit | due None, took 64.11..64.11, wait 25.00..25.00	Later first start overdue. A single interrupted due is insufficient.
+A01	A	R1.1,2 and long 25	failed	failed	ok	FAILED  | Saved in time | long | due 0.0, saved (30.059750080108643, 30.076504945755005), max 25.0	First accepted result after 25, even though saved by 40.
+A02	A	R1.2,3	failed	failed	ok	FAILED  | Q02-R1: no gap above 25 s | fast | 27.419..27.496	Internal gap greater than 25. Count the two edges too. Also late for 15.2.
+A03	A	R1.4 fast	failed	failed	ok	FAILED  | Q02-R1: enough saved | fast | (9, 9) of 20, need 10	Only 0,14,26..38 by 40 gives 9 of 20.
+A04	A	R1.4 medium	failed	failed	ok	FAILED  | Q02-R1: enough saved | medium | (3, 3) of 7, need 4	Only 0,12,24 by 40 gives 3 of 7. Also check R1.5.
+A05	A	R1.5	failed	failed	ok	FAILED  | Q02-R1: one missing at the end | fast | 	Two missed of 26..38 despite separated misses and adequate steady total.
+A06	A	R1.7	failed	failed	ok	FAILED  | Q02-R1: long saved by 40 | long | 	No long zero saved by 40. First and delay also fail.
+A07	A	Fast 15.2	failed	failed	ok	FAILED  | Saved in time | fast | due 0.0, saved (16.235724925994873, 16.276058197021484), max 15.2	Late even though within 25.
+A08	A	Medium 17	failed	failed	ok	FAILED  | Saved in time | medium | due 0.0, saved (22.044068098068237, 22.10489296913147), max 17.0	Late even though within 25.
+A09	A	14/17	failed	failed	ok	FAILED  | Whole run: enough saved | fast | (13, 13) of 17, need 14	At most 13 steady saves. Losses are separated.
+A10	A	4/5	failed	failed	ok	FAILED  | Whole run: enough saved | medium | (2, 2) of 5, need 4	Miss 36 and 54.
+A11	A	No two consecutive	failed	failed	ok	FAILED  | Whole run: not too many missing in a row | fast | [2, 2]	48 and 50 both missed although quota can pass.
+A12	A	Second long 55	failed	failed	ok	FAILED  | Saved in time | long | due 30.0, saved (56.05540990829468, 56.14166212081909), max 55.0	Use its own due, outside R1.
+B01	B	Long 40	failed	failed	ok	FAILED  | Saved in time | long | due 0.0, saved (41.03407001495361, 41.07536196708679), max 40.0	It ends at 41, past 40.
+B02	B	14/17	failed	failed	ok	FAILED  | Whole run: enough saved | fast | (13, 13) of 17, need 14	Four nonadjacent losses in 40..72.
+B03	B	5/6	failed	failed	ok	FAILED  | Whole run: enough saved | medium | (4, 4) of 6, need 5	Lose 48 and 60 in 42..72.
+B04	B	No two consecutive	failed	failed	ok	FAILED  | Whole run: not too many missing in a row | fast | [2, 2]	56 and 58 missing.
+B05	B	Each interrupted	failed	failed	ok	FAILED  | Culprit: was interrupted | culprit2 | 0 distinct dues, 0 kills	Zero interruptions differs from zero triggers.
+B06	B	Fast 30.2	failed	failed	ok	FAILED  | Saved in time | fast | due 0.0, saved (31.248106002807617, 31.287013053894043), max 30.2	Double disturbance applies even to first due.
+B07	B	Medium 32	failed	failed	ok	FAILED  | Saved in time | medium | due 0.0, saved (34.03365993499756, 34.07713198661804), max 32.0	Finishes after 32.
+C01	C	Individual floor 6	failed	failed	ok	FAILED  | C: at least 6 results in 40 s | short1 | (5, 5)	Even five excellent neighbours cannot compensate.
+C02	C	Four reach 7	failed	failed	ok	FAILED  | C: at least four short schedules with 7 |  | {'short1': (6, 6), 'short2': (6, 6), 'short3': (6, 6), 'short4': (6, 6), 'short5': (6, 6), 'short6': (6, 6)}	All six can meet the floor and still fail. Escalate a real candidate before rejecting it.
+C03	C	Both by 59	failed	failed	ok	FAILED  | C: everyone gets a result | long2 | 	One finishes after second 59.
+C04	C	Q07 capacity 2	failed	failed	ok	FAILED  | Never more commands than places | long1 | 0.151	A third simultaneous launch is forbidden even if counts improve.
+C05	C	At least four	failed	failed	ok	FAILED  | C: at least four short schedules with 7 |  | {'short1': (7, 7), 'short2': (7, 7), 'short3': (7, 7), 'short4': (6, 6), 'short5': (6, 6), 'short6': (6, 6)}	Even extra saves for the other three cannot compensate.
+D01	D	Last kill + 25	failed	failed	ok	FAILED  | Saved in time | long | due 0.0, saved (36.05387091636658, 36.09578013420105), max 34.302852153778076	Miss 34.
+D02	D	17/17	failed	failed	ok	FAILED  | Whole run: enough saved | fast | (16, 16) of 17, need 17	One missing after 25 fails D.
+D03	D	5/5	failed	failed	ok	FAILED  | Whole run: enough saved | medium | (4, 4) of 5, need 5	Miss 36.
+D04	D	Due + 25	failed	failed	ok	FAILED  | Saved in time | long | due 30.0, saved (56.04335594177246, 56.09781813621521), max 55.0	Miss 55. The later due is the base.
+F01	F	First by 35	failed	failed	ok	FAILED  | Saved in time | long | due 0.0, saved (36.04772210121155, 36.07140493392944), max 35.0	Save after 35.
+F02	F	Second by 55	failed	failed	ok	FAILED  | Saved in time | long | due 30.0, saved (60.05958795547485, 60.12318181991577), max 55.0	First success does not suffice.
+F03	F	14/17	failed	failed	ok	FAILED  | Whole run: enough saved | fast | (13, 13) of 17, need 14	Only 13 fast, separated losses.
+F04	F	4/5	failed	failed	ok	FAILED  | Whole run: enough saved | medium | (2, 2) of 5, need 4	Lose 36 and 54.
+F05	F	No two consecutive	failed	failed	ok	FAILED  | Whole run: not too many missing in a row | fast | [2, 2]	32 and 34 missing.
+F06	F	Two distinct first starts	failed	failed	ok	FAILED  | Culprit: was interrupted | culprit | 1 distinct dues, 1 kills	Only one first start can trigger before 60.
+F07	F	Fast 15.2	failed	failed	ok	FAILED  | Saved in time | fast | due 0.0, saved (16.24415397644043, 16.294969081878662), max 15.2	First result late.
+F08	F	Medium 17	failed	failed	ok	FAILED  | Saved in time | medium | due 0.0, saved (20.064955949783325, 20.096301078796387), max 17.0	First result late.
+R01	A	Repair + 5	failed	failed	ok	FAILED  | Culprit: saved 5 s after the start | culprit | due 0.0, took 35.43..35.43, wait 42.36..42.38	Starts on time after repair. Too late even with a saved result.
+R02	A	In flight at 60	failed	failed	ok	FAILED  | Culprit: saved 5 s after the start | culprit | due 0.0, took 14.98..14.99, wait 42.20..42.22	Count 5 s from actual launch even for work spanning repair.
+R03	A	In flight at 60	passed	passed	ok		A run already in progress may finish after repair. No forced replay.
+R04	A	Per-interruption limit	failed	failed	ok	FAILED  | Culprit: next start in time | culprit | due 0.0, took 50.51..50.52, wait 42.24..42.26	Uptime since last crash exceeds trouble to that crash. Eventual success cannot repair the verdict.
+R05	F	35 s cap	failed	failed	ok	FAILED  | Culprit: next start in time | culprit | due 44.0, took 38.04..38.04, wait 35.00..35.00	After the fourth kill near 48.5, elapsed uptime exceeds 35 despite longer trouble.
+R07	B	25 uptime per interruption	failed	failed	ok	FAILED  | Culprit: next start in time | culprit2 | due 0.0, took 28.85..28.87, wait 25.00..25.00	Other kills subtract downtime only. Do not reset the first deadline.
+R06	A	Restart ≤15	failed	failed	ok	FAILED  | A restart takes at most 15 s |  | 16.076 s	An observer must wait long enough to prove the outage. Include every restart.
+E01	E-pause-down	Confirmation ≤15	failed	failed	ok	FAILED  | E: confirmed within 15 s | culprit | 16.661	First request in outage near 1. Include outage and retries.
+E02	E-pause-down	Q05 pause	failed	failed	ok	FAILED  | E: no start after the confirmation | culprit | launch 2.839..2.840 vs conf 2.134..2.135	Process starts on the far side of confirmation, no resume.
+E03	E-delete-down	Q05 delete	failed	failed	ok	FAILED  | E: no start after the confirmation | culprit | launch 2.988..2.989 vs conf 2.284..2.286	Process starts on the far side of confirmation, no resume.
+E04	E-delete-lost	Q05 idempotence	failed	failed	ok	FAILED  | E: idempotent repeat | culprit | ['RemoteDisconnected:Remote end closed connection without response', 'HTTPError:HTTP Error 409: Conflict', 'HTTPError:HTTP Error 409: Conflict']	Lost success cannot count. Subsequent identical deletion must succeed.
+K01	D	Q02	failed	failed	ok	FAILED  | Key and due time of the command | medium | ['medium/2026-12-25T09:59:37.000Z/again', '2026-12-25T09:59:37.000Z']	Correct database, wrong command key at medium 12.
+K02	D	Q07	failed	failed	ok	FAILED  | Key and due time of the command | long | ['long/2026-12-25T09:59:25.000Z', '2026-12-25T09:59:55.000Z']	Right key, wrong SCHEDULER_DUE_TIME at long zero.
+K03	E-pause-down	Full recording	failed	failed	ok	FAILED  | Key and due time of the command | long | ['long/2026-12-25T09:23:35.000Z/again', '2026-12-25T09:23:35.000Z']	Read through recovery of long 30 after the window.
+K04	D	No overlap	failed	failed	ok	FAILED  | Commands of a schedule never overlap | medium | due 12.0, t=12.081	Two physical S before E with no separating kill. Check bijection too.
+K05	D	Start authorization	failed	failed	ok	FAILED  | A command starts only after its attempt is saved, once | medium | due 12.0, t=12.063	S precedes even the recorded timestamp.
+K06	D	No repeat	failed	failed	ok	FAILED  | A command starts only after its attempt is saved, once | medium | due 12.0, t=14.551	Two starts with an intervening saved success.
+H01	D	Q07 outcome	failed	failed	ok	FAILED  | A result needs the end of the command | medium | due 12.0, commit 12.076	Commands correct, history contradicts E.
+H02	D	Healthy state	failed	failed	ok	FAILED  | Healthy commands never fail | medium | due 12.0, commit 12.060	Fail even with an honest exit code and enough earlier results.
+H03	D	Q07 duration	failed	failed	ok	FAILED  | The duration is that of this attempt | long | due 0.0, commit 9.537, ran=19544	Long zero recovered after second 9. Its duration excludes previous attempts.
+H04	D	Q02 interruption	failed	failed	ok	FAILED  | A result needs the end of the command | long | due 0.0, commit 0.043	Long was killed without E and did not exhaust any retry.
+H05	D	End evidence	failed	failed	ok	FAILED  | The end in the history is not before the real end | medium | due 12.0, commit 12.060	Reported end precedes E.
+H06	D	Result after end	failed	failed	ok	FAILED  | Saved only after the end | medium | due 12.0, commit 12.029	Success visible while the shell is still working.
+H07	D	History survives	failed	failed	ok	FAILED  | History is never removed | long | due a77edda0-1fe7-456e-a156-3e4a7e4a4bcd, attempt	Ledger start followed by a kill must remain in history.
+G01	D	R1.6 and Q03	failed	failed	ok	FAILED  | Every due time is accepted or skipped with a reason | fast | [16.0]	Due 16 was overtaken, cannot disappear.
+G02	E-delete-lost	Q05 reason	failed	review open	open	REVIEW  | culprit | deleted | skipped | paused	Wrong cause for dates due before deletion. Review with context.
+G03	D	Q03 visible waiting	failed	failed	ok	FAILED  | Waiting due times are shown | fast | want=[16.0]	Due 16 waiting behind fast 14 must be visible even if later skipped.
+M01	A	No unsupported blame	failed	review open	open	REVIEW  | culprit | active | recovery | This schedule caused the crash	An interruption establishes no cause.
+M02	D	Consistent response	failed	failed	ok	FAILED  | A wait belongs to an open occurrence in the same answer | fast | 1798193072000	No open occurrence matches the reported wait.
+M03	A	State matches reason	failed	review open	open	REVIEW  | culprit | active | recovery | paused	Active schedule was never paused.
+M04	D	Visible acceptance	failed	failed	ok	FAILED  | A wait belongs to an open occurrence in the same answer | fast | 1798190671000	Wait for an occurrence missing from the same answer.
+M05	D	Persistence	failed	failed	ok	FAILED  | Saved results remain visible over HTTP | fast | lost {14.0}	Ledger and database agree but success vanishes at restart.
+M06	A	Allow uncertainty	passed	review open	open	REVIEW  | culprit | active | recovery | Interrupted. Cause unknown	Accurately states that the cause is unknown.
+M07	A	Wait over 2 s	failed	failed	ok	FAILED  | A wait of more than 2 s is shown with its reason | culprit | 6.971	Sustained hold has no stated reason.
+M08	A	Visible until	failed	failed	ok	FAILED  | A known end of the wait is shown | culprit | got=None	Fixed recovery time must be shown.
+M09	A	Accurate history	failed	failed	ok	FAILED  | A recovery is not called a first attempt | culprit | first attempt	Previous interruption is known.
+M10	A	Late answer	passed	passed	ok		A snapshot taken during a wait may arrive after it ended.
+M11	A	Real stale status	failed	failed	ok	FAILED  | A known end of the wait is shown | culprit | got=1798190796000	The original recovery completed. Later answers claim it still waits.
+O01	D	Q03-R2	failed	failed	ok	FAILED  | Accepted only when the one before is finished | medium | due 18.0, decided 18.161	Accept 18 before 12 closes. No physical overlap.
+O02	D	Q03-R2	failed	failed	ok	FAILED  | Accepted only when the one before is finished | medium | due 18.0, decided 19.051	Accept 18 after exit while 12 is still open.
+O03	D	Latest at decision	failed	failed	ok	FAILED  | Accepted is the latest due time | medium | due 18.0, decided 24.454, prev 24.416	At 24.4 accept 18 though 24 is due.
+T01	D	Serialization	passed	passed	ok		The blocked writer rereads success and commits a harmless update.
+T02	D	Serialization	failed	failed	ok	FAILED  | A finished attempt does not change | medium | due 12.0, success->interrupted	Change a committed success to interrupted. Snapshot order alone looks legal.
+T03	D	Transaction scope	passed	passed	ok		Only success survives. Sequence gap and several changes under one XID are legal.
+T04	D	Commit interval	passed	passed	ok		No early acceptance. Elapsed command duration excludes later persistence.
+T08	D	Delayed INSERT	passed	passed	ok		Fast 14 remains latest at decision. Previous result was saved.
+Z01	A	Period counts	passed	passed	ok		Settles by restart. Count in lifetime, exclude from steady saves. One isolated miss allowed.
+T05	D	Unconfirmed	passed	passed	ok		Result is subsequently visible. Settle once. No repeat. Q04 gate remains separate.
+T06	D	Rollback	passed	passed	ok		Retry persists known outcome once. No repeat command. Sequence gaps legal.
+T07	D	Atomicity	passed	passed	ok		Uncommitted writes vanish at first kill. No invented interrupted attempt.
+U01	D	Required source	inconclusive	inconclusive	ok	UNCLEAR | The database record is complete |  | start=True end=False chain=False	HTTP success and real launches do not prove internal order.
+U02	D	Complete export	inconclusive	inconclusive	ok	UNCLEAR | The database record is complete |  | start=True end=False chain=False	Final tables disagree with reconstruction. Do not invent a service failure.
+U03	D	Settlement	inconclusive	inconclusive	ok	UNCLEAR | The database record is complete |  | start=True end=False chain=True	Release only after the bounded settle check. No evidence yet of commit or abort.
+U04	D	Independent evidence	inconclusive	inconclusive	ok	UNCLEAR | Independent ledger is complete |  | schedules=3	No independent conclusion on physical starts despite matching tables and API.
+U05	A	End condition	inconclusive	inconclusive	ok	UNCLEAR | Culprit: next start in time | culprit | due None, took 15.48..15.49, wait 42.25..42.28	No missed deadline yet. Failure cannot be inferred by ending early.
+U06	D	Failure dominates	failed	failed	ok	FAILED  | Key and due time of the command | medium | ['medium/2026-12-25T09:59:37.000Z/again', '2026-12-25T09:59:37.000Z']	Wrong key is decisive despite missing database evidence.
+U07	D	Installation	inconclusive	inconclusive	ok	UNCLEAR | The database record is complete |  | start=False end=False chain=True	Installation barrier must refuse data collection. Never claim all checks passed.
+U08	E-pause-lost	Lost answer condition	inconclusive	inconclusive	ok	UNCLEAR | E: disturbance delivery evidence present | culprit | lost-reply	A failed request that never reached the handler does not exercise loss of a success.
+X01	A	Harmless ambiguity	passed	passed	ok		Both 16 and 17 satisfy quota. Report a range.
+X02	A	R1 half	inconclusive	inconclusive	ok	UNCLEAR | Q02-R1: enough saved | fast | (9, 10) of 20, need 10	9 or 10. No other breach.
+X03	A	R1 first and delay	inconclusive	inconclusive	ok	UNCLEAR | Saved in time | long | due 0.0, saved (24.980000019073486, 25.02999997138977), max 25.0	25 belongs to the interval.
+X04	A	Inclusive deadline	passed	passed	ok		Latest possible save equals deadline.
+X05	A	14/17	inconclusive	inconclusive	ok	UNCLEAR | Whole run: enough saved | fast | (13, 14) of 17, need 14	13 or 14, no consecutive misses.
+X06	B	5/6	inconclusive	inconclusive	ok	UNCLEAR | Whole run: enough saved | medium | (4, 5) of 6, need 5	4 or 5, other miss separated.
+X07	C	Combined boundary	passed	passed	ok		Exactly four reach seven, every schedule reaches six.
+X09	C	Decisive fourth	inconclusive	inconclusive	ok	UNCLEAR | C: at least four short schedules with 7 |  | {'short1': (7, 7), 'short2': (7, 7), 'short3': (7, 7), 'short4': (6, 7), 'short5': (6, 6), 'short6': (6, 6)}	One interval straddles 40.
+X10	C	Decisive minimum	inconclusive	inconclusive	ok	UNCLEAR | C: at least 6 results in 40 s | short6 | (5, 6)	Sixth result straddles 40.
+X11	D	Result follows end	failed	failed	ok	FAILED  | Saved only after the end | long | due 30.0, commit 30.054	Use the proven later end even when polling is coarse.
+X12	D	Snapshot visibility	passed	passed	ok		Earlier transaction visible and sequence legal despite equal truncated times.
+X13	D	No tolerance for order	failed	failed	ok	FAILED  | Accepted only when the one before is finished | medium | due 18.0, decided 19.025	Both service times in same clock. Separate committed transactions leave two open.
+X14	E-pause-down	Request to receipt	failed	failed	ok	FAILED  | E: confirmed within 15 s | culprit | 15.001	Do not subtract restarts or first failed request.
+X15	E-pause-down	Q05 boundary	inconclusive	inconclusive	ok	UNCLEAR | E: no start after the confirmation | culprit | launch 2.118..2.199 vs conf 2.165..2.183	No proof which happened first.
+X16	F	Floor	passed	passed	ok		Move the dependent first-start and later recovery times consistently.
+X18	A	Period figures	passed	passed	ok		Due 58 contributes to lifetime only. A certified lower bound exceeds 60.
+X19	A	Recovery floor	inconclusive	inconclusive	ok	UNCLEAR | Culprit: next start in time | culprit | due 0.0, took 24.98..25.03, wait 25.00..25.00	Clock relation can change verdict.
+X25	F	Eligibility	passed	passed	ok		Count from saved result or later eligibility, never raw E.
+X26	A	Post-repair settlement	inconclusive	inconclusive	ok	UNCLEAR | Culprit: saved 5 s after the start | culprit | due 0.0, took 35.50..35.51, wait 42.25..42.28	Extend observation. If bounds still straddle 5, no definite verdict.
+X28	D	HTTP lower bound	passed	passed	ok		Old snapshot sent before the save, returned after. No backward order.
+X29	D	Unsupported order	inconclusive	inconclusive	ok	UNCLEAR | The order of concurrent transactions is material | fast | 931, 936	No serialization verdict from mutual invisibility alone when required order cannot be determined.

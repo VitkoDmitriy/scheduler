@@ -1,0 +1,23 @@
+--- architect-audit/q08-final4/app/store.mjs	2026-12-25 08:42:09
++++ q8log/app/store.mjs	2026-12-25 09:39:44
+@@ -12,6 +12,10 @@
+   await pool.query(`create table if not exists occ(sched text, due float8, state text not null default 'open', reason text, accepted float8, primary key(sched, due))`)
+   await pool.query(`create table if not exists attempt(id text primary key, n serial, sched text, due float8 not null, state text not null default 'running', begun float8, ended float8, why text, code text, lim int, ran int)`)
+   await pool.query(`create table if not exists gap(sched text, first float8, last float8, count int, why text)`)
++  // observation only: the test database records every change of every row, in order, on its own clock
++  await pool.query(`create table if not exists change(seq bigserial primary key, at float8 not null, tbl text, op text, row jsonb)`)
++  await pool.query(`create or replace function note() returns trigger language plpgsql as $f$ begin insert into change(at, tbl, op, row) values (extract(epoch from clock_timestamp()) * 1000, tg_table_name, tg_op, to_jsonb(new)); return new; end $f$`)
++  for (const t of ['sched', 'occ', 'attempt', 'gap']) await pool.query(`create or replace trigger note after insert or update on ${t} for each row execute function note()`)
+ }
+ export const create = id => {
+   const period = +(PERIODS[id] ?? 3000)
+--- architect-audit/q08-final4/app/service.mjs	2026-12-25 08:42:09
++++ q8log/app/service.mjs	2026-12-25 09:39:44
+@@ -169,6 +169,7 @@
+   if (!limit) clean(id, uid, () => over)
+   const code = typeof end === 'string' ? end : `exit ${end}`, why = end === 'SIGKILL' && limit && await limit ? 'time limit' : code
+   if (MODE === 'x-never-saves' && id === 'culprit' && at > ANCHOR + 60_000) return // deliberate defect: starts & finishes in time, never saves result!
++  if (MODE === 'x-early-accept') await turn(id, () => locked(id, accept)).catch(() => {}) // deliberate defect: next due time before this result
+   await until(() => save(id, attempt, due, end === 0, at, why, code, ran))
+ }
+ const start = (id, {due, uid}) => shell(uid, `DUE=${due}; echo "S $DUE $(date +%s%3N) $SCHEDULER_IDEMPOTENCY_KEY $SCHEDULER_DUE_TIME" >> /ledger/${id}; ${commands[id]}`, {SCHEDULER_IDEMPOTENCY_KEY: `${id}/${new Date(due).toISOString()}`, SCHEDULER_DUE_TIME: new Date(due).toISOString()}, ['ignore', 'pipe', 'pipe']).then(child => { child.stdout.resume(); child.stderr.resume(); return child })

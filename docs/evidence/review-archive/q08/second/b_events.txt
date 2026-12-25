@@ -1,0 +1,63 @@
+0-unprotected-B times ms from anchor
+1 1161.85 culprit1 {'culprit1': 1069, 'culprit2': 1571} lateness_ms 92.85 other-also-due False
+2 2642.09 culprit1 {'culprit1': 2557, 'culprit2': 3056} lateness_ms 85.09 other-also-due False
+3 4087.54 culprit1 {'culprit1': 3996, 'culprit2': 4495} lateness_ms 91.54 other-also-due False
+4 5546.31 culprit1 {'culprit1': 5470, 'culprit2': 5971} lateness_ms 76.31 other-also-due False
+5 6967.84 culprit1 {'culprit1': 6905, 'culprit2': 7405} lateness_ms 62.84 other-also-due False
+6 8417.95 culprit1 {'culprit1': 8328, 'culprit2': 8826} lateness_ms 89.95 other-also-due False
+7 9820.93 culprit1 {'culprit1': 9762, 'culprit2': 10260} lateness_ms 58.93 other-also-due False
+8 11274.83 culprit1 {'culprit1': 11197, 'culprit2': 11697} lateness_ms 77.83 other-also-due False
+9 12706.41 culprit1 {'culprit1': 12613, 'culprit2': 13112} lateness_ms 93.41 other-also-due False
+10 14149.04 culprit1 {'culprit1': 14068, 'culprit2': 14569} lateness_ms 81.04 other-also-due False
+11 15579.89 culprit1 {'culprit1': 15518, 'culprit2': 16015} lateness_ms 61.89 other-also-due False
+12 16951.47 culprit1 {'culprit1': 16888, 'culprit2': 17390} lateness_ms 63.47 other-also-due False
+13 18354.23 culprit1 {'culprit1': 18269, 'culprit2': 18768} lateness_ms 85.23 other-also-due False
+14 19789.23 culprit1 {'culprit1': 19722, 'culprit2': 20222} lateness_ms 67.23 other-also-due False
+15 21206.67 culprit1 {'culprit1': 21103, 'culprit2': 21605} lateness_ms 103.67 other-also-due False
+16 22648.3 culprit1 {'culprit1': 22552, 'culprit2': 23054} lateness_ms 96.3 other-also-due False
+17 24120.37 culprit1 {'culprit1': 24037, 'culprit2': 24535} lateness_ms 83.37 other-also-due False
+18 25530.45 culprit1 {'culprit1': 25457, 'culprit2': 25955} lateness_ms 73.45 other-also-due False
+19 27033.94 culprit1 {'culprit1': 26900, 'culprit2': 27399} lateness_ms 133.94 other-also-due False
+20 28519.62 culprit1 {'culprit1': 28404, 'culprit2': 28902} lateness_ms 115.62 other-also-due False
+21 29945.2 culprit1 {'culprit1': 29882, 'culprit2': 30383} lateness_ms 63.2 other-also-due False
+22 31405.34 culprit1 {'culprit1': 31293, 'culprit2': 31792} lateness_ms 112.34 other-also-due False
+23 32841.25 culprit1 {'culprit1': 32782, 'culprit2': 33280} lateness_ms 59.25 other-also-due False
+24 34267.72 culprit1 {'culprit1': 34191, 'culprit2': 34689} lateness_ms 76.72 other-also-due False
+25 35673.04 culprit1 {'culprit1': 35615, 'culprit2': 36115} lateness_ms 58.04 other-also-due False
+26 37130.53 culprit1 {'culprit1': 37023, 'culprit2': 37520} lateness_ms 107.53 other-also-due False
+27 38541.36 culprit1 {'culprit1': 38489, 'culprit2': 38990} lateness_ms 52.36 other-also-due False
+28 39990.87 culprit1 {'culprit1': 39900, 'culprit2': 40399} lateness_ms 90.87 other-also-due False
+29 41490.07 culprit1 {'culprit1': 41404, 'culprit2': 41905} lateness_ms 86.07 other-also-due False
+30 42926.98 culprit1 {'culprit1': 42837, 'culprit2': 43335} lateness_ms 89.98 other-also-due False
+31 44379.78 culprit1 {'culprit1': 44301, 'culprit2': 44800} lateness_ms 78.78 other-also-due False
+32 45816.59 culprit1 {'culprit1': 45743, 'culprit2': 46241} lateness_ms 73.59 other-also-due False
+33 47258.67 culprit1 {'culprit1': 47197, 'culprit2': 47695} lateness_ms 61.67 other-also-due False
+34 48706.31 culprit1 {'culprit1': 48640, 'culprit2': 49140} lateness_ms 66.31 other-also-due False
+35 50110.71 culprit1 {'culprit1': 50045, 'culprit2': 50546} lateness_ms 65.71 other-also-due False
+36 51468.67 culprit1 {'culprit1': 51431, 'culprit2': 51930} lateness_ms 37.67 other-also-due False
+37 52848.88 culprit1 {'culprit1': 52806, 'culprit2': 53307} lateness_ms 42.88 other-also-due False
+38 54221.88 culprit1 {'culprit1': 54181, 'culprit2': 54680} lateness_ms 40.88 other-also-due False
+39 55578.81 culprit1 {'culprit1': 55537, 'culprit2': 56035} lateness_ms 41.81 other-also-due False
+40 56971.65 culprit1 {'culprit1': 56903, 'culprit2': 57402} lateness_ms 68.65 other-also-due False
+41 58330.03 culprit1 {'culprit1': 58292, 'culprit2': 58792} lateness_ms 38.03 other-also-due False
+42 59767.9 culprit1 {'culprit1': 59699, 'culprit2': 60202} lateness_ms 68.9 other-also-due False
+43 61165.97 culprit1 {'culprit1': 61075, 'culprit2': 61576} lateness_ms 90.97 other-also-due False
+44 62591.07 culprit1 {'culprit1': 62526, 'culprit2': 63027} lateness_ms 65.07 other-also-due False
+45 64021.69 culprit1 {'culprit1': 63938, 'culprit2': 64440} lateness_ms 83.69 other-also-due False
+46 65481.16 culprit1 {'culprit1': 65396, 'culprit2': 65897} lateness_ms 85.16 other-also-due False
+47 66933.38 culprit1 {'culprit1': 66824, 'culprit2': 67326} lateness_ms 109.38 other-also-due False
+48 68429.92 culprit1 {'culprit1': 68291, 'culprit2': 68791} lateness_ms 138.92 other-also-due False
+49 69877.8 culprit1 {'culprit1': 69793, 'culprit2': 70291} lateness_ms 84.8 other-also-due False
+50 71326.84 culprit1 {'culprit1': 71252, 'culprit2': 71753} lateness_ms 74.84 other-also-due False
+51 72746.83 culprit1 {'culprit1': 72704, 'culprit2': 73204} lateness_ms 42.83 other-also-due False
+52 74183.61 culprit1 {'culprit1': 74119, 'culprit2': 74618} lateness_ms 64.61 other-also-due False
+physical kills 52 triggers {'culprit1': 52} solo {} exact sequence True program 52 {'culprit1': 52, 'culprit2': 0} {'culprit1': 0, 'culprit2': 0} alternating False
+1-timetable-b-B times ms from anchor
+1 1168.69 culprit1 {'culprit1': 1074, 'culprit2': 1572} lateness_ms 94.69 other-also-due False
+2 4587.04 culprit2 {'culprit2': 4543} lateness_ms 44.04 other-also-due False
+3 7110.77 culprit1 {'culprit1': 7036} lateness_ms 74.77 other-also-due False
+4 20567.0 culprit2 {'culprit2': 20527} lateness_ms 40.0 other-also-due False
+5 23113.01 culprit1 {'culprit1': 23052} lateness_ms 61.01 other-also-due False
+6 45596.21 culprit2 {'culprit2': 45522} lateness_ms 74.21 other-also-due False
+7 48094.84 culprit1 {'culprit1': 48055} lateness_ms 39.84 other-also-due False
+physical kills 7 triggers {'culprit1': 4, 'culprit2': 3} solo {'culprit2': 3, 'culprit1': 3} exact sequence True program 7 {'culprit1': 4, 'culprit2': 3} {'culprit1': 3, 'culprit2': 3} alternating True

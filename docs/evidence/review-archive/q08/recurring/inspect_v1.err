@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-recurring/inspect_history.py", line 78, in <module>
+    check(Path(path))
+  File "/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-recurring/inspect_history.py", line 31, in check
+    assert sorted(accepted+skipped)==list(range(0,24000,3000 if n=='X' else 12000))
+AssertionError

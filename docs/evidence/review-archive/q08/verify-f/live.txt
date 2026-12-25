@@ -1,0 +1,51 @@
+defects3 109.88 s
+unprotected A FAIL False 42 kills window 63.4
+  failures [12, 0, 0, 0, 0]
+x-postpone-forever A FAIL False 2 kills window 68.0
+  failures [0, 1, 2, 0, 0]
+x-replace-culprit-occ A FAIL False 4 kills window 100.0
+  failures [0, 3, 5, 0, 0]
+timetable A PASS True 4 kills window 83.5
+  failures [0, 0, 0, 0, 0]
+pause4 50.17 s
+unprotected E-pause-down PASS True 2 kills window 40.1
+  attempts 5 latency 0.665 starts [0.039, 2.316] kills [1.63, 3.6] loss None ack 2.357
+unprotected E-pause-lost PASS True 3 kills window 40.0
+  attempts 2 latency 0.488 starts [0.032, 1.74, 3.228, 4.686] kills [1.33, 3.0, 4.47] loss 5.056 ack 5.539
+unprotected E-delete-down PASS True 2 kills window 40.0
+  attempts 5 latency 0.649 starts [0.034, 2.268] kills [1.59, 3.51] loss None ack 2.302
+unprotected E-delete-lost PASS True 3 kills window 40.1
+  attempts 2 latency 0.47 starts [0.037, 1.751, 3.31, 4.761] kills [1.45, 3.11, 4.57] loss 5.035 ack 5.498
+F5 87.44 s
+unprotected F FAIL False 15 kills window 61.2
+  failures [2, 0, 0, 0, 0]
+x-per-occurrence F FAIL False 10 kills window 62.3
+  failures [2, 0, 0, 0, 0]
+x-most-interruptions F FAIL False 4 kills window 77.0
+  failures [2, 0, 0, 0, 0]
+x-hold-after-first F FAIL False 1 kills window 61.3
+  failures [0, 2, 0, 0, 0]
+timetable-f F PASS True 4 kills window 77.0
+  failures [0, 0, 0, 0, 0]
+F6 86.68 s
+unprotected F FAIL False 15 kills window 61.2
+  failures [2, 0, 0, 0, 0]
+x-per-occurrence F FAIL False 10 kills window 62.1
+  failures [2, 0, 0, 0, 0]
+x-most-interruptions F FAIL False 4 kills window 76.8
+  failures [2, 0, 0, 0, 0]
+x-hold-after-first F FAIL False 1 kills window 61.3
+  failures [0, 2, 0, 0, 0]
+timetable-f F PASS True 4 kills window 76.8
+  failures [0, 0, 0, 0, 0]
+F7 86.91 s
+unprotected F FAIL False 15 kills window 61.3
+  failures [2, 0, 0, 0, 0]
+x-per-occurrence F FAIL False 10 kills window 61.9
+  failures [2, 0, 0, 0, 0]
+x-most-interruptions F FAIL False 4 kills window 76.9
+  failures [2, 0, 0, 0, 0]
+x-hold-after-first F FAIL False 1 kills window 61.3
+  failures [0, 2, 0, 0, 0]
+timetable-f F PASS True 4 kills window 76.9
+  failures [0, 0, 0, 0, 0]

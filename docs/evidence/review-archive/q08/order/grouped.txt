@@ -1,0 +1,17 @@
+32 paired positions; 31 paired offsets; 3 serial seconds with no second loss. No losses inferred for the serial first moments in this statistic.
+Timing fit all 35:
+(54, 59.86, 49.08, 58, 123.23, 174.04, 0.438)
+Eligible simultaneous pairs only:
+30752 (53.0, 55.78, 46.78, 56.0, 73.53, 62.53, 0.541) early 0.156 0.031 losses 0.0504 0.001 paired 0.0504 0.001 rejection % 0.032518210197710715
+waves with late next acceptance >1 ms and typical lag 10 Counter({0: 16, 1: 5, 51: 4, 53: 2, 52: 2, 57: 1, 54: 1})
+waves with late next acceptance >1 ms and typical lag 1 Counter({0: 24, 1: 6, 52: 1})
+Delta paired paired-long-tie conditional conditional-long-tie marginal-dependence-envelope. All percentages for 35 runs.
+-100 0.0 0.0 0.15163 0.15163 0.553
+-75 0.0 0.0 0.33299 0.34488 1.01382
+-50 0.0 0.0 0.11892 0.11892 0.36866
+-25 0.0 0.0 0.08919 0.08919 0.2765
+0 0.0 0.0 0.02973 0.02973 0.09217
+25 0.0 0.0 0.0 0.0 0.0
+50 0.0 0.0 0.0 0.0 0.0
+75 0.0 0.0 0.0 0.0 0.0
+100 0.0 0.0 0.0 0.0 0.0

@@ -1,0 +1,6 @@
+recurring False clock uptime first four [1, 28, 56, 111] days1/7 31 24 saved s for 600/3595 1471.2 10517.2
+recurring False clock wall first four [1, 28, 57, 115] days1/7 31 24 saved s for 600/3595 1528.2 7307.2
+recurring True clock uptime first four [1, 181, 364, 729] days1/7 29 24 saved s for 600/3595 1330.2 9424.2
+recurring True clock wall first four [1, 181, 365, 733] days1/7 29 24 saved s for 600/3595 1334.2 9481.2
+required 39 available 36
+first starts 0 0.5 independent crash times 1 1.5 first ready again 2

@@ -1,0 +1,1413 @@
+[
+ {
+  "id": "PA",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "PB",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "PC",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "PD",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "PF",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "PE1",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "PE2",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "PE3",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "PE4",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "NA",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "NB",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "NC",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "ND",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XA",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Q02-R1: enough saved",
+   "Q02-R1: first result within 25 s",
+   "Q02-R1: long saved by 40",
+   "Q02-R1: no gap above 25 s",
+   "Q02-R1: one missing at the end",
+   "Q02-R1: saved 25 s after the due time",
+   "Saved in time",
+   "Whole run: enough saved",
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XP",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: next start in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XR",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Accepted only when the one before is finished",
+   "An accepted occurrence is not abandoned"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XN",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: next start in time",
+   "Culprit: saved 5 s after the start"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XB",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time",
+   "Whole run: enough saved",
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XC",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "C: at least 6 results in 40 s",
+   "C: at least four short schedules with 7"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XD",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "No healthy schedule is paused or deleted",
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XF",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XO",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XW",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "XH",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: next start in time",
+   "Culprit: was interrupted"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Q02-R1: first result within 25 s",
+   "Q02-R1: saved 25 s after the due time",
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Q02-R1: enough saved",
+   "Q02-R1: no gap above 25 s",
+   "Q02-R1: one missing at the end",
+   "Q02-R1: saved 25 s after the due time",
+   "Saved in time",
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Q02-R1: enough saved"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Q02-R1: enough saved",
+   "Q02-R1: one missing at the end"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A05",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Q02-R1: one missing at the end"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A06",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Q02-R1: first result within 25 s",
+   "Q02-R1: long saved by 40",
+   "Q02-R1: saved 25 s after the due time",
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A07",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A08",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A09",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: enough saved"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A10",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Q02-R1: one missing at the end",
+   "Whole run: enough saved",
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A11",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "A12",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "B01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "B02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: enough saved"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "B03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: enough saved"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "B04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "B05",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: next start in time",
+   "Culprit: was interrupted"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "B06",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "B07",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "C01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "C: at least 6 results in 40 s"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "C02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "C: at least four short schedules with 7"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "C03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "C: everyone gets a result"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "C04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Never more commands than places"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "C05",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "C: at least four short schedules with 7"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "D01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "D02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: enough saved",
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "D03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: enough saved",
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "D04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "F01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "F02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "F03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: enough saved"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "F04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: enough saved",
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "F05",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Whole run: not too many missing in a row"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "F06",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: next start in time",
+   "Culprit: was interrupted"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "F07",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "F08",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "R01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: saved 5 s after the start"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "R02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: saved 5 s after the start"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "R03",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "R04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: next start in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "R05",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: next start in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "R07",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Culprit: next start in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "R06",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A restart takes at most 15 s",
+   "Culprit: next start in time",
+   "Q02-R1: first result within 25 s",
+   "Q02-R1: saved 25 s after the due time",
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "E01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "E: confirmed within 15 s"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "E02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A command starts only after its attempt is saved, once",
+   "Commands of a schedule never overlap",
+   "E: no start after the confirmation",
+   "History survives restart (attempts)"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "E03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A command starts only after its attempt is saved, once",
+   "Commands of a schedule never overlap",
+   "E: no start after the confirmation",
+   "History survives restart (attempts)"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "E04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "E: confirmed within 15 s",
+   "E: idempotent repeat"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "K01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Key and due time of the command"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "K02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Key and due time of the command"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "K03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Key and due time of the command"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "K04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A command starts only after its attempt is saved, once",
+   "A result needs the end of the command",
+   "Commands of a schedule never overlap",
+   "History survives restart (attempts)"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "K05",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A command starts only after its attempt is saved, once",
+   "A result needs the end of the command"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "K06",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A command starts only after its attempt is saved, once",
+   "History survives restart (attempts)",
+   "No start after a saved success",
+   "The end in the history is not before the real end (API)"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "H01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A result needs the end of the command"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "H02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A result needs the end of the command",
+   "Healthy commands never fail",
+   "Healthy commands never fail (API)",
+   "Saved in time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "H03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "The duration is that of this attempt"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "H04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A result needs the end of the command",
+   "Healthy commands never fail (API)",
+   "The end in the history is not before the real end (API)"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "H05",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "The duration is that of this attempt",
+   "The end in the history is not before the real end",
+   "The end in the history is not before the real end (API)"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "H06",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved only after the end",
+   "The duration is that of this attempt",
+   "The end in the history is not before the real end",
+   "The end in the history is not before the real end (API)"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "H07",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "History is never removed",
+   "History survives restart (attempts)",
+   "No attempt next to another or after a success"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "G01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Every due time is accepted or skipped with a reason"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "G02",
+  "exp": "failed",
+  "act": "review open",
+  "fail": [],
+  "unc": [],
+  "rev": [
+   "REVIEW  | culprit | deleted | skipped | paused"
+  ]
+ },
+ {
+  "id": "G03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Waiting due times are shown"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "M01",
+  "exp": "failed",
+  "act": "review open",
+  "fail": [],
+  "unc": [],
+  "rev": [
+   "REVIEW  | culprit | active | recovery | This schedule caused the crash"
+  ]
+ },
+ {
+  "id": "M02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A wait belongs to an accepted due time",
+   "A wait belongs to an open occurrence in the same answer"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "M03",
+  "exp": "failed",
+  "act": "review open",
+  "fail": [],
+  "unc": [],
+  "rev": [
+   "REVIEW  | culprit | active | recovery | paused"
+  ]
+ },
+ {
+  "id": "M04",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A wait belongs to an open occurrence in the same answer"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "M05",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "History survives restart (attempts)",
+   "Saved results are shown, and only those",
+   "Saved results remain visible over HTTP"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "M06",
+  "exp": "passed",
+  "act": "review open",
+  "fail": [],
+  "unc": [],
+  "rev": [
+   "REVIEW  | culprit | active | recovery | Interrupted. Cause unknown"
+  ]
+ },
+ {
+  "id": "M07",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A wait of more than 2 s is shown with its reason"
+  ],
+  "unc": [],
+  "rev": [
+   "REVIEW  | culprit | active | recovery | "
+  ]
+ },
+ {
+  "id": "M08",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A known end of the wait is shown"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "M09",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A recovery is not called a first attempt"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "M10",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "M11",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A known end of the wait is shown",
+   "A wait belongs to an accepted due time",
+   "A wait belongs to an open occurrence in the same answer"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "O01",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Accepted only after predecessor ended",
+   "Accepted only when the one before is finished"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "O02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Accepted only when the one before is finished"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "O03",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Accepted is the latest due time"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "T01",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "T02",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "A due time is a success exactly when an attempt was",
+   "A finished attempt does not change",
+   "Saved results are shown, and only those"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "T03",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "T04",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "T08",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "Z01",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "T05",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "T06",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "T07",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "U01",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "The database record is complete"
+  ],
+  "rev": []
+ },
+ {
+  "id": "U02",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "The database record is complete"
+  ],
+  "rev": []
+ },
+ {
+  "id": "U03",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "The database record is complete"
+  ],
+  "rev": []
+ },
+ {
+  "id": "U04",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "Independent ledger is complete",
+   "The database record is complete"
+  ],
+  "rev": []
+ },
+ {
+  "id": "U05",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "Culprit: next start in time"
+  ],
+  "rev": []
+ },
+ {
+  "id": "U06",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Key and due time of the command"
+  ],
+  "unc": [
+   "The database record is complete"
+  ],
+  "rev": []
+ },
+ {
+  "id": "U07",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "The database record is complete"
+  ],
+  "rev": []
+ },
+ {
+  "id": "U08",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "E: disturbance delivery evidence present",
+   "The database record is complete"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X01",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X02",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "Q02-R1: enough saved"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X03",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "Q02-R1: first result within 25 s",
+   "Q02-R1: saved 25 s after the due time",
+   "Saved in time"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X04",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X05",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "Whole run: enough saved"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X06",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "Whole run: enough saved"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X07",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X09",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "C: at least four short schedules with 7"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X10",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "C: at least 6 results in 40 s"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X11",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Saved in time",
+   "Saved only after the end",
+   "The duration is that of this attempt"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X12",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X13",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "Accepted is the latest due time",
+   "Accepted only after predecessor ended",
+   "Accepted only when the one before is finished"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X14",
+  "exp": "failed",
+  "act": "failed",
+  "fail": [
+   "E: confirmed within 15 s"
+  ],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X15",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "E: no start after the confirmation"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X16",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X18",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X19",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "Culprit: next start in time"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X25",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X26",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "Culprit: saved 5 s after the start"
+  ],
+  "rev": []
+ },
+ {
+  "id": "X28",
+  "exp": "passed",
+  "act": "passed",
+  "fail": [],
+  "unc": [],
+  "rev": []
+ },
+ {
+  "id": "X29",
+  "exp": "inconclusive",
+  "act": "inconclusive",
+  "fail": [],
+  "unc": [
+   "The order of concurrent transactions is material"
+  ],
+  "rev": []
+ }
+]

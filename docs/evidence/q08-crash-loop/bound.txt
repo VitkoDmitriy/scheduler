@@ -1,0 +1,13 @@
+Your example: one schedule, every 3 min, the first attempt crashes, the recovery succeeds. Healthy command of 10 min, limit 1 h
+  recovery at once                                480 crashes on day 1,  480.0 a day over 30 days, healthy: NEVER in 30 days
+  v6: trouble per occurrence, so at most 25 s     480 crashes on day 1,  480.0 a day over 30 days, healthy: NEVER in 30 days
+  trouble per schedule, at most T + 15 s           29 crashes on day 1,   24.0 a day over 30 days, healthy: 22 min
+k schedules, waits at the cap, evenly spread or random starts. Healthy command of 1 h (3,595 s)
+  k=1 cap T + 15 s        never completes in   0 of 300 patterns, otherwise at the latest after 120 min (2 x cap = 2.0 h)
+  k=1 cap k x (T + 15 s)  never completes in   0 of 300 patterns, otherwise at the latest after 119 min (2 x cap = 2.0 h)
+  k=2 cap T + 15 s        never completes in 297 of 300 patterns, otherwise at the latest after 111 min (2 x cap = 2.0 h)
+  k=2 cap k x (T + 15 s)  never completes in   0 of 300 patterns, otherwise at the latest after 2.8 h (2 x cap = 4.0 h)
+  k=3 cap T + 15 s        never completes in 300 of 300 patterns, otherwise at the latest after 0 min (2 x cap = 2.0 h)
+  k=3 cap k x (T + 15 s)  never completes in   0 of 300 patterns, otherwise at the latest after 3.3 h (2 x cap = 6.0 h)
+  k=5 cap T + 15 s        never completes in 300 of 300 patterns, otherwise at the latest after 0 min (2 x cap = 2.0 h)
+  k=5 cap k x (T + 15 s)  never completes in   0 of 300 patterns, otherwise at the latest after 4.5 h (2 x cap = 10.0 h)

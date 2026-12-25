@@ -1,0 +1,14 @@
+0-unprotected-C | changes 498 | counts at 40 s [7, 7, 7, 7, 7, 7] | from end to save, ms: median 8.8 max 14.2 | violations 0
+successes 58 attempt trigger to occurrence trigger ms median/max 1.19189453125 2.17822265625 not commit
+duplicate-launch | changes 498 | counts at 40 s [7, 7, 7, 7, 7, 7] | from end to save, ms: median 8.8 max 14.2 | violations 0
+wait samples possibly affected: [[47.875, 'short6', {'due': 1798184439000, 'next': 'first attempt', 'until': None, 'because': 'no place'}, 47.874]]
+delayed-statement | changes 498 | counts at 40 s [7, 7, 7, 7, 7, 7] | from end to save, ms: median 8.8 max 14.2 | violations 1
+    short6: 45 accepted at 48.1, not the latest
+1-x-started-first-C | changes 190 | counts at 40 s [0, 0, 0, 0, 0, 0] | from end to save, ms: median 10.8 max 12.6 | violations 0
+successes 16 attempt trigger to occurrence trigger ms median/max 1.310546875 1.66796875 not commit
+2-x-early-accept-C | changes 498 | counts at 40 s [7, 7, 7, 7, 7, 7] | from end to save, ms: median 16.4 max 23.4 | violations 58
+    long1: 45 accepted at 46.255 before 0 was over
+    long1: 54 accepted at 56.819 before 45 was over
+    long2: 45 accepted at 46.255 before 0 was over
+    long2: 54 accepted at 56.819 before 45 was over
+successes 58 attempt trigger to occurrence trigger ms median/max 0.9615478515625 3.922119140625 not commit

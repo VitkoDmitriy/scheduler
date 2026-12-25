@@ -1,0 +1,11 @@
+{"case":"normal commits, ms relative to the recorded commit time","trigger":{"n":300,"min":-1.61,"p50":-0.08,"p99":-0.04,"max":-0.04},"sent":{"n":300,"min":-1.58,"p50":-0.03,"p99":-0.01,"max":-0.01},"visible_by":{"n":300,"min":-0.06,"p50":0.34,"p99":1.85,"max":1.95},"confirmed":{"n":300,"min":-0.08,"p50":0.26,"p99":1.68,"max":1.74}}
+{"case":"the write to disk is held back by 100 ms (commit_delay)","trigger":{"n":10,"min":-1.43,"p50":-0.07,"p99":-0.06,"max":-0.06},"sent":{"n":10,"min":-0.42,"p50":-0.26,"p99":-0.26,"max":-0.26},"visible_by":{"n":10,"min":100.77,"p50":103.82,"p99":105.59,"max":105.59},"confirmed":{"n":10,"min":100.7,"p50":103.74,"p99":105.58,"max":105.58}}
+{"case":"connection lost before the confirmation","rows_before_the_flush":0,"rows_later":1,"stamped":true}
+{"case":"rolled back","rows":0}
+{"case":"unresolved, then the client dies","rows_while_open":0,"while_open":{"s":"in progress","settled":false},"afterwards":{"s":"aborted","settled":true},"rows":0}
+{"case":"two transactions overlap, the second waits for the lock","order":[{"a_before_b":true,"b_before_a":false}]}
+{"case":"no lock, but the second writes after the first is over","order":[{"a_before_b":true,"b_before_a":false}]}
+{"case":"no lock, both have written before either commits","order":[{"a_before_b":false,"b_before_a":false}]}
+{"case":"three changes in one transaction","transactions":1,"stamps":1,"rows":3}
+{"case":"write held back by 100 ms, upper bound from the changes of others","ms":109.69}
+{"case":"settings","v":"PostgreSQL 17.12 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit","fsync":"on","synchronous_commit":"on","track":"on","fpw":"on","wal_sync":"fdatasync","isolation":"read committed"}

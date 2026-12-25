@@ -1,0 +1,31 @@
+raw S 76 recorded S 76 same-due inserts matched by counts 76 unused 0 early admissions 0 legacy PASS
+0-unprotected-C | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 9.5/14.9 , record to commit 1.2/2.6 | violations 0 {}
+first S ['S', '1798185354000', '1798185354027', 'long1/2026-12-25T07:55:54.000Z', '2026-12-25T07:55:54.000Z'] anchor 1798185354000
+raw S 80 recorded S 80 same-due inserts matched by counts 80 unused 0 early admissions 61 legacy FAIL
+1-x-early-accept-C | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 17.7/24.7 , record to commit 1.2/9.2 | violations 61 {'order': 61}
+    long1: 45 accepted at 45.821 before 0 was over
+    long1: 54 accepted at 56.917 before 45 was over
+    long2: 45 accepted at 46.898 before 0 was over
+raw S 76 recorded S 76 same-due inserts matched by counts 76 unused 0 early admissions 0 legacy PASS
+2-x-launch-before-commit-C | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 9.5/22.2 , record to commit 1.3/6.3 | violations 76 {'start': 76}
+    long1: started at 0.03 without a saved attempt
+    long1: started at 7.256 without a saved attempt
+    long1: started at 12.421 without a saved attempt
+raw S 76 recorded S 76 same-due inserts matched by counts 76 unused 0 early admissions 0 legacy PASS
+3-slow-commit-C | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 310.4/317.7 , record to commit 302.1/305.2 | violations 0 {}
+duplicate | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 9.5/14.9 , record to commit 1.2/2.6 | violations 2 {'other': 1, 'start': 1}
+    long1: two commands at 0.037
+    long1: started at 0.037 without a saved attempt
+eligible delayed insert fixtures 16
+due 9000 accepted 11856 insert 12100
+delayed | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 9.5/14.9 , record to commit 1.2/2.6 | violations 0 {}
+real first decision, trigger, PG timestamp, S 15 24.4541015625 24.572998046875 27
+same-ms | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 9.5/14.9 , record to commit 1.2/2.6 | violations 0 {}
+same-ms-plus-half | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 9.5/14.9 , record to commit 1.2/2.6 | violations 0 {}
+late-by-three | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 9.5/14.9 , record to commit 1.2/2.6 | violations 1 {'start': 1}
+    long1: started at 0.027 without a saved attempt
+ACK hypothetical order in ms, relative to the PG timestamp. S gap 2.427001953125
+0-unprotected-C | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 9.5/14.9 , record to commit 1.2/2.6 | violations 0 {}
+assumed time to ack 0.1 verdict violations 0
+0-unprotected-C | at 40 s 7 7 7 7 7 7 | ms, median/max: end to commit 9.5/14.9 , record to commit 1.2/2.6 | violations 0 {}
+assumed time to ack 100 verdict violations 0
