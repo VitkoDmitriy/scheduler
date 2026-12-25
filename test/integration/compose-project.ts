@@ -137,9 +137,29 @@ export class ComposeProject {
 
   /** Kills the process of the service from the inside, so that Docker takes it for a crash. */
   async crashService(): Promise<void> {
+    const before = await this.serviceStart();
     const kill = 'kill -9 $(cat /proc/1/task/1/children)';
     // The container ends under this command, so its own result says nothing.
     await this.compose('exec', '-T', 'scheduler', 'sh', '-c', kill).catch(() => undefined);
+    await this.#waitForNewStart(before);
+  }
+
+  /** Kills the whole container of the service and starts it again. */
+  async killService(whileItIsDown?: () => Promise<void>): Promise<void> {
+    const before = await this.serviceStart();
+    await this.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await whileItIsDown?.();
+    await this.compose('start', 'scheduler');
+    await this.#waitForNewStart(before);
+  }
+
+  /** A kill that did not happen must never look like a service that has survived one. */
+  async #waitForNewStart(before: string): Promise<void> {
+    await waitUntil(
+      'the service was killed and started again',
+      async () => (await this.serviceStart()) !== before,
+      20_000,
+    );
   }
 
   /** Starts the image of the service alone, with other Docker options, and waits until it ends. */
@@ -183,6 +203,11 @@ export class ComposeProject {
   #env(): NodeJS.ProcessEnv {
     return { ...process.env, SCHEDULER_PORT: String(this.#port) };
   }
+}
+
+/** Whether nothing follows for this occurrence any more. */
+export function hasEnded(entry: Json): boolean {
+  return ['succeeded', 'failed'].includes(entry?.state);
 }
 
 export async function waitUntil(

@@ -15,6 +15,8 @@ const NEEDED = [
 
 interface Defect {
   readonly name: string;
+  /** The one test that has to catch it. */
+  readonly test: string;
   readonly file: string;
   /** Correct code and what replaces it. */
   readonly changes: readonly (readonly [correct: string, defect: string])[];
@@ -22,9 +24,13 @@ interface Defect {
   readonly expected: RegExp;
 }
 
+const ONE_RUN = 'a run that was killed';
+const RANDOM_KILLS = 'after 20 kills';
+
 const DEFECTS: readonly Defect[] = [
   {
     name: 'an interrupted attempt is saved as a success and not run again',
+    test: ONE_RUN,
     file: 'src/runs.ts',
     changes: [
       [
@@ -46,7 +52,8 @@ const DEFECTS: readonly Defect[] = [
   },
   {
     // The history is then exactly the one of a correct service. Only the file of the command is not.
-    name: 'the recovery saves a successful second attempt without starting the command',
+    name: 'the recovery saves a successful attempt without starting the command',
+    test: ONE_RUN,
     file: 'src/engine.ts',
     changes: [
       [
@@ -67,12 +74,43 @@ const DEFECTS: readonly Defect[] = [
     this.isPretending = false;`,
       ],
     ],
-    expected: /3 starts, not 2/,
+    expected: /the history shows a recovery that the file does not/,
+  },
+  {
+    // From the review of T006, like the next one.
+    name: 'an occurrence is given up after two interruptions',
+    test: ONE_RUN,
+    file: 'src/runs.ts',
+    changes: [
+      [
+        `// Every one of them is still owed.`,
+        `await queries.query(
+        \`update occurrences o set outcome = 'failed' where outcome is null and
+         2 <= (select count(*) from attempts a where a.schedule_id = o.schedule_id
+           and a.due_at = o.due_at and a.result = 'interrupted')\`,
+      );`,
+      ],
+    ],
+    expected: /given up: only the kills have ended its attempts/,
+  },
+  {
+    // History and file then agree on the wrong due time and key.
+    name: 'after a gap, the time of the decision is taken for the due time',
+    test: RANDOM_KILLS,
+    file: 'src/runs.ts',
+    changes: [
+      [
+        `const latest = latestDueTime(rule, now);`,
+        `const nominal = latestDueTime(rule, now);
+  const latest = nominal && first < nominal ? now : nominal;`,
+      ],
+    ],
+    expected: /is not a due time of a schedule created at/,
   },
 ];
 
 /** Returns what the kill test said, and whether it failed for the right reason. */
-async function runKillTest({ file, changes, expected }: Defect) {
+async function runKillTest({ test, file, changes, expected }: Defect) {
   const copy = mkdtempSync(join(tmpdir(), 'scheduler-defect-'));
   try {
     for (const name of NEEDED) cpSync(name, join(copy, name), { recursive: true });
@@ -87,7 +125,7 @@ async function runKillTest({ file, changes, expected }: Defect) {
 
     const child = spawn(
       process.execPath,
-      ['--test', '--test-name-pattern=a run that was killed', 'test/kill/kill.test.ts'],
+      ['--test', `--test-name-pattern=${test}`, 'test/kill/kill.test.ts'],
       { cwd: copy, stdio: ['ignore', 'pipe', 'inherit'] },
     );
     const output = await text(child.stdout);

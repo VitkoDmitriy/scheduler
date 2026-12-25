@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ComposeProject, waitUntil, type Json } from '../integration/compose-project.ts';
+import { ComposeProject, hasEnded, waitUntil, type Json } from '../integration/compose-project.ts';
 
 // The most important test of the assignment. It trusts its own clock, the schedule that it created,
 // and the ledger that only the commands write to and that it reads from a container of its own.
@@ -56,7 +56,7 @@ describe('kill', () => {
     (await project.history(scheduleId)).find(({ dueAt }) => dueAt === dueTime);
 
   test('a run that was killed is completed, and the schedule carries on', async () => {
-    const INTERVAL_MS = 14_000;
+    const INTERVAL_MS = 18_000;
     const schedule = await project.createSchedule({
       command: command('kill', 3),
       intervalSeconds: INTERVAL_MS / 1_000,
@@ -73,20 +73,23 @@ describe('kill', () => {
     await sleep(1_000);
     assert.equal((await readOccurrence(schedule.id, first))?.state, 'running');
 
-    // 2. Kill the service while the command runs, and start it again.
-    await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
-    const interrupted = await readLedger('kill');
-    assert.equal(interrupted.starts.length, 1);
-    assert.equal(interrupted.ended.size, 0, 'inconclusive: the command had already ended');
-    await project.compose('start', 'scheduler');
+    // 2. Kill the whole container while the command runs, and start it again.
+    const path = `/schedules/${schedule.id}/history`;
+    let answer: Json;
+    let firstAnswer: Promise<void> | undefined;
+    await project.killService(async () => {
+      const interrupted = await readLedger('kill');
+      assert.equal(interrupted.starts.length, 1);
+      assert.equal(interrupted.ended.size, 0, 'inconclusive: the command had already ended');
+      // Asked from here on, so that the first answer of the new process is not missed.
+      firstAnswer = waitUntil('the first answer after the kill', async () => {
+        answer = await project.get(path);
+        return answer.status === 200;
+      });
+    });
+    await firstAnswer;
 
     // The first answer already says what happened (V4).
-    const path = `/schedules/${schedule.id}/history`;
-    let answer = await project.get(path);
-    await waitUntil('the first answer after the kill', async () => {
-      if (answer.status !== 200) answer = await project.get(path);
-      return answer.status === 200;
-    });
     const [shown] = answer.body.entries;
     assert.equal(shown.dueAt, first);
     assert.equal(shown.attempts[0].state, 'interrupted');
@@ -94,13 +97,26 @@ describe('kill', () => {
     assert.equal(shown.attempts[0].endedAt, null);
     if (shown.attempts.length === 1) assert.equal(shown.waiting.for, 'recovery');
 
-    // 3. When the success is visible, kill the process of the service, which Docker starts again.
-    await waitUntil('the success after the recovery', async () => {
+    // Kill only the process of the service while the command runs again. Docker starts it again.
+    await waitUntil('the recovery', async () => {
       const occurrence = await readOccurrence(schedule.id, first).catch(() => undefined);
-      return occurrence?.state === 'succeeded';
+      return occurrence?.attempts[1]?.state === 'running' || hasEnded(occurrence);
     });
-    assert.ok(Date.now() < Date.parse(second), 'inconclusive: the recovery took too long');
+    await sleep(1_000);
+    const recovery = await readLedger('kill');
+    assert.equal(recovery.starts.length, 2, 'the history shows a recovery that the file does not');
+    assert.equal(recovery.ended.size, 0, 'inconclusive: the recovery had already ended');
     await project.crashService();
+
+    // 3. When the success is visible, kill the service once more.
+    let completed: Json;
+    await waitUntil('the end after two interruptions', async () => {
+      completed = await readOccurrence(schedule.id, first).catch(() => undefined);
+      return hasEnded(completed);
+    });
+    assert.equal(completed.state, 'succeeded', 'given up: only the kills have ended its attempts');
+    assert.ok(Date.now() < Date.parse(second), 'inconclusive: the recovery took too long');
+    await project.killService();
     await project.waitForHealth(200);
 
     // 4. The next due time of the same schedule completes as well.
@@ -116,26 +132,30 @@ describe('kill', () => {
     assert.equal(last.dueAt, second);
     assert.deepEqual(states(last), ['succeeded']);
     assert.equal(recovered.dueAt, first);
-    assert.deepEqual(states(recovered), ['interrupted', 'succeeded']);
+    assert.deepEqual(states(recovered), ['interrupted', 'interrupted', 'succeeded']);
 
     // 6. And it is true: the file of the command, which the service cannot see, says the same.
     const { starts, ended } = await readLedger('kill');
-    const [one, two, three] = starts;
-    assert.ok(one && two && three && starts.length === 3, `3 starts, not ${starts.length}`);
+    const [one, two, three, four] = starts;
+    assert.ok(one && two && three && four && starts.length === 4, `4 starts, not ${starts.length}`);
     assert.deepEqual(
       starts.map(({ dueTime }) => dueTime),
-      [first, first, second],
+      [first, first, first, second],
       'recovered with its own due time, never again after its result, then the next one',
     );
     for (const { key, dueTime } of starts) assert.equal(key, `${schedule.id}/${dueTime}`);
-    assert.equal(new Set(starts.map(({ id }) => id)).size, 3);
-    assert.deepEqual([...ended].sort(), [two.id, three.id].sort(), 'only the first was cut off');
+    assert.equal(new Set(starts.map(({ id }) => id)).size, 4);
+    assert.deepEqual(
+      [...ended].sort(),
+      [three.id, four.id].sort(),
+      'only the first two were cut off',
+    );
     assert.deepEqual(
       starts.map(({ lock }) => lock),
-      ['free', 'free', 'free'],
+      ['free', 'free', 'free', 'free'],
       'nothing of an earlier attempt was alive at a start',
     );
-    for (const { time, dueTime } of [one, three]) {
+    for (const { time, dueTime } of [one, four]) {
       const delay = time - Date.parse(dueTime);
       assert.ok(delay >= 0 && delay < TOLERANCE_MS, `started ${delay} ms after the due time`);
     }
@@ -173,8 +193,8 @@ describe('kill', () => {
     const killing = (async () => {
       for (let kill = 0; kill < 20 && isWatching; kill += 1) {
         await sleep(200 + random() * 1_500);
-        await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
-        await project.compose('start', 'scheduler');
+        // Either the whole container or only the process of the service. Both check that it died.
+        await (random() < 0.5 ? project.killService() : project.crashService());
         await project.waitForHealth(200);
       }
     })();
@@ -188,7 +208,7 @@ describe('kill', () => {
     await watching;
     assert.ok(answers > 100, `only ${answers} answers were checked`);
 
-    for (const { id, ledger } of schedules) {
+    for (const { id, createdAt, ledger } of schedules) {
       const completed = async () =>
         (await project.history(id)).filter(({ state }) => state === 'succeeded').length;
       const before = await completed();
@@ -198,7 +218,10 @@ describe('kill', () => {
       const { starts, ended } = await readLedger(ledger);
       const unmatched = new Set(starts);
       let interruptions = 0;
-      for (const { dueAt, attempts = [] } of history) {
+      const occurrences = history.filter(({ type }) => type === 'occurrence');
+      for (const [age, { dueAt, state, attempts }] of occurrences.entries()) {
+        // These commands never fail, and a later one was accepted, so this one has to be done.
+        if (age > 0) assert.equal(state, 'succeeded', `given up: ${ledger}, due ${dueAt}`);
         for (const [index, attempt] of attempts.entries()) {
           const from = Date.parse(attempt.startedAt);
           const until = Date.parse(attempts[index + 1]?.startedAt ?? '9999-01-01');
@@ -229,6 +252,14 @@ describe('kill', () => {
       // A start after the history was read is not in it yet.
       const newest = Math.max(...history.map(({ dueAt }) => Date.parse(dueAt ?? '1970-01-01')));
       for (const start of unmatched) assert.ok(Date.parse(start.dueTime) > newest, 'no attempt');
+      // Service and command can agree on a wrong due time, so the test calculates the right ones.
+      for (const { dueTime } of starts) {
+        const intervals = (Date.parse(dueTime) - Date.parse(createdAt)) / 1_000;
+        assert.ok(
+          Number.isInteger(intervals) && intervals >= 1,
+          `${dueTime} is not a due time of a schedule created at ${createdAt}`,
+        );
+      }
       console.log(`${ledger}: ${starts.length} starts, ${interruptions} interrupted attempts`);
     }
   });
