@@ -11,7 +11,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T003](T003-schedules.md) | Create, read and list interval schedules | T002 | DONE |
 | [T004](T004-run-and-record.md) | Run due commands and record the result | T003 | DONE |
 | [T005](T005-process-boundary.md) | Own user, clean-up and check at the start | T004 | DONE |
-| [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | DONE |
+| [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | IN_PROGRESS |
 | [T007](T007-launch-failures.md) | Commands that cannot be started | T006 | IN_PROGRESS |
 | [T008](T008-skipped-due-times.md) | Skipped and awaiting due times, explained | T006 | READY |
 | [T009](T009-places-time-limit.md) | Places, order and time limit | T006 | READY |
@@ -20,13 +20,14 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T012](T012-delete.md) | Delete | T011 | READY |
 | [T013](T013-cron.md) | Cron expressions and time zones | T008 | READY |
 | [T014](T014-output.md) | Output of commands | T010 | READY |
+| [T016](T016-http-contract.md) | Request keys and the final form of answers | T003, better after T012 | READY |
+| [T023](T023-health-metrics.md) | Health and metrics | T011 | READY |
 
 **Planned, waiting for a decision.** These get a ticket as soon as the question is decided.
 
 | ID | Ticket | Waits for |
 |---|---|---|
 | T015 | Export and import | Q12 |
-| T016 | Final HTTP contract, safe repetition of a creation, health and metrics | Q11 |
 | T017 | Crash-loop protection | Q08 |
 | T018 | Shutdown, database outage, COMMIT in doubt, second instance | Q08 |
 | T019 | Finding due work without constant polling | Q15 |
@@ -51,7 +52,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | Kill test | T006 | Its deliberate defect, repeated independently |
 | Retries with an explainable backoff | T010 | Its tests |
 | Captured output | T014 | Its tests |
-| `/healthz`, `/metrics` | T002, T016 | Their tests, QA |
+| `/healthz`, `/metrics` | T002, T023 | Their tests, QA |
 | Chaos mode | T020 | Its runs, bugs found |
 | One command for the tests, CI on push | T001, T021 | Clean environment |
 | README, DESIGN.md, prompt log | T022, `architect` | Q14 |

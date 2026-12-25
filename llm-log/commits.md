@@ -543,6 +543,26 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Disagreement:** `architect-review` had recommended to save without waiting, and has not seen the newer measurements.
 - **Recorded in:** [DESIGN.md](../DESIGN.md#the-end-of-the-output-q07-r1). The commit and the log entries of Q07 are unchanged.
 
+## Q11
+
+**HTTP contract, exposure, health and metrics.** Decision ID: Q11. Approved version: v2, with the clarifications of entry 579. Status: approved.
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| First position of `architect` | [architect.md](architect.md) 448 | Input to v1 |
+| Q11-architect-01 and the reply | [architect.md](architect.md) 449, 453, [architect-review.md](architect-review.md) 159, 160 | Prefers a required key |
+| Q11-architect-02, review of v1 together with Q12, and the reply | [architect.md](architect.md) 501, 504, [architect-audit.md](architect-audit.md) 152, 153 | Prefers an optional key. Approve with small corrections, all included in v2 |
+| Version v2 | [architect.md](architect.md) 506 | |
+| Question for the lead engineer | [architect.md](architect.md) 542 | |
+| Lead engineer's decision | [architect.md](architect.md) 579. Entry 577 is a mistake, see 578 | **Approved,** with clarifications |
+
+- **Decision:** optional `Idempotency-Key` for creation and import, separate for the two, compared by the exact bytes. Port only on the machine itself, health of the service and its database only, metrics without a label per schedule.
+- **Clarifications of the lead engineer:** key and creation in one transaction. A repeat returns the original outcome and IDs, also after a restart, and never changes a paused or deleted schedule. No comparison of JSON by meaning. The header is separate from the key of Q02. The README explains what omitting it means. Ten regression tests, for Q11 and Q12 together.
+- **Disagreement:** optional or required. Shown to the lead engineer, who chose optional.
+- **Changed since Q07:** which schedules block places is shown in the list of schedules, not in the metrics, which only count them.
+- **Evidence:** [analysis](../docs/evidence/review-archive/q11/create/README.md) on paper. Not tested yet.
+- **Recorded in:** [DESIGN.md](../DESIGN.md#http-contract-health-and-metrics-q11), [README.md](../README.md#creating-a-schedule-safely), [GLOSSARY.md](../GLOSSARY.md), [T016](../docs/tasks/T016-http-contract.md), [T023](../docs/tasks/T023-health-metrics.md).
+
 ## Delivery
 
 **How the rest of the assignment is built in less than 24 hours.** Decided in [architect.md](architect.md) 488, after the request in 480 and the plan. No decision ID, because it changes no behavior of the service.
@@ -566,6 +586,7 @@ What we have to build, and which engine could take it over. Looked at again afte
 | User numbers and rights, clean-up, blocked state, process limit, cause of an end, check at the start | Q07 | None. The worker of an engine would need them too |
 | Refusing unwanted cron syntax, counting long gaps in pieces. The library does the rest | Q09 | None |
 | Keeping the end of the output, waiting for it briefly | Q10 | None |
+| Request keys: one table, claimed in the transaction of the creation | Q11 | None. An engine recognizes its own jobs, not our requests |
 | Number of places, who is next, timer of the limit | Q07 | pg-boss, DBOS, Temporal, each with its own order |
 
 | After | Added | Measured cost | Result |
@@ -580,13 +601,12 @@ Provisional titles in dependency order. Since entry 416, preliminary research ma
 | ID | Title |
 |---|---|
 | Q08 | Crash recovery, shutdown and database outage, for both restart scopes. Step 1 is decided, see [Q08-1](#q08-1) |
-| Q11 | HTTP contract, exposure, health and metrics |
 | Q12 | Export and import |
 | Q15 | Finding due work: polling, notifications or timers. Added with Q06, to be decided before Q13 |
 | Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
 | Q14 | Final review, always the last one |
 
-The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q11, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
+The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
 - **Q08:** whether to guard against a second service container started by accident on the same database (first raised by `architect` in Q02). Lock first relies on a single instance. What it does and does not protect is in [DESIGN.md](../DESIGN.md#when-a-commit-is-in-doubt).
@@ -597,7 +617,5 @@ The level of each question is in [the workflow](../docs/agents/workflow.md). Poi
 - **Q13** (from Q07, `architect`): the named volume for the evidence of the kill test, and a second installation next to a running one, for example the test next to normal use. Both share the process limit.
 - **Q08** (from Q04, `architect`): a command that the service itself ends at shutdown is not a failure of the command.
 - **Q12** (from Q02, `architect`): importing schedules with their old IDs would produce equal idempotency keys in two environments.
-- **Q11** (from Q08, preferred by `architect-audit`): a structured reason next to the free text of a status, for example a fixed code for "interrupted, cause unknown". Benefit: a program can then check whether a status claims more than is known, and a false statement no longer needs a person to find it. Until then a person reviews the messages. No API change without approval.
-- **Q11:** safe repetition of schedule creation over HTTP after a lost response. Compare the available approaches and their complexity before proposing an API change.
 - **Q13** (from Q04, `architect`): how a COMMIT in doubt can be checked through the public interface, without touching the database's internals. Suggested by `architect-audit`: a failure by a signal, and a retry that can never be launched.
 - **Q13** (from Q08, lead engineer): a complete comparison of the API with the database for the finished service, as a mandatory check. It covers skipped due times with their reasons, all fields of an attempt, and whether one answer shows one single moment. Reason: [finding 15](../docs/evidence/q08-crash-loop/checking/findings-31.md).

@@ -38,6 +38,6 @@ The answer also has `id`, `state`, `createdAt` and `nextDueAt`. Times are UTC in
 
 **Tests:** criteria over HTTP against the real database. The due time module directly: exactly on a due time, 1 ms before and after, a long gap, a clock at the start of the interval.
 
-**Not included:** running commands, safe repetition of a creation (Q11), pagination of the list, editing.
+**Not included:** running commands, safe repetition of a creation ([T016](T016-http-contract.md)), pagination of the list, editing.
 
 **Definition of Done:** as in T002.

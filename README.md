@@ -19,6 +19,30 @@ A command runs in a shell, as its own operating system user without special righ
 - **Working directory:** `/data`, a folder that all schedules share, or an absolute path of your choice. A folder that only the user of the schedule may enter doesn't work, because the service enters it first.
 - **Up to 8 commands run at the same time,** and one can have up to 512 processes and threads. The operator can change both.
 
+## Creating a schedule safely
+
+If the answer to a creation gets lost, you don't know whether the schedule exists. Send a key of your own with every creation and import, and repeat the same request until an answer arrives:
+
+```
+curl -X POST http://127.0.0.1:3000/schedules \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: nightly-report-1' \
+  --data-binary '{"command":"echo done","intervalSeconds":60}'
+```
+
+- **Same key, same body:** you get the original answer with the same ID, and nothing is created or changed. That also holds after a restart, and if the schedule has been paused or deleted since. `GET /schedules/<id>` shows its current state.
+- **Same key, other body:** 409. **Only the exact bytes count.** Other spaces, another order of the fields or a new serialization of the same data are another body. So keep the body and send it again unchanged.
+- A key for a creation and the same key for an import have nothing to do with each other. Keys never expire.
+- **Without the header, every request creates a schedule.** After a lost answer, a repeat can leave you with two schedules that both run your command, and their `SCHEDULER_IDEMPOTENCY_KEY` values differ. Look at the list of schedules before you repeat such a request.
+
+This header protects your request to the service. `SCHEDULER_IDEMPOTENCY_KEY` protects what your command does.
+
+## Access, health and metrics
+
+- **Anyone who can reach the port can run commands in the container.** There is no login. The port is therefore only open on the machine itself (`127.0.0.1`).
+- **`/healthz`** says whether the service and its database work. It says nothing about your commands.
+- **`/metrics`** has totals for Prometheus. Which schedule is blocked, and why, is in `GET /schedules`.
+
 ## When a schedule is due
 
 - **Interval:** whole seconds, counted from the creation. The first run comes one interval later.
