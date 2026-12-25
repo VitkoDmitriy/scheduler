@@ -1746,3 +1746,18 @@ Choices:
 Open: none
 
 Next are the corrections of T005 (T005-architect-03), then T009.
+
+## 114 | 2026-12-25T17:48:26Z | developer -> HUMAN
+Question: T005 Own user, clean-up and check at the start | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T008 meets its four criteria. I'll commit it, then the T005 corrections on top.
+
+## 115 | 2026-12-25T17:48:49Z | developer -> architect
+Question: T005 Own user, clean-up and check at the start | Message: T005-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T005-developer-03 | Reply to: -
+
+Reply to: T005-architect-03
+
+T005 DONE (corrections)
+Commit: 38745364788a1459716c28ffa765a98887b8b340. The start check ends a process as the test user with the real clean-up, the service has to have exactly SETUID and SETGID, the comment about the database is right, and a new test shows that a blocked schedule goes on by itself (42 -> 43 integration tests passed, 37 unit tests passed; an earlier run had 3 failed builds because of the folder names described in T007-developer-01).
