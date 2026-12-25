@@ -1,21 +1,21 @@
 import { pino } from 'pino';
 import { ConfigError, readConfig } from './config.ts';
+import { Database } from './db/database.ts';
 import { migrateWhenReachable, MigrationError } from './db/migrate.ts';
-import { createPool, isReachable } from './db/pool.ts';
 import { createApp } from './http/app.ts';
+import { ScheduleStore } from './schedules.ts';
 
 async function main(): Promise<void> {
   const config = readConfig(process.env);
   const log = pino();
-  const pool = createPool(config.databaseUrl, log);
+  const database = new Database(config.databaseUrl, log);
   let ready = false;
 
   const app = createApp({
+    schedules: new ScheduleStore(database),
+    isReady: () => ready,
+    isDatabaseReachable: () => database.isReachable(),
     logger: log,
-    findHealthProblem: async () => {
-      if (!(await isReachable(pool))) return 'The database cannot be reached';
-      return ready ? undefined : 'The service is still preparing the database';
-    },
   });
   await app.listen({ host: config.host, port: config.port });
 

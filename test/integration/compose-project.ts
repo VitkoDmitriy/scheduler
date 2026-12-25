@@ -8,6 +8,12 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const REMOVE = ['down', '--volumes', '--remove-orphans', '--rmi', 'local', '--timeout', '1'];
 
+export interface Answer {
+  status: number;
+  // The tests assert the content, so the compiler does not have to know it.
+  body: any;
+}
+
 /** The real service in containers of its own, with its own name, port and volumes. */
 export class ComposeProject {
   readonly name = `scheduler-test-${randomBytes(4).toString('hex')}`;
@@ -44,13 +50,26 @@ export class ComposeProject {
     await this.compose(...REMOVE);
   }
 
+  get(path: string): Promise<Answer> {
+    return this.request('GET', path);
+  }
+
+  post(path: string, body: unknown): Promise<Answer> {
+    return this.request('POST', path, body);
+  }
+
   /** Status and body of an answer. Status 0 means that nobody answered. */
-  async get(path: string): Promise<{ status: number; body: unknown }> {
+  async request(method: string, path: string, body?: unknown): Promise<Answer> {
     try {
       const response = await fetch(`http://127.0.0.1:${this.#port}${path}`, {
-        signal: AbortSignal.timeout(5_000),
+        method,
+        signal: AbortSignal.timeout(15_000),
+        ...(body !== undefined && {
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
       });
-      return { status: response.status, body: await response.json() };
+      return { status: response.status, body: (await response.json()) as Answer['body'] };
     } catch {
       return { status: 0, body: undefined };
     }

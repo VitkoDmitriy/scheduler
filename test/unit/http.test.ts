@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { pino } from 'pino';
+import { Database } from '../../src/db/database.ts';
 import { createApp } from '../../src/http/app.ts';
+import { ScheduleStore } from '../../src/schedules.ts';
 
-let healthProblem: string | undefined;
-const app = createApp({ findHealthProblem: () => Promise.resolve(healthProblem) });
+let isReady = true;
+let isDatabaseReachable = true;
+const log = pino({ enabled: false });
+const nowhere = new Database('postgres://nobody@127.0.0.1:1/none', log);
+const app = createApp({
+  schedules: new ScheduleStore(nowhere),
+  isReady: () => isReady,
+  isDatabaseReachable: () => Promise.resolve(isDatabaseReachable),
+});
 let baseUrl = '';
 
 before(async () => {
@@ -19,8 +29,8 @@ test('GET /healthz answers 200 with JSON', async () => {
   assert.deepEqual(await response.json(), { status: 'ok' });
 });
 
-test('GET /healthz answers 503 with the reason while the service cannot work', async () => {
-  healthProblem = 'The database cannot be reached';
+test('GET /healthz answers 503 while the database cannot be reached', async () => {
+  isDatabaseReachable = false;
   try {
     const response = await fetch(`${baseUrl}/healthz`);
 
@@ -29,8 +39,32 @@ test('GET /healthz answers 503 with the reason while the service cannot work', a
       error: { code: 'unavailable', message: 'The database cannot be reached' },
     });
   } finally {
-    healthProblem = undefined;
+    isDatabaseReachable = true;
   }
+});
+
+test('until the service is ready, only the reason is answered', async () => {
+  isReady = false;
+  try {
+    for (const path of ['/healthz', '/schedules']) {
+      const response = await fetch(`${baseUrl}${path}`);
+
+      assert.equal(response.status, 503);
+      assert.deepEqual(await response.json(), {
+        error: { code: 'unavailable', message: 'The service is still starting' },
+      });
+    }
+  } finally {
+    isReady = true;
+  }
+});
+
+test('a request that needs an unreachable database answers 503', async () => {
+  const response = await fetch(`${baseUrl}/schedules`);
+
+  assert.equal(response.status, 503);
+  const body = (await response.json()) as { error: { code: string } };
+  assert.equal(body.error.code, 'unavailable');
 });
 
 test('an unknown path answers 404 with a JSON error', async () => {

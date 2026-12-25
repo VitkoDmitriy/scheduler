@@ -1,21 +1,37 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
-import { errorBody, registerErrorAnswers } from './errors.ts';
+import type { ScheduleStore } from '../schedules.ts';
+import { errorBody, registerErrorAnswers, RequestError } from './errors.ts';
+import { registerScheduleRoutes } from './schedule-routes.ts';
 
 export interface AppOptions {
-  /** Why the service cannot work at the moment, or undefined if it can. */
-  findHealthProblem: () => Promise<string | undefined>;
+  schedules: ScheduleStore;
+  /** False until the service has prepared its database. Nothing is answered from it before. */
+  isReady: () => boolean;
+  isDatabaseReachable: () => Promise<boolean>;
   logger?: FastifyBaseLogger;
 }
 
-export function createApp({ findHealthProblem, logger }: AppOptions): FastifyInstance {
+export function createApp(options: AppOptions): FastifyInstance {
+  const { schedules, isReady, isDatabaseReachable, logger } = options;
   const app: FastifyInstance = logger ? Fastify({ loggerInstance: logger }) : Fastify();
   registerErrorAnswers(app);
 
   app.get('/healthz', async (_request, reply) => {
-    const problem = await findHealthProblem();
-    if (problem !== undefined) return reply.code(503).send(errorBody('unavailable', problem));
+    if (!(await isDatabaseReachable())) {
+      return reply.code(503).send(errorBody('unavailable', 'The database cannot be reached'));
+    }
+    if (!isReady()) return reply.code(503).send(errorBody('unavailable', NOT_READY));
     return { status: 'ok' };
+  });
+
+  app.register(async (routes) => {
+    routes.addHook('onRequest', async () => {
+      if (!isReady()) throw new RequestError(503, 'unavailable', NOT_READY);
+    });
+    registerScheduleRoutes(routes, schedules);
   });
 
   return app;
 }
+
+const NOT_READY = 'The service is still starting';

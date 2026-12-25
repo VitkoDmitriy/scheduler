@@ -1,7 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
-import { Client, DatabaseError } from 'pg';
+import { Client } from 'pg';
+import { describeError, isAnswer } from './database.ts';
 
 const MIGRATIONS = new URL('../../migrations/', import.meta.url);
 const RETRY_PAUSE_MS = 500;
@@ -27,7 +28,7 @@ export async function migrateWhenReachable(
       return await migrate(databaseUrl, migrations, log);
     } catch (error) {
       if (error instanceof MigrationError) throw error;
-      const reason = describe(error);
+      const reason = describeError(error);
       if (reason !== lastReason) log.warn({ reason }, 'waiting for the database');
       lastReason = reason;
       await sleep(RETRY_PAUSE_MS);
@@ -86,19 +87,9 @@ async function applyOnce(client: Client, { name, sql }: Migration): Promise<bool
     await client.query('commit');
     return rowCount === 0;
   } catch (error) {
-    if (isRefusal(error)) {
+    if (isAnswer(error)) {
       throw new MigrationError(`migration ${name} failed: ${error.message}`, { cause: error });
     }
     throw error;
   }
-}
-
-/** The database answered with an error, and not because it is starting, stopping or overloaded. */
-function isRefusal(error: unknown): error is DatabaseError {
-  return error instanceof DatabaseError && !/^(08|53|57P)/.test(error.code ?? '');
-}
-
-function describe(error: unknown): string {
-  if (error instanceof AggregateError) return error.errors.map(describe).join(', ');
-  return error instanceof Error ? error.message : String(error);
 }
