@@ -3,6 +3,7 @@ import { ConfigError, readConfig } from './config.ts';
 import { Database } from './db/database.ts';
 import { migrateWhenReachable, MigrationError } from './db/migrate.ts';
 import { Engine } from './engine.ts';
+import { GapCounter } from './gap-counter.ts';
 import { HistoryStore } from './history.ts';
 import { createApp } from './http/app.ts';
 import { RunStore } from './runs.ts';
@@ -35,7 +36,7 @@ async function main(): Promise<void> {
   await migrateWhenReachable(config.databaseUrl, log);
   await engine.recover();
   ready = true;
-  await engine.run();
+  await Promise.all([engine.run(), new GapCounter(database, log).run()]);
 }
 
 main().catch((error: unknown) => {

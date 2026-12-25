@@ -7,7 +7,13 @@ function at(time: string): Date {
 }
 
 // Due every hour on the hour. Everything before 12:00 is decided.
-const schedule = { createdAt: at('00:00'), intervalSeconds: 3_600, undecidedFrom: at('12:00') };
+const schedule = {
+  createdAt: at('00:00'),
+  cron: null,
+  intervalSeconds: 3_600,
+  timezone: 'UTC',
+  undecidedFrom: at('12:00'),
+};
 
 test('the next due time is the first one after now', () => {
   assert.deepEqual(upcomingDueTime(schedule, at('11:30')), at('12:00'));

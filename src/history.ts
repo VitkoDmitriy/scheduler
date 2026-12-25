@@ -57,7 +57,8 @@ export type HistoryEntry = OccurrenceEntry | SkippedEntry;
 export interface Awaiting {
   readonly firstDueAt: Date;
   readonly lastDueAt: Date;
-  readonly dueTimes: number;
+  /** Null if counting them takes too long for an answer. They are counted when they are skipped. */
+  readonly dueTimes: number | null;
   /** The unfinished occurrence that they wait for. */
   readonly blockedBy: Date | null;
 }

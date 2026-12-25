@@ -21,6 +21,7 @@
     "test:all": "npm test && npm run test:integration && npm run test:kill && npm run test:kill:defect"
   },
   "dependencies": {
+    "croner": "11.2.1",
     "fastify": "5.12.10",
     "pg": "8.23.1",
     "pino": "10.4.0",

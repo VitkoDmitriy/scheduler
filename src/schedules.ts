@@ -6,7 +6,10 @@ import { nextDueTime, type DueRule } from './due-times.ts';
 export interface ScheduleSettings {
   readonly name: string | null;
   readonly command: string;
-  readonly intervalSeconds: number;
+  /** Either this or the interval is null. */
+  readonly cron: string | null;
+  readonly intervalSeconds: number | null;
+  /** Only has a meaning for cron. */
   readonly timezone: string;
   readonly env: Readonly<Record<string, string>>;
   readonly workingDirectory: string | null;
@@ -33,20 +36,26 @@ export interface Schedule extends ScheduleSettings {
 /** Every schedule needs a user number of its own, and all of them have been given out. */
 export class NoUserNumberLeft extends Error {}
 
-const COLUMNS = `id, user_number as "userNumber", name, command, interval_seconds as "intervalSeconds", timezone, env,
+const COLUMNS = `id, user_number as "userNumber", name, command, cron,
+  interval_seconds as "intervalSeconds", timezone, env,
   working_directory as "workingDirectory", retries, time_limit_seconds as "timeLimitSeconds",
   state, created_at as "createdAt", next_due_at as "undecidedFrom",
   paused_at as "pausedAt", deleted_at as "deletedAt"`;
 
 const SEQUENCE_EXHAUSTED = '2200H';
 
-export function dueRule(schedule: Pick<Schedule, 'createdAt' | 'intervalSeconds'>): DueRule {
-  return { start: schedule.createdAt, intervalSeconds: schedule.intervalSeconds };
+type RuleSettings = Pick<Schedule, 'createdAt' | 'cron' | 'intervalSeconds' | 'timezone'>;
+
+export function dueRule(schedule: RuleSettings): DueRule {
+  const { createdAt, cron, intervalSeconds, timezone } = schedule;
+  if (cron !== null) return { cron, timezone };
+  if (intervalSeconds !== null) return { start: createdAt, intervalSeconds };
+  throw new Error('a schedule needs an interval or a cron expression');
 }
 
 /** The next due time from now on. If the clock went back, it still never names a decided one. */
 export function upcomingDueTime(
-  schedule: Pick<Schedule, 'createdAt' | 'intervalSeconds' | 'undecidedFrom'>,
+  schedule: RuleSettings & Pick<Schedule, 'undecidedFrom'>,
   now: Date,
 ): Date {
   const next = nextDueTime(dueRule(schedule), now);
@@ -65,15 +74,16 @@ export class ScheduleStore {
     const firstDueTime = nextDueTime(dueRule({ ...settings, createdAt }), createdAt);
     try {
       const [schedule] = await this.#database.query<Schedule>(
-        `insert into schedules (id, name, command, interval_seconds, timezone, env,
+        `insert into schedules (id, name, command, cron, interval_seconds, timezone, env,
            working_directory, retries, time_limit_seconds, created_at,
            next_due_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          returning ${COLUMNS}`,
         [
           randomUUID(),
           settings.name,
           settings.command,
+          settings.cron,
           settings.intervalSeconds,
           settings.timezone,
           settings.env,
