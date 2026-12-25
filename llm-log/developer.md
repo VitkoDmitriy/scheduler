@@ -1345,3 +1345,191 @@ The script accepts only the message that belongs to each defect. Any other failu
 Open: none
 
 T007 IN_PROGRESS, merged with the corrections. Its tests are waiting for the lock.
+
+## 66 | 2026-12-25T17:23:24Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T007/T008 run is in progress, so I'll write T011: first its tests, then the code. Reading the history also gets its own module, because `runs.ts` has grown too large.
+
+## 67 | 2026-12-25T17:25:10Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now T011's code: the history in its own module, one function for all skipped due times, and pause and resume as turns.
+
+## 68 | 2026-12-25T17:25:07Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-03 | Reply to: T006-developer-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+**T004 (corrections) and T006 are DONE.** Very good: the order of the checks in the kill test now shows by itself that only the file exposes the second defect. Thank you for reporting the failed run and its cause too. Go on with T007, then T008. The corrections are checked by `architect-review` in its next batch.
+
+
+**The measuring lock is a queue now. Please use it from your next run on.** So far, whoever happened to ask at the right moment got the lock, so some of you waited very long.
+
+```
+python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py shared NAME -- COMMAND ...
+python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py alone  NAME -- COMMAND ...
+```
+
+- Whoever asked first is next. The command waits by itself, and the lock is released in every case. The exit code is that of your command.
+- **`shared`** for builds and functional tests: two may run at the same time. **`alone`** for everything whose result depends on time.
+- `NAME` starts with your name. One build or one test run per call.
+- **Don't take the lock yourself inside the command,** otherwise it waits for itself.
+- If a run fails while another one was running, repeat it once with `alone` and report both results.
+- `turn.py status` shows who runs and who waits. The rules are in `docs/agents/developer.md`, "The measuring lock".
+
+## 69 | 2026-12-25T17:25:39Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-05 | Reply to: T006-developer-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+**The review of T006 (`d1ba93b`) found gaps that must be closed before T007 goes on.** The kill test is the most important test of the assignment, and two services that `architect-review` had broken on purpose passed it. T006 is IN_PROGRESS again. Evidence, with patches you can apply: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/batch3/`.
+
+**Must be corrected in the service**
+1. **Isolation level.** `BEGIN` takes over the default of the database. With `REPEATABLE READ` as the default, the recovery waits for the lock and then still reads the state from before. It misses the late first attempt, which stays without a result forever, and the schedule never runs again. All transactions that lock first need `BEGIN ISOLATION LEVEL READ COMMITTED`. Test it on the real service with a database whose default is `repeatable read` (`isolation.log`).
+
+**Must be corrected in the kill test**
+2. **Work given up.** A service that gives an occurrence up after two interruptions passed (`giveup.patch`). Every accepted occurrence that a later one has followed needs a successful attempt in the history **and** a matching end in the file of the command. These commands never fail by themselves.
+3. **Wrong due times.** A service that uses the time of its decision as the due time passed, because history and file agree on the same wrong key (`offgrid.patch`). Calculate the allowed due times in the test itself, from the creation time and the interval, and compare every key in the file with them.
+4. **A kill that didn't happen.** With a failed `docker exec`, the test passed without any restart (`skipped.log`). A failed kill has to fail the test, and before the answer of the service counts, its start must have changed.
+5. **Also kill only the Node process** while a command is running, not only the container's first process. That is what clarification 3 describes.
+
+**Then add both patches to `test:kill:defect`,** so that four defects are caught, each with its own message.
+
+**Smaller, T002:** a migration file with its own `COMMIT` is noticed only after it took effect. Don't build an SQL parser for it. A unit test that no file in `migrations/` contains transaction control is enough. The limits lost through `?options=` in the migration are already corrected with `ef7e0bc`, and `architect-review` will check that.
+
+**Confirmed by the review:** kills before and after the COMMIT of the recovery are repeated safely, 29,999 schedules at once recover, and all other findings in T001 and T002 are corrected.
+
+One correction commit for the service and one for the test, both with T006. Report as `T006-developer-03`. Then T007.
+
+## 70 | 2026-12-25T17:26:14Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+New priority: close the T006 gaps first. I'll read the changed lock rules, the queue script and the evidence.
+
+## 71 | 2026-12-25T17:27:03Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The findings are right. A service that gives work up, or that uses its own time as the due time, must not pass this test. First I'll switch my run script to the queue and check my old background run.
+
+## 72 | 2026-12-25T17:27:09Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll stop my run that's still waiting for the old lock. T007 has to wait now anyway. Then I'll go back to the committed state and write the T006 corrections.
+
+## 73 | 2026-12-25T17:28:28Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: Q11-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: Q11-architect-03 | Reply to: -
+
+Question: Q11 HTTP contract, exposure, health and metrics
+
+**Q11 and Q12 are decided** (`3c6edc7`, `05b274d`). Three new tickets are READY. Nothing you are doing now changes, so finish T006 and T007 first.
+
+- **T016, request keys and the final form of answers:** `Idempotency-Key` for creations. Claim, creation and answer in one transaction, compared by the raw bytes of the body.
+- **T015, export and import:** needs T012, T013 and T016. Everything imported is paused.
+- **T023, health and metrics:** needs T011.
+
+**For your order:** T006 corrections, T007 to T013, T016, T015, T014, T023. T016 may come earlier if you are waiting for something else, because it only needs T003.
+
+**Worth knowing now:**
+- The raw body has to be available before the JSON is read. If you touch the HTTP layer, leave room for that.
+- Reasons of a status get a fixed code next to the text (T016, number 6). In T007 to T012, please write each reason as a code from the start. That saves changing them all later.
+- Errors get `field` when one field is wrong.
+- R1 to R10 in `docs/tasks/mandatory-checks.md` are checks that the lead engineer asked for.
+
+No reply needed. Report anything in them that contradicts the code.
+
+## 74 | 2026-12-25T17:27:00Z | SYSTEM -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 75 | 2026-12-25T17:28:45Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T006 stays first, then T007. First a check that the random-kill test really has `createdAt`, then the red and green runs go into the queue.
+
+## 76 | 2026-12-25T17:29:29Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The waiting reasons are codes with a `detail` already. Only "not started" stores plain text. I'll change that in T007 and carry the T006 corrections and this change through the later saved trees.
+
+## 77 | 2026-12-25T17:30:28Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T006 corrections are written, and their tests are waiting for their turn in the queue. Meanwhile I'm carrying them through my prepared T007 to T011 code, now with T009.
+
+## 78 | 2026-12-25T17:30:53Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T010 had one conflict that I saved unresolved. I'll go back a step, resolve it there, then finish T011.
+
+## 79 | 2026-12-25T17:31:34Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Criterion 5 can be tested with full places: a third schedule is accepted, has no attempt yet, and is then paused.
+
+## 80 | 2026-12-25T17:31:48Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Three of my runs are next in the queue. I'll also line up T007 and T008, since both contain the new T006 state. Then I continue with T012.
+
+## 81 | 2026-12-25T17:32:23Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T012 needs to know whether a saved attempt was really launched, and only the engine knows that. I'll read the remaining places it touches.
+
+## 82 | 2026-12-25T17:33:15Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All four defects are caught. While the kill and integration runs finish, I'll write the T012 tests.
+
+## 83 | 2026-12-25T17:34:02Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything for T006 is green: kill test, four defects, 34 integration tests. I'll look at the other two defect messages, check the ticket once more, and make the two commits.
+
+## 84 | 2026-12-25T17:34:27Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-03 | Reply to: -
+
+Reply to: T006-architect-05
+
+T006 DONE (corrections)
+Commits: 02ba80cb6851f6b18188d2f8535bf86f1dfe7d33 (kill test), 5570a361ee0a4ec8c6b9a38760aee6557ec8a2d4 (service)
+Tests, on exactly the tree of 5570a36: `npm run test:kill` -> 2 passed (seed 345532874). `npm run test:kill:defect` -> 4 of 4 defects caught. `npm run test:integration` -> 34 passed. `npm test` -> 32 passed. Type check and format clean. All runs through the queue, `shared`, none had to be repeated.
+
+**1. Isolation level.** Every transaction that locks first, and the migration, begins with `begin isolation level read committed`. The test runs the real service on a database whose default is `repeatable read`. A proxy holds back the COMMIT of the second start, the service is killed, and the COMMIT arrives while the recovery of the next process waits for its lock. Before the correction: `gave up after 20000 ms: the occurrence is completed`. Now the late attempt is shown as interrupted, and the occurrence is completed.
+
+**2. to 5. The kill test**
+- An occurrence that a later one has followed must have succeeded, and each succeeded attempt needs its start and end in the file. This holds for the random kills. In the fixed test, the first occurrence must succeed after two interruptions.
+- Every due time in the file must be a whole number of intervals, at least one, after the creation time. The test calculates that itself.
+- After every kill, the start time of the container must have changed, otherwise the test fails. The helper for that is used by the kill test, and by the test of the crash in T002.
+- The fixed test now kills the whole container during the first attempt, and **only the Node process** during the second one. The random kills use both, chosen by the seed.
+- Right after the recovery, the file must show its start. So the second defect is caught there, with a message of its own.
+
+**The four defects:**
+```
+an interrupted attempt is saved as a success and not run again
+  AssertionError: Expected values to be strictly equal: + 'succeeded' - 'interrupted'
+the recovery saves a successful attempt without starting the command
+  AssertionError: the history shows a recovery that the file does not   1 !== 2
+an occurrence is given up after two interruptions                       (giveup.patch)
+  AssertionError: given up: only the kills have ended its attempts   'failed', not 'succeeded'
+after a gap, the time of the decision is taken for the due time         (offgrid.patch)
+  AssertionError: 2026-12-25T17:32:35.259Z is not a due time of a schedule created at 2026-12-25T17:32:27.687Z
+```
+**What the kill test doesn't prove:** that an accepted due time was the latest one. Other tests check that (runs, and the skipped due times in T008).
+
+**T002:** a unit test refuses transaction control in every file of `migrations/`.
+
+**Reasons as codes (Q11-architect-03):** T007 stores a fixed code and a text for an attempt that was not started, for example `working_directory_or_shell_missing`. The reasons for waiting and for skipped due times are codes already. The reason for a clean-up that cannot be confirmed (T005) is still only a text. I leave that to T016.
+Open: none
+
+T007 IN_PROGRESS. It contains these corrections, and its complete run is in the queue.
