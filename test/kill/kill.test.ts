@@ -205,6 +205,9 @@ describe('kill', () => {
     // Meanwhile, no answer may ever show two running attempts of a schedule. Every success that was
     // seen is remembered: a kill must not change it or start its command again.
     const seenSuccesses = new Map<string, { entry: Json; linesAtSuccess: number }>();
+    // The same for every acceptance: the work is owed from then on. One that is lost before any
+    // answer has shown it stays invisible to this test.
+    const seenAcceptances = new Map<string, string>();
     let isWatching = true;
     let answers = 0;
     const watching = (async () => {
@@ -219,6 +222,9 @@ describe('kill', () => {
           assert.ok(running.length <= 1, 'two running attempts');
           for (const entry of body.entries) {
             const key = `${id}/${entry.dueAt}`;
+            if (entry.type === 'occurrence' && !seenAcceptances.has(key)) {
+              seenAcceptances.set(key, entry.acceptedAt);
+            }
             if (entry.state !== 'succeeded' || seenSuccesses.has(key)) continue;
             const linesAtSuccess = (await project.readLedger(ledger)).length;
             seenSuccesses.set(key, { entry, linesAtSuccess });
@@ -277,6 +283,12 @@ describe('kill', () => {
         assertNoFurtherStart(lines, key, linesAtSuccess);
         const now = history.find(({ dueAt }) => dueAt === entry.dueAt);
         assert.deepEqual(now, entry, 'a visible success never changes');
+      }
+      for (const [key, acceptedAt] of seenAcceptances) {
+        if (!key.startsWith(`${id}/`)) continue;
+        const now = history.find(({ dueAt }) => `${id}/${dueAt}` === key);
+        const what = `accepted once, and in the history for ever: ${key}`;
+        assert.deepEqual([now?.type, now?.acceptedAt], ['occurrence', acceptedAt], what);
       }
       let interruptions = 0;
       const occurrences = history.filter(({ type }) => type === 'occurrence');
