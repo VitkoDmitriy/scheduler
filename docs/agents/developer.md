@@ -75,7 +75,7 @@ Question: <ticket ID and title, or -> | Message: <ID or -> | Model: <your model,
 
 ## Git
 
-Commit only on `implementation`, only locally. No push, amend, squash, rebase or other rewriting, no merge into `main`. Stage files by name. Never commit dependencies, build outputs, credentials, the assignment or local files. End commit messages with the line your tool requires, if any.
+Commit only on `implementation`, only locally. **Commit a ticket as soon as it is finished and checked,** without waiting for others. Provisional work for Q08 (T025, T017) goes only to the branch `crash-loop`, in a worktree of its own: `git worktree add ../scheduler-crash-loop -b crash-loop implementation`. You may merge `implementation` into it, never the other way round. No push, amend, squash, rebase or other rewriting, no merge into `main`. Stage files by name. Never commit dependencies, build outputs, credentials, the assignment or local files. End commit messages with the line your tool requires, if any.
 
 If `main` has something you need, `architect` tells you when to merge it.
 
@@ -90,7 +90,7 @@ Timing experiments for Q08 run on the same machine. The lock is a directory that
 | Editing, type check, unit tests, linting | Not needed |
 | Docker builds, containers, integration and kill tests | **Needed** |
 
-**Take it only through the queue.** Whoever asked first is next, and the lock is released in every case. Only the measurements of Q08 go ahead, behind three others at most, because the end date depends on them:
+**Take it only through the queue.** Whoever asked first is next, and the lock is released in every case. Only the measurements of Q08 go ahead, behind one other at most, because the end date depends on them:
 
 ```
 python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py shared NAME -- COMMAND ...

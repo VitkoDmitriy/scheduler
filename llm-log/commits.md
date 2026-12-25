@@ -600,6 +600,26 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Evidence:** [analysis](../docs/evidence/review-archive/q12/import/README.md) on paper. Not tested yet.
 - **Recorded in:** [DESIGN.md](../DESIGN.md#export-and-import-q12), [README.md](../README.md#export-and-import), [T015](../docs/tasks/T015-export-import.md).
 
+## Q13
+
+**Failure checks: kill test, Compose restart, chaos mode, CI.** Decision ID: Q13. Approved version: v3, with the conditions of entry 655. Status: approved.
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| First position of `architect` | [architect.md](architect.md) 469 | Input to v1 |
+| Q13-architect-01 and the reply | [architect.md](architect.md) 470, 472 | Position of `architect-review`, on paper |
+| Version v1, Q13-architect-02 and the reply | [architect.md](architect.md) 633, 634, 636, [architect-audit.md](architect-audit.md) 162, 163 | Approve with five corrections. Rules that would accuse a correct service, missing COMMIT in doubt |
+| Version v2, Q13-architect-03 and the reply | [architect.md](architect.md) 637, 638, 645, [architect-review.md](architect-review.md) 207, 209 | Approve with four corrections. A retry after a signal that nobody would miss |
+| Version v3, question and decision | [architect.md](architect.md) 646, 647, 655 | **Approved,** with conditions |
+
+- **Decision:** the chaos mode is a separate program. Full Compose restart, comparison of API and database, three fixed failures, CI with 60 s of chaos.
+- **Conditions of the lead engineer:** four results, PASS, FAIL, INCONCLUSIVE and ERROR, and which of them fail the build. Records are compared by their own identity, not by due time alone. Fixed tests carry the guarantees and run without the chaos mode. V1 to V4 each have a named test. Installation from the lockfile, one command for all required tests. Evidence without variables and output. No repetition until it passes. No push.
+- **Clarified:** the missing retry after a signal is a defect that `architect-review` built in on purpose. The product retries correctly, the test was missing (F2 in the [mandatory checks](../docs/tasks/mandatory-checks.md#fixed-failures-q13)).
+- **The same message also allowed** a provisional implementation of the memory score and of R3d as it is measured, before the decision on Q08. That approves neither. Tickets T025 and T017, only on the branch `crash-loop`. It also asked for the procedure to replace an instance, added to Q08-2.
+- **Filled in by `architect`:** exit codes 0 to 3, evidence kept for 7 days, limit of 20 minutes.
+- **Evidence:** [on paper](../docs/evidence/q13-failure-checks/README.md). Nothing has been run yet.
+- **Recorded in:** [DESIGN.md](../DESIGN.md#failure-checks-q13), [T020](../docs/tasks/T020-chaos.md), [T021](../docs/tasks/T021-ci.md), [T026](../docs/tasks/T026-fixed-failures.md).
+
 ## Delivery
 
 **How the rest of the assignment is built in less than 24 hours.** Decided in [architect.md](architect.md) 488, after the request in 480 and the plan. No decision ID, because it changes no behavior of the service.
@@ -641,7 +661,6 @@ Provisional titles in dependency order. Since entry 416, preliminary research ma
 |---|---|
 | Q08 | Protection against crash loops. Decided so far: [Q08-1](#q08-1) and [Q08-2](#q08-2) |
 | Q15 | Finding due work: polling, notifications or timers. Added with Q06, to be decided before Q13 |
-| Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
 | Q14 | Final review, always the last one |
 
 The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
@@ -650,6 +669,3 @@ The level of each question is in [the workflow](../docs/agents/workflow.md). Poi
 - **Q08:** pausing or deleting a problematic schedule during a crash loop, if recovery crashes the service before the request can be saved. The mechanism is open.
 - **Q08** (from Q06, `architect`): the prototype of Q06 read which start was not launched before its turn, and let decisions queue up in front of a pause. Both were mistakes.
 - **Q08** (from Q07, `architect`): commands can no longer end the service by a signal, but they can still use up memory. Raising the OOM score of commands, so that Linux ends them before the service, is measured and not decided.
-- **Q13** (from Q07, `architect`): the named volume for the evidence of the kill test, and a second installation next to a running one, for example the test next to normal use. Both share the process limit.
-- **Q13** (from Q04, `architect`): how a COMMIT in doubt can be checked through the public interface, without touching the database's internals. Suggested by `architect-audit`: a failure by a signal, and a retry that can never be launched.
-- **Q13** (from Q08, lead engineer): a complete comparison of the API with the database for the finished service, as a mandatory check. It covers skipped due times with their reasons, all fields of an attempt, and whether one answer shows one single moment. Reason: [finding 15](../docs/evidence/q08-crash-loop/checking/findings-31.md).

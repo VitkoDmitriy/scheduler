@@ -25,15 +25,22 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T018](T018-ownership-outage.md) | One owner, and a database that is away | T012 | READY |
 | [T023](T023-health-metrics.md) | Health and metrics | T011 | READY |
 | [T024](T024-shutdown.md) | Stopping in order | T014, T018 | READY |
+| [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | READY |
+| [T020](T020-chaos.md) | Chaos mode | T012, T014, T018, T026 | READY |
+| [T021](T021-ci.md) | One command for all tests, and CI | T026, later T020 | READY |
+
+**Provisional, only on the branch `crash-loop`.** Allowed before the decision on Q08 (entry 655). Nothing of it goes to `implementation` or `main` until the lead engineer has decided.
+
+| ID | Ticket | Needs | Status |
+|---|---|---|---|
+| [T025](T025-memory-score.md) | Linux ends a command before the service when memory runs out | T010 | READY |
+| [T017](T017-crash-loop.md) | Crash loops: healthy schedules go on | T011, T012, T025 | READY |
 
 **Planned, waiting for a decision.** These get a ticket as soon as the question is decided.
 
 | ID | Ticket | Waits for |
 |---|---|---|
-| T017 | Crash-loop protection | Q08 |
 | T019 | Finding due work without constant polling | Q15 |
-| T020 | Compose restart check, crash-loop check, chaos mode, API compared with the database | Q13 |
-| T021 | CI workflow | Q13 |
 | T022 | README: run, test, API, "What I did not finish", time spent | All |
 
 **First milestone:** T002 to T004. `docker compose up` starts, a schedule can be created, its command runs, and the saved result can be read. From then on, an independent QA agent can start.
@@ -50,12 +57,12 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | Export and import as JSON | T015 | Its tests, QA |
 | Survive a restart, nothing lost, no silent repetition | T006, T010 to T012, T018 | Kill test, V1 to V4 |
 | At least once, and the code matches | T004 to T012 | Kill test, code review |
-| Kill test | T006 | Its deliberate defect, repeated independently |
+| Kill test | T006 | Its deliberate defects, repeated independently |
 | Retries with an explainable backoff | T010 | Its tests |
 | Captured output | T014 | Its tests |
 | `/healthz`, `/metrics` | T002, T023 | Their tests, QA |
-| Chaos mode | T020 | Its runs, bugs found |
+| Chaos mode | T020 | Ten runs, bugs found |
 | One command for the tests, CI on push | T001, T021 | Clean environment |
 | README, DESIGN.md, prompt log | T022, `architect` | Q14 |
-| Healthy schedules survive a crash loop (own requirement, Q02) | T017 | T020 |
-| Full Compose restart (bonus) | T020 | T020 |
+| Healthy schedules survive a crash loop (own requirement, Q02) | T017, T025 | Their tests, measurements of Q08 |
+| Full Compose restart (bonus) | T026 | F4 |

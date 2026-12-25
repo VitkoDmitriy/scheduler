@@ -444,7 +444,7 @@ The tests use the real waits of 10 and 20 s, so no setting for shorter waits is 
 | Two retries, the command always fails. The service is killed during the first wait and again during the first retry. Watched until 40 s after the last failure | Four starts, one key, waits of 10 and 20 s, "failed, all used up", then the next due time on time | The wait is lost, hidden or starts again; it does not double; an interruption uses up a retry; a new key; the count starts again; a retry too many |
 | One retry. The service is down past the planned time and two more due times. A neighbour without retries fails too | The retry first, then the latest due time, the rest skipped with the pending retry named. The neighbour is not repeated | The retry is dropped; a newer due time runs first or beside it; retries nobody asked for |
 
-The basic kill test keeps retries off. Q13 decides how a COMMIT in doubt is checked from outside.
+The basic kill test keeps retries off. A COMMIT in doubt has its own fixed test (Q13).
 
 ## Pause, resume and delete (Q05)
 
@@ -778,7 +778,7 @@ There is no promise of how long the wait is.
 | A user of a Linux host, for example from a company directory | The same. This user can also end these commands, and owns the files they write to a folder of the host |
 | This service with a new database but old data folders | New schedules own the files of old ones. Reset both together |
 
-**Supported:** one installation per machine, Docker in its normal mode with Docker's init, and named volumes. **Not supported, because not tested:** rootless Docker, remapped users, SELinux and folders of the host on Linux. **A native Linux host is planned, but not verified yet** (Q13).
+**Supported:** one installation per machine, Docker in its normal mode with Docker's init, and named volumes. **Not supported, because not tested:** rootless Docker, remapped users, SELinux and folders of the host on Linux. **A native Linux host is planned, but not verified yet.** The first CI run does that ([Q13](#failure-checks-q13)).
 
 The service checks its position at the start, as in Q02. When its process dies, Linux ends all commands, whoever they run as.
 
@@ -831,7 +831,7 @@ The command writes its start, key and due time to a file in a named volume. The 
 | More schedules than places, with a kill | Every schedule makes progress. No attempt in the history that never started | Starvation, too many at once, false interruptions |
 | A command that starts processes without end | A neighbour stays on time. The command is ended at its limit | No process limit, a clean-up that cannot start |
 
-A blocked clean-up can be caused from outside, by a container that forbids kill signals, as in the experiment. Q13 decides whether this becomes a test of the product.
+A blocked clean-up can be caused from outside, by a container that forbids kill signals, as in the experiment. It is a test of the product (T005).
 
 ## Stopping, database outage and a second instance (Q08-2)
 
@@ -891,6 +891,14 @@ The owner holds one advisory lock of PostgreSQL, on a connection of its own.
 | **Doesn't reach the database, but the new one does** | **Only when they are finished, at the latest at their time limit** (1 hour by default, 24 at most). It can't know that somebody else has taken over |
 
 The last case needs a second instance and a broken network at the same time. We accept it: ending all commands at every outage would repeat work that is about to finish. Only both starts with the same key let the receiver of the work notice it.
+
+**Two different promises:**
+
+| Kept | Not kept |
+|---|---|
+| A second service that starts by mistake changes nothing while the first one has its lock | "Never two at the same time." That would need the old commands to stop at the moment the lock is lost, wherever they run |
+
+**To replace an instance on purpose:** stop the old one, wait until its container is gone, then start the new one. Never start the new one first. The [README](README.md#stopping-updates-and-outages) has the steps.
 
 #### Time limits
 
@@ -1175,6 +1183,59 @@ Evidence: [analysis](docs/evidence/review-archive/q12/import/README.md), on pape
 
 On the real service: one wrong entry among many leaves nothing behind. A lost answer to an import is repeated with the same key, and the same document is imported with another key. Imported schedules start nothing until they are resumed. Two separate environments import the same document, and the keys that their commands see never match.
 
+## Failure checks (Q13)
+
+### What was proposed
+
+- **Chaos mode:** a switch inside the service, or a separate program that disturbs the real service from outside (chosen).
+- **What proves the guarantees:** random runs, or fixed tests with random runs in addition (chosen).
+
+### What we will do
+
+**The fixed tests carry the guarantees.** They run on their own, without the chaos mode. `npm run test:all` runs everything that is required, including the kill test.
+
+| Check | What it adds |
+|---|---|
+| **Kill test** (Q02) | The promise of the assignment, with evidence that the service can't influence |
+| **Regression tests V1 to V4** | The four defects that the checking program of Q08 missed. [Which test finds which](docs/tasks/mandatory-checks.md#which-test-finds-which-defect) |
+| **Three fixed failures** | A place becomes free after a pause or a deletion. A command ends by a signal and has to be retried. A start is saved, but the answer of the database never arrives |
+| **Full Compose restart** | `down` and `up` of everything, with the volumes kept: schedules, history, owed work, planned retries and paused schedules are all still there and go on correctly |
+| **Chaos mode** | Combinations that nobody thought of |
+
+**Chaos mode** is a program of its own, `npm run chaos`. It starts the service with the Compose file of the product and disturbs it only through HTTP and Docker. The service contains nothing for it.
+
+- It kills the service, makes commands fail, hang and leave processes behind, stops the database once, and creates, pauses, resumes and deletes schedules.
+- Seed, settings and a timeline of all events are always kept. The seed repeats the choices, not the exact timing.
+- At the end everything the API shows is compared with the database, by schedule, due time and attempt number, never by due time alone. **Agreement of the two proves nothing about the commands.** That comes from the file which only the commands write.
+
+| Result | Meaning | CI |
+|---|---|---|
+| **PASS** | The required situations occurred, and all rules held | Green |
+| **FAIL** | A rule was broken | Red |
+| **INCONCLUSIVE** | A required random situation didn't occur or can't be judged, although everything worked | Green, with a visible warning, seed and reason |
+| **ERROR** | The program, Docker or the evidence didn't work | Red |
+
+A broken rule always wins over everything else, and an error over "inconclusive". Nothing is repeated until it passes.
+
+**CI** runs on every push: installation from the lockfile, format, types, build, all tests above and 60 s of chaos, on native Linux. What a failure needs for its explanation is kept, without variables of schedules and without the output of commands.
+
+### Why
+
+The lead engineer approved the separate program and required the four results, the comparison by identity, and fixed tests that don't depend on chance.
+
+The team's analysis:
+
+- A switch in the service would put dangerous code into the product.
+- 60 random seconds rarely hit a moment of a few milliseconds, so they can't prove a guarantee.
+- **The first draft would have accused a correct service.** Recoveries add attempts beyond the number of retries, a pause can be saved although its answer was lost, and a command can write its first line just after a pause was confirmed.
+- `architect-review` built a service that forgets the retry after a signal, and no test noticed it. **The product doesn't have this defect,** and now it has a test for it.
+
+**Limitations we accept:** an attempt that was saved but never started looks the same from outside, whatever the reason. Chance finds rare moments only sometimes. **So far everything ran on Docker Desktop. Native Linux counts as tested once the first CI run has passed,** and that needs a push. It then covers process limits and user numbers, owners and rights of files, the clean-up of detached processes, and the kill test.
+
+### How it will be checked
+
+Each fixed test has to fail once with its defect built in. For the chaos mode, two defective services have to give FAIL, a missing evidence file ERROR, and a run without a required event INCONCLUSIVE.
+
 ## Project constraints
 
 Set by the lead engineer, not by the brief: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose, as one local application instance. An existing engine may add its own services; their operating cost then counts in the comparison.
@@ -1226,8 +1287,6 @@ Set by the lead engineer. The mechanisms are open.
 - The order "longest waiting first" from Q07 stays. With started work first, six healthy schedules got [no result at all](docs/evidence/q07-places/README.md).
 - The provisional limits of Q02-R1 are part of v7.1, unchanged. They apply to the first 40 s with one crashing schedule.
 
-**Q13:** the crash-loop scenario is part of the kill test suite or the chaos mode. The kill test and the failure tests stay independent of the engine. A missing or unreadable evidence file fails the test.
-
-*Native Linux.* So far everything ran on Docker Desktop. On a native Linux host, Q13 verifies process limits and user numbers, the owner of files and the rights on shared storage, that commands have no special rights, the clean-up of processes that detached themselves, and the kill test with its evidence volume. Until then we do not claim that it works there.
+**The crash-loop scenario** becomes part of the kill test suite (Q13).
 
 **Q15, finding due work:** asking regularly, being notified, waiting for the next known time, or a mix. The prototype of Q06 asked every 50 ms and kept PostgreSQL busy with 47 to 61 % of a CPU core for five schedules. The proposal compares CPU at rest and under load, database round trips, the delay of a start, and what happens after a crash or a lost connection. Mechanism and settings are justified by measurements.

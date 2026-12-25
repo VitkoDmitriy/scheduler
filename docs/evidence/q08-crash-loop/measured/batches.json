@@ -1,0 +1,362 @@
+[
+{
+"name": "m1-a",
+"cases": [
+"A.r3d.1",
+"A.sp.1",
+"A.unprotected.1"
+]
+},
+{
+"name": "m1-b",
+"cases": [
+"B.r3d.1",
+"B.sp.1",
+"B.unprotected.1"
+]
+},
+{
+"name": "m1-d",
+"cases": [
+"D.r3d.1",
+"D.sp.1",
+"D.unprotected.1"
+]
+},
+{
+"name": "m1-f",
+"cases": [
+"F.r3d.1",
+"F.sp.1",
+"F.unprotected.1"
+]
+},
+{
+"name": "m1-c",
+"cases": [
+"C.r3d.1",
+"C.sp.1",
+"C.unprotected.1"
+]
+},
+{
+"name": "m1-e-pause-down",
+"cases": [
+"E-pause-down.r3d.1",
+"E-pause-down.sp.1",
+"E-pause-down.unprotected.1"
+]
+},
+{
+"name": "m1-e-delete-down",
+"cases": [
+"E-delete-down.r3d.1",
+"E-delete-down.sp.1",
+"E-delete-down.unprotected.1"
+]
+},
+{
+"name": "m1-e-pause-lost",
+"cases": [
+"E-pause-lost.r3d.1",
+"E-pause-lost.sp.1",
+"E-pause-lost.unprotected.1"
+]
+},
+{
+"name": "m1-e-delete-lost",
+"cases": [
+"E-delete-lost.r3d.1",
+"E-delete-lost.sp.1",
+"E-delete-lost.unprotected.1"
+]
+},
+{
+"name": "m2-a",
+"cases": [
+"A.r3d.2",
+"A.sp.2",
+"A.unprotected.2"
+]
+},
+{
+"name": "m2-b",
+"cases": [
+"B.r3d.2",
+"B.sp.2",
+"B.unprotected.2"
+]
+},
+{
+"name": "m2-d",
+"cases": [
+"D.r3d.2",
+"D.sp.2",
+"D.unprotected.2"
+]
+},
+{
+"name": "m2-f",
+"cases": [
+"F.r3d.2",
+"F.sp.2",
+"F.unprotected.2"
+]
+},
+{
+"name": "m2-c",
+"cases": [
+"C.r3d.2",
+"C.sp.2",
+"C.unprotected.2"
+]
+},
+{
+"name": "m2-e-pause-down",
+"cases": [
+"E-pause-down.r3d.2",
+"E-pause-down.sp.2",
+"E-pause-down.unprotected.2"
+]
+},
+{
+"name": "m2-e-delete-down",
+"cases": [
+"E-delete-down.r3d.2",
+"E-delete-down.sp.2",
+"E-delete-down.unprotected.2"
+]
+},
+{
+"name": "m2-e-pause-lost",
+"cases": [
+"E-pause-lost.r3d.2",
+"E-pause-lost.sp.2",
+"E-pause-lost.unprotected.2"
+]
+},
+{
+"name": "m2-e-delete-lost",
+"cases": [
+"E-delete-lost.r3d.2",
+"E-delete-lost.sp.2",
+"E-delete-lost.unprotected.2"
+]
+},
+{
+"name": "m3-a",
+"cases": [
+"A.r3d.3",
+"A.sp.3",
+"A.unprotected.3"
+]
+},
+{
+"name": "m3-b",
+"cases": [
+"B.r3d.3",
+"B.sp.3",
+"B.unprotected.3"
+]
+},
+{
+"name": "m3-d",
+"cases": [
+"D.r3d.3",
+"D.sp.3",
+"D.unprotected.3"
+]
+},
+{
+"name": "m3-f",
+"cases": [
+"F.r3d.3",
+"F.sp.3",
+"F.unprotected.3"
+]
+},
+{
+"name": "m3-c",
+"cases": [
+"C.r3d.3",
+"C.sp.3",
+"C.unprotected.3"
+]
+},
+{
+"name": "m3-e-pause-down",
+"cases": [
+"E-pause-down.r3d.3",
+"E-pause-down.sp.3",
+"E-pause-down.unprotected.3"
+]
+},
+{
+"name": "m3-e-delete-down",
+"cases": [
+"E-delete-down.r3d.3",
+"E-delete-down.sp.3",
+"E-delete-down.unprotected.3"
+]
+},
+{
+"name": "m3-e-pause-lost",
+"cases": [
+"E-pause-lost.r3d.3",
+"E-pause-lost.sp.3",
+"E-pause-lost.unprotected.3"
+]
+},
+{
+"name": "m3-e-delete-lost",
+"cases": [
+"E-delete-lost.r3d.3",
+"E-delete-lost.sp.3",
+"E-delete-lost.unprotected.3"
+]
+},
+{
+"name": "m4-a",
+"cases": [
+"A.r3d.4",
+"A.sp.4",
+"A.unprotected.4"
+]
+},
+{
+"name": "m4-b",
+"cases": [
+"B.r3d.4",
+"B.sp.4",
+"B.unprotected.4"
+]
+},
+{
+"name": "m4-d",
+"cases": [
+"D.r3d.4",
+"D.sp.4",
+"D.unprotected.4"
+]
+},
+{
+"name": "m4-f",
+"cases": [
+"F.r3d.4",
+"F.sp.4",
+"F.unprotected.4"
+]
+},
+{
+"name": "m4-c",
+"cases": [
+"C.r3d.4",
+"C.sp.4",
+"C.unprotected.4"
+]
+},
+{
+"name": "m4-e-pause-down",
+"cases": [
+"E-pause-down.r3d.4",
+"E-pause-down.sp.4",
+"E-pause-down.unprotected.4"
+]
+},
+{
+"name": "m4-e-delete-down",
+"cases": [
+"E-delete-down.r3d.4",
+"E-delete-down.sp.4",
+"E-delete-down.unprotected.4"
+]
+},
+{
+"name": "m4-e-pause-lost",
+"cases": [
+"E-pause-lost.r3d.4",
+"E-pause-lost.sp.4",
+"E-pause-lost.unprotected.4"
+]
+},
+{
+"name": "m4-e-delete-lost",
+"cases": [
+"E-delete-lost.r3d.4",
+"E-delete-lost.sp.4",
+"E-delete-lost.unprotected.4"
+]
+},
+{
+"name": "m5-a",
+"cases": [
+"A.r3d.5",
+"A.sp.5",
+"A.unprotected.5"
+]
+},
+{
+"name": "m5-b",
+"cases": [
+"B.r3d.5",
+"B.sp.5",
+"B.unprotected.5"
+]
+},
+{
+"name": "m5-d",
+"cases": [
+"D.r3d.5",
+"D.sp.5",
+"D.unprotected.5"
+]
+},
+{
+"name": "m5-f",
+"cases": [
+"F.r3d.5",
+"F.sp.5",
+"F.unprotected.5"
+]
+},
+{
+"name": "m5-c",
+"cases": [
+"C.r3d.5",
+"C.sp.5",
+"C.unprotected.5"
+]
+},
+{
+"name": "m5-e-pause-down",
+"cases": [
+"E-pause-down.r3d.5",
+"E-pause-down.sp.5",
+"E-pause-down.unprotected.5"
+]
+},
+{
+"name": "m5-e-delete-down",
+"cases": [
+"E-delete-down.r3d.5",
+"E-delete-down.sp.5",
+"E-delete-down.unprotected.5"
+]
+},
+{
+"name": "m5-e-pause-lost",
+"cases": [
+"E-pause-lost.r3d.5",
+"E-pause-lost.sp.5",
+"E-pause-lost.unprotected.5"
+]
+},
+{
+"name": "m5-e-delete-lost",
+"cases": [
+"E-delete-lost.r3d.5",
+"E-delete-lost.sp.5",
+"E-delete-lost.unprotected.5"
+]
+}
+]

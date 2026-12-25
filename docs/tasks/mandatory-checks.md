@@ -38,6 +38,35 @@ Decided by the lead engineer on 2026-12-25 (`llm-log/architect.md`, entry 488). 
 - **Why it was missed:** the program compared ID and due time of an interrupted attempt with the API, but not its state.
 - **Test:** the first answer after a kill already shows the attempt as interrupted, also while its recovery can't start yet, for example during a pause. **Tickets T006 and T011.**
 
+### Which test finds which defect
+
+| | Fixed test | Also |
+|---|---|---|
+| V1 | `pause.test.ts`, "the interrupted run is held, and runs again after the resume" (T011) | Compose restart (T026) |
+| V2 | Rule in the database (T004). `kill.test.ts`, "after 20 kills at random moments" (T006) | Chaos mode, F3 |
+| V3 | `launch.test.ts`, "nothing that started is ever shown as not started, also after kills" (T007) | Chaos mode |
+| V4 | `kill.test.ts`, the first answer after the kill (T006). `pause.test.ts`, the same during a pause (T011) | Compose restart (T026) |
+
+The three fixed failures below don't find V1, V3 or V4, and don't have to: each has its own test. Status claims S1 to S4 are checked in the same tests, S5 and S6 with T017.
+
+## Fixed failures (Q13)
+
+| | Situation | Expected | Defect it finds | Ticket |
+|---|---|---|---|---|
+| F1 | All places taken. A schedule that waits is paused, another one deleted. Then a place becomes free | Neither command starts. The paused one runs after its resume, with its original due time | A start that was decided before the pause is carried out after it | T026 |
+| F2 | A command ends itself with `SIGTERM` once and has one retry | Saved as failed with the signal. The retry comes after 10 s with the same key and succeeds | The retry after a signal is forgotten. **`architect-review` built it in, and no test noticed. The product is correct** | T026 |
+| F3 | The database saves a start, but the answer never arrives. The service stays alive | The command runs exactly once, as this attempt | A second attempt, or two starts | T026 |
+| F4 | Full Compose restart, away for three due times: one command of 3 s, one of more than 12 s with a retry, a failed one waiting for its retry, a paused one with owed work | The short one is finished and never repeated. The long one is interrupted and repeated with the same key, and its retry is still unused. The planned retry comes. The paused one stays held. One explained gap, same rhythm, complete history | Something is only kept in memory or in the container, or a stop counts as a failure | T026 |
+
+**What uses up a retry, and what doesn't:**
+
+| End of an attempt | Saved as | Uses up a retry |
+|---|---|---|
+| Exit code other than 0, a signal, the time limit, ended by Linux when memory runs out | Failed | Yes |
+| The service died, was stopped, or its container was ended | Interrupted | No |
+| The database is away | Nothing new. The result is saved later | No |
+| The command could not be created | Not started | No. It waits, or ends the occurrence if it can never work |
+
 ## Status claims
 
 Every status is compared with independent evidence: the ledger of the commands and the saved rows. It covers:
