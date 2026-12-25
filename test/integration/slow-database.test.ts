@@ -102,6 +102,8 @@ describe('a slow connection to the database', () => {
         state: 'ended_not_saved',
         exitCode: 0,
         signal: null,
+        endedBy: 'exit',
+        timeLimit: { seconds: 3_600, reached: false, killed: false },
         reason: null,
         detail: null,
       });

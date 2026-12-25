@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
+
+describe('time limit', () => {
+  let project: ComposeProject;
+
+  before(async () => {
+    project = await ComposeProject.create('test/integration/compose.observer.yaml');
+    await project.compose('up', '--detach', '--build');
+    await project.waitForHealth(200);
+  });
+  after(() => project.remove());
+
+  /** The attempts of the first occurrence, as soon as it has ended. */
+  const firstEnd = async (id: string): Promise<Json> => {
+    let first: Json;
+    await waitUntil('the end of the first occurrence', async () => {
+      first = (await project.history(id).catch(() => [])).at(-1);
+      return hasEnded(first);
+    });
+    return first;
+  };
+
+  test('a command that hangs ends at its limit, with everything it has started', async () => {
+    const { id } = await project.createSchedule({
+      // Command and hidden child ignore every signal that can be ignored. The child holds a lock.
+      command: `
+        trap '' TERM INT HUP
+        flock --nonblock /data/hang-lock true && echo free >> /data/hang || echo taken >> /data/hang
+        setsid env -i /bin/sh -c 'trap "" TERM INT HUP; exec 9> /data/hang-lock; flock 9; sleep 600' &
+        while true; do sleep 600; done`,
+      intervalSeconds: 1,
+      timeLimitSeconds: 2,
+    });
+
+    const { state, attempts } = await firstEnd(id);
+    assert.equal(state, 'failed');
+    const [{ startedAt, endedAt, durationMs, ...attempt }] = attempts;
+    assert.deepEqual(attempt, {
+      number: 1,
+      state: 'failed',
+      endedBy: 'time_limit',
+      exitCode: null,
+      signal: 'SIGKILL',
+      timeLimit: { seconds: 2, reached: true, killed: true },
+      reason: null,
+      detail: null,
+    });
+    assert.ok(durationMs >= 2_000 && durationMs < 3_000, `${durationMs} ms`);
+    assert.ok(Date.parse(endedAt) > Date.parse(startedAt));
+    await waitUntil('the third attempt', async () => {
+      return (await project.readLedger('hang')).length >= 3;
+    });
+    assert.deepEqual((await project.readLedger('hang')).slice(0, 3), [
+      ['free'],
+      ['free'],
+      ['free'],
+    ]);
+  });
+
+  test('other ends are never called a time limit', async () => {
+    const cases = [
+      { command: 'sleep 0.3; kill -KILL $$', endedBy: 'signal', exitCode: null, signal: 'SIGKILL' },
+      { command: 'sleep 0.3; kill -TERM $$', endedBy: 'signal', exitCode: null, signal: 'SIGTERM' },
+      { command: 'sleep 0.3; exit 137', endedBy: 'exit', exitCode: 137, signal: null },
+      { command: 'sleep 0.3', endedBy: 'exit', exitCode: 0, signal: null },
+    ];
+    await Promise.all(
+      cases.map(async ({ command, ...expected }) => {
+        const settings = { command, intervalSeconds: 1, timeLimitSeconds: 2 };
+        const { id } = await project.createSchedule(settings);
+        const { endedBy, exitCode, signal, timeLimit } = (await firstEnd(id)).attempts[0];
+        assert.deepEqual({ endedBy, exitCode, signal }, expected);
+        assert.deepEqual(timeLimit, { seconds: 2, reached: false, killed: false });
+      }),
+    );
+  });
+
+  test('after a kill of the service, the new attempt has the full time limit again', async () => {
+    const { id } = await project.createSchedule({
+      command: 'echo start >> /data/full-limit; sleep 4',
+      intervalSeconds: 20,
+      timeLimitSeconds: 5,
+    });
+    await waitUntil('the start', async () => {
+      return (await project.readLedger('full-limit').catch(() => [])).length === 1;
+    });
+    await sleep(3_000);
+    await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await project.compose('start', 'scheduler');
+    await project.waitForHealth(200);
+
+    const { state, attempts } = await firstEnd(id);
+    assert.equal(state, 'succeeded');
+    const [interrupted, completed] = attempts;
+    assert.equal(interrupted.state, 'interrupted');
+    assert.equal(interrupted.endedBy, null);
+    assert.deepEqual(interrupted.timeLimit, { seconds: 5, reached: null, killed: null });
+    assert.equal(completed.state, 'succeeded');
+    const total = Date.parse(completed.endedAt) - Date.parse(interrupted.startedAt);
+    assert.ok(total > 7_000, `both attempts together took ${total} ms, more than one limit`);
+  });
+});

@@ -1,15 +1,33 @@
 import type { Database, Queries } from './db/database.ts';
 import { countDueTimes, latestDueTime, nextDueTime } from './due-times.ts';
 import { findSkippedRange } from './gaps.ts';
+import { waitsSince, type OpenOccurrence } from './waiting-order.ts';
 import type { LaunchFailureReason } from './launch-failures.ts';
 import { dueRule, lockSchedule, readSchedule, type Schedule } from './schedules.ts';
 
-/** How a command ended. */
-export interface CommandEnd {
+/** How the process of a command ended. */
+export interface ProcessEnd {
   readonly endedAt: Date;
   readonly durationMs: number;
   readonly exitCode: number | null;
   readonly signal: string | null;
+}
+
+/** How a command ended, and what its time limit had to do with it. */
+export interface CommandEnd extends ProcessEnd {
+  /** The command was still running at its limit. */
+  readonly limitReached: boolean;
+  /** The service could send its kill while the command was still running. */
+  readonly killWorked: boolean;
+}
+
+/**
+ * The signal alone proves nothing: a command can also be killed by itself, by another process, or
+ * by the system when memory runs out.
+ */
+export function findCause(end: CommandEnd): 'time_limit' | 'signal' | 'exit' {
+  if (end.limitReached && end.killWorked && end.signal === 'SIGKILL') return 'time_limit';
+  return end.signal === null ? 'exit' : 'signal';
 }
 
 /** A command that may be started now, because its attempt is saved. */
@@ -82,6 +100,8 @@ export interface Awaiting {
 }
 
 export interface History {
+  /** The one that applies to every attempt of the schedule. */
+  readonly timeLimitSeconds: number;
   readonly entries: HistoryEntry[];
   readonly awaiting: Awaiting | null;
 }
@@ -94,41 +114,66 @@ export class RunStore {
     this.#database = database;
   }
 
-  /** Active schedules with a due time to accept, or with an accepted one that has not ended. */
-  findWork(now: Date): Promise<{ scheduleId: string; isAccepted: boolean }[]> {
-    return this.#database.query(
-      `select id as "scheduleId", open.due_at is not null as "isAccepted"
-       from schedules
-       left join occurrences open on open.schedule_id = id and open.outcome is null
-       where state = 'active' and (open.due_at is not null or next_due_at <= $1)
-       order by next_due_at`,
+  /** Active schedules with a due time to accept, because they have no accepted one that is open. */
+  async findDue(now: Date): Promise<string[]> {
+    const due = await this.#database.query<{ id: string }>(
+      `select id from schedules
+       where state = 'active' and next_due_at <= $1 and not exists (
+         select from occurrences where schedule_id = schedules.id and outcome is null)`,
       [now],
     );
+    return due.map(({ id }) => id);
   }
 
-  /** Accepts the latest due time if the schedule is free. Nothing is started. */
+  /** What active schedules owe, whoever has waited longest first. */
+  async findOwed(): Promise<string[]> {
+    const owed = await this.#database.query<OpenOccurrence & { scheduleId: string }>(
+      `select open.schedule_id as "scheduleId", open.due_at as "dueAt",
+         previous.unfinished_until as "previousEndedAt",
+         case when last.result = 'interrupted' then last.started_at end as "interruptedAt"
+       from occurrences open
+       join schedules on schedules.id = open.schedule_id and state = 'active'
+       left join lateral (
+         select unfinished_until from occurrences
+         where schedule_id = open.schedule_id and due_at < open.due_at
+         order by due_at desc limit 1
+       ) previous on true
+       left join lateral (
+         select result, started_at from attempts
+         where schedule_id = open.schedule_id and due_at = open.due_at and result is not null
+         order by number desc limit 1
+       ) last on true
+       where open.outcome is null`,
+    );
+    return owed
+      .map((row) => ({ id: row.scheduleId, since: waitsSince(row).getTime() }))
+      .sort((one, other) => one.since - other.since)
+      .map(({ id }) => id);
+  }
+
+  /** Accepts the latest due time if the schedule is free. Nothing is started, so no place is needed. */
   accept(scheduleId: string): Promise<void> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
-      if (schedule?.state === 'active') await findOrAccept(queries, schedule, new Date());
+      if (schedule?.state !== 'active' || (await findOpen(queries, scheduleId))) return;
+      // Waiting for the lock can take long, and what counts is the moment of the decision.
+      await acceptLatest(queries, schedule, new Date());
     });
   }
 
   /**
-   * Accepts the latest due time if the schedule is free, and saves an attempt for what it owes.
-   * The command may be started if a launch is returned, and only then. The caller chooses the ID of
-   * the attempt: if the answer to an earlier decision was lost, the same ID finds its attempt again.
+   * Saves an attempt for what the schedule owes. The command may be started if a launch is returned,
+   * and only then. The caller chooses the ID of the attempt: if the answer to an earlier decision
+   * was lost, the same ID finds its attempt again.
    */
-  acceptAndStart(scheduleId: string, attemptId: string): Promise<Launch | undefined> {
+  start(scheduleId: string, attemptId: string): Promise<Launch | undefined> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
       if (schedule?.state !== 'active') return undefined;
-      // Waiting for the lock can take long, and what counts is the moment of the decision.
-      const now = new Date();
-      const dueAt = await findOrAccept(queries, schedule, now);
+      const dueAt = await findOpen(queries, scheduleId);
       if (!dueAt) return undefined;
-      const isSaved = await saveStart(queries, { scheduleId, dueAt, attemptId, now });
-      return isSaved ? { schedule, dueAt } : undefined;
+      const start = { scheduleId, dueAt, attemptId, now: new Date() };
+      return (await saveStart(queries, start)) ? { schedule, dueAt } : undefined;
     });
   }
 
@@ -163,10 +208,20 @@ export class RunStore {
       const [saved] = await queries.query<{ dueAt: Date }>(
         `update attempts
          set result = $2, ended_at = $3, duration_ms = $4, exit_code = $5, signal = $6,
-           started_at = $7
+           started_at = $7, limit_reached = $8, kill_worked = $9
          where id = $1 and result is null
          returning due_at as "dueAt"`,
-        [attemptId, result, end.endedAt, end.durationMs, end.exitCode, end.signal, startedAt],
+        [
+          attemptId,
+          result,
+          end.endedAt,
+          end.durationMs,
+          end.exitCode,
+          end.signal,
+          startedAt,
+          end.limitReached,
+          end.killWorked,
+        ],
       );
       if (!saved) return;
       await queries.query(
@@ -215,7 +270,8 @@ export class RunStore {
       // due times that passed before it, because waiting for a connection can take long.
       const now = new Date();
       const entries = await readEntries(queries, scheduleId, page.limit, page.before);
-      return { entries, awaiting: await findAwaiting(queries, schedule, now) };
+      const awaiting = await findAwaiting(queries, schedule, now);
+      return { timeLimitSeconds: schedule.timeLimitSeconds, entries, awaiting };
     });
   }
 }
@@ -252,7 +308,8 @@ async function readEntries(
            'id', id, 'number', number, 'reason', reason, 'detail', detail,
            'startedAt', started_at,
            'result', result, 'endedAt', ended_at, 'durationMs', duration_ms,
-           'exitCode', exit_code, 'signal', signal
+           'exitCode', exit_code, 'signal', signal, 'limitReached', limit_reached,
+           'killWorked', kill_worked
          ) order by number) as list
        from attempts
        where entry.type = 'occurrence' and schedule_id = $1 and due_at = entry.position
@@ -282,15 +339,7 @@ async function findAwaiting(
   };
 }
 
-/** The due time that this schedule owes. If there is none, the latest one is accepted. */
-async function findOrAccept(
-  queries: Queries,
-  schedule: Schedule,
-  now: Date,
-): Promise<Date | undefined> {
-  return (await findOpen(queries, schedule.id)) ?? (await acceptLatest(queries, schedule, now));
-}
-
+/** The accepted due time that has not ended. */
 async function findOpen(queries: Queries, scheduleId: string): Promise<Date | undefined> {
   const [open] = await queries.query<{ dueAt: Date }>(
     'select due_at as "dueAt" from occurrences where schedule_id = $1 and outcome is null',
@@ -413,6 +462,8 @@ interface AttemptRow {
   durationMs: number;
   exitCode: number | null;
   signal: string | null;
+  limitReached: boolean;
+  killWorked: boolean;
 }
 
 function toEntry(row: HistoryRow): HistoryEntry {

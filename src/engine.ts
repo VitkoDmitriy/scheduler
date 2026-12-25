@@ -7,6 +7,7 @@ import { DatabaseUnavailable } from './db/database.ts';
 import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
 import type { CommandEnd, Launch, RunStore } from './runs.ts';
 import type { Schedule } from './schedules.ts';
+import { waitWithinLimit } from './time-limit.ts';
 import { Turns } from './turns.ts';
 
 /** How often the service looks for due work. Provisional, until Q15. */
@@ -16,7 +17,7 @@ const SAVE_AGAIN_AFTER_MS = 250;
 const LAUNCH_AGAIN_AFTER_MS = 1_000;
 
 /** What keeps an accepted occurrence from starting. */
-export type Obstacle = 'last_run_not_cleaned_up';
+export type Obstacle = 'last_run_not_cleaned_up' | 'no_place';
 
 /** Why an accepted occurrence is not running. An unknown reason is never replaced by a guess. */
 export interface WaitingReason {
@@ -38,6 +39,7 @@ export interface CurrentAttempt {
 /** Finds due work, starts it, saves the results and cleans up. */
 export class Engine {
   readonly #runs: RunStore;
+  readonly #placeCount: number;
   readonly #processLimit: number;
   readonly #log: FastifyBaseLogger;
   readonly #turns = new Turns();
@@ -45,13 +47,21 @@ export class Engine {
   readonly #busy = new Set<string>();
   /** Schedules whose last command has ended, but whose clean-up is not confirmed yet. */
   readonly #cleaning = new Map<string, Blocked | null>();
+  /** Schedules that hold a place, and whether their command was launched. Until its clean-up. */
+  readonly #places = new Map<string, 'reserved' | 'launched'>();
+  /** Resolved when something has changed that can allow a start. */
+  #change = Promise.withResolvers<void>();
   /** The latest attempt that this process has decided on, by schedule. */
   readonly #attempts = new Map<string, CurrentAttempt>();
   /** Why the last launch of a schedule failed, until one works. */
   readonly #launchProblems = new Map<string, string>();
 
-  constructor(runs: RunStore, options: { processLimit: number; log: FastifyBaseLogger }) {
+  constructor(
+    runs: RunStore,
+    options: { places: number; processLimit: number; log: FastifyBaseLogger },
+  ) {
     this.#runs = runs;
+    this.#placeCount = options.places;
     this.#processLimit = options.processLimit;
     this.#log = options.log;
   }
@@ -79,17 +89,29 @@ export class Engine {
   /** The only place that looks for due work. Never ends. */
   async run(): Promise<never> {
     for (;;) {
+      // Before reading, so that no change in the meantime is missed.
+      this.#change = Promise.withResolvers();
       try {
-        for (const { scheduleId, isAccepted } of await this.#runs.findWork(new Date())) {
-          if (this.#busy.has(scheduleId)) continue;
-          // Due times are also accepted during the clean-up. Only the start has to wait.
-          if (isAccepted && this.findObstacle(scheduleId)) continue;
-          void this.#advance(scheduleId);
-        }
+        const [due, owed] = await Promise.all([
+          this.#runs.findDue(new Date()),
+          this.#runs.findOwed(),
+        ]);
+        // Needs no place, and also happens during the clean-up. Only the start has to wait.
+        for (const id of due) if (!this.#busy.has(id)) void this.#accept(id);
+        this.#fillPlaces(owed);
       } catch (error) {
         this.#log.warn({ err: error }, 'cannot look for due work');
       }
-      await sleep(LOOK_EVERY_MS);
+      await Promise.race([this.#change.promise, sleep(LOOK_EVERY_MS)]);
+    }
+  }
+
+  /** Whoever has waited longest is first. Whoever cannot start holds up nobody. */
+  #fillPlaces(owed: readonly string[]): void {
+    for (const id of owed) {
+      if (this.#places.size >= this.#placeCount) return;
+      if (this.#busy.has(id) || this.findObstacle(id)) continue;
+      void this.#advance(id);
     }
   }
 
@@ -98,7 +120,11 @@ export class Engine {
    * nothing is known to stand in the way.
    */
   findObstacle(scheduleId: string): Obstacle | undefined {
-    return this.#cleaning.has(scheduleId) ? 'last_run_not_cleaned_up' : undefined;
+    if (this.#cleaning.has(scheduleId)) return 'last_run_not_cleaned_up';
+    // A place that is only reserved can become free without a run, so it proves nothing.
+    const launched = [...this.#places.values()].filter((use) => use === 'launched').length;
+    const isWaiting = !this.#places.has(scheduleId);
+    return isWaiting && launched >= this.#placeCount ? 'no_place' : undefined;
   }
 
   /** `isStartSaved`: there is an attempt for it, but its command has not been launched. */
@@ -115,32 +141,49 @@ export class Engine {
     return attempt?.id === attemptId ? attempt : undefined;
   }
 
-  /** One step for a schedule: decide, start the command if there is one, and see it to its end. */
+  async #accept(scheduleId: string): Promise<void> {
+    this.#busy.add(scheduleId);
+    try {
+      await this.#turns.take(scheduleId, () => this.#runs.accept(scheduleId));
+      this.#change.resolve();
+    } catch (error) {
+      this.#log.warn({ err: error, scheduleId }, 'a due time could not be accepted yet');
+    } finally {
+      this.#busy.delete(scheduleId);
+    }
+  }
+
+  /** Takes a place, starts what the schedule owes and sees it to its end. */
   async #advance(scheduleId: string): Promise<void> {
     this.#busy.add(scheduleId);
+    this.#places.set(scheduleId, 'reserved');
     try {
       const current = this.#attempts.get(scheduleId);
       const attemptId = current?.launchedAt === null ? current.id : randomUUID();
       const outcome = await this.#turns.take(scheduleId, () => this.#launch(scheduleId, attemptId));
       if (!outcome) return;
       if ('permanentReason' in outcome) {
+        this.#leavePlace(scheduleId);
         await this.#handleLaunchFailure(scheduleId, attemptId, outcome);
         return;
       }
       const { launch, command } = outcome;
       const { startedAt } = command;
-      const end = await command.end;
+      const { userNumber, timeLimitSeconds: seconds } = launch.schedule;
+      const end = await waitWithinLimit(command, { userNumber, seconds });
       this.#attempts.set(scheduleId, { id: attemptId, launchedAt: startedAt, end });
       // Both begin at once and neither waits for the other.
       void this.#cleanUp(launch.schedule);
       await this.#saveUntilItWorks(scheduleId, () =>
         this.#runs.saveResult(scheduleId, attemptId, startedAt, end),
       );
+      this.#change.resolve();
     } catch (error) {
       // Nothing was started. The next look decides again.
       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
     } finally {
       this.#busy.delete(scheduleId);
+      if (this.#places.get(scheduleId) === 'reserved') this.#places.delete(scheduleId);
     }
   }
 
@@ -152,13 +195,9 @@ export class Engine {
     scheduleId: string,
     attemptId: string,
   ): Promise<Started | LaunchFailure | undefined> {
-    if (this.findObstacle(scheduleId)) {
-      await this.#runs.accept(scheduleId);
-      return undefined;
-    }
     // Kept until the command runs: if an answer is lost, the next decision finds the same attempt.
     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: null, end: null });
-    const launch = await this.#runs.acceptAndStart(scheduleId, attemptId);
+    const launch = await this.#runs.start(scheduleId, attemptId);
     if (!launch) return undefined;
     let command: RunningCommand;
     try {
@@ -167,6 +206,7 @@ export class Engine {
       return describeLaunchFailure(error);
     }
     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: command.startedAt, end: null });
+    this.#places.set(scheduleId, 'launched');
     this.#launchProblems.delete(scheduleId);
     return { launch, command };
   }
@@ -199,6 +239,12 @@ export class Engine {
       this.#cleaning.set(id, blocked);
     });
     this.#cleaning.delete(id);
+    this.#leavePlace(id);
+  }
+
+  #leavePlace(scheduleId: string): void {
+    this.#places.delete(scheduleId);
+    this.#change.resolve();
   }
 
   /** What happened is known, so the command is never repeated, however long saving it takes. */

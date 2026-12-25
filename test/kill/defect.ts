@@ -35,7 +35,8 @@ const DEFECTS: readonly Defect[] = [
     changes: [
       [
         `set result = 'interrupted' where result is null`,
-        `set result = 'succeeded', ended_at = now(), duration_ms = 0, exit_code = 0
+        `set result = 'succeeded', ended_at = now(), duration_ms = 0, exit_code = 0,
+           limit_reached = false, kill_worked = false
          where result is null`,
       ],
       [
@@ -122,7 +123,8 @@ const DEFECTS: readonly Defect[] = [
            order by schedule_id, due_at desc, number desc
          ), opened as (
            update attempts a
-           set result = 'interrupted', exit_code = null, ended_at = null, duration_ms = null
+           set result = 'interrupted', exit_code = null, ended_at = null, duration_ms = null,
+             limit_reached = null, kill_worked = null
            from latest join schedules s on s.id = latest.schedule_id
            where a.id = latest.id and s.next_due_at <= now() and a.result = 'succeeded'
            returning a.schedule_id, a.due_at

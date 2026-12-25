@@ -14,7 +14,11 @@ async function main(): Promise<void> {
   const log = pino();
   const database = new Database(config.databaseUrl, log);
   const runs = new RunStore(database);
-  const engine = new Engine(runs, { processLimit: config.processesPerCommand, log });
+  const engine = new Engine(runs, {
+    places: config.places,
+    processLimit: config.processesPerCommand,
+    log,
+  });
   let ready = false;
 
   const app = createApp({

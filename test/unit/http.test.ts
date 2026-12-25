@@ -15,7 +15,7 @@ const runs = new RunStore(nowhere);
 const app = createApp({
   schedules: new ScheduleStore(nowhere),
   runs,
-  engine: new Engine(runs, { processLimit: 512, log }),
+  engine: new Engine(runs, { places: 8, processLimit: 512, log }),
   isReady: () => isReady,
   isDatabaseReachable: () => Promise.resolve(isDatabaseReachable),
 });

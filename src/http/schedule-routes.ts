@@ -9,7 +9,14 @@ import {
   type ScheduleStore,
   upcomingDueTime,
 } from '../schedules.ts';
-import type { Attempt, Awaiting, HistoryEntry, PreviousOccurrence, RunStore } from '../runs.ts';
+import {
+  findCause,
+  type Attempt,
+  type Awaiting,
+  type PreviousOccurrence,
+  type HistoryEntry,
+  type RunStore,
+} from '../runs.ts';
 import { RequestError } from './errors.ts';
 
 // The only translation between HTTP and the rest of the service. The names are provisional (Q11).
@@ -107,13 +114,13 @@ export function registerScheduleRoutes(
     const page = { limit: limit + 1, before };
     const history = isScheduleId(id) ? await runs.history(id, page) : undefined;
     if (!history) throw unknownSchedule(id);
-    const { entries, awaiting } = history;
+    const { timeLimitSeconds, entries, awaiting } = history;
     const shown = entries.slice(0, limit);
     const last = entries.length > limit ? shown.at(-1) : undefined;
     return {
       // Newer than all entries, so it belongs to the first page only.
       awaiting: awaiting && before === null ? presentAwaiting(awaiting) : null,
-      entries: shown.map((entry) => presentEntry(id, entry, engine)),
+      entries: shown.map((entry) => presentEntry(entry, { id, timeLimitSeconds }, engine)),
       nextCursor: last
         ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()
         : null,
@@ -189,7 +196,9 @@ function presentAwaiting({ firstDueAt, lastDueAt, dueTimes, blockedBy }: Awaitin
   };
 }
 
-function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
+type AttemptedSchedule = Pick<Schedule, 'id' | 'timeLimitSeconds'>;
+
+function presentEntry(entry: HistoryEntry, schedule: AttemptedSchedule, engine: Engine) {
   if (entry.type === 'skipped') {
     return {
       type: entry.type,
@@ -205,7 +214,7 @@ function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
       circumstances: presentCircumstances(entry.previous),
     };
   }
-  const attempts = entry.attempts.map((attempt) => presentAttempt(scheduleId, attempt, engine));
+  const attempts = entry.attempts.map((attempt) => presentAttempt(attempt, schedule, engine));
   const last = attempts.at(-1)?.state;
   const isWaiting =
     entry.outcome === null &&
@@ -223,17 +232,17 @@ function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
       ? {
           for: wasInterrupted ? 'recovery' : 'first_attempt',
           detail: null,
-          ...engine.explainWaiting(scheduleId, last === 'waiting_to_start'),
+          ...engine.explainWaiting(schedule.id, last === 'waiting_to_start'),
         }
       : null,
     attempts,
   };
 }
 
-function presentAttempt(scheduleId: string, attempt: Attempt, engine: Engine) {
+function presentAttempt(attempt: Attempt, schedule: AttemptedSchedule, engine: Engine) {
   const { id, number, result, reason, detail } = attempt;
   // A saved attempt without a result says nothing about a process. Only the engine knows that.
-  const current = result === null ? engine.findAttempt(scheduleId, id) : undefined;
+  const current = result === null ? engine.findAttempt(schedule.id, id) : undefined;
   const startedAt = current ? current.launchedAt : attempt.startedAt;
   const end = current?.end ?? attempt.end;
   return {
@@ -242,8 +251,14 @@ function presentAttempt(scheduleId: string, attempt: Attempt, engine: Engine) {
     startedAt: result === 'not_started' ? null : (startedAt?.toISOString() ?? null),
     endedAt: end?.endedAt.toISOString() ?? null,
     durationMs: end?.durationMs ?? null,
+    endedBy: end && findCause(end),
     exitCode: end?.exitCode ?? null,
     signal: end?.signal ?? null,
+    timeLimit: {
+      seconds: schedule.timeLimitSeconds,
+      reached: end?.limitReached ?? null,
+      killed: end?.killWorked ?? null,
+    },
     reason,
     detail,
   };

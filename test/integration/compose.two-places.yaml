@@ -1,0 +1,5 @@
+# Two places instead of eight, so that few commands fill them. Only for the tests.
+services:
+  scheduler:
+    environment:
+      PLACES: 2

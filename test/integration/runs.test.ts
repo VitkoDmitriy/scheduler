@@ -49,12 +49,30 @@ describe('runs', () => {
 
     test('success, an exit code and a signal are recorded as they happened', async () => {
       const cases = [
-        { command: 'sleep 0.5', state: 'succeeded', exitCode: 0, signal: null },
-        { command: 'sleep 0.5; exit 3', state: 'failed', exitCode: 3, signal: null },
-        { command: 'sleep 0.5; kill -TERM $$', state: 'failed', exitCode: null, signal: 'SIGTERM' },
+        {
+          command: 'sleep 0.5',
+          state: 'succeeded',
+          endedBy: 'exit',
+          exitCode: 0,
+          signal: null,
+        },
+        {
+          command: 'sleep 0.5; exit 3',
+          state: 'failed',
+          endedBy: 'exit',
+          exitCode: 3,
+          signal: null,
+        },
+        {
+          command: 'sleep 0.5; kill -TERM $$',
+          state: 'failed',
+          endedBy: 'signal',
+          exitCode: null,
+          signal: 'SIGTERM',
+        },
       ];
       await Promise.all(
-        cases.map(async ({ command, state, exitCode, signal }) => {
+        cases.map(async ({ command, state, endedBy, exitCode, signal }) => {
           const { id, createdAt } = await project.createSchedule({ command, intervalSeconds: 3 });
           await waitForEntries(id, 'a result', (entries) => completed(entries).length >= 1);
 
@@ -68,8 +86,10 @@ describe('runs', () => {
           assert.deepEqual(attempt, {
             number: 1,
             state,
+            endedBy,
             exitCode,
             signal,
+            timeLimit: { seconds: 3_600, reached: false, killed: false },
             reason: null,
             detail: null,
           });
@@ -96,6 +116,8 @@ describe('runs', () => {
         durationMs: null,
         exitCode: null,
         signal: null,
+        endedBy: null,
+        timeLimit: { seconds: 3_600, reached: null, killed: null },
         reason: null,
         detail: null,
       });
