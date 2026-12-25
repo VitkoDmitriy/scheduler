@@ -124,6 +124,10 @@ _Avoid_: Empty, expired
 A value that is the same for every **Attempt** of one **Occurrence** and different for every other occurrence, so that a repeat can be recognized.
 _Avoid_: Run ID, attempt ID
 
+**Owner**:
+The one service that may change schedules and start commands. Whoever holds the lock for the installation in the database.
+_Avoid_: Leader, primary
+
 **Request key**:
 A value that a client sends with a creation or an import, so that repeating the same request creates nothing twice. In HTTP it is the header `Idempotency-Key`.
 _Avoid_: Idempotency key, token

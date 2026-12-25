@@ -833,6 +833,93 @@ The command writes its start, key and due time to a file in a named volume. The 
 
 A blocked clean-up can be caused from outside, by a container that forbids kill signals, as in the experiment. Q13 decides whether this becomes a test of the product.
 
+## Stopping, database outage and a second instance (Q08-2)
+
+The protection against crash loops is a separate decision and still open.
+
+### What was proposed
+
+- **Stopping:** end at once, or give running commands a short time (chosen).
+- **Database outage:** end the service, or stay alive and start nothing (chosen).
+- **Second instance:** nothing, a lock in the database (chosen), or a lock on a file in a shared volume.
+
+### What we will do
+
+**There is one way of recovering.** Whatever has no saved result is interrupted and repeated with the same key ([Q02](#execution-guarantee-q02)). Everything here only makes that rarer, or keeps it from being started twice.
+
+#### Stopping
+
+From `SIGTERM` or `SIGINT` on:
+
+1. Nothing new is accepted or started. A change over HTTP that has not begun gets 503, and one that has begun gets its true answer or "unknown whether it was saved".
+2. **Running commands get 8 s in total,** from the signal, by a clock that can't jump. That includes the end of their output, the clean-up and saving the result.
+3. Once nothing runs and everything is saved, the service ends immediately.
+4. After 8 s it ends anyway and saves nothing more. Linux ends the remaining commands with it.
+
+**A command that is cut off is interrupted, not failed.** It uses up no retry and is repeated after the next start. An occurrence with a saved success never runs again. Compose waits 15 s before it kills the service, so 7 s are left as a margin.
+
+#### While the database is away
+
+- The service stays alive, however long it takes. Nothing is accepted or started, because that has to be saved first.
+- Running commands finish. Their time limit and clean-up don't need the database.
+- A known result stays in memory, at most one for each schedule with its last 16 KiB of output, and is saved when the database is back. The command isn't repeated.
+- This is never a failure of a command and uses up no retry.
+- **If the service dies during the outage, the results in memory are lost.** The commands then run again with the same key, although they had finished.
+
+#### Only one instance owns the installation
+
+The owner holds one advisory lock of PostgreSQL, on a connection of its own.
+
+| Situation | What happens |
+|---|---|
+| **Start** | The service waits for the database as long as needed, then up to 10 s for the lock. Before it has the lock it changes nothing, not even the schema, and answers 503 to everything. `/healthz` says why |
+| **Somebody else has the lock** | It ends with a clear message and has touched nothing |
+| **The connection with the lock breaks, or doesn't answer for 2 s** | The service no longer knows whether it is the owner. It starts nothing and saves nothing, and changes get 503. Commands go on, with time limit and clean-up |
+| **The database is back** | It takes the lock again. Then it saves the known results and reads the state of everything that was in doubt ([Q04](#when-a-commit-is-in-doubt)). Only after that does it go on |
+| **Somebody else was the owner in the meantime** | It ends immediately and saves nothing, because the other one has already taken over its work. Its commands end with it. Each new owner raises a number in the database, so this is noticed even if the other one is gone again |
+
+**What Docker does then:** `restart: unless-stopped` starts a service that has ended again. A second one therefore keeps trying, and takes over when the first one is gone. How exactly is measured and added here.
+
+**This protects against a second start by mistake, not more.** During a restart of the database or a broken connection, two instances can run commands at the same time for a moment, because a lost lock doesn't stop a command that is already running. Several instances on purpose are not supported.
+
+#### Time limits
+
+| Limit | Value | Ends |
+|---|---|---|
+| Waiting for the lock of a schedule | 500 ms | PostgreSQL |
+| One transaction | 5 s | PostgreSQL 17 or newer |
+| Waiting for an answer | 10 s | The service. It closes the connection |
+| `/healthz` | 1 s | The service |
+
+**A limit that expires decides nothing.** The next decision takes the lock and reads what is saved.
+
+#### A clean-up that hangs
+
+The API shows the schedule as blocked, with the reason and since when, one second after the clean-up began. **Time alone never allows a new start.** If the process that ends the others hangs itself, the service starts another one after 5 s. That one also ends the first, because it belongs to the same user. Only a clean-up that has worked releases the schedule. Other schedules go on.
+
+### Why
+
+The lead engineer approved the 8 s, staying alive during an outage and the lock in the database. Their conditions: keep the lock until the end of the shutdown, do nothing while ownership is uncertain, answer nothing before it is certain, and claim no more than protection against a start by mistake.
+
+The team's analysis, from single runs of `architect-audit` with commit `5570a36`:
+
+| | Before this decision |
+|---|---|
+| Stop | A command of 4 s was cut off and repeated |
+| 20 s without a database | Result saved afterwards, nothing repeated |
+| **Second container on the same database** | The same command ran twice at the same time for 4.59 s, and the real result was thrown away |
+
+- After a kill, PostgreSQL released the lock within 150 ms. After a lost network it still held it after 6 s, so the connection needs its own short checks.
+- `architect-review` preferred the lock on a file. It would also work during an outage, but needs another volume and doesn't see an instance that has its own.
+
+**Limitations we accept:** commands of more than 8 s are repeated after every planned stop, unless the schedule is paused first. The two gaps above: results in memory, and two instances for a moment.
+
+Evidence: [live runs and review](docs/evidence/q08-shutdown/README.md).
+
+### How it will be checked
+
+On the real service with the Compose file of the product, judged by the file of the commands and not by the history alone: the twelve scenarios O1 to O12 in the [mandatory checks](docs/tasks/mandatory-checks.md#stopping-outage-and-ownership).
+
 ## Cron, intervals and time zones (Q09)
 
 ### What was proposed
@@ -1093,7 +1180,7 @@ Things the brief does not say, and how we read them.
 | Callers do not need to edit a schedule. | Q01 |
 | A command, or whatever receives its effects, can recognize a repeat by its key or tolerate it. | Q02 |
 | Commands do their work inside the service's container. | Q02 |
-| One service container uses the database. | Q02 |
+| One service container uses the database. A second one started by mistake is noticed, see Q08-2. | Q02 |
 | Callers accept that only the latest missed due time runs, possibly late. | Q03 |
 | A caller who asks for retries accepts that the schedule skips due times while it waits. | Q04 |
 | Whoever pauses a schedule wants the time of the pause to be left out, and unfinished work to be kept. | Q05 |

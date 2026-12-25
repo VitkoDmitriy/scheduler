@@ -1,0 +1,295 @@
+{
+  "exp1_sigterm": {
+    "stop_duration_ms": 1084.2,
+    "container_exit_code": 143,
+    "log_right_after_restart": [
+      "START 03c52684-fb7d-4293-aea4-344691e46dcc/2026-12-25T17:48:47.066Z 1798220927.183679381",
+      "START 03c52684-fb7d-4293-aea4-344691e46dcc/2026-12-25T17:48:47.066Z 1798220929.167871174"
+    ],
+    "log_after_recovery": [
+      "START 03c52684-fb7d-4293-aea4-344691e46dcc/2026-12-25T17:48:47.066Z 1798220927.183679381",
+      "START 03c52684-fb7d-4293-aea4-344691e46dcc/2026-12-25T17:48:47.066Z 1798220929.167871174",
+      "END 03c52684-fb7d-4293-aea4-344691e46dcc/2026-12-25T17:48:47.066Z 1798220933.172857717",
+      "START 03c52684-fb7d-4293-aea4-344691e46dcc/2026-12-25T17:48:53.066Z 1798220933.200921092"
+    ],
+    "history": {
+      "entries": [
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T17:48:53.066Z",
+          "acceptedAt": "2026-12-25T17:48:53.195Z",
+          "state": "running",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "running",
+              "startedAt": "2026-12-25T17:48:53.200Z",
+              "endedAt": null,
+              "durationMs": null,
+              "exitCode": null,
+              "signal": null
+            }
+          ]
+        },
+        {
+          "type": "skipped",
+          "firstDueAt": "2026-12-25T17:48:49.066Z",
+          "lastDueAt": "2026-12-25T17:48:51.066Z",
+          "dueTimes": 2,
+          "acceptedDueAt": "2026-12-25T17:48:53.066Z"
+        },
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T17:48:47.066Z",
+          "acceptedAt": "2026-12-25T17:48:47.164Z",
+          "state": "succeeded",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "interrupted",
+              "startedAt": "2026-12-25T17:48:47.164Z",
+              "endedAt": null,
+              "durationMs": null,
+              "exitCode": null,
+              "signal": null
+            },
+            {
+              "number": 2,
+              "state": "succeeded",
+              "startedAt": "2026-12-25T17:48:49.167Z",
+              "endedAt": "2026-12-25T17:48:53.173Z",
+              "durationMs": 4006,
+              "exitCode": 0,
+              "signal": null
+            }
+          ]
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  "exp2_db_outage": {
+    "outage_seconds": 20.01,
+    "app_pid_before": "32640",
+    "app_pid_after": "32640",
+    "same_process": true,
+    "uid_procs_during_outage": [],
+    "log_mid_outage": [
+      "START 0163e62f-3d0e-44b4-98b1-4453af8895c1/2026-12-25T17:48:56.083Z",
+      "END 0163e62f-3d0e-44b4-98b1-4453af8895c1/2026-12-25T17:48:56.083Z"
+    ],
+    "healthz_during_outage": {
+      "status": 503,
+      "body": {
+        "error": {
+          "code": "unavailable",
+          "message": "The database cannot be reached"
+        }
+      },
+      "ms": 14.3
+    },
+    "get_schedules_during_outage": {
+      "status": 503,
+      "body": {
+        "error": {
+          "code": "unavailable",
+          "message": "The database did not answer. If this request was a change, it is unknown whether it was saved"
+        }
+      },
+      "ms": 11.6
+    },
+    "post_schedule_during_outage": {
+      "status": 503,
+      "body": {
+        "error": {
+          "code": "unavailable",
+          "message": "The database did not answer. If this request was a change, it is unknown whether it was saved"
+        }
+      },
+      "ms": 8.9
+    },
+    "healthz_after_db_back": {
+      "status": 200,
+      "ms": 1.8
+    },
+    "log_after_outage": [
+      "START 0163e62f-3d0e-44b4-98b1-4453af8895c1/2026-12-25T17:48:56.083Z",
+      "END 0163e62f-3d0e-44b4-98b1-4453af8895c1/2026-12-25T17:48:56.083Z",
+      "START 0163e62f-3d0e-44b4-98b1-4453af8895c1/2026-12-25T17:49:16.083Z",
+      "END 0163e62f-3d0e-44b4-98b1-4453af8895c1/2026-12-25T17:49:16.083Z",
+      "START 0163e62f-3d0e-44b4-98b1-4453af8895c1/2026-12-25T17:49:18.083Z",
+      "END 0163e62f-3d0e-44b4-98b1-4453af8895c1/2026-12-25T17:49:18.083Z"
+    ],
+    "history": {
+      "entries": [
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T17:49:18.083Z",
+          "acceptedAt": "2026-12-25T17:49:19.478Z",
+          "state": "succeeded",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "succeeded",
+              "startedAt": "2026-12-25T17:49:19.480Z",
+              "endedAt": "2026-12-25T17:49:21.982Z",
+              "durationMs": 2502,
+              "exitCode": 0,
+              "signal": null
+            }
+          ]
+        },
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T17:49:16.083Z",
+          "acceptedAt": "2026-12-25T17:49:16.852Z",
+          "state": "succeeded",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "succeeded",
+              "startedAt": "2026-12-25T17:49:16.855Z",
+              "endedAt": "2026-12-25T17:49:19.356Z",
+              "durationMs": 2501,
+              "exitCode": 0,
+              "signal": null
+            }
+          ]
+        },
+        {
+          "type": "skipped",
+          "firstDueAt": "2026-12-25T17:48:58.083Z",
+          "lastDueAt": "2026-12-25T17:49:14.083Z",
+          "dueTimes": 9,
+          "acceptedDueAt": "2026-12-25T17:49:16.083Z"
+        },
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T17:48:56.083Z",
+          "acceptedAt": "2026-12-25T17:48:56.221Z",
+          "state": "succeeded",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "succeeded",
+              "startedAt": "2026-12-25T17:48:56.228Z",
+              "endedAt": "2026-12-25T17:48:58.730Z",
+              "durationMs": 2502,
+              "exitCode": 0,
+              "signal": null
+            }
+          ]
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  "exp3a_second_instance": {
+    "log": [
+      "START 256d6cd00f79:299 dbd0f2f1-022b-484b-a000-582bfbba59de/2026-12-25T17:49:25.810Z 1798220965.944",
+      "START b717b57885a9:23 dbd0f2f1-022b-484b-a000-582bfbba59de/2026-12-25T17:49:25.810Z 1798220966.359",
+      "END 256d6cd00f79:299 dbd0f2f1-022b-484b-a000-582bfbba59de/2026-12-25T17:49:25.810Z 1798220970.947",
+      "END b717b57885a9:23 dbd0f2f1-022b-484b-a000-582bfbba59de/2026-12-25T17:49:25.810Z 1798220971.360",
+      "START 256d6cd00f79:311 dbd0f2f1-022b-484b-a000-582bfbba59de/2026-12-25T17:49:29.810Z 1798220971.391"
+    ],
+    "history": {
+      "entries": [
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T17:49:29.810Z",
+          "acceptedAt": "2026-12-25T17:49:31.388Z",
+          "state": "running",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "running",
+              "startedAt": "2026-12-25T17:49:31.391Z",
+              "endedAt": null,
+              "durationMs": null,
+              "exitCode": null,
+              "signal": null
+            }
+          ]
+        },
+        {
+          "type": "skipped",
+          "firstDueAt": "2026-12-25T17:49:27.810Z",
+          "lastDueAt": "2026-12-25T17:49:27.810Z",
+          "dueTimes": 1,
+          "acceptedDueAt": "2026-12-25T17:49:29.810Z"
+        },
+        {
+          "type": "occurrence",
+          "dueAt": "2026-12-25T17:49:25.810Z",
+          "acceptedAt": "2026-12-25T17:49:25.938Z",
+          "state": "succeeded",
+          "waiting": null,
+          "attempts": [
+            {
+              "number": 1,
+              "state": "interrupted",
+              "startedAt": "2026-12-25T17:49:25.938Z",
+              "endedAt": null,
+              "durationMs": null,
+              "exitCode": null,
+              "signal": null
+            },
+            {
+              "number": 2,
+              "state": "succeeded",
+              "startedAt": "2026-12-25T17:49:26.358Z",
+              "endedAt": "2026-12-25T17:49:31.360Z",
+              "durationMs": 5002,
+              "exitCode": 0,
+              "signal": null
+            }
+          ]
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  "exp3b_advisory_lock": {
+    "pg_tcp_keepalives": [
+      "tcp_keepalives_count=0",
+      "tcp_keepalives_idle=0s",
+      "tcp_keepalives_interval=0s"
+    ],
+    "sigkill_held_before": true,
+    "sigkill_release_ms": 150.0,
+    "disconnect_held_before": true,
+    "disconnect_probes": [
+      {
+        "after_s": 1,
+        "lock_free": false
+      },
+      {
+        "after_s": 2,
+        "lock_free": false
+      },
+      {
+        "after_s": 3,
+        "lock_free": false
+      },
+      {
+        "after_s": 4,
+        "lock_free": false
+      },
+      {
+        "after_s": 5,
+        "lock_free": false
+      },
+      {
+        "after_s": 6,
+        "lock_free": false
+      }
+    ],
+    "advisory_locks_still_granted_after_6s_disconnect": 1
+  }
+}

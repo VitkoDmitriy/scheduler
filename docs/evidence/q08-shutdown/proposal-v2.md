@@ -1,0 +1,17 @@
+# Q08, shutdown and outage, v2: stopping, losing the database, time limits, a second instance
+
+**One way of recovering for everything:** whatever has no saved result after a start is interrupted and repeated with the same key (Q02). Stopping in order only makes that rarer.
+
+1. **Stop (`SIGTERM`, `docker compose stop`, `restart`, `down`).** From this moment nothing new is accepted, started or changed. A request for a change that hasn't begun gets 503. One that has begun gets its real answer, or "unknown whether it was saved". **Running commands get up to 8 s in total, until their results are saved,** including the wait for their output (Q07-R1). When nothing runs and everything is saved, the service ends at once. After 8 s it ends immediately and saves nothing more. So a command that is cut off never counts as failed and uses up no retry: it is interrupted. Compose waits 10 s before it kills, set explicitly.
+2. **Database gone.** The service stays alive, however long it takes. Nothing is accepted or started. Running commands finish, their time limit and clean-up go on, and a known result is kept in memory and saved again and again until it works. Requests get 503. Afterwards each schedule takes its latest due time (Q03). If the service dies during the outage, results in memory are lost and those commands are repeated.
+3. **Time limits,** enforced by PostgreSQL 17: 500 ms to get a lock, 5 s for a transaction. The client gives up after 10 s and throws the connection away. `/healthz` answers within 1 s, also if the database doesn't react at all. **A limit that expires decides nothing.** The next decision asks for the lock again and reads what is saved (Q04). If that lasts longer than a second, counted from the first failed try, the schedule is shown as waiting for the outcome of an earlier change.
+4. **A second instance on the same database.** At the start, the service takes one lock for the whole installation (advisory lock), on a connection of its own. If it is taken, the service tries for 10 s and then **ends with a clear message, without having touched anything.** The running service notices a lost connection and takes the lock again when the database is back. If someone else has it by then, it ends itself.
+5. **Both kinds of restart** use the same path. The service waits for the database at the start, in any order.
+
+**Changed since v1, after Q08-architect-audit-31:** the 8 s include the output and saving. After them nothing is saved. `/healthz` 1 s. The second instance no longer waits forever, it ends.
+
+**What we leave out:** a lock on a file in a shared volume (`architect-review` proposed it), because it needs another volume and doesn't see a second instance with a volume of its own. Leases, because they would reopen Q06.
+
+**Known gap in 4:** if a second instance starts exactly while the database restarts, both can run for a moment, and a command can overlap with itself. Docker starts a service that has ended again, so the second one tries again and again.
+
+**Live, by `architect-audit`, commit `5570a36`, once each:** `SIGTERM` ends the service after about 1 s, and the running command is repeated later. 20 s without a database: the service stays alive, a result is saved afterwards without a repeat, 9 due times are skipped. A second container marks the running attempt as interrupted, starts the command again (4.59 s of overlap) and the real result is thrown away. After a kill, the lock is free within 150 ms. After a lost network, it is still taken after 6 s.

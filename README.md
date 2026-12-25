@@ -91,6 +91,13 @@ curl -X POST http://127.0.0.1:3000/import \
 - **Due times during a pause are skipped,** not caught up. If a nightly job is due at 02:00 and the schedule is paused from 01:58 to 02:08, it runs the next night. The history shows what was skipped and why.
 - **No answer means that the outcome is unknown.** Send the same request again until it is confirmed. Reading the schedule is not enough, because an earlier request may still be in progress. Keep in mind that a repeated resume also undoes a pause that someone else has sent since.
 
+## Stopping, updates and outages
+
+- **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off and runs again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`. That isn't a failure and uses up no retry.
+- **Before planned maintenance with long commands:** pause their schedules, wait until the history shows no running command, stop the service, start it again and resume. Due times during the pause are skipped.
+- **When the database is away,** the service stays alive, lets running commands finish and starts nothing new. It saves the results as soon as the database is back. **If the service also dies in that time, these results are lost,** and the commands run again although they had finished.
+- **Run only one instance per database.** A second one started by mistake waits 10 seconds and ends with a message. This is a protection against mistakes, not support for several instances: while the database restarts or a connection breaks, both can run commands for a short time.
+
 ## Retries
 
 A schedule can ask for 0 to 5 retries. The default is 0, because a failed command may already have done part of its work.

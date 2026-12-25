@@ -22,14 +22,15 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T014](T014-output.md) | Output of commands | T010 | READY |
 | [T015](T015-export-import.md) | Export and import | T012, T013, T016 | READY |
 | [T016](T016-http-contract.md) | Request keys and the final form of answers | T003, better after T012 | READY |
+| [T018](T018-ownership-outage.md) | One owner, and a database that is away | T012 | READY |
 | [T023](T023-health-metrics.md) | Health and metrics | T011 | READY |
+| [T024](T024-shutdown.md) | Stopping in order | T014, T018 | READY |
 
 **Planned, waiting for a decision.** These get a ticket as soon as the question is decided.
 
 | ID | Ticket | Waits for |
 |---|---|---|
 | T017 | Crash-loop protection | Q08 |
-| T018 | Shutdown, database outage, COMMIT in doubt, second instance | Q08 |
 | T019 | Finding due work without constant polling | Q15 |
 | T020 | Compose restart check, crash-loop check, chaos mode, API compared with the database | Q13 |
 | T021 | CI workflow | Q13 |

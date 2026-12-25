@@ -492,6 +492,26 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Evidence:** [overview](../docs/evidence/q08-crash-loop/README.md), [criterion](../docs/evidence/q08-crash-loop/criterion-v7.1.md), [scenario C](../docs/evidence/q08-crash-loop/c-limit/README.md), [checking](../docs/evidence/q08-crash-loop/checking/README.md), [research](../docs/evidence/q08-crash-loop/research/README.md).
 - **Recorded in:** [DESIGN.md](../DESIGN.md#requirements-for-later-decisions).
 
+## Q08-2
+
+**Stopping, database outage, time limits and a second instance.** Decision ID: Q08-2. Approved version: v2, with the clarifications of entry 624. Status: approved. Independent of the protection against crash loops, which is still open.
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| First position of `architect` | [architect.md](architect.md) 466 | Input to v1 |
+| Q08-architect-62 and the reply | [architect.md](architect.md) 465, 468, [architect-review.md](architect-review.md) 163, 164 | One way of recovering, 8 s, a file lock against a second instance |
+| Version v1 | [architect.md](architect.md) 554 | |
+| Q08-architect-71, review of v1 with live runs, and the reply | [architect.md](architect.md) 592, 611, [architect-audit.md](architect-audit.md) 159, 160 | Approve with corrections, all included |
+| Version v2, question and decision | [architect.md](architect.md) 612, 613, 624 | **Approved,** with clarifications |
+
+- **Decision:** 8 s for running commands, staying alive without the database, one advisory lock in PostgreSQL.
+- **Clarifications of the lead engineer:** one deadline from the signal. The lock is kept until the service ends. While ownership is uncertain nothing starts, nothing is saved, and changes get 503. Take the lock again and compare the state before going on. Say what happens if another instance was faster. No HTTP before the first ownership. Compose waits longer than the service needs. Document what Docker does with an instance that ends. No claim beyond a start by mistake. Twelve scenarios for tests and QA, O1 to O12.
+- **Changed by this:** v2 let the running service carry on after losing the lock connection. Now it stops changing anything until the lock is back.
+- **Filled in by `architect`:** the number that every new owner raises, so that a change of the owner in between is noticed. The check of the connection every second. 15 s for Compose. `/healthz` and a 503 before the first ownership, instead of a closed port, so that Q11 stays as it is.
+- **Disagreement:** `architect-review` preferred the lock on a file, `architect-audit` the lock in the database or none. Shown to the lead engineer.
+- **Evidence:** [live runs](../docs/evidence/q08-shutdown/README.md), one each, not reproduced.
+- **Recorded in:** [DESIGN.md](../DESIGN.md#stopping-database-outage-and-a-second-instance-q08-2), [README.md](../README.md#stopping-updates-and-outages), [T018](../docs/tasks/T018-ownership-outage.md), [T024](../docs/tasks/T024-shutdown.md), [mandatory checks](../docs/tasks/mandatory-checks.md#stopping-outage-and-ownership).
+
 ## Q09
 
 **Cron, intervals, time zones and daylight saving.** Decision ID: Q09. Approved version: v2, with the conditions of entry 538. Status: approved.
@@ -602,6 +622,8 @@ What we have to build, and which engine could take it over. Looked at again afte
 | User numbers and rights, clean-up, blocked state, process limit, cause of an end, check at the start | Q07 | None. The worker of an engine would need them too |
 | Refusing unwanted cron syntax, counting long gaps in pieces. The library does the rest | Q09 | None |
 | Keeping the end of the output, waiting for it briefly | Q10 | None |
+| One owner: a lock on its own connection, a number, stopping all changes while it is uncertain | Q08-2 | Not examined again. The commands we start need it with any engine |
+| Stopping in order | Q08-2 | None for the commands themselves |
 | Request keys: one table, claimed in the transaction of the creation | Q11 | None. An engine recognizes its own jobs, not our requests |
 | Number of places, who is next, timer of the limit | Q07 | pg-boss, DBOS, Temporal, each with its own order |
 
@@ -616,7 +638,7 @@ Provisional titles in dependency order. Since entry 416, preliminary research ma
 
 | ID | Title |
 |---|---|
-| Q08 | Crash recovery, shutdown and database outage, for both restart scopes. Step 1 is decided, see [Q08-1](#q08-1) |
+| Q08 | Protection against crash loops. Decided so far: [Q08-1](#q08-1) and [Q08-2](#q08-2) |
 | Q15 | Finding due work: polling, notifications or timers. Added with Q06, to be decided before Q13 |
 | Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
 | Q14 | Final review, always the last one |
@@ -624,12 +646,9 @@ Provisional titles in dependency order. Since entry 416, preliminary research ma
 The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
-- **Q08:** whether to guard against a second service container started by accident on the same database (first raised by `architect` in Q02). Lock first relies on a single instance. What it does and does not protect is in [DESIGN.md](../DESIGN.md#when-a-commit-is-in-doubt).
 - **Q08:** pausing or deleting a problematic schedule during a crash loop, if recovery crashes the service before the request can be saved. The mechanism is open.
 - **Q08** (from Q06, `architect`): the prototype of Q06 read which start was not launched before its turn, and let decisions queue up in front of a pause. Both were mistakes.
-- **Q08:** the final limits for transactions and checks, with their justification. The 5 s in the Q04 experiment are only a parameter.
-- **Q08** (from Q07, `architect`): the service can be ready before the database, for example after `docker compose restart`. The first prototype gave up, so it has to wait. Commands can no longer end the service by a signal, but they can still use up memory. Raising the OOM score of commands, so that Linux ends them before the service, was noted for Q07 and is not decided.
+- **Q08** (from Q07, `architect`): commands can no longer end the service by a signal, but they can still use up memory. Raising the OOM score of commands, so that Linux ends them before the service, is measured and not decided.
 - **Q13** (from Q07, `architect`): the named volume for the evidence of the kill test, and a second installation next to a running one, for example the test next to normal use. Both share the process limit.
-- **Q08** (from Q04, `architect`): a command that the service itself ends at shutdown is not a failure of the command.
 - **Q13** (from Q04, `architect`): how a COMMIT in doubt can be checked through the public interface, without touching the database's internals. Suggested by `architect-audit`: a failure by a signal, and a retry that can never be launched.
 - **Q13** (from Q08, lead engineer): a complete comparison of the API with the database for the finished service, as a mandatory check. It covers skipped due times with their reasons, all fields of an attempt, and whether one answer shows one single moment. Reason: [finding 15](../docs/evidence/q08-crash-loop/checking/findings-31.md).

@@ -70,6 +70,27 @@ Required by the lead engineer with Q11 and Q12 (`llm-log/architect.md`, entry 57
 | R9 | Imported schedules stay paused | T015 |
 | R10 | Two environments never use the same key for a run | T015 |
 
+## Stopping, outage and ownership
+
+Required by the lead engineer (`llm-log/architect.md`, entry 624). With the real service and the Compose file of the product. The file of the commands decides, not the history alone.
+
+| | Check | Expected | Ticket |
+|---|---|---|---|
+| O1 | Stop during a short command | Ends in time, result saved, never repeated | T024 |
+| O2 | Stop during a command that takes longer than the time left | Interrupted, not failed, no retry used up, repeated with the same key | T024 |
+| O3 | Stop while a result is being saved | Saved once or repeated with the same key, never both | T024 |
+| O4 | Database away while commands run | They finish, with time limit and clean-up. Nothing new starts | T018 |
+| O5 | Second instance on the same database | It ends with a clear message. Nothing was changed, started or marked | T018 |
+| O6 | Database back, with results that are known but not saved | Saved, not repeated | T018 |
+| O7 | The service is killed during the outage | Repeated with the same key. Nothing else is lost | T018 |
+| O8 | The connection with the lock is cut, the others stay | Nothing starts and nothing is saved until the lock is back. A running command isn't repeated | T018 |
+| O9 | HTTP before the first ownership and while it is lost | 503 for every change. Before the first ownership 503 for everything | T018 |
+| O10 | Database restarted while a second instance waits | Whoever gets the lock goes on, the other one ends. Record how long both ran commands, if at all | T018 |
+| O11 | A clean-up that hangs, then recovers | Visible after a second with reason and time, no new start, other schedules on time, continues by itself | T005 |
+| O12 | No start after a confirmed success | See below | T006 |
+
+**O12, the order counts.** A start is forbidden if the API had already shown the success before it. The test reads the success first and the length of the command's file afterwards. Every later line for this key is a violation. That needs no comparison of clocks. A repeat **before** the success was shown is allowed, and the test must accept it. The defect that repeated 17 saved successes (`replay.patch`) has to fail for exactly this reason. `architect-review` checks that with the original defect.
+
 ## Showing that a test works
 
 Where practical, the defect is built in on purpose, once, and the test must fail. The output goes into the report of the ticket. `architect-review`, `architect-audit` or QA repeats V1 to V4 on their own. A corrected defect names its ticket and commit.
