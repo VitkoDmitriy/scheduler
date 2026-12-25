@@ -70,6 +70,7 @@ describe('retries', { concurrency: true }, () => {
         retry: { number: 1, plannedAt: new Date(planned).toISOString() },
         reason: 'planned_time_not_reached',
         detail: null,
+        until: null,
       };
       assert.deepEqual(occurrence.waiting, expected);
       assert.equal(occurrence.state, 'waiting');

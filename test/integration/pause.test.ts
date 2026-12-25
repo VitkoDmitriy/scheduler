@@ -73,6 +73,7 @@ describe('pause and resume', { concurrency: true }, () => {
           retry: null,
           reason: 'paused',
           detail: null,
+          until: null,
         });
         assert.deepEqual(
           entry.attempts.map(({ state }: Json) => state),
@@ -125,7 +126,7 @@ describe('pause and resume', { concurrency: true }, () => {
       await request(project, id, 'pause');
       const held = {
         ...accepted,
-        waiting: { for: 'first_attempt', retry: null, reason: 'paused', detail: null },
+        waiting: { for: 'first_attempt', retry: null, reason: 'paused', detail: null, until: null },
       };
       assert.deepEqual(await read(), held);
 
@@ -183,6 +184,7 @@ describe('pause and resume', { concurrency: true }, () => {
         retry: { number: 1, plannedAt: iso(planned) },
         reason: 'paused',
         detail: null,
+        until: null,
       };
       assert.deepEqual(held.waiting, waiting);
 

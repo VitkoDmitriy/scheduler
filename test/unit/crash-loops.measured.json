@@ -1,0 +1,3513 @@
+[
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 0,
+        "interruptions": 2,
+        "since": 866842,
+        "lastInterruptedAt": 954320,
+        "lastRunMs": 11968,
+        "deadline": 1032939,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1004208 },
+          { "beganAt": 1004962, "seenAt": 1043783 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [],
+        "now": 1033302,
+        "couldStartAt": 1023385
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 2,
+      "since": 866842,
+      "lastInterruptedAt": 954320,
+      "lastRunMs": 11968,
+      "deadline": 1052885,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 0,
+        "interruptions": 0,
+        "since": 723717,
+        "lastInterruptedAt": 747264,
+        "lastRunMs": 4533,
+        "deadline": 1021443,
+        "heldUntil": 1057465
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1048815 }],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [1013054, 1044768],
+        "now": 1000142,
+        "couldStartAt": 994816
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": 723717,
+      "lastInterruptedAt": 747264,
+      "lastRunMs": 4533,
+      "deadline": 1019316,
+      "heldUntil": 1014816
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 6,
+        "interruptions": 8,
+        "since": 929730,
+        "lastInterruptedAt": 974394,
+        "lastRunMs": 5794,
+        "deadline": 1029581,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1005175 },
+          { "beganAt": 1005430, "seenAt": 1029581 },
+          { "beganAt": 1031046, "seenAt": 1054968 },
+          { "beganAt": 1055507, "seenAt": 1057628 },
+          { "beganAt": 1059067, "seenAt": 1082561 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [1011957],
+        "now": 1080418,
+        "couldStartAt": 1074529
+      }
+    ],
+    "expected": {
+      "strikes": 6,
+      "interruptions": 8,
+      "since": 929730,
+      "lastInterruptedAt": 974394,
+      "lastRunMs": 5794,
+      "deadline": 1104029,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 1,
+        "interruptions": 1,
+        "since": 985861,
+        "lastInterruptedAt": 992003,
+        "lastRunMs": 1130,
+        "deadline": 1022727,
+        "heldUntil": 1059842
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000869 },
+          { "beganAt": 1000938, "seenAt": 1008703 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [1006451, 1013954],
+        "now": 1006354,
+        "couldStartAt": 1005996
+      }
+    ],
+    "expected": {
+      "strikes": 1,
+      "interruptions": 1,
+      "since": 985861,
+      "lastInterruptedAt": 992003,
+      "lastRunMs": 1130,
+      "deadline": 1030496,
+      "heldUntil": 1025996
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 4,
+        "since": 638082,
+        "lastInterruptedAt": 674666,
+        "lastRunMs": 15606,
+        "deadline": 1013625,
+        "heldUntil": 1051099
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1002937 },
+          { "beganAt": 1005821, "seenAt": 1008960 },
+          { "beganAt": 1009075, "seenAt": 1010563 },
+          { "beganAt": 1011759, "seenAt": 1013005 },
+          { "beganAt": 1013671, "seenAt": 1025798 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [],
+        "now": 1022843,
+        "couldStartAt": 1010379
+      }
+    ],
+    "expected": {
+      "strikes": 2,
+      "interruptions": 4,
+      "since": 638082,
+      "lastInterruptedAt": 674666,
+      "lastRunMs": 15606,
+      "deadline": 1039879,
+      "heldUntil": 1035379
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 0,
+        "interruptions": 3,
+        "since": 813892,
+        "lastInterruptedAt": 902503,
+        "lastRunMs": 5832,
+        "deadline": 1044104,
+        "heldUntil": 1007909
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1010055 }],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [1011208],
+        "now": 1008803,
+        "couldStartAt": 995427
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 3,
+      "since": 813892,
+      "lastInterruptedAt": 902503,
+      "lastRunMs": 5832,
+      "deadline": 1024927,
+      "heldUntil": 1007909
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 4,
+        "since": 796871,
+        "lastInterruptedAt": 808328,
+        "lastRunMs": 5754,
+        "deadline": 1008202,
+        "heldUntil": 1040990
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000674 },
+          { "beganAt": 1001830, "seenAt": 1006248 },
+          { "beganAt": 1014204, "seenAt": 1045823 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [995280, 1015721],
+        "now": 1036179,
+        "couldStartAt": 1017315
+      }
+    ],
+    "expected": {
+      "strikes": 2,
+      "interruptions": 4,
+      "since": 796871,
+      "lastInterruptedAt": 808328,
+      "lastRunMs": 5754,
+      "deadline": 1041815,
+      "heldUntil": 1037315
+    }
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 6,
+            "since": 996609,
+            "lastInterruptedAt": 996763,
+            "lastRunMs": 19080,
+            "deadline": 1057564,
+            "heldUntil": 1014646
+          },
+          "startedAt": 1052710
+        }
+      ],
+      {
+        "diedAt": 1053643,
+        "now": 1055101,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1013930 },
+          { "beganAt": 1050499, "seenAt": 1053643 },
+          { "beganAt": 1055101, "seenAt": 1063764 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 5,
+        "interruptions": 7,
+        "since": 996609,
+        "lastInterruptedAt": 1053643,
+        "lastRunMs": 933,
+        "deadline": 1079601,
+        "heldUntil": 1075101
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 6,
+            "interruptions": 6,
+            "since": 754895,
+            "lastInterruptedAt": 802616,
+            "lastRunMs": 19088,
+            "deadline": 1049420,
+            "heldUntil": 1049464
+          },
+          "startedAt": 1001524
+        }
+      ],
+      {
+        "diedAt": 1011547,
+        "now": 1056883,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1011547 },
+          { "beganAt": 1056883, "seenAt": 1060061 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [1035969]
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 7,
+        "interruptions": 7,
+        "since": 754895,
+        "lastInterruptedAt": 1011547,
+        "lastRunMs": 10023,
+        "deadline": 1086383,
+        "heldUntil": 1081883
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 6,
+            "interruptions": 7,
+            "since": 902850,
+            "lastInterruptedAt": 999360,
+            "lastRunMs": 19740,
+            "deadline": 1012393,
+            "heldUntil": 1007893
+          },
+          "startedAt": 1002251
+        },
+        {
+          "trouble": {
+            "strikes": 1,
+            "interruptions": 1,
+            "since": 796499,
+            "lastInterruptedAt": 829676,
+            "lastRunMs": 481,
+            "deadline": 1027422,
+            "heldUntil": 1011222
+          },
+          "startedAt": 1003822
+        }
+      ],
+      {
+        "diedAt": 1039914,
+        "now": 1040790,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1039914 },
+          { "beganAt": 1040790, "seenAt": 1070684 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 7,
+        "interruptions": 8,
+        "since": 902850,
+        "lastInterruptedAt": 1039914,
+        "lastRunMs": 37663,
+        "deadline": 1070290,
+        "heldUntil": 1065790
+      },
+      {
+        "strikes": 1,
+        "interruptions": 2,
+        "since": 796499,
+        "lastInterruptedAt": 1039914,
+        "lastRunMs": 36092,
+        "deadline": 1070290,
+        "heldUntil": null
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 6,
+            "interruptions": 6,
+            "since": 795643,
+            "lastInterruptedAt": 999121,
+            "lastRunMs": 19464,
+            "deadline": 1082733,
+            "heldUntil": null
+          },
+          "startedAt": 1067763
+        }
+      ],
+      {
+        "diedAt": 1067763,
+        "now": 1104454,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1020946 },
+          { "beganAt": 1021667, "seenAt": 1021667 },
+          { "beganAt": 1022737, "seenAt": 1028443 },
+          { "beganAt": 1029418, "seenAt": 1067763 },
+          { "beganAt": 1104454, "seenAt": 1122095 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [1054418, 1008007]
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 7,
+        "interruptions": 7,
+        "since": 795643,
+        "lastInterruptedAt": 1067763,
+        "lastRunMs": 0,
+        "deadline": 1133954,
+        "heldUntil": 1129454
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 7,
+            "interruptions": 8,
+            "since": 757102,
+            "lastInterruptedAt": 924002,
+            "lastRunMs": 14998,
+            "deadline": 1003795,
+            "heldUntil": null
+          },
+          "startedAt": 1005168
+        }
+      ],
+      {
+        "diedAt": 1006077,
+        "now": 1006640,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1006077 },
+          { "beganAt": 1006640, "seenAt": 1010537 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 8,
+        "interruptions": 9,
+        "since": 757102,
+        "lastInterruptedAt": 1006077,
+        "lastRunMs": 909,
+        "deadline": 1036140,
+        "heldUntil": 1031640
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 6,
+            "interruptions": 9,
+            "since": 815635,
+            "lastInterruptedAt": 915712,
+            "lastRunMs": 12189,
+            "deadline": 1005277,
+            "heldUntil": null
+          },
+          "startedAt": 1017183
+        }
+      ],
+      {
+        "diedAt": 1020039,
+        "now": 1021047,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1010055 },
+          { "beganAt": 1010392, "seenAt": 1015151 },
+          { "beganAt": 1016604, "seenAt": 1020039 },
+          { "beganAt": 1021047, "seenAt": 1051131 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [1011208]
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 7,
+        "interruptions": 10,
+        "since": 815635,
+        "lastInterruptedAt": 1020039,
+        "lastRunMs": 2856,
+        "deadline": 1050547,
+        "heldUntil": 1046047
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 7,
+            "since": 877252,
+            "lastInterruptedAt": 987570,
+            "lastRunMs": 226,
+            "deadline": 1021756,
+            "heldUntil": null
+          },
+          "startedAt": 1004254
+        }
+      ],
+      {
+        "diedAt": 1028152,
+        "now": 1046093,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1002570 },
+          { "beganAt": 1002852, "seenAt": 1028152 },
+          { "beganAt": 1046093, "seenAt": 1051601 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 5,
+        "interruptions": 8,
+        "since": 877252,
+        "lastInterruptedAt": 1028152,
+        "lastRunMs": 23898,
+        "deadline": 1075593,
+        "heldUntil": 1066093
+      }
+    ]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 7,
+            "since": 665882,
+            "lastInterruptedAt": 718913,
+            "lastRunMs": 9810,
+            "deadline": 1017777,
+            "heldUntil": 1036754
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1004132, "isSuspectRunning": false }
+    ],
+    "expected": ["s1"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 9,
+            "interruptions": 12,
+            "since": 646861,
+            "lastInterruptedAt": 1027808,
+            "lastRunMs": 746,
+            "deadline": 1057837,
+            "heldUntil": 1053337
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 8,
+            "interruptions": 10,
+            "since": 998945,
+            "lastInterruptedAt": 999855,
+            "lastRunMs": 11510,
+            "deadline": 1033244,
+            "heldUntil": 1003818
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s4",
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 8,
+            "since": 886809,
+            "lastInterruptedAt": 997105,
+            "lastRunMs": 6618,
+            "deadline": 1023973,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s5",
+          "trouble": {
+            "strikes": 7,
+            "interruptions": 7,
+            "since": 930344,
+            "lastInterruptedAt": 1036163,
+            "lastRunMs": 1977,
+            "deadline": 1066594,
+            "heldUntil": 1053337
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1040930, "isSuspectRunning": true }
+    ],
+    "expected": ["s1", "s2", "s4"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 2,
+            "since": 902056,
+            "lastInterruptedAt": 962884,
+            "lastRunMs": 4245,
+            "deadline": 1040833,
+            "heldUntil": 1044208
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 2,
+            "interruptions": 3,
+            "since": 756304,
+            "lastInterruptedAt": 830553,
+            "lastRunMs": 4958,
+            "deadline": 1028708,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1036877, "isSuspectRunning": true }
+    ],
+    "expected": ["s2"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 2,
+            "interruptions": 2,
+            "since": 942548,
+            "lastInterruptedAt": 992113,
+            "lastRunMs": 9160,
+            "deadline": 1025128,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 1,
+            "since": 735524,
+            "lastInterruptedAt": 814381,
+            "lastRunMs": 3377,
+            "deadline": 1046678,
+            "heldUntil": 1028859
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 3,
+            "interruptions": 6,
+            "since": 883516,
+            "lastInterruptedAt": 979483,
+            "lastRunMs": 2198,
+            "deadline": 1035759,
+            "heldUntil": 1030934
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1017510, "isSuspectRunning": true }
+    ],
+    "expected": ["s3"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 2,
+            "interruptions": 3,
+            "since": 714450,
+            "lastInterruptedAt": 999710,
+            "lastRunMs": 19306,
+            "deadline": 1022859,
+            "heldUntil": 1009151
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 6,
+            "interruptions": 9,
+            "since": 636829,
+            "lastInterruptedAt": 730395,
+            "lastRunMs": 10236,
+            "deadline": 1024010,
+            "heldUntil": 1037102
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s4",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 1,
+            "since": 1012295,
+            "lastInterruptedAt": 1012295,
+            "lastRunMs": 6615,
+            "deadline": 1061718,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s5",
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 5,
+            "since": 635405,
+            "lastInterruptedAt": 1012295,
+            "lastRunMs": 4140,
+            "deadline": 1066718,
+            "heldUntil": 1057218
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1038562, "isSuspectRunning": true }
+    ],
+    "expected": ["s0", "s2", "s4"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s4",
+          "trouble": {
+            "strikes": 1,
+            "interruptions": 3,
+            "since": 616276,
+            "lastInterruptedAt": 878602,
+            "lastRunMs": 1240,
+            "deadline": 1045416,
+            "heldUntil": 1014296
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s5",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1008869, "isSuspectRunning": false }
+    ],
+    "expected": ["s0", "s1", "s3", "s5"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 5,
+            "since": 644511,
+            "lastInterruptedAt": 906991,
+            "lastRunMs": 5654,
+            "deadline": 1054664,
+            "heldUntil": 1056206
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 3,
+            "interruptions": 6,
+            "since": 949001,
+            "lastInterruptedAt": 1022698,
+            "lastRunMs": 1682,
+            "deadline": 1095766,
+            "heldUntil": 1071266
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1068996, "isSuspectRunning": false }
+    ],
+    "expected": ["s0"]
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 4,
+        "interruptions": 6,
+        "since": 996609,
+        "lastInterruptedAt": 996763,
+        "lastRunMs": 19080,
+        "deadline": 1057564,
+        "heldUntil": 995628
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1013930 }],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [1036754],
+        "endedAt": 1004646,
+        "isFirstAttempt": false
+      }
+    ],
+    "expected": {
+      "strikes": 4,
+      "interruptions": 6,
+      "since": 996609,
+      "lastInterruptedAt": 996763,
+      "lastRunMs": 19080,
+      "deadline": 1057564,
+      "heldUntil": 1014646
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 2,
+        "since": 995542,
+        "lastInterruptedAt": 999409,
+        "lastRunMs": 166,
+        "deadline": 1019820,
+        "heldUntil": 999086
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1007722 },
+          { "beganAt": 1008694, "seenAt": 1010500 },
+          { "beganAt": 1011906, "seenAt": 1020434 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [],
+        "endedAt": 1015120,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": 995542,
+      "lastInterruptedAt": 999409,
+      "lastRunMs": 166,
+      "deadline": 1019820,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 5,
+        "since": 869044,
+        "lastInterruptedAt": 912947,
+        "lastRunMs": 652,
+        "deadline": 1020483,
+        "heldUntil": 1015983
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1002630 },
+          { "beganAt": 1003420, "seenAt": 1004785 },
+          { "beganAt": 1004940, "seenAt": 1025868 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [995409, 1059711, 1017327],
+        "endedAt": 1023798,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": null,
+      "lastInterruptedAt": 912947,
+      "lastRunMs": null,
+      "deadline": 1020483,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 7,
+        "interruptions": 9,
+        "since": 905951,
+        "lastInterruptedAt": 952996,
+        "lastRunMs": 9554,
+        "deadline": 1006746,
+        "heldUntil": 1001976
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000679 },
+          { "beganAt": 1001708, "seenAt": 1014115 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [],
+        "endedAt": 1005670,
+        "isFirstAttempt": false
+      }
+    ],
+    "expected": {
+      "strikes": 7,
+      "interruptions": 9,
+      "since": 905951,
+      "lastInterruptedAt": 952996,
+      "lastRunMs": 9554,
+      "deadline": 1006746,
+      "heldUntil": 1030670
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 10,
+        "interruptions": 11,
+        "since": 947793,
+        "lastInterruptedAt": 1015906,
+        "lastRunMs": 5844,
+        "deadline": 1045598,
+        "heldUntil": 1041098
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1009469 },
+          { "beganAt": 1009996, "seenAt": 1015906 },
+          { "beganAt": 1016098, "seenAt": 1028822 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [],
+        "endedAt": 1024357,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": 947793,
+      "lastInterruptedAt": 1015906,
+      "lastRunMs": 5844,
+      "deadline": 1045598,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 4,
+        "interruptions": 4,
+        "since": 988318,
+        "lastInterruptedAt": 996031,
+        "lastRunMs": 18404,
+        "deadline": 1012558,
+        "heldUntil": 1008058
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1004340 },
+          { "beganAt": 1006761, "seenAt": 1029721 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [],
+        "endedAt": 1026970,
+        "isFirstAttempt": false
+      }
+    ],
+    "expected": {
+      "strikes": 4,
+      "interruptions": 4,
+      "since": 988318,
+      "lastInterruptedAt": 996031,
+      "lastRunMs": 18404,
+      "deadline": 1012558,
+      "heldUntil": 1036970
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 0,
+        "interruptions": 0,
+        "since": 614041,
+        "lastInterruptedAt": 635167,
+        "lastRunMs": 3751,
+        "deadline": 1031396,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1009574 },
+          { "beganAt": 1029804, "seenAt": 1076742 }
+        ],
+        "longestLimitMs": 1000,
+        "othersHeldUntil": [],
+        "endedAt": 1062336,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": null,
+      "lastInterruptedAt": 635167,
+      "lastRunMs": null,
+      "deadline": 1031396,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 6,
+        "interruptions": 8,
+        "since": 664354,
+        "lastInterruptedAt": 802997,
+        "lastRunMs": 18824,
+        "deadline": 1043308,
+        "heldUntil": 1041511
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000514 },
+          { "beganAt": 1058757, "seenAt": 1073208 },
+          { "beganAt": 1073707, "seenAt": 1074558 },
+          { "beganAt": 1117638, "seenAt": 1144642 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [],
+        "now": 1120983,
+        "couldStartAt": 1113759
+      }
+    ],
+    "expected": {
+      "strikes": 6,
+      "interruptions": 8,
+      "since": 664354,
+      "lastInterruptedAt": 802997,
+      "lastRunMs": 18824,
+      "deadline": 1188259,
+      "heldUntil": 1041511
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 3,
+        "interruptions": 4,
+        "since": 771587,
+        "lastInterruptedAt": 1177746,
+        "lastRunMs": 0,
+        "deadline": 1265536,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1177746 },
+          { "beganAt": 1178223, "seenAt": 1187459 },
+          { "beganAt": 1187610, "seenAt": 1190417 },
+          { "beganAt": 1191482, "seenAt": 1193460 },
+          { "beganAt": 1194803, "seenAt": 1197866 },
+          { "beganAt": 1197919, "seenAt": 1197919 },
+          { "beganAt": 1250910, "seenAt": 1282022 },
+          { "beganAt": 1282480, "seenAt": 1284033 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [],
+        "now": 1284033,
+        "couldStartAt": 1266957
+      }
+    ],
+    "expected": {
+      "strikes": 3,
+      "interruptions": 4,
+      "since": 771587,
+      "lastInterruptedAt": 1177746,
+      "lastRunMs": 0,
+      "deadline": 1341457,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 1,
+        "interruptions": 1,
+        "since": 1031607,
+        "lastInterruptedAt": 1031607,
+        "lastRunMs": 5222,
+        "deadline": 1057356,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000000 },
+          { "beganAt": 1003014, "seenAt": 1023061 },
+          { "beganAt": 1023618, "seenAt": 1031607 },
+          { "beganAt": 1032856, "seenAt": 1035721 },
+          { "beganAt": 1038486, "seenAt": 1044302 },
+          { "beganAt": 1057444, "seenAt": 1065396 },
+          { "beganAt": 1065590, "seenAt": 1065699 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [1053247],
+        "now": 1065699,
+        "couldStartAt": 1059983
+      }
+    ],
+    "expected": {
+      "strikes": 1,
+      "interruptions": 1,
+      "since": 1031607,
+      "lastInterruptedAt": 1031607,
+      "lastRunMs": 5222,
+      "deadline": 1084483,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 5,
+        "interruptions": 6,
+        "since": 976727,
+        "lastInterruptedAt": 981956,
+        "lastRunMs": 8171,
+        "deadline": 1045215,
+        "heldUntil": 999052
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1030512 },
+          { "beganAt": 1030942, "seenAt": 1030942 },
+          { "beganAt": 1032939, "seenAt": 1037880 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [1035942],
+        "now": 1033182,
+        "couldStartAt": 1031626
+      }
+    ],
+    "expected": {
+      "strikes": 5,
+      "interruptions": 6,
+      "since": 976727,
+      "lastInterruptedAt": 981956,
+      "lastRunMs": 8171,
+      "deadline": 1056126,
+      "heldUntil": 999052
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 8,
+        "interruptions": 8,
+        "since": 641045,
+        "lastInterruptedAt": 856344,
+        "lastRunMs": 13308,
+        "deadline": 1030562,
+        "heldUntil": null
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1034747 }],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [],
+        "now": 1033401,
+        "couldStartAt": 1024085
+      }
+    ],
+    "expected": {
+      "strikes": 8,
+      "interruptions": 8,
+      "since": 641045,
+      "lastInterruptedAt": 856344,
+      "lastRunMs": 13308,
+      "deadline": 1098585,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 5,
+        "interruptions": 7,
+        "since": 609056,
+        "lastInterruptedAt": 763048,
+        "lastRunMs": 10082,
+        "deadline": 1009500,
+        "heldUntil": 1001461
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1016286 }],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [1040335, 1001883],
+        "now": 1009361,
+        "couldStartAt": 1001575
+      }
+    ],
+    "expected": {
+      "strikes": 5,
+      "interruptions": 7,
+      "since": 609056,
+      "lastInterruptedAt": 763048,
+      "lastRunMs": 10082,
+      "deadline": 1076075,
+      "heldUntil": 1001461
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 6,
+        "interruptions": 7,
+        "since": 978779,
+        "lastInterruptedAt": 992168,
+        "lastRunMs": 2516,
+        "deadline": 1047685,
+        "heldUntil": 998659
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1065087 }],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [1036985, 1011453, 1030294],
+        "now": 1017390,
+        "couldStartAt": 1001977
+      }
+    ],
+    "expected": {
+      "strikes": 6,
+      "interruptions": 7,
+      "since": 978779,
+      "lastInterruptedAt": 992168,
+      "lastRunMs": 2516,
+      "deadline": 1026477,
+      "heldUntil": 998659
+    }
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 6,
+            "interruptions": 8,
+            "since": 664354,
+            "lastInterruptedAt": 802997,
+            "lastRunMs": 18824,
+            "deadline": 1188259,
+            "heldUntil": 1041511
+          },
+          "startedAt": 1120983
+        },
+        {
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "startedAt": 1140399
+        }
+      ],
+      {
+        "diedAt": 1144642,
+        "now": 1202493,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000514 },
+          { "beganAt": 1058757, "seenAt": 1073208 },
+          { "beganAt": 1073707, "seenAt": 1074558 },
+          { "beganAt": 1117638, "seenAt": 1144642 },
+          { "beganAt": 1202493, "seenAt": 1202493 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 7,
+        "interruptions": 9,
+        "since": 664354,
+        "lastInterruptedAt": 1144642,
+        "lastRunMs": 23659,
+        "deadline": 1276993,
+        "heldUntil": 1272493
+      },
+      {
+        "strikes": 0,
+        "interruptions": 1,
+        "since": 1144642,
+        "lastInterruptedAt": 1144642,
+        "lastRunMs": 4243,
+        "deadline": 1226993,
+        "heldUntil": null
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 5,
+            "since": 930103,
+            "lastInterruptedAt": 951835,
+            "lastRunMs": 14599,
+            "deadline": 1003105,
+            "heldUntil": null
+          },
+          "startedAt": 1003700
+        }
+      ],
+      {
+        "diedAt": 1006168,
+        "now": 1006321,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1006168 },
+          { "beganAt": 1006321, "seenAt": 1006321 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 6,
+        "interruptions": 6,
+        "since": 930103,
+        "lastInterruptedAt": 1006168,
+        "lastRunMs": 2468,
+        "deadline": 1080821,
+        "heldUntil": 1046321
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 5,
+            "since": 675066,
+            "lastInterruptedAt": 1016645,
+            "lastRunMs": 0,
+            "deadline": 1094471,
+            "heldUntil": 1040527
+          },
+          "startedAt": 1020304
+        }
+      ],
+      {
+        "diedAt": 1023267,
+        "now": 1065281,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1016645 },
+          { "beganAt": 1019971, "seenAt": 1023267 },
+          { "beganAt": 1065281, "seenAt": 1065281 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [1024896]
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 6,
+        "interruptions": 6,
+        "since": 675066,
+        "lastInterruptedAt": 1023267,
+        "lastRunMs": 2963,
+        "deadline": 1139781,
+        "heldUntil": 1105281
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 2,
+            "interruptions": 5,
+            "since": 651586,
+            "lastInterruptedAt": 1024343,
+            "lastRunMs": 8429,
+            "deadline": 1190752,
+            "heldUntil": null
+          },
+          "startedAt": 1120636
+        }
+      ],
+      {
+        "diedAt": 1121661,
+        "now": 1122016,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000638 },
+          { "beganAt": 1001675, "seenAt": 1013250 },
+          { "beganAt": 1014148, "seenAt": 1024343 },
+          { "beganAt": 1116252, "seenAt": 1121661 },
+          { "beganAt": 1122016, "seenAt": 1136824 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 3,
+        "interruptions": 6,
+        "since": 651586,
+        "lastInterruptedAt": 1121661,
+        "lastRunMs": 1025,
+        "deadline": 1196516,
+        "heldUntil": 1127016
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 6,
+            "interruptions": 8,
+            "since": 939473,
+            "lastInterruptedAt": 989165,
+            "lastRunMs": 15310,
+            "deadline": 1024051,
+            "heldUntil": null
+          },
+          "startedAt": 1025012
+        }
+      ],
+      {
+        "diedAt": 1027649,
+        "now": 1070974,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1016814 },
+          { "beganAt": 1017946, "seenAt": 1021810 },
+          { "beganAt": 1022565, "seenAt": 1022565 },
+          { "beganAt": 1023457, "seenAt": 1027649 },
+          { "beganAt": 1070974, "seenAt": 1070974 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [1042503]
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 7,
+        "interruptions": 9,
+        "since": 939473,
+        "lastInterruptedAt": 1027649,
+        "lastRunMs": 2637,
+        "deadline": 1145474,
+        "heldUntil": 1140974
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 3,
+            "interruptions": 6,
+            "since": 616408,
+            "lastInterruptedAt": 638326,
+            "lastRunMs": 19917,
+            "deadline": 1025962,
+            "heldUntil": 1045557
+          },
+          "startedAt": 1094101
+        }
+      ],
+      {
+        "diedAt": 1098455,
+        "now": 1099055,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000000 },
+          { "beganAt": 1002679, "seenAt": 1005875 },
+          { "beganAt": 1006029, "seenAt": 1098455 },
+          { "beganAt": 1099055, "seenAt": 1104822 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 4,
+        "interruptions": 7,
+        "since": 616408,
+        "lastInterruptedAt": 1098455,
+        "lastRunMs": 4354,
+        "deadline": 1173555,
+        "heldUntil": 1109055
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "startedAt": 1116543
+        },
+        {
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 5,
+            "since": 629882,
+            "lastInterruptedAt": 673848,
+            "lastRunMs": 9101,
+            "deadline": 1046142,
+            "heldUntil": 1049723
+          },
+          "startedAt": 1118290
+        }
+      ],
+      {
+        "diedAt": 1121846,
+        "now": 1123210,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1113797 },
+          { "beganAt": 1114933, "seenAt": 1121846 },
+          { "beganAt": 1123210, "seenAt": 1156496 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 0,
+        "interruptions": 1,
+        "since": 1121846,
+        "lastInterruptedAt": 1121846,
+        "lastRunMs": 5303,
+        "deadline": 1147710,
+        "heldUntil": null
+      },
+      {
+        "strikes": 5,
+        "interruptions": 6,
+        "since": 629882,
+        "lastInterruptedAt": 1121846,
+        "lastRunMs": 3556,
+        "deadline": 1197710,
+        "heldUntil": 1143210
+      }
+    ]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": 1121730,
+            "heldUntil": null
+          },
+          "isRetry": true
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 7,
+            "interruptions": 9,
+            "since": 664354,
+            "lastInterruptedAt": 1144642,
+            "lastRunMs": 23659,
+            "deadline": 1276993,
+            "heldUntil": 1272493
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 1,
+            "since": 1144642,
+            "lastInterruptedAt": 1144642,
+            "lastRunMs": 4243,
+            "deadline": 1226993,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1202493, "isSuspectRunning": true }
+    ],
+    "expected": ["s0", "s3"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 4,
+            "since": 702702,
+            "lastInterruptedAt": 1042869,
+            "lastRunMs": 2141,
+            "deadline": 1118223,
+            "heldUntil": 1053723
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": 968468,
+            "lastInterruptedAt": 974679,
+            "lastRunMs": 17791,
+            "deadline": 1039939,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 1,
+            "since": 619062,
+            "lastInterruptedAt": 733429,
+            "lastRunMs": 1694,
+            "deadline": 1038223,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1043723, "isSuspectRunning": false }
+    ],
+    "expected": ["s0", "s2", "s3"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 2,
+            "interruptions": 3,
+            "since": 792294,
+            "lastInterruptedAt": 973564,
+            "lastRunMs": 19920,
+            "deadline": 1052189,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s4",
+          "trouble": {
+            "strikes": 7,
+            "interruptions": 10,
+            "since": 622269,
+            "lastInterruptedAt": 671040,
+            "lastRunMs": 17090,
+            "deadline": 1057303,
+            "heldUntil": 1037078
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1000671, "isSuspectRunning": true }
+    ],
+    "expected": ["s0", "s2"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 5,
+            "since": 989351,
+            "lastInterruptedAt": 991552,
+            "lastRunMs": 137,
+            "deadline": 1024367,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 5,
+            "since": 644730,
+            "lastInterruptedAt": 785468,
+            "lastRunMs": 10620,
+            "deadline": 1044903,
+            "heldUntil": 1005316
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 1,
+            "interruptions": 4,
+            "since": 651586,
+            "lastInterruptedAt": 913978,
+            "lastRunMs": 15473,
+            "deadline": 1025443,
+            "heldUntil": 1015893
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1001675, "isSuspectRunning": true }
+    ],
+    "expected": []
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": 899633,
+            "lastInterruptedAt": 932559,
+            "lastRunMs": 12796,
+            "deadline": 1002159,
+            "heldUntil": 1018755
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 7,
+            "interruptions": 8,
+            "since": 756351,
+            "lastInterruptedAt": 759324,
+            "lastRunMs": 1817,
+            "deadline": 1045356,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s4",
+          "trouble": {
+            "strikes": 1,
+            "interruptions": 3,
+            "since": 809255,
+            "lastInterruptedAt": 966414,
+            "lastRunMs": 9155,
+            "deadline": 1015420,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1018383, "isSuspectRunning": true }
+    ],
+    "expected": ["s4"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 5,
+            "since": 669858,
+            "lastInterruptedAt": 887545,
+            "lastRunMs": 14851,
+            "deadline": 1066958,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 8,
+            "interruptions": 8,
+            "since": 646593,
+            "lastInterruptedAt": 1203604,
+            "lastRunMs": 0,
+            "deadline": 1279375,
+            "heldUntil": 1274875
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 4,
+            "since": 942771,
+            "lastInterruptedAt": 974768,
+            "lastRunMs": 7395,
+            "deadline": 1000098,
+            "heldUntil": 1003547
+          },
+          "isRetry": true
+        }
+      ],
+      { "now": 1205013, "isSuspectRunning": false }
+    ],
+    "expected": ["s0", "s2"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 1,
+            "since": 1092633,
+            "lastInterruptedAt": 1092633,
+            "lastRunMs": 2606,
+            "deadline": 1154152,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 8,
+            "interruptions": 8,
+            "since": 608018,
+            "lastInterruptedAt": 1092633,
+            "lastRunMs": 311,
+            "deadline": 1204152,
+            "heldUntil": 1199652
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s4",
+          "trouble": {
+            "strikes": 9,
+            "interruptions": 9,
+            "since": 982469,
+            "lastInterruptedAt": 1001688,
+            "lastRunMs": 540,
+            "deadline": 1172221,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1172221, "isSuspectRunning": true }
+    ],
+    "expected": ["s1", "s4"]
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 5,
+        "since": 721002,
+        "lastInterruptedAt": 806595,
+        "lastRunMs": 3746,
+        "deadline": 1064316,
+        "heldUntil": 1021385
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1013956 }],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [],
+        "endedAt": 1007538,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": null,
+      "lastInterruptedAt": 806595,
+      "lastRunMs": null,
+      "deadline": 1064316,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 0,
+        "interruptions": 1,
+        "since": 968468,
+        "lastInterruptedAt": 974679,
+        "lastRunMs": 17791,
+        "deadline": 1039939,
+        "heldUntil": 1034558
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1030204 },
+          { "beganAt": 1030738, "seenAt": 1033383 },
+          { "beganAt": 1033933, "seenAt": 1042869 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [1003515],
+        "endedAt": 1034256,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": 968468,
+      "lastInterruptedAt": 974679,
+      "lastRunMs": 17791,
+      "deadline": 1039939,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 6,
+        "interruptions": 9,
+        "since": 640995,
+        "lastInterruptedAt": 850359,
+        "lastRunMs": 15679,
+        "deadline": 1025453,
+        "heldUntil": 1052484
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1033006 }],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [],
+        "endedAt": 1027134,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": null,
+      "lastInterruptedAt": 850359,
+      "lastRunMs": null,
+      "deadline": 1025453,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 5,
+        "interruptions": 6,
+        "since": 832215,
+        "lastInterruptedAt": 999239,
+        "lastRunMs": 11417,
+        "deadline": 1095255,
+        "heldUntil": 1033327
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1005580 },
+          { "beganAt": 1009805, "seenAt": 1044427 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [],
+        "endedAt": 1024690,
+        "isFirstAttempt": false
+      }
+    ],
+    "expected": {
+      "strikes": 5,
+      "interruptions": 6,
+      "since": 832215,
+      "lastInterruptedAt": 999239,
+      "lastRunMs": 11417,
+      "deadline": 1095255,
+      "heldUntil": 1044690
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 5,
+        "since": 774671,
+        "lastInterruptedAt": 806514,
+        "lastRunMs": 3011,
+        "deadline": 1042392,
+        "heldUntil": 996724
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1017674 }],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [1010633],
+        "endedAt": 1012303,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": null,
+      "lastInterruptedAt": 806514,
+      "lastRunMs": null,
+      "deadline": 1042392,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 4,
+        "interruptions": 6,
+        "since": 643694,
+        "lastInterruptedAt": 1051164,
+        "lastRunMs": 836,
+        "deadline": 1110763,
+        "heldUntil": 1061552
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1002522 },
+          { "beganAt": 1003476, "seenAt": 1051164 },
+          { "beganAt": 1051552, "seenAt": 1063213 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [],
+        "endedAt": 1052861,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": 643694,
+      "lastInterruptedAt": 1051164,
+      "lastRunMs": 836,
+      "deadline": 1110763,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 5,
+        "since": 690133,
+        "lastInterruptedAt": 934474,
+        "lastRunMs": 16158,
+        "deadline": 1091568,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000000 },
+          { "beganAt": 1085496, "seenAt": 1119265 }
+        ],
+        "longestLimitMs": 60000,
+        "othersHeldUntil": [],
+        "endedAt": 1117971,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": null,
+      "lastInterruptedAt": 934474,
+      "lastRunMs": null,
+      "deadline": 1091568,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 2,
+            "interruptions": 3,
+            "since": 843388,
+            "lastInterruptedAt": 923410,
+            "lastRunMs": 6650,
+            "deadline": 1014159,
+            "heldUntil": 1046715
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 8,
+            "since": 844273,
+            "lastInterruptedAt": 958879,
+            "lastRunMs": 7152,
+            "deadline": 1010518,
+            "heldUntil": 1003985
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1003022, "isSuspectRunning": false }
+    ],
+    "expected": ["s0"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 3,
+            "interruptions": 6,
+            "since": 844289,
+            "lastInterruptedAt": 985338,
+            "lastRunMs": 15270,
+            "deadline": 1052349,
+            "heldUntil": 1059474
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 8,
+            "interruptions": 10,
+            "since": 897466,
+            "lastInterruptedAt": 932883,
+            "lastRunMs": 19628,
+            "deadline": 1045430,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1003404, "isSuspectRunning": false }
+    ],
+    "expected": ["s3"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 8,
+            "interruptions": 8,
+            "since": 974187,
+            "lastInterruptedAt": 998061,
+            "lastRunMs": 10211,
+            "deadline": 1047746,
+            "heldUntil": 1012760
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 5,
+            "since": 652827,
+            "lastInterruptedAt": 753115,
+            "lastRunMs": 3995,
+            "deadline": 1005019,
+            "heldUntil": 999531
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1008684, "isSuspectRunning": true }
+    ],
+    "expected": ["s1", "s2"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s4",
+          "trouble": {
+            "strikes": 1,
+            "interruptions": 1,
+            "since": 616979,
+            "lastInterruptedAt": 745270,
+            "lastRunMs": 2176,
+            "deadline": 1010454,
+            "heldUntil": 1006518
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1003044, "isSuspectRunning": true }
+    ],
+    "expected": ["s0", "s1", "s2"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 7,
+            "since": 725117,
+            "lastInterruptedAt": 786079,
+            "lastRunMs": 14388,
+            "deadline": 1015215,
+            "heldUntil": 1043251
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 6,
+            "since": 904253,
+            "lastInterruptedAt": 947921,
+            "lastRunMs": 13994,
+            "deadline": 1021335,
+            "heldUntil": 1050173
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 4,
+            "since": 793467,
+            "lastInterruptedAt": 955874,
+            "lastRunMs": 19828,
+            "deadline": 1048059,
+            "heldUntil": 1030301
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1022315, "isSuspectRunning": false }
+    ],
+    "expected": ["s2"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s0",
+          "trouble": {
+            "strikes": 8,
+            "interruptions": 9,
+            "since": 749686,
+            "lastInterruptedAt": 1003918,
+            "lastRunMs": 1761,
+            "deadline": 1257052,
+            "heldUntil": 1164265
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 3,
+            "since": 966745,
+            "lastInterruptedAt": 1003918,
+            "lastRunMs": 2054,
+            "deadline": 1039993,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s4",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s5",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 1004265, "isSuspectRunning": true }
+    ],
+    "expected": ["s1", "s2", "s3", "s4", "s5"]
+  },
+  {
+    "rule": "chooseStarts",
+    "input": [
+      [
+        {
+          "id": "s1",
+          "trouble": {
+            "strikes": 2,
+            "interruptions": 3,
+            "since": 975583,
+            "lastInterruptedAt": 986857,
+            "lastRunMs": 16486,
+            "deadline": 1041450,
+            "heldUntil": 1043299
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s2",
+          "trouble": {
+            "strikes": 2,
+            "interruptions": 4,
+            "since": 894569,
+            "lastInterruptedAt": 912560,
+            "lastRunMs": 11551,
+            "deadline": 1009972,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s3",
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 1,
+            "since": 9677024,
+            "lastInterruptedAt": 9677024,
+            "lastRunMs": 3306,
+            "deadline": 9701935,
+            "heldUntil": null
+          },
+          "isRetry": false
+        },
+        {
+          "id": "s4",
+          "trouble": {
+            "strikes": 6,
+            "interruptions": 8,
+            "since": 850439,
+            "lastInterruptedAt": 9677024,
+            "lastRunMs": 1590,
+            "deadline": 13291935,
+            "heldUntil": 9717435
+          },
+          "isRetry": false
+        }
+      ],
+      { "now": 9677435, "isSuspectRunning": true }
+    ],
+    "expected": ["s1", "s2", "s3"]
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 8,
+        "interruptions": 11,
+        "since": 868791,
+        "lastInterruptedAt": 958992,
+        "lastRunMs": 9010,
+        "deadline": 1026077,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1007767 },
+          { "beganAt": 1008329, "seenAt": 7147867 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [995869],
+        "now": 1011247,
+        "couldStartAt": 1006998
+      }
+    ],
+    "expected": {
+      "strikes": 8,
+      "interruptions": 11,
+      "since": 868791,
+      "lastInterruptedAt": 958992,
+      "lastRunMs": 9010,
+      "deadline": 1096699,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 1,
+        "interruptions": 1,
+        "since": 1038911,
+        "lastInterruptedAt": 1038911,
+        "lastRunMs": 2171,
+        "deadline": 1064683,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1038911 },
+          { "beganAt": 1040183, "seenAt": 4716680 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [],
+        "now": 1042875,
+        "couldStartAt": 1026833
+      }
+    ],
+    "expected": {
+      "strikes": 1,
+      "interruptions": 1,
+      "since": 1038911,
+      "lastInterruptedAt": 1038911,
+      "lastRunMs": 2171,
+      "deadline": 1051333,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 8,
+        "interruptions": 8,
+        "since": 755283,
+        "lastInterruptedAt": 787714,
+        "lastRunMs": 4226,
+        "deadline": 1046258,
+        "heldUntil": null
+      },
+      {
+        "lives": [{ "beganAt": 1000000, "seenAt": 1054321 }],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1054288],
+        "now": 1005502,
+        "couldStartAt": 999902
+      }
+    ],
+    "expected": {
+      "strikes": 8,
+      "interruptions": 8,
+      "since": 755283,
+      "lastInterruptedAt": 787714,
+      "lastRunMs": 4226,
+      "deadline": 1031833,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 1,
+        "interruptions": 3,
+        "since": 699312,
+        "lastInterruptedAt": 1009702,
+        "lastRunMs": 3687,
+        "deadline": 1319561,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1003945 },
+          { "beganAt": 1004401, "seenAt": 1009702 },
+          { "beganAt": 1010127, "seenAt": 1011941 },
+          { "beganAt": 1012787, "seenAt": 1014825 },
+          { "beganAt": 1015850, "seenAt": 1021091 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1030127, 1038568],
+        "now": 1017884,
+        "couldStartAt": 1009275
+      }
+    ],
+    "expected": {
+      "strikes": 1,
+      "interruptions": 3,
+      "since": 699312,
+      "lastInterruptedAt": 1009702,
+      "lastRunMs": 3687,
+      "deadline": 1318709,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 4,
+        "interruptions": 7,
+        "since": 768224,
+        "lastInterruptedAt": 1003740,
+        "lastRunMs": 2683,
+        "deadline": 1270775,
+        "heldUntil": 1045759
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1003740 },
+          { "beganAt": 1035759, "seenAt": 1038843 },
+          { "beganAt": 1039233, "seenAt": 7127620 },
+          { "beganAt": 7128868, "seenAt": 7144022 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1058852],
+        "now": 7143106,
+        "couldStartAt": 7136898
+      }
+    ],
+    "expected": {
+      "strikes": 4,
+      "interruptions": 7,
+      "since": 768224,
+      "lastInterruptedAt": 1003740,
+      "lastRunMs": 2683,
+      "deadline": 7371914,
+      "heldUntil": 1045759
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 3,
+        "since": 845009,
+        "lastInterruptedAt": 908202,
+        "lastRunMs": 5765,
+        "deadline": 1049880,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000153 },
+          { "beganAt": 1001117, "seenAt": 1018665 },
+          { "beganAt": 1019287, "seenAt": 1030697 },
+          { "beganAt": 1033471, "seenAt": 6962986 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1010250],
+        "now": 1033754,
+        "couldStartAt": 1015151
+      }
+    ],
+    "expected": {
+      "strikes": 2,
+      "interruptions": 3,
+      "since": 845009,
+      "lastInterruptedAt": 908202,
+      "lastRunMs": 5765,
+      "deadline": 1077844,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterAcceptance",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 4,
+        "since": 937757,
+        "lastInterruptedAt": 940945,
+        "lastRunMs": 11563,
+        "deadline": 1055642,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000333 },
+          { "beganAt": 1000434, "seenAt": 1009008 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1186271],
+        "now": 1002741,
+        "couldStartAt": 999737
+      }
+    ],
+    "expected": {
+      "strikes": 2,
+      "interruptions": 4,
+      "since": 937757,
+      "lastInterruptedAt": 940945,
+      "lastRunMs": 11563,
+      "deadline": 1024237,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 3,
+            "interruptions": 6,
+            "since": 661923,
+            "lastInterruptedAt": 734972,
+            "lastRunMs": 14318,
+            "deadline": 1016128,
+            "heldUntil": null
+          },
+          "startedAt": 1006151
+        },
+        {
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "startedAt": 1009485
+        }
+      ],
+      {
+        "diedAt": 1012051,
+        "now": 1012785,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000987 },
+          { "beganAt": 1001097, "seenAt": 1012051 },
+          { "beganAt": 1012785, "seenAt": 1016078 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 4,
+        "interruptions": 7,
+        "since": 661923,
+        "lastInterruptedAt": 1012051,
+        "lastRunMs": 5900,
+        "deadline": 1362303,
+        "heldUntil": 1022785
+      },
+      {
+        "strikes": 0,
+        "interruptions": 1,
+        "since": 1012051,
+        "lastInterruptedAt": 1012051,
+        "lastRunMs": 2566,
+        "deadline": 1037285,
+        "heldUntil": null
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 4,
+            "since": 942982,
+            "lastInterruptedAt": 953515,
+            "lastRunMs": 12687,
+            "deadline": 1051703,
+            "heldUntil": null
+          },
+          "startedAt": 1040833
+        }
+      ],
+      {
+        "diedAt": 1041195,
+        "now": 1041873,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1001988 },
+          { "beganAt": 1002700, "seenAt": 1014470 },
+          { "beganAt": 1025214, "seenAt": 1041195 },
+          { "beganAt": 1041873, "seenAt": 1048875 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 5,
+        "interruptions": 5,
+        "since": 942982,
+        "lastInterruptedAt": 1041195,
+        "lastRunMs": 362,
+        "deadline": 1128130,
+        "heldUntil": 1061873
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 7,
+            "since": 686088,
+            "lastInterruptedAt": 974966,
+            "lastRunMs": 9230,
+            "deadline": 1026272,
+            "heldUntil": null
+          },
+          "startedAt": 1029083
+        }
+      ],
+      {
+        "diedAt": 1031815,
+        "now": 1031826,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000000 },
+          { "beganAt": 1001082, "seenAt": 1004802 },
+          { "beganAt": 1005533, "seenAt": 1026101 },
+          { "beganAt": 1027175, "seenAt": 1031815 },
+          { "beganAt": 1031826, "seenAt": 1036409 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1010682, 1011096, 1020583, 1187175]
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 5,
+        "interruptions": 8,
+        "since": 686088,
+        "lastInterruptedAt": 1031815,
+        "lastRunMs": 2732,
+        "deadline": 1374166,
+        "heldUntil": 1051826
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 7,
+            "interruptions": 7,
+            "since": 769734,
+            "lastInterruptedAt": 817251,
+            "lastRunMs": 1442,
+            "deadline": 1489747,
+            "heldUntil": 996577
+          },
+          "startedAt": 1450260
+        }
+      ],
+      {
+        "diedAt": 1454195,
+        "now": 1454519,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1001562 },
+          { "beganAt": 1002465, "seenAt": 1454195 },
+          { "beganAt": 1454519, "seenAt": 1456896 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": []
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 8,
+        "interruptions": 8,
+        "since": 769734,
+        "lastInterruptedAt": 1454195,
+        "lastRunMs": 3935,
+        "deadline": 2137577,
+        "heldUntil": 1614519
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 4,
+            "interruptions": 7,
+            "since": 950337,
+            "lastInterruptedAt": 960533,
+            "lastRunMs": 18397,
+            "deadline": 1051728,
+            "heldUntil": null
+          },
+          "startedAt": 1036114
+        }
+      ],
+      {
+        "diedAt": 1038843,
+        "now": 1039233,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1003740 },
+          { "beganAt": 1035759, "seenAt": 1038843 },
+          { "beganAt": 1039233, "seenAt": 7127620 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1058852, 1045759]
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 5,
+        "interruptions": 8,
+        "since": 950337,
+        "lastInterruptedAt": 1038843,
+        "lastRunMs": 2729,
+        "deadline": 1095220,
+        "heldUntil": 1058852
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 0,
+            "interruptions": 0,
+            "since": null,
+            "lastInterruptedAt": null,
+            "lastRunMs": null,
+            "deadline": null,
+            "heldUntil": null
+          },
+          "startedAt": 15327497
+        },
+        {
+          "trouble": {
+            "strikes": 5,
+            "interruptions": 6,
+            "since": 953679,
+            "lastInterruptedAt": 15324534,
+            "lastRunMs": 8837122,
+            "deadline": 18940071,
+            "heldUntil": 15345571
+          },
+          "startedAt": 15335429
+        }
+      ],
+      {
+        "diedAt": 15336105,
+        "now": 15336929,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 15324534 },
+          { "beganAt": 15325571, "seenAt": 15336105 },
+          { "beganAt": 15336929, "seenAt": 15339699 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1027405]
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 0,
+        "interruptions": 1,
+        "since": 15336105,
+        "lastInterruptedAt": 15336105,
+        "lastRunMs": 8608,
+        "deadline": 15361429,
+        "heldUntil": null
+      },
+      {
+        "strikes": 6,
+        "interruptions": 7,
+        "since": 953679,
+        "lastInterruptedAt": 15336105,
+        "lastRunMs": 676,
+        "deadline": 18951429,
+        "heldUntil": 15376929
+      }
+    ]
+  },
+  {
+    "rule": "judgeInterruptions",
+    "input": [
+      [
+        {
+          "trouble": {
+            "strikes": 6,
+            "interruptions": 9,
+            "since": 723359,
+            "lastInterruptedAt": 958533,
+            "lastRunMs": 19108,
+            "deadline": 1249568,
+            "heldUntil": null
+          },
+          "startedAt": 1032250
+        }
+      ],
+      {
+        "diedAt": 1048093,
+        "now": 1053829,
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1048093 },
+          { "beganAt": 1053829, "seenAt": 1056773 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1027452]
+      }
+    ],
+    "expected": [
+      {
+        "strikes": 7,
+        "interruptions": 10,
+        "since": 723359,
+        "lastInterruptedAt": 1048093,
+        "lastRunMs": 15843,
+        "deadline": 1378063,
+        "heldUntil": 1133829
+      }
+    ]
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 7,
+        "interruptions": 10,
+        "since": 949502,
+        "lastInterruptedAt": 955171,
+        "lastRunMs": 4191,
+        "deadline": 1002042,
+        "heldUntil": 1007520
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000000 },
+          { "beganAt": 6754920, "seenAt": 6785161 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [],
+        "endedAt": 6763792,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": 949502,
+      "lastInterruptedAt": 955171,
+      "lastRunMs": 4191,
+      "deadline": 1002042,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 5,
+        "interruptions": 6,
+        "since": 984633,
+        "lastInterruptedAt": 990382,
+        "lastRunMs": 1134,
+        "deadline": 1233027,
+        "heldUntil": 1046508
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000000 },
+          { "beganAt": 1002781, "seenAt": 1023252 },
+          { "beganAt": 1041414, "seenAt": 1043697 },
+          { "beganAt": 1080543, "seenAt": 1082303 },
+          { "beganAt": 1110825, "seenAt": 1110902 },
+          { "beganAt": 1159346, "seenAt": 1161030 },
+          { "beganAt": 1212421, "seenAt": 1218790 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [],
+        "endedAt": 1216141,
+        "isFirstAttempt": false
+      }
+    ],
+    "expected": {
+      "strikes": 5,
+      "interruptions": 6,
+      "since": 984633,
+      "lastInterruptedAt": 990382,
+      "lastRunMs": 1134,
+      "deadline": 1233027,
+      "heldUntil": 1236141
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 2,
+        "interruptions": 4,
+        "since": 901904,
+        "lastInterruptedAt": 919287,
+        "lastRunMs": 7932,
+        "deadline": 1056606,
+        "heldUntil": 1002151
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1002636 },
+          { "beganAt": 1002873, "seenAt": 1006170 },
+          { "beganAt": 1029292, "seenAt": 1036828 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1069292],
+        "endedAt": 1034315,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": 901904,
+      "lastInterruptedAt": 919287,
+      "lastRunMs": 7932,
+      "deadline": 1056606,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 7,
+        "interruptions": 9,
+        "since": 772996,
+        "lastInterruptedAt": 1008440,
+        "lastRunMs": 0,
+        "deadline": 1247219,
+        "heldUntil": 1093350
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1007163 },
+          { "beganAt": 1008440, "seenAt": 1008440 },
+          { "beganAt": 1013350, "seenAt": 1028233 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [],
+        "endedAt": 1017236,
+        "isFirstAttempt": false
+      }
+    ],
+    "expected": {
+      "strikes": 7,
+      "interruptions": 9,
+      "since": 772996,
+      "lastInterruptedAt": 1008440,
+      "lastRunMs": 0,
+      "deadline": 1247219,
+      "heldUntil": 1097236
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 5,
+        "interruptions": 7,
+        "since": 796388,
+        "lastInterruptedAt": 986619,
+        "lastRunMs": 11914,
+        "deadline": 1210294,
+        "heldUntil": 1005338
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1030258 },
+          { "beganAt": 1031499, "seenAt": 1031582 },
+          { "beganAt": 1031867, "seenAt": 1038041 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [1003031, 1013983],
+        "endedAt": 1038319,
+        "isFirstAttempt": false
+      }
+    ],
+    "expected": {
+      "strikes": 5,
+      "interruptions": 7,
+      "since": 796388,
+      "lastInterruptedAt": 986619,
+      "lastRunMs": 11914,
+      "deadline": 1210294,
+      "heldUntil": 1058319
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 5,
+        "interruptions": 7,
+        "since": 798369,
+        "lastInterruptedAt": 992343,
+        "lastRunMs": 5470,
+        "deadline": 1021204,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1000630 },
+          { "beganAt": 1006979, "seenAt": 1014210 },
+          { "beganAt": 1015533, "seenAt": 1017545 },
+          { "beganAt": 1018273, "seenAt": 1028586 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [],
+        "endedAt": 1028212,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": 798369,
+      "lastInterruptedAt": 992343,
+      "lastRunMs": 5470,
+      "deadline": 1021204,
+      "heldUntil": null
+    }
+  },
+  {
+    "rule": "afterSuccess",
+    "input": [
+      {
+        "strikes": 5,
+        "interruptions": 5,
+        "since": 923604,
+        "lastInterruptedAt": 961863,
+        "lastRunMs": 13653,
+        "deadline": 6464076,
+        "heldUntil": null
+      },
+      {
+        "lives": [
+          { "beganAt": 1000000, "seenAt": 1026774 },
+          { "beganAt": 1027331, "seenAt": 6438376 }
+        ],
+        "longestLimitMs": 3600000,
+        "othersHeldUntil": [998104],
+        "endedAt": 6435970,
+        "isFirstAttempt": true
+      }
+    ],
+    "expected": {
+      "strikes": 0,
+      "interruptions": 0,
+      "since": null,
+      "lastInterruptedAt": 961863,
+      "lastRunMs": null,
+      "deadline": 6464076,
+      "heldUntil": null
+    }
+  }
+]

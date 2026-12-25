@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { pino } from 'pino';
 import { ConfigError, readConfig } from './config.ts';
 import { Database } from './db/database.ts';
@@ -9,6 +10,9 @@ import { createApp } from './http/app.ts';
 import { RunStore } from './runs.ts';
 import { ScheduleStore } from './schedules.ts';
 import { checkEnvironment, UnsupportedEnvironment } from './start-check.ts';
+
+/** Without the database, a stop does not wait longer than this. */
+const STOP_LIMIT_MS = 2_000;
 
 async function main(): Promise<void> {
   const config = readConfig(process.env);
@@ -23,6 +27,14 @@ async function main(): Promise<void> {
   });
   let ready = false;
 
+  // What this cuts off is repeated, but it was no crash. Before the service is ready, nothing runs.
+  process.once('SIGTERM', () => {
+    const saved = ready ? runs.noteStop() : Promise.resolve();
+    void Promise.race([saved, sleep(STOP_LIMIT_MS)])
+      .catch((error: unknown) => log.warn({ err: error }, 'the stop could not be saved'))
+      .finally(() => process.exit(0));
+  });
+
   const app = createApp({
     schedules: new ScheduleStore(database),
     history: new HistoryStore(database),
@@ -36,7 +48,7 @@ async function main(): Promise<void> {
   await migrateWhenReachable(config.databaseUrl, log);
   await engine.recover();
   ready = true;
-  await Promise.all([engine.run(), new GapCounter(database, log).run()]);
+  await Promise.all([engine.run(), engine.showLife(), new GapCounter(database, log).run()]);
 }
 
 main().catch((error: unknown) => {

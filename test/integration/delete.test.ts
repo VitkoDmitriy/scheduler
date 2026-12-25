@@ -53,7 +53,8 @@ describe('delete', { concurrency: true }, () => {
       assert.equal(first.reason, 'deleted');
 
       // The second request changes nothing, and neither do two due times more.
-      assert.deepEqual(await requestDeletion(project, id), deleted);
+      const interrupted = { ...deleted, interruptions: 1 };
+      assert.deepEqual(await requestDeletion(project, id), interrupted);
       const before = await project.history(id);
       await sleep(4_500);
       assert.equal(await countStarts(project, 'killed'), 1);
@@ -69,7 +70,7 @@ describe('delete', { concurrency: true }, () => {
       }
       assert.equal(first.dueAt, new Date(due(1)).toISOString());
 
-      assert.deepEqual((await project.get(`/schedules/${id}`)).body, deleted);
+      assert.deepEqual((await project.get(`/schedules/${id}`)).body, interrupted);
       const list = (await project.get('/schedules')).body.schedules;
       assert.ok(!list.some((schedule: Json) => schedule.id === id), 'gone from the list');
       for (const request of ['pause', 'resume']) {

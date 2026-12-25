@@ -1,0 +1,16 @@
+[turn] developer-T017-workload alone from 21:00:04Z, asked 20:48:04Z
+exit 0
+== /private/tmp/claude-501/s/193828300745/scratchpad/it.Nwst.1.log
+5 crashes at 1.2 s, 2.7 s, 18.2 s, 24.8 s, 41.0 s
+restarts: 0.49, 0.45, 0.51, 0.58, 0.46 s
+fast: 30 results, the latest after 0.41 s
+medium: 10 results, the latest after 11.21 s
+long: 2 results, the latest after 15.18 s
+▶ healthy schedules next to one that comes with a crash each time
+  ✔ they get their results in time, and so does the other one after the last crash (72081.305042ms)
+✔ healthy schedules next to one that comes with a crash each time (77008.518959ms)
+ℹ pass 1
+ℹ fail 0
+ℹ duration_ms 77107.320041
+
+[exited with code 0]

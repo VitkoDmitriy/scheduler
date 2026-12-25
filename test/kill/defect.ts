@@ -37,10 +37,13 @@ const DEFECTS: readonly Defect[] = [
     file: 'src/runs.ts',
     changes: [
       [
-        `set result = 'interrupted' where result is null`,
-        `set result = 'succeeded', ended_at = now(), duration_ms = 0, exit_code = 0,
+        `const interrupted = await recordInterrupted(queries);`,
+        `await queries.query(
+        \`update attempts set result = 'succeeded', ended_at = now(), duration_ms = 0, exit_code = 0,
            limit_reached = false, kill_worked = false
-         where result is null`,
+         where result is null\`,
+      );
+      const interrupted = await recordInterrupted(queries);`,
       ],
       [
         `// Every other one of them is still owed.`,

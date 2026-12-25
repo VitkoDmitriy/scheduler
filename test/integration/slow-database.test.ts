@@ -81,6 +81,7 @@ describe('a slow connection to the database', () => {
         retry: null,
         reason: 'start_not_confirmed',
         detail: null,
+        until: null,
       });
       assert.equal(entry.attempts[0].state, 'waiting_to_start');
       assert.equal(entry.attempts[0].startedAt, null);

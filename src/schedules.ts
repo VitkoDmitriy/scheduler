@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { isAnswer, type Database, type Queries } from './db/database.ts';
 import { nextDueTime, type DueRule } from './due-times.ts';
+import type { Trouble } from './crash-loops.ts';
+import { TROUBLE } from './interruptions.ts';
 
 /** What a caller decides about a schedule. */
 export interface ScheduleSettings {
@@ -31,6 +33,9 @@ export interface Schedule extends ScheduleSettings {
   readonly pausedAt: Date | null;
   /** Null if it is not deleted. */
   readonly deletedAt: Date | null;
+  readonly trouble: Trouble;
+  /** Whether a planned retry comes next. Null if no accepted due time is unfinished. */
+  readonly isRetryNext: boolean | null;
 }
 
 /** Every schedule needs a user number of its own, and all of them have been given out. */
@@ -40,7 +45,13 @@ const COLUMNS = `id, user_number as "userNumber", name, command, cron,
   interval_seconds as "intervalSeconds", timezone, env,
   working_directory as "workingDirectory", retries, time_limit_seconds as "timeLimitSeconds",
   state, created_at as "createdAt", next_due_at as "undecidedFrom",
-  paused_at as "pausedAt", deleted_at as "deletedAt"`;
+  paused_at as "pausedAt", deleted_at as "deletedAt", ${TROUBLE} as trouble,
+  (select coalesce(
+     (select result = 'failed' from attempts
+      where schedule_id = open.schedule_id and due_at = open.due_at and result is not null
+      order by number desc limit 1), false)
+   from occurrences open where open.schedule_id = schedules.id and open.outcome is null
+  ) as "isRetryNext"`;
 
 const SEQUENCE_EXHAUSTED = '2200H';
 

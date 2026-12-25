@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { findCronProblem, isTimeZone } from '../cron.ts';
-import type { CurrentAttempt, Engine } from '../engine.ts';
+import type { CurrentAttempt, Engine, WaitingReason } from '../engine.ts';
 import {
   NoUserNumberLeft,
   type Schedule,
@@ -206,6 +206,8 @@ function presentRefusal(schedule: Schedule, engine: Engine) {
 
 function presentSchedule(schedule: Schedule, engine: Engine) {
   const {
+    trouble,
+    isRetryNext,
     userNumber: _user,
     undecidedFrom: _undecided,
     createdAt,
@@ -214,6 +216,10 @@ function presentSchedule(schedule: Schedule, engine: Engine) {
     ...shown
   } = schedule;
   const blocked = engine.findBlocked(schedule.id);
+  const wait =
+    schedule.state === 'active' && isRetryNext !== null
+      ? engine.findInterruptionWait({ id: schedule.id, trouble, isRetry: isRetryNext })
+      : undefined;
   return {
     ...shown,
     createdAt: createdAt.toISOString(),
@@ -223,6 +229,9 @@ function presentSchedule(schedule: Schedule, engine: Engine) {
       schedule.state === 'active' ? upcomingDueTime(schedule, new Date()).toISOString() : null,
     blocked: blocked && { reason: blocked.reason, since: blocked.since.toISOString() },
     refusedDecision: presentRefusal(schedule, engine),
+    // How often the service has ended while it was running. This says nothing about the cause.
+    interruptions: trouble.interruptions,
+    waitsAfterInterruptions: wait ? { until: wait.until?.toISOString() ?? null } : null,
   };
 }
 
@@ -314,17 +323,20 @@ function presentWaiting(
   // An attempt that could not be launched yet does not change why it is there.
   const before = attempts.findLast(({ result }) => result !== null)?.result;
   const isStartSaved = attempts.at(-1)?.result === null;
-  const reason =
+  const owed = { id: schedule.id, trouble: schedule.trouble, isRetry: retry !== null };
+  const { until, ...reason }: Omit<WaitingReason, 'reason'> & { reason: string } =
     schedule.state === 'paused'
       ? { reason: 'paused' }
       : retry && retry.plannedAt > moment
         ? { reason: 'planned_time_not_reached' }
-        : engine.explainWaiting(schedule.id, isStartSaved);
+        : engine.explainWaiting(owed, isStartSaved);
   return {
     for: retry ? 'retry' : before === 'interrupted' ? 'recovery' : 'first_attempt',
     retry: retry && { number: retry.number, plannedAt: retry.plannedAt.toISOString() },
     detail: null,
     ...reason,
+    // Only for a wait after interruptions, and only if its end is known.
+    until: until?.toISOString() ?? null,
   };
 }
 

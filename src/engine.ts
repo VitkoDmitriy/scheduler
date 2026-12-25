@@ -4,8 +4,9 @@ import type { FastifyBaseLogger } from 'fastify';
 import { cleanUp, type Blocked } from './clean-up.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
 import { DatabaseUnavailable } from './db/database.ts';
+import { chooseStarts, isHeld, isSuspect, waitsForOthers } from './crash-loops.ts';
 import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
-import type { Launch, LimitResult, ProcessEnd, RunStore, UndecidedWork } from './runs.ts';
+import type { Launch, LimitResult, Owed, ProcessEnd, RunStore, UndecidedWork } from './runs.ts';
 import type { Schedule } from './schedules.ts';
 import { enforceLimit } from './time-limit.ts';
 import { Turns } from './turns.ts';
@@ -13,19 +14,27 @@ import { Turns } from './turns.ts';
 /** How often the service looks for due work. Provisional, until Q15. */
 const LOOK_EVERY_MS = 200;
 const SAVE_AGAIN_AFTER_MS = 250;
+const SIGN_OF_LIFE_EVERY_MS = 1_000;
 /** A helper that has worked needs far less to say so. */
 const KILL_REPORT_MS = 100;
 /** After a launch that failed for lack of resources or for an unknown reason. */
 const LAUNCH_AGAIN_AFTER_MS = 1_000;
 
 /** What keeps an accepted occurrence from starting. */
-export type Obstacle = 'last_run_not_cleaned_up' | 'no_place';
+export type Obstacle = 'last_run_not_cleaned_up' | 'waits_after_interruptions' | 'no_place';
+
+/** A wait after repeated interruptions. */
+export interface InterruptionWait {
+  /** Null if it is not known, because another schedule that was interrupted repeatedly is running. */
+  readonly until: Date | null;
+}
 
 /** Why an accepted occurrence is not running. An unknown reason is never replaced by a guess. */
 export interface WaitingReason {
   readonly reason:
     Obstacle | 'cannot_be_started' | 'decision_refused' | 'start_not_confirmed' | 'unknown';
   readonly detail?: string;
+  readonly until?: Date | null;
 }
 
 /** A decision that the database refuses to save, again and again. */
@@ -59,6 +68,8 @@ export class Engine {
   readonly #cleaning = new Map<string, Blocked | null>();
   /** Schedules that hold a place, and whether their command was launched. Until its clean-up. */
   readonly #places = new Map<string, 'reserved' | 'launched'>();
+  /** Suspects that are being started or are running, until their result is saved (Q08). */
+  readonly #suspects = new Set<string>();
   /** Resolved when something has changed that can allow a start. */
   #change = Promise.withResolvers<void>();
   /** The latest attempt that this process has decided on, by schedule. */
@@ -164,20 +175,49 @@ export class Engine {
   }
 
   /** Whoever has waited longest is first. Whoever cannot start holds up nobody. */
-  #fillPlaces(owed: readonly string[]): void {
-    for (const id of owed) {
+  #fillPlaces(owed: readonly Owed[]): void {
+    const free = owed.filter(({ id }) => !this.#busy.has(id) && !this.#cleaning.has(id));
+    const isSuspectRunning = this.#suspects.size > 0;
+    for (const { id, trouble } of chooseStarts(free, { now: Date.now(), isSuspectRunning })) {
       if (this.#places.size >= this.#placeCount) return;
-      if (this.#busy.has(id) || this.findObstacle(id)) continue;
+      if (isSuspect(trouble)) this.#suspects.add(id);
       void this.#advance(id);
     }
+  }
+
+  /** Renews the sign of life of the service. Never ends. */
+  async showLife(): Promise<never> {
+    for (;;) {
+      await sleep(SIGN_OF_LIFE_EVERY_MS);
+      try {
+        await this.#runs.noteAlive();
+      } catch (error) {
+        // The next one that works also covers the time in between.
+        this.#log.warn({ err: error }, 'cannot save a sign of life');
+      }
+    }
+  }
+
+  /** Undefined if nothing of the schedule has to wait because of interruptions. */
+  findInterruptionWait(owed: Owed): InterruptionWait | undefined {
+    const { trouble } = owed;
+    const { heldUntil } = trouble;
+    const now = Date.now();
+    if (heldUntil !== null && isHeld(owed, now)) {
+      return { until: new Date(heldUntil) };
+    }
+    const isOtherRunning = this.#suspects.size > 0 && !this.#suspects.has(owed.id);
+    return isOtherRunning && waitsForOthers(owed, now) ? { until: null } : undefined;
   }
 
   /**
    * Whether the occurrence that a schedule owes may start now, and if not, why. Undefined means that
    * nothing is known to stand in the way.
    */
-  findObstacle(scheduleId: string): Obstacle | undefined {
+  findObstacle(owed: Owed): Obstacle | undefined {
+    const { id: scheduleId } = owed;
     if (this.#cleaning.has(scheduleId)) return 'last_run_not_cleaned_up';
+    if (this.findInterruptionWait(owed)) return 'waits_after_interruptions';
     // A place that is only reserved can become free without a run, so it proves nothing.
     const launched = [...this.#places.values()].filter((use) => use === 'launched').length;
     const isWaiting = !this.#places.has(scheduleId);
@@ -185,13 +225,18 @@ export class Engine {
   }
 
   /** `isStartSaved`: there is an attempt for it, but its command has not been launched. */
-  explainWaiting(scheduleId: string, isStartSaved: boolean): WaitingReason {
-    const problem = this.#launchProblems.get(scheduleId);
+  explainWaiting(owed: Owed, isStartSaved: boolean): WaitingReason {
+    const problem = this.#launchProblems.get(owed.id);
     if (problem) return { reason: 'cannot_be_started', detail: problem.detail };
-    const refusal = this.#refusals.get(scheduleId);
+    const refusal = this.#refusals.get(owed.id);
     if (refusal?.undecidedFrom === null) return { reason: 'decision_refused' };
     if (isStartSaved) return { reason: 'start_not_confirmed' };
-    return { reason: this.findObstacle(scheduleId) ?? 'unknown' };
+    const reason = this.findObstacle(owed);
+    if (reason !== 'waits_after_interruptions') return { reason: reason ?? 'unknown' };
+    const detail =
+      `the service has ended ${owed.trouble.interruptions} times while this schedule was running. ` +
+      'The cause is unknown';
+    return { reason, detail, ...this.findInterruptionWait(owed) };
   }
 
   /** Undefined if this process knows nothing about the attempt. */
@@ -283,6 +328,7 @@ export class Engine {
       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
     } finally {
       this.#busy.delete(scheduleId);
+      this.#suspects.delete(scheduleId);
       if (this.#places.get(scheduleId) === 'reserved') this.#places.delete(scheduleId);
     }
   }
@@ -329,7 +375,8 @@ export class Engine {
       this.#attempts.delete(scheduleId);
       this.#launchProblems.delete(scheduleId);
     } else {
-      // The next decision reads the state again and finds the same attempt.
+      // The next decision reads the state again and finds the same attempt. Others may go first.
+      this.#suspects.delete(scheduleId);
       await sleep(LAUNCH_AGAIN_AFTER_MS);
     }
   }

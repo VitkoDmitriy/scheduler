@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
@@ -174,6 +175,16 @@ export class ComposeProject {
     await whileItIsDown?.();
     await this.compose('start', 'scheduler');
     await this.#waitForNewStart(before);
+  }
+
+  /** Returns a function that kills the container at once and starts it as quickly as possible. */
+  async prepareQuickKill(): Promise<() => Promise<void>> {
+    const before = await this.serviceStart();
+    const id = (await this.compose('ps', '--quiet', 'scheduler')).trim();
+    return async () => {
+      await run('docker', ['restart', '--signal', 'SIGKILL', id]);
+      assert.notEqual(await this.serviceStart(), before, 'the service was not killed');
+    };
   }
 
   /** A kill that did not happen must never look like a service that has survived one. */
