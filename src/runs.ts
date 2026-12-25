@@ -16,13 +16,16 @@ export interface Launch {
   readonly dueAt: Date;
 }
 
-export type Result = 'succeeded' | 'failed';
+export type Outcome = 'succeeded' | 'failed';
+/** Interrupted: the service died before it could save how the command ended. */
+export type Result = Outcome | 'interrupted';
 
 export interface Attempt {
   readonly number: number;
   readonly startedAt: Date;
+  /** Null while the command runs. */
   readonly result: Result | null;
-  /** Null until the result is saved. */
+  /** Null while the command runs, and after an interruption. */
   readonly end: CommandEnd | null;
 }
 
@@ -31,7 +34,7 @@ export type HistoryEntry =
       readonly type: 'occurrence';
       readonly dueAt: Date;
       readonly acceptedAt: Date;
-      readonly outcome: Result | null;
+      readonly outcome: Outcome | null;
       readonly attempts: Attempt[];
     }
   | {
@@ -86,11 +89,28 @@ export class RunStore {
     });
   }
 
+  /**
+   * Attempts without a result of an earlier process were interrupted. Only right after the start,
+   * before anything is launched or answered. Their occurrences get new attempts like all owed work.
+   */
+  recordInterruptions(): Promise<number> {
+    return this.#database.transaction(async (queries) => {
+      // A transaction that the earlier process left behind holds the lock of its schedule. Once all
+      // locks are ours, whatever it saved is visible, and nothing of it can follow any more.
+      await queries.query('select from schedules order by id for update');
+      const interrupted = await queries.query(
+        `update attempts set result = 'interrupted' where result is null returning id`,
+      );
+      // Every one of them is still owed.
+      return interrupted.length;
+    });
+  }
+
   /** Changes nothing if the attempt already has a result, so it can be repeated until it works. */
   saveResult(scheduleId: string, attemptId: string, end: CommandEnd): Promise<void> {
     return this.#database.transaction(async (queries) => {
       await lockSchedule(queries, scheduleId);
-      const result: Result = end.exitCode === 0 ? 'succeeded' : 'failed';
+      const result: Outcome = end.exitCode === 0 ? 'succeeded' : 'failed';
       const [saved] = await queries.query<{ dueAt: Date }>(
         `update attempts
          set result = $2, ended_at = $3, duration_ms = $4, exit_code = $5, signal = $6
@@ -217,7 +237,7 @@ async function saveStart(
 }
 
 type HistoryRow = { position: Date; attempts: AttemptRow[] } & (
-  | { type: 'occurrence'; acceptedAt: Date; outcome: Result | null }
+  | { type: 'occurrence'; acceptedAt: Date; outcome: Outcome | null }
   | { type: 'skipped'; firstDueAt: Date; dueTimes: number; acceptedDueAt: Date }
 );
 

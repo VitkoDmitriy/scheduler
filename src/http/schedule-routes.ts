@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Blocked } from '../clean-up.ts';
 import { nextDueTime } from '../due-times.ts';
-import type { Engine } from '../engine.ts';
+import type { Engine, Obstacle } from '../engine.ts';
 import {
   dueRule,
   NoUserNumberLeft,
@@ -112,7 +112,7 @@ export function registerScheduleRoutes(
     const page = entries.slice(0, limit);
     const last = entries.length > limit ? page.at(-1) : undefined;
     return {
-      entries: page.map(presentEntry),
+      entries: page.map((entry) => presentEntry(entry, engine.findObstacle(id))),
       nextCursor: last
         ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()
         : null,
@@ -157,7 +157,7 @@ function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
   };
 }
 
-function presentEntry(entry: HistoryEntry) {
+function presentEntry(entry: HistoryEntry, obstacle: Obstacle | undefined) {
   if (entry.type === 'skipped') {
     return {
       type: entry.type,
@@ -167,12 +167,17 @@ function presentEntry(entry: HistoryEntry) {
       acceptedDueAt: entry.acceptedDueAt.toISOString(),
     };
   }
-  const isRunning = entry.attempts.at(-1)?.result === null;
+  const last = entry.attempts.at(-1);
+  const isWaiting = entry.outcome === null && last?.result !== null;
   return {
     type: entry.type,
     dueAt: entry.dueAt.toISOString(),
     acceptedAt: entry.acceptedAt.toISOString(),
-    state: entry.outcome ?? (isRunning ? 'running' : 'waiting'),
+    state: entry.outcome ?? (isWaiting ? 'waiting' : 'running'),
+    // What comes next and why it has not started. An unknown reason is never replaced by a guess.
+    waiting: isWaiting
+      ? { for: last ? 'recovery' : 'first_attempt', reason: obstacle ?? 'unknown' }
+      : null,
     attempts: entry.attempts.map(presentAttempt),
   };
 }

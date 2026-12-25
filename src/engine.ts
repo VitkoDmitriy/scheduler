@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { cleanUp, type Blocked } from './clean-up.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
+import { DatabaseUnavailable } from './db/database.ts';
 import type { CommandEnd, Launch, RunStore } from './runs.ts';
 import type { Schedule } from './schedules.ts';
 import { Turns } from './turns.ts';
@@ -10,6 +11,9 @@ import { Turns } from './turns.ts';
 /** How often the service looks for due work. Provisional, until Q15. */
 const LOOK_EVERY_MS = 200;
 const SAVE_AGAIN_AFTER_MS = 250;
+
+/** What keeps an accepted occurrence from starting. */
+export type Obstacle = 'last_run_not_cleaned_up';
 
 /** Finds due work, starts it, saves the results and cleans up. */
 export class Engine {
@@ -35,6 +39,21 @@ export class Engine {
     return this.#cleaning.get(scheduleId) ?? null;
   }
 
+  /** Has to end before the service answers or starts anything. Waits for the database if needed. */
+  async recover(): Promise<void> {
+    for (;;) {
+      try {
+        const interrupted = await this.#runs.recordInterruptions();
+        if (interrupted > 0) this.#log.warn({ interrupted }, 'an earlier process was interrupted');
+        return;
+      } catch (error) {
+        if (!(error instanceof DatabaseUnavailable)) throw error;
+        this.#log.warn({ err: error }, 'cannot record interruptions yet');
+        await sleep(LOOK_EVERY_MS);
+      }
+    }
+  }
+
   /** The only place that looks for due work. Never ends. */
   async run(): Promise<never> {
     for (;;) {
@@ -42,7 +61,7 @@ export class Engine {
         for (const { scheduleId, isAccepted } of await this.#runs.findWork(new Date())) {
           if (this.#busy.has(scheduleId)) continue;
           // Due times are also accepted during the clean-up. Only the start has to wait.
-          if (isAccepted && !this.#mayStart(scheduleId)) continue;
+          if (isAccepted && this.findObstacle(scheduleId)) continue;
           void this.#advance(scheduleId);
         }
       } catch (error) {
@@ -52,8 +71,12 @@ export class Engine {
     }
   }
 
-  #mayStart(scheduleId: string): boolean {
-    return !this.#cleaning.has(scheduleId);
+  /**
+   * Whether the occurrence that a schedule owes may start now, and if not, why. Undefined means that
+   * nothing is known to stand in the way.
+   */
+  findObstacle(scheduleId: string): Obstacle | undefined {
+    return this.#cleaning.has(scheduleId) ? 'last_run_not_cleaned_up' : undefined;
   }
 
   /** One step for a schedule: decide, start the command if there is one, and see it to its end. */
@@ -84,7 +107,7 @@ export class Engine {
     attemptId: string,
   ): Promise<{ launch: Launch; command: RunningCommand } | undefined> {
     const now = new Date();
-    if (!this.#mayStart(scheduleId)) {
+    if (this.findObstacle(scheduleId)) {
       await this.#runs.accept(scheduleId, now);
       return undefined;
     }

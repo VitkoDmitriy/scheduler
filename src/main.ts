@@ -28,6 +28,7 @@ async function main(): Promise<void> {
   await app.listen({ host: config.host, port: config.port });
 
   await migrateWhenReachable(config.databaseUrl, log);
+  await engine.recover();
   ready = true;
   await engine.run();
 }
