@@ -1,0 +1,3 @@
+2026-12-25T12:30:47Z
+
+Preliminary Q11 position. The failure is real. A repeated create can cause two payments with different execution keys even if each occurrence meets Q02. Prefer one durable client-chosen operation token per intentional creation, scoped to the destination and action. Bind to content and the resulting fresh server ID(s) in the same PostgreSQL transaction. Resolve concurrent retries by uniqueness, before allocating schedule UIDs. Keep this association through deletion. Replay must never undo pause or deletion. Reuse for Q12 imports. A client needing another identical schedule chooses another token. No Q08 mechanism assumed.

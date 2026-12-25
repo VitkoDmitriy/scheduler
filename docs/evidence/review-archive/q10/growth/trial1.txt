@@ -1,0 +1,298 @@
+START 2026-12-25T12:27:02.979068+00:00 sha256:3ad001d39dd71a345308556d144cc818fd2c208cc734de66563d3853069616a2 architect-review-q10-storage-f37c2b8883
+STARTED cfc604995da305d0622466c211f898898573c0375eb623ab22e39a64baf1cdf6
+PostgreSQL 17.12 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit|8192|on|on|128MB
+
+ROWS 1000
+SIZE|clean1000|occ|1000|72.0|114688|73728|188416|188.42
+SIZE|clean1000|attempt|1000|138.0|188416|73728|262144|262.14
+SIZE|clean1000|gap|999|109.0|155648|65536|221184|221.41
+INDEX|clean1000|occ_pkey|57344
+INDEX|clean1000|one_open|16384
+INDEX|clean1000|attempt_pkey|65536
+INDEX|clean1000|recent_output|8192
+INDEX|clean1000|gap_pkey|57344
+INDEX|clean1000|awaiting_count|8192
+QUERY latest
+Limit  (cost=0.28..0.35 rows=1 width=80) (actual rows=1 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan Backward using occ_pkey on occ  (cost=0.28..70.59 rows=1000 width=80) (actual rows=1 loops=1)
+        Index Cond: (sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid)
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=110
+Planning Time: 0.268 ms
+Execution Time: 0.024 ms
+QUERY open
+Index Scan using one_open on occ  (cost=0.12..8.14 rows=1 width=80) (actual rows=1 loops=1)
+  Index Cond: (sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid)
+  Buffers: shared hit=2
+Planning Time: 0.024 ms
+Execution Time: 0.021 ms
+QUERY lastAttempt
+Limit  (cost=0.28..8.30 rows=1 width=237) (actual rows=1 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan Backward using attempt_pkey on attempt  (cost=0.28..8.30 rows=1 width=237) (actual rows=1 loops=1)
+        Index Cond: ((sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid) AND (due = ('2026-01-01 00:00:00+00'::timestamp with time zone + '00:49:57'::interval)))
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=123
+Planning Time: 0.264 ms
+Execution Time: 0.028 ms
+QUERY newest
+Limit  (cost=0.28..2.65 rows=25 width=37) (actual rows=25 loops=1)
+  Buffers: shared hit=4
+  ->  Index Scan Backward using attempt_pkey on attempt  (cost=0.28..95.40 rows=1000 width=37) (actual rows=25 loops=1)
+        Index Cond: (sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid)
+        Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.052 ms
+Execution Time: 0.048 ms
+QUERY deepCursor
+Limit  (cost=0.28..10.79 rows=25 width=37) (actual rows=25 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan Backward using attempt_pkey on attempt  (cost=0.28..42.34 rows=100 width=37) (actual rows=25 loops=1)
+        Index Cond: ((sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid) AND (ROW(due, n) < ROW(('2026-01-01 00:00:00+00'::timestamp with time zone + '00:05:00'::interval), 1)))
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.030 ms
+Execution Time: 0.049 ms
+QUERY deepOffset
+Limit  (cost=83.58..83.64 rows=25 width=37) (actual rows=25 loops=1)
+  Buffers: shared hit=25
+  ->  Sort  (cost=81.33..83.83 rows=1000 width=37) (actual rows=925 loops=1)
+        Sort Key: due DESC, n DESC
+        Sort Method: quicksort  Memory: 95kB
+        Buffers: shared hit=25
+        ->  Seq Scan on attempt  (cost=0.00..31.50 rows=1000 width=37) (actual rows=1000 loops=1)
+              Filter: (sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid)
+              Buffers: shared hit=19
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.030 ms
+Execution Time: 0.251 ms
+QUERY deepGap
+Limit  (cost=0.28..9.13 rows=25 width=85) (actual rows=25 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan Backward using gap_pkey on gap  (cost=0.28..35.32 rows=99 width=85) (actual rows=25 loops=1)
+        Index Cond: ((sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid) AND (last_due < (('2026-01-01 00:00:00+00'::timestamp with time zone + '00:05:00'::interval) - '00:00:01'::interval)))
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=62
+Planning Time: 0.162 ms
+Execution Time: 0.015 ms
+ROWS 100000
+SIZE|clean100000|occ|100000|72.0|7692288|4096000|11788288|117.88
+SIZE|clean100000|gap|99999|109.0|11739136|4087808|15826944|158.27
+SIZE|clean100000|attempt|100000|138.0|14934016|4997120|19931136|199.31
+INDEX|clean100000|occ_pkey|4079616
+INDEX|clean100000|one_open|16384
+INDEX|clean100000|attempt_pkey|4988928
+INDEX|clean100000|recent_output|8192
+INDEX|clean100000|gap_pkey|4079616
+INDEX|clean100000|awaiting_count|8192
+QUERY latest
+Limit  (cost=0.42..0.48 rows=1 width=80) (actual rows=1 loops=1)
+  Buffers: shared hit=4
+  ->  Index Scan Backward using occ_pkey on occ  (cost=0.42..5906.29 rows=100000 width=80) (actual rows=1 loops=1)
+        Index Cond: (sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid)
+        Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=110
+Planning Time: 0.343 ms
+Execution Time: 0.040 ms
+QUERY open
+Index Scan using one_open on occ  (cost=0.12..4.14 rows=1 width=80) (actual rows=1 loops=1)
+  Index Cond: (sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid)
+  Buffers: shared hit=2
+Planning Time: 0.022 ms
+Execution Time: 0.018 ms
+QUERY lastAttempt
+Limit  (cost=0.42..8.44 rows=1 width=238) (actual rows=1 loops=1)
+  Buffers: shared hit=4
+  ->  Index Scan Backward using attempt_pkey on attempt  (cost=0.42..8.44 rows=1 width=238) (actual rows=1 loops=1)
+        Index Cond: ((sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid) AND (due = ('2026-01-01 00:00:00+00'::timestamp with time zone + '83:19:57'::interval)))
+        Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=123
+Planning Time: 0.363 ms
+Execution Time: 0.049 ms
+QUERY newest
+Limit  (cost=0.42..2.52 rows=25 width=38) (actual rows=25 loops=1)
+  Buffers: shared hit=5
+  ->  Index Scan Backward using attempt_pkey on attempt  (cost=0.42..8394.54 rows=100000 width=38) (actual rows=25 loops=1)
+        Index Cond: (sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid)
+        Buffers: shared hit=5
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.024 ms
+Execution Time: 0.022 ms
+QUERY deepCursor
+Limit  (cost=0.42..9.69 rows=25 width=38) (actual rows=25 loops=1)
+  Buffers: shared hit=4
+  ->  Index Scan Backward using attempt_pkey on attempt  (cost=0.42..3738.46 rows=10080 width=38) (actual rows=25 loops=1)
+        Index Cond: ((sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid) AND (ROW(due, n) < ROW(('2026-01-01 00:00:00+00'::timestamp with time zone + '08:20:00'::interval), 1)))
+        Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.031 ms
+Execution Time: 0.039 ms
+QUERY deepOffset
+Limit  (cost=7555.13..7557.23 rows=25 width=38) (actual rows=25 loops=1)
+  Buffers: shared hit=2725
+  ->  Index Scan Backward using attempt_pkey on attempt  (cost=0.42..8394.54 rows=100000 width=38) (actual rows=90025 loops=1)
+        Index Cond: (sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid)
+        Buffers: shared hit=2725
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.028 ms
+Execution Time: 10.182 ms
+QUERY deepGap
+Limit  (cost=0.42..7.78 rows=25 width=85) (actual rows=25 loops=1)
+  Buffers: shared hit=4
+  ->  Index Scan Backward using gap_pkey on gap  (cost=0.42..2992.30 rows=10166 width=85) (actual rows=25 loops=1)
+        Index Cond: ((sid = '4e049ad1-3d66-4093-ae01-bbfbd83ff992'::uuid) AND (last_due < (('2026-01-01 00:00:00+00'::timestamp with time zone + '08:20:00'::interval) - '00:00:01'::interval)))
+        Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=62
+Planning Time: 0.228 ms
+Execution Time: 0.034 ms
+SIZE|tails|occ|100000|72.0|7692288|4096000|11788288|117.88
+SIZE|tails|gap|99999|109.0|11739136|4087808|15826944|158.27
+SIZE|tails|attempt|100000|154.4|16703488|5005312|21708800|217.09
+INDEX|tails|occ_pkey|4079616
+INDEX|tails|one_open|16384
+INDEX|tails|attempt_pkey|4988928
+INDEX|tails|recent_output|16384
+INDEX|tails|gap_pkey|4079616
+INDEX|tails|awaiting_count|8192
+CHECK|100000|1|99999|199998|100000|100|1638400|7ee6c493fa66c885f7ab90c1e997332f
+DUMP 0.345 53782627
+RESTORE 1.006
+CHECK|100000|1|99999|199998|100000|100|1638400|7ee6c493fa66c885f7ab90c1e997332f
+SIZE|open|occ|10000|56.0|638976|942080|1581056|158.11
+SIZE|open|attempt|10000|90.0|1048576|622592|1671168|167.12
+SIZE|open|gap|10000|101.0|1130496|1097728|2228224|222.82
+INDEX|open|occ_pkey|548864
+INDEX|open|one_open|393216
+INDEX|open|attempt_pkey|614400
+INDEX|open|recent_output|8192
+INDEX|open|gap_pkey|548864
+INDEX|open|awaiting_count|548864
+SIZE|updated|occ|10000|72.0|1400832|1138688|2539520|253.95
+SIZE|updated|attempt|10000|142.0|3629056|1662976|5292032|529.20
+SIZE|updated|gap|10000|109.0|2301952|1294336|3596288|359.63
+INDEX|updated|occ_pkey|745472
+INDEX|updated|one_open|393216
+INDEX|updated|attempt_pkey|1048576
+INDEX|updated|recent_output|614400
+INDEX|updated|gap_pkey|745472
+INDEX|updated|awaiting_count|548864
+INFO:  vacuuming "churn.public.occ"
+INFO:  finished vacuuming "churn.public.occ": index scans: 1
+pages: 0 removed, 167 remain, 167 scanned (100.00% of total)
+tuples: 0 removed, 10000 remain, 0 are dead but not yet removable
+removable cutoff: 787, which was 0 XIDs old when operation ended
+new relfrozenxid: 786, which is 7 XIDs ahead of previous value
+frozen: 0 pages from table (0.00% of total) had 0 tuples frozen
+index scan needed: 74 pages from table (44.31% of total) had 10000 dead item identifiers removed
+index "occ_pkey": pages: 91 in total, 0 newly deleted, 0 currently deleted, 0 reusable
+index "one_open": pages: 48 in total, 45 newly deleted, 45 currently deleted, 0 reusable
+avg read rate: 0.000 MB/s, avg write rate: 5.500 MB/s
+buffer usage: 946 hits, 0 misses, 3 dirtied
+WAL usage: 470 records, 1 full page images, 126152 bytes
+system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+INFO:  vacuuming "churn.pg_toast.pg_toast_16845"
+INFO:  finished vacuuming "churn.pg_toast.pg_toast_16845": index scans: 0
+pages: 0 removed, 0 remain, 0 scanned (100.00% of total)
+tuples: 0 removed, 0 remain, 0 are dead but not yet removable
+removable cutoff: 787, which was 0 XIDs old when operation ended
+new relfrozenxid: 787, which is 8 XIDs ahead of previous value
+frozen: 0 pages from table (100.00% of total) had 0 tuples frozen
+index scan not needed: 0 pages from table (100.00% of total) had 0 dead item identifiers removed
+avg read rate: 77.351 MB/s, avg write rate: 0.000 MB/s
+buffer usage: 32 hits, 1 misses, 0 dirtied
+WAL usage: 1 records, 0 full page images, 188 bytes
+system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+INFO:  analyzing "public.occ"
+INFO:  "occ": scanned 167 of 167 pages, containing 10000 live rows and 0 dead rows; 10000 rows in sample, 10000 estimated total rows
+INFO:  vacuuming "churn.public.attempt"
+INFO:  launched 1 parallel vacuum worker for index vacuuming (planned: 1)
+INFO:  finished vacuuming "churn.public.attempt": index scans: 1
+pages: 0 removed, 439 remain, 439 scanned (100.00% of total)
+tuples: 0 removed, 10000 remain, 0 are dead but not yet removable
+removable cutoff: 788, which was 0 XIDs old when operation ended
+new relfrozenxid: 786, which is 5 XIDs ahead of previous value
+frozen: 0 pages from table (0.00% of total) had 0 tuples frozen
+index scan needed: 257 pages from table (58.54% of total) had 20000 dead item identifiers removed
+index "attempt_pkey": pages: 128 in total, 0 newly deleted, 0 currently deleted, 0 reusable
+index "recent_output": pages: 75 in total, 0 newly deleted, 0 currently deleted, 0 reusable
+avg read rate: 0.000 MB/s, avg write rate: 5.115 MB/s
+buffer usage: 1403 hits, 0 misses, 3 dirtied
+WAL usage: 825 records, 1 full page images, 148356 bytes
+system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+INFO:  vacuuming "churn.pg_toast.pg_toast_16853"
+INFO:  finished vacuuming "churn.pg_toast.pg_toast_16853": index scans: 0
+pages: 0 removed, 0 remain, 0 scanned (100.00% of total)
+tuples: 0 removed, 0 remain, 0 are dead but not yet removable
+removable cutoff: 788, which was 0 XIDs old when operation ended
+new relfrozenxid: 788, which is 7 XIDs ahead of previous value
+frozen: 0 pages from table (100.00% of total) had 0 tuples frozen
+index scan not needed: 0 pages from table (100.00% of total) had 0 dead item identifiers removed
+avg read rate: 110.035 MB/s, avg write rate: 0.000 MB/s
+buffer usage: 25 hits, 1 misses, 0 dirtied
+WAL usage: 1 records, 0 full page images, 188 bytes
+system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+INFO:  analyzing "public.attempt"
+INFO:  "attempt": scanned 439 of 439 pages, containing 10000 live rows and 0 dead rows; 10000 rows in sample, 10000 estimated total rows
+INFO:  vacuuming "churn.public.gap"
+INFO:  launched 1 parallel vacuum worker for index vacuuming (planned: 1)
+INFO:  finished vacuuming "churn.public.gap": index scans: 1
+pages: 0 removed, 277 remain, 277 scanned (100.00% of total)
+tuples: 0 removed, 10000 remain, 0 are dead but not yet removable
+removable cutoff: 789, which was 0 XIDs old when operation ended
+new relfrozenxid: 786, which is 3 XIDs ahead of previous value
+frozen: 0 pages from table (0.00% of total) had 0 tuples frozen
+index scan needed: 134 pages from table (48.38% of total) had 10000 dead item identifiers removed
+index "gap_pkey": pages: 91 in total, 0 newly deleted, 0 currently deleted, 0 reusable
+index "awaiting_count": pages: 67 in total, 64 newly deleted, 64 currently deleted, 0 reusable
+avg read rate: 0.000 MB/s, avg write rate: 5.739 MB/s
+buffer usage: 1346 hits, 0 misses, 3 dirtied
+WAL usage: 697 records, 1 full page images, 139828 bytes
+system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+INFO:  vacuuming "churn.pg_toast.pg_toast_16866"
+INFO:  finished vacuuming "churn.pg_toast.pg_toast_16866": index scans: 0
+pages: 0 removed, 0 remain, 0 scanned (100.00% of total)
+tuples: 0 removed, 0 remain, 0 are dead but not yet removable
+removable cutoff: 789, which was 0 XIDs old when operation ended
+new relfrozenxid: 789, which is 6 XIDs ahead of previous value
+frozen: 0 pages from table (100.00% of total) had 0 tuples frozen
+index scan not needed: 0 pages from table (100.00% of total) had 0 dead item identifiers removed
+avg read rate: 100.160 MB/s, avg write rate: 0.000 MB/s
+buffer usage: 25 hits, 1 misses, 0 dirtied
+WAL usage: 1 records, 0 full page images, 188 bytes
+system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+INFO:  analyzing "public.gap"
+INFO:  "gap": scanned 277 of 277 pages, containing 10000 live rows and 0 dead rows; 10000 rows in sample, 10000 estimated total rows
+SIZE|vacuum|occ|10000|72.0|1409024|1138688|2547712|254.77
+SIZE|vacuum|attempt|10000|142.0|3637248|1662976|5300224|530.02
+SIZE|vacuum|gap|10000|109.0|2310144|1294336|3604480|360.45
+INDEX|vacuum|occ_pkey|745472
+INDEX|vacuum|one_open|393216
+INDEX|vacuum|attempt_pkey|1048576
+INDEX|vacuum|recent_output|614400
+INDEX|vacuum|gap_pkey|745472
+INDEX|vacuum|awaiting_count|548864
+SIZE|packed|occ|10000|72.0|778240|434176|1212416|121.24
+SIZE|packed|attempt|10000|142.0|1499136|1032192|2531328|253.13
+SIZE|packed|gap|10000|109.0|1179648|434176|1613824|161.38
+INDEX|packed|occ_pkey|425984
+INDEX|packed|one_open|8192
+INDEX|packed|attempt_pkey|516096
+INDEX|packed|recent_output|516096
+INDEX|packed|gap_pkey|425984
+INDEX|packed|awaiting_count|8192
+REMOVED cfc604995da305d0622466c211f898898573c0375eb623ab22e39a64baf1cdf6
+SECONDS 5.596
+exit 0

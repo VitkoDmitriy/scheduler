@@ -1,0 +1,3 @@
+2026-12-25T11:58:45Z
+
+Preliminary Q12 position, architect-review. Import creates a new paused schedule from configuration, with a fresh schedule ID drawn in a space shared across installations, and a fresh local execution UID. Preserve the Q02 key formula. Import neither transfers owed occurrences, retry plans, history nor a cursor, nor takes action against the source. A move is an operational handover of future work with explicit reconciliation, not a transfer of live responsibility. A deliberate second import is independent. A replay of one ambiguous request belongs to Q11 and cannot be identified by file equality. No Q08 decision assumed. No experiment needed unless a factual uncertainty remains after checking the contract and sources.

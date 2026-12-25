@@ -1,0 +1,14 @@
+queue4 input, retained, start RSS MiB, max RSS MiB, group peak MiB, ms 67109040 67109040 45.99 116.87 131.6 167
+EOF streams at exit 6 of 16
+late 0 err 16395 marker at exit False
+ring4 input, retained, start RSS MiB, max RSS MiB, group peak MiB, ms 67109040 131072 44.51 94.08 62.76 165
+EOF streams at exit 7 of 16
+late 4 err 11 marker at exit False
+ring32 input, retained, start RSS MiB, max RSS MiB, group peak MiB, ms 536871088 131072 46.54 127.59 97.62 326
+EOF streams at exit 8 of 16
+late 5 err 11 marker at exit False
+busy_ms helper N bothMarkers_exit immediate cleanup close EOF_exit maxClean_ms maxClose_ms
+0 False 8 8 8 8 8 8 1.057 0.786
+0 True 8 8 8 8 8 0 0.794 0.81
+32 False 8 8 8 8 8 0 0.99 0.997
+32 True 8 8 8 8 8 0 0.976 0.931

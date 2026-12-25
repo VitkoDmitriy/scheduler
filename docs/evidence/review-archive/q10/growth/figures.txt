@@ -1,0 +1,41 @@
+occ rows 100000 table/index/total B per row 76.9229 40.96 117.8829
+gap rows 99999 table/index/total B per row 117.3925 40.8785 158.271
+attempt rows 100000 table/index/total B per row 149.3402 49.9712 199.3114
+clean1000 allocated B 671744 MiB 0.6406
+clean100000 allocated B 47546368 MiB 45.3438
+tails allocated B 49324032 MiB 47.0391
+open allocated B 5480448 MiB 5.2266
+updated allocated B 11427840 MiB 10.8984
+vacuum allocated B 11452416 MiB 10.9219
+packed allocated B 5357568 MiB 5.1094
+output growth for 100 pairs (B) 1777664
+churn after update / packed 2.13302752293578
+fast due,accepted,attempts,ranges,completed 86400 86400 86400 0 86400
+daily B,KiB,MiB 27405582.3 26763.264 26.136 annual MiB,GiB 9539.64 9.316055
+full output MiB written/day, retained day1, retained day365 1350.0 1.5625 1.5625
+10000 closed occurrences, hours 2.7778
+slow due,accepted,attempts,ranges,completed 86400 28800 28800 28800 28800
+daily B,KiB,MiB 13693399.6 13372.461 13.05904 annual MiB,GiB 4766.5509 4.654835
+full output MiB written/day, retained day1, retained day365 450.0 1.5625 1.5625
+10000 closed occurrences, hours 8.3333
+hourly due,accepted,attempts,ranges,completed 24 24 26 0 25
+daily B,KiB,MiB 8011.3 7.824 0.00764 annual MiB,GiB 2.7887 0.002723
+full output MiB written/day, retained day1, retained day365 0.390625 0.390625 1.5625
+10000 closed occurrences, hours 10000.0
+ROWS 1000
+latest Buffers: shared hit=3 Execution Time: 0.024 ms
+open Buffers: shared hit=2 Execution Time: 0.021 ms
+lastAttempt Buffers: shared hit=3 Execution Time: 0.028 ms
+newest Buffers: shared hit=4 Execution Time: 0.048 ms
+deepCursor Buffers: shared hit=3 Execution Time: 0.049 ms
+deepOffset Buffers: shared hit=25 Execution Time: 0.251 ms
+deepGap Buffers: shared hit=3 Execution Time: 0.015 ms
+ROWS 100000
+latest Buffers: shared hit=4 Execution Time: 0.040 ms
+open Buffers: shared hit=2 Execution Time: 0.018 ms
+lastAttempt Buffers: shared hit=4 Execution Time: 0.049 ms
+newest Buffers: shared hit=5 Execution Time: 0.022 ms
+deepCursor Buffers: shared hit=4 Execution Time: 0.039 ms
+deepOffset Buffers: shared hit=2725 Execution Time: 10.182 ms
+deepGap Buffers: shared hit=4 Execution Time: 0.034 ms
+dump MiB 51.291110038757324
