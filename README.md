@@ -52,11 +52,15 @@ A command can bring down the whole service, for example by using up the memory. 
 
 **Step in if a run stays unfinished and is interrupted again and again.** As long as the crashes go on, even a healthy command can be interrupted forever.
 
-1. **Look who waits.** `GET /schedules` shows for each schedule how often it was interrupted (`interruptions`) and whether it waits because of that (`waitsAfterInterruptions`). `until` is the end of the wait, or `null` while another interrupted schedule has its turn. The `dueAt` of an unfinished run in the history says how old it is. If that is more than twice your longest time limit, don't wait any longer.
-2. **Find the suspects.** Compare in `GET /schedules/<id>/history` which attempts with the state `interrupted` ran at the same time. One that was running every time *may* be the cause. **It can just as well be a victim:** a healthy command that takes long is also running at every crash. Look at the log of the service, and with `docker events` for the word `oom`, which means that the memory ran out.
+1. **Look who waits.** `GET /schedules` shows `isSuspect: true` for schedules that were interrupted repeatedly, so that they wait and take turns. **It doesn't mean that they are the cause.** `interruptions` is the number of interrupted attempts. It goes back to 0 after a run that succeeds at its first attempt. `waitsAfterInterruptions` is `null` if the schedule doesn't wait because of them. Otherwise it is an object: its `until` is the end of the wait, or `null` while the schedule waits for its turn, because another interrupted one is running. The `dueAt` of an unfinished run in the history says how old it is. If that is more than twice your longest time limit, don't wait any longer.
+2. **Find the likely ones.** Begin with those that have `isSuspect: true`, and compare in `GET /schedules/<id>/history` when their attempts with the state `interrupted` started. The history can't always show who ran at the same time: an interrupted attempt has no end, and its command may not even have been launched. One that was interrupted every time *may* be the cause. **It can just as well be a victim:** a healthy command that takes long is also running at every crash. Look at the log of the service, and at what Docker has noticed about its container in the last hour. The word `oom` means that the memory ran out. Docker keeps only its newest events, so look soon:
+
+   ```sh
+   docker events --since 1h --until 0s --filter "container=$(docker compose ps --all --quiet scheduler)"
+   ```
 3. **Pause all that are likely,** with `POST /schedules/<id>/pause`. Leave the healthy command active. **A pause counts only after the answer with status 200.** If the service crashes before that, send it again. A command that is already running goes on to its end.
 4. **Let the healthy command finish.** Look in its history for the result. In our calculations, this took at most about twice the longest time limit. If the service crashes again meanwhile, pause the next likely one.
-5. **Repair the cause, and resume one schedule at a time,** with `POST /schedules/<id>/resume`, best while no long command is running. A resumed run starts at once. If it still brings the service down, it interrupts everyone who is running. Check first that repeating its work does no harm.
+5. **Repair the cause, and resume one schedule at a time,** with `POST /schedules/<id>/resume`, best while no long command is running. A resume ends only the wait after interruptions. The run still needs a free place, and a planned retry keeps its time. If it still brings the service down, it interrupts everyone who is running. Check first that repeating its work does no harm.
 
 If you paused a healthy schedule by mistake, nothing that was owed is lost. It goes on after the resume with the same key. Only the due times during the pause are skipped.
 
@@ -66,7 +70,7 @@ If you paused a healthy schedule by mistake, nothing that was owed is lost. It g
 - **The service doesn't know who caused a crash.** "Waits after interruptions" is no accusation.
 - **It can take a while.** Other schedules can be late by some seconds after each crash. A schedule that was interrupted repeatedly can wait as long as its trouble has lasted, up to the longest time limit of your schedules, and longer if several keep crashing the service. A pause and a resume end the wait.
 - **Out of memory:** Linux is asked to end commands before the service. That makes crashes rarer, but it is no isolation. It can hit a healthy command, a command can switch it off for itself, and it doesn't help if the service itself needs too much.
-- **Tested with short commands** of up to 10 seconds, on a Mac with Docker Desktop, with a separate test service. For commands that take hours there are only calculations. One of the limits for delays was met only just, so on a slower machine delays can be longer.
+- **Tested with short commands** of up to 10 seconds, on a Mac with Docker Desktop, with a separate test service. For commands that take hours there are only calculations. In one of them, a healthy command of 2 seconds should have each result within 17 seconds. That is a target, no promise: a slower machine can miss it, and under load it once took 24 seconds. In this test, the service crashed 5 or 6 times with the protection, and 40 or 41 times without it.
 
 The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 
@@ -83,5 +87,7 @@ They need Docker and Node.js 24 or newer.
 **Stop a running installation before `npm run test:all`.** The tests use their own containers, ports and volumes and change nothing of it. But Linux counts the processes of a user across all containers, so both would share these limits.
 
 A test that says `inconclusive` has not found an error. The machine was too slow for the situation that it wanted to check. It still counts as failed, because nothing was shown.
+
+**One limit gives a warning instead of a failure.** While a schedule keeps crashing the service, the healthy one of 2 seconds should have each result within 17 seconds. A slow machine can miss that. The figures are always printed, on GitHub also in the summary of the job. The limit of 25 seconds, everything about correctness, and all other limits still fail the test.
 
 GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). There, all suites run even if one of them fails, so that one run shows everything.

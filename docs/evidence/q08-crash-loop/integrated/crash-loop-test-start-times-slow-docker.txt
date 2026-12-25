@@ -1,0 +1,25 @@
+[turn] developer-T017-loops-slow alone from 23:18:25Z, asked 23:10:59Z
+exit 0
+== it.D8YL.1.log
+start 3 of the service: it listens after 198 ms, the interruption is saved after 229 ms, the wait counts from 226 ms
+the next command starts 174 ms after the end of the wait
+start 4 of the service: it listens after 195 ms, the interruption is saved after 225 ms, the wait counts from 222 ms
+the next command starts 110 ms after the end of the wait
+start 5 of the service: it listens after 204 ms, the interruption is saved after 234 ms, the wait counts from 231 ms
+the next command starts 79 ms after the end of the wait
+▶ crash loop
+  ▶ of one schedule
+    ✔ the waits grow as shown, then everything completes by itself (121338.453667ms)
+  ✔ of one schedule (128787.792ms)
+  ▶ of stops in order
+    ✔ a stop in order counts as no crash (47947.796958ms)
+  ✔ of stops in order (55890.693583ms)
+  ▶ of several schedules
+    ✔ suspects run one at a time, and pausing the likely ones lets the healthy one end (93362.93625ms)
+  ✔ of several schedules (101235.113708ms)
+✔ crash loop (128788.715833ms)
+ℹ pass 3
+ℹ fail 0
+ℹ duration_ms 128879.614
+
+[exited with code 0]

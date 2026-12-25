@@ -1,0 +1,46 @@
+# Part of a full run on the state of T019, commit not yet made. Other container runs at the same time.
+6 crashes at 1.2 s, 2.9 s, 4.4 s, 18.7 s, 30.4 s, 52.2 s
+restarts: 0.62, 0.55, 1.18, 0.64, 0.67, 0.80 s
+fast: 30 results, the latest after 0.43 s
+medium: 9 results, the latest after 17.65 s
+long: 2 results, the latest after 15.63 s
+▶ healthy schedules next to one that comes with a crash each time
+  ✖ they get their results in time, and so does the other one after the last crash (103762.655709ms)
+✖ healthy schedules next to one that comes with a crash each time (108440.729083ms)
+ℹ pass 2
+ℹ fail 1
+ℹ duration_ms 246840.549125
+✖ failing tests:
+test at test/kill/workload.test.ts:28:3
+✖ they get their results in time, and so does the other one after the last crash (103762.655709ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  + [
+  +   'medium, due at 0 s: 17.652 s, not 17'
+  + ]
+  - []
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'medium, due at 0 s: 17.652 s, not 17' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+> scheduler@0.1.0 test:kill:defect
+> node test/kill/defect.ts
+The kill test runs against services with a defect. It has to fail for each of them.
+Defect: an interrupted attempt is saved as a success and not run again
+▶ kill
+  ✖ a run that was killed is completed, and the schedule carries on (20343.810042ms)
+✖ kill (24943.031334ms)
+ℹ pass 0
+ℹ fail 1
+ℹ duration_ms 25038.833208
+✖ failing tests:
+test at test/kill/kill.test.ts:71:3
+✖ a run that was killed is completed, and the schedule carries on (20343.810042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  + 'succeeded'
+  - 'interrupted'
+    generatedMessage: true,

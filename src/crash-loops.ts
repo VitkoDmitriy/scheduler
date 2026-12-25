@@ -74,7 +74,7 @@ export function judgeInterruptions<T extends { trouble: Trouble; startedAt: numb
   const [first, second] = suspects;
   // Whoever ran longest without bringing the service down is the least likely cause.
   const spared = first && second && first.startedAt < second.startedAt ? first : undefined;
-  const cap = longestDelay(circumstances);
+  const cap = longestWait(circumstances);
 
   return new Map(
     interrupted.map((one) => {
@@ -83,7 +83,7 @@ export function judgeInterruptions<T extends { trouble: Trouble; startedAt: numb
       const strikes = trouble.strikes + (isCharged ? 1 : 0);
       const since = trouble.since ?? diedAt;
       const troubleMs = uptime(circumstances.lives, since, diedAt);
-      const deadline = now + allowedDelay(troubleMs, cap) - START_MS;
+      const deadline = now + allowedDelay(troubleMs, circumstances) - START_MS;
       let heldUntil = now;
       if (isCharged) {
         const end = align(now, waitAfter(strikes, troubleMs, cap), circumstances.othersHeldUntil);
@@ -109,7 +109,7 @@ export function afterAcceptance(
   { now, couldStartAt, ...circumstances }: Circumstances & { now: number; couldStartAt: number },
 ): Trouble {
   if (trouble.since === null) return trouble;
-  const delay = allowedDelay(pastTrouble(trouble, circumstances), longestDelay(circumstances));
+  const delay = allowedDelay(pastTrouble(trouble, circumstances), circumstances);
   const deadline = couldStartAt + delay - START_MS;
   const { heldUntil } = trouble;
   const isHeld = heldUntil !== null && heldUntil > now;
@@ -140,7 +140,7 @@ export function afterSuccess(
     const cleared = { ...trouble, strikes: 0, interruptions: 0, heldUntil: null };
     return isOver ? { ...cleared, since: null, lastRunMs: null } : cleared;
   }
-  const wait = waitAfter(strikes, pastTrouble(trouble, circumstances), longestDelay(circumstances));
+  const wait = waitAfter(strikes, pastTrouble(trouble, circumstances), longestWait(circumstances));
   if (wait < LONG_WAIT_MS) return trouble;
   const end = align(endedAt, wait, circumstances.othersHeldUntil);
   return { ...trouble, heldUntil: Math.max(trouble.heldUntil ?? 0, end) };
@@ -193,12 +193,17 @@ function waitAfter(strikes: number, troubleMs: number, cap: number): number {
   return Math.min(FIRST_WAIT_MS * 2 ** (strikes - 3), cap, Math.max(LONGEST_WAIT_MS, troubleMs));
 }
 
-function longestDelay({ longestLimitMs }: Pick<Circumstances, 'longestLimitMs'>): number {
+function longestWait({ longestLimitMs }: Pick<Circumstances, 'longestLimitMs'>): number {
   return Math.max(LONGEST_WAIT_MS, longestLimitMs + 10_000);
 }
 
-function allowedDelay(troubleMs: number, cap: number): number {
-  return Math.min(cap + 5_000, Math.max(LONGEST_WAIT_MS, troubleMs));
+/** From the moment at which it could start, waits for others included. */
+function allowedDelay(
+  troubleMs: number,
+  { longestLimitMs }: Pick<Circumstances, 'longestLimitMs'>,
+): number {
+  const longest = Math.max(LONGEST_WAIT_MS, longestLimitMs + 15_000);
+  return Math.min(longest, Math.max(LONGEST_WAIT_MS, troubleMs));
 }
 
 function pastTrouble(

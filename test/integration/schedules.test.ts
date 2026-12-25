@@ -44,6 +44,7 @@ describe('schedules', () => {
       blocked: null,
       refusedDecision: null,
       interruptions: 0,
+      isSuspect: false,
       waitsAfterInterruptions: null,
     });
   });

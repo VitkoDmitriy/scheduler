@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { isSuspect } from '../crash-loops.ts';
 import type { CurrentAttempt, Engine } from '../engine.ts';
 import type { StreamTail } from '../output.ts';
 import type { AttemptOutput } from '../outputs.ts';
@@ -205,8 +206,10 @@ function presentSchedule(schedule: Schedule, engine: Engine) {
       schedule.state === 'active' ? upcomingDueTime(schedule, new Date()).toISOString() : null,
     blocked: blocked && { ...blocked, since: blocked.since.toISOString() },
     refusedDecision: presentRefusal(schedule, engine),
-    // How often the service has ended while it was running. This says nothing about the cause.
+    // How many of its attempts were interrupted. This says nothing about the cause.
     interruptions: trouble.interruptions,
+    // Interrupted repeatedly, so it waits and takes turns. Not every interruption counts for this.
+    isSuspect: isSuspect(trouble),
     waitsAfterInterruptions: wait ? { until: wait.until?.toISOString() ?? null } : null,
   };
 }

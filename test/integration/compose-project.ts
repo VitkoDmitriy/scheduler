@@ -12,6 +12,8 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const SIGNALS = ['SIGINT', 'SIGTERM'] as const;
+/** The service logs every request, and some tests send thousands. Node.js would stop at 1 MB. */
+const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
 const REMOVE = ['down', '--volumes', '--remove-orphans', '--rmi', 'local', '--timeout', '1'];
 
 // The tests assert the content of an answer, so the compiler does not have to know its shape.
@@ -50,7 +52,8 @@ export class ComposeProject {
   }
 
   async compose(...args: string[]): Promise<string> {
-    const { stdout } = await run('docker', this.#arguments(args), { env: this.#env() });
+    const options = { env: this.#env(), maxBuffer: MAX_OUTPUT_BYTES };
+    const { stdout } = await run('docker', this.#arguments(args), options);
     return stdout;
   }
 
@@ -66,10 +69,8 @@ export class ComposeProject {
     const folder = process.env['TEST_EVIDENCE'];
     if (!folder) return;
     const keep = async (name: string, args: string[]) => {
-      const options = { env: this.#env(), maxBuffer: 100 * 1024 * 1024 };
       try {
-        const { stdout } = await run('docker', this.#arguments(args), options);
-        await writeFile(join(folder, `${this.name}.${name}.log`), stdout);
+        await writeFile(join(folder, `${this.name}.${name}.log`), await this.compose(...args));
       } catch (error) {
         console.error(`no evidence "${name}" of ${this.name}: ${error}`);
       }
@@ -219,8 +220,11 @@ export class ComposeProject {
 
   /** Returns a function that kills the container at once and starts it as quickly as possible. */
   async prepareQuickKill(): Promise<() => Promise<void>> {
-    const before = await this.serviceStart();
-    const id = (await this.compose('ps', '--quiet', 'scheduler')).trim();
+    const [before, containers] = await Promise.all([
+      this.serviceStart(),
+      this.compose('ps', '--quiet', 'scheduler'),
+    ]);
+    const id = containers.trim();
     return async () => {
       await run('docker', ['restart', '--signal', 'SIGKILL', id]);
       assert.notEqual(await this.serviceStart(), before, 'the service was not killed');

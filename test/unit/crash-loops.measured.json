@@ -13,10 +13,16 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1004208 },
-          { "beganAt": 1004962, "seenAt": 1043783 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1004208
+          },
+          {
+            "beganAt": 1004962,
+            "seenAt": 1043783
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": [],
         "now": 1033302,
         "couldStartAt": 1023385
@@ -45,8 +51,13 @@
         "heldUntil": 1057465
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1048815 }],
-        "longestLimitMs": 1000,
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1048815
+          }
+        ],
+        "longestLimitMs": 15000,
         "othersHeldUntil": [1013054, 1044768],
         "now": 1000142,
         "couldStartAt": 994816
@@ -76,13 +87,28 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1005175 },
-          { "beganAt": 1005430, "seenAt": 1029581 },
-          { "beganAt": 1031046, "seenAt": 1054968 },
-          { "beganAt": 1055507, "seenAt": 1057628 },
-          { "beganAt": 1059067, "seenAt": 1082561 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1005175
+          },
+          {
+            "beganAt": 1005430,
+            "seenAt": 1029581
+          },
+          {
+            "beganAt": 1031046,
+            "seenAt": 1054968
+          },
+          {
+            "beganAt": 1055507,
+            "seenAt": 1057628
+          },
+          {
+            "beganAt": 1059067,
+            "seenAt": 1082561
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": [1011957],
         "now": 1080418,
         "couldStartAt": 1074529
@@ -112,10 +138,16 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000869 },
-          { "beganAt": 1000938, "seenAt": 1008703 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000869
+          },
+          {
+            "beganAt": 1000938,
+            "seenAt": 1008703
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": [1006451, 1013954],
         "now": 1006354,
         "couldStartAt": 1005996
@@ -145,13 +177,28 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1002937 },
-          { "beganAt": 1005821, "seenAt": 1008960 },
-          { "beganAt": 1009075, "seenAt": 1010563 },
-          { "beganAt": 1011759, "seenAt": 1013005 },
-          { "beganAt": 1013671, "seenAt": 1025798 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1002937
+          },
+          {
+            "beganAt": 1005821,
+            "seenAt": 1008960
+          },
+          {
+            "beganAt": 1009075,
+            "seenAt": 1010563
+          },
+          {
+            "beganAt": 1011759,
+            "seenAt": 1013005
+          },
+          {
+            "beganAt": 1013671,
+            "seenAt": 1025798
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": [],
         "now": 1022843,
         "couldStartAt": 1010379
@@ -180,8 +227,13 @@
         "heldUntil": 1007909
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1010055 }],
-        "longestLimitMs": 1000,
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1010055
+          }
+        ],
+        "longestLimitMs": 15000,
         "othersHeldUntil": [1011208],
         "now": 1008803,
         "couldStartAt": 995427
@@ -211,11 +263,20 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000674 },
-          { "beganAt": 1001830, "seenAt": 1006248 },
-          { "beganAt": 1014204, "seenAt": 1045823 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000674
+          },
+          {
+            "beganAt": 1001830,
+            "seenAt": 1006248
+          },
+          {
+            "beganAt": 1014204,
+            "seenAt": 1045823
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": [995280, 1015721],
         "now": 1036179,
         "couldStartAt": 1017315
@@ -252,11 +313,20 @@
         "diedAt": 1053643,
         "now": 1055101,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1013930 },
-          { "beganAt": 1050499, "seenAt": 1053643 },
-          { "beganAt": 1055101, "seenAt": 1063764 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1013930
+          },
+          {
+            "beganAt": 1050499,
+            "seenAt": 1053643
+          },
+          {
+            "beganAt": 1055101,
+            "seenAt": 1063764
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": []
       }
     ],
@@ -293,10 +363,16 @@
         "diedAt": 1011547,
         "now": 1056883,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1011547 },
-          { "beganAt": 1056883, "seenAt": 1060061 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1011547
+          },
+          {
+            "beganAt": 1056883,
+            "seenAt": 1060061
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": [1035969]
       }
     ],
@@ -345,10 +421,16 @@
         "diedAt": 1039914,
         "now": 1040790,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1039914 },
-          { "beganAt": 1040790, "seenAt": 1070684 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1039914
+          },
+          {
+            "beganAt": 1040790,
+            "seenAt": 1070684
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": []
       }
     ],
@@ -394,13 +476,28 @@
         "diedAt": 1067763,
         "now": 1104454,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1020946 },
-          { "beganAt": 1021667, "seenAt": 1021667 },
-          { "beganAt": 1022737, "seenAt": 1028443 },
-          { "beganAt": 1029418, "seenAt": 1067763 },
-          { "beganAt": 1104454, "seenAt": 1122095 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1020946
+          },
+          {
+            "beganAt": 1021667,
+            "seenAt": 1021667
+          },
+          {
+            "beganAt": 1022737,
+            "seenAt": 1028443
+          },
+          {
+            "beganAt": 1029418,
+            "seenAt": 1067763
+          },
+          {
+            "beganAt": 1104454,
+            "seenAt": 1122095
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": [1054418, 1008007]
       }
     ],
@@ -437,10 +534,16 @@
         "diedAt": 1006077,
         "now": 1006640,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1006077 },
-          { "beganAt": 1006640, "seenAt": 1010537 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1006077
+          },
+          {
+            "beganAt": 1006640,
+            "seenAt": 1010537
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": []
       }
     ],
@@ -477,12 +580,24 @@
         "diedAt": 1020039,
         "now": 1021047,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1010055 },
-          { "beganAt": 1010392, "seenAt": 1015151 },
-          { "beganAt": 1016604, "seenAt": 1020039 },
-          { "beganAt": 1021047, "seenAt": 1051131 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1010055
+          },
+          {
+            "beganAt": 1010392,
+            "seenAt": 1015151
+          },
+          {
+            "beganAt": 1016604,
+            "seenAt": 1020039
+          },
+          {
+            "beganAt": 1021047,
+            "seenAt": 1051131
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": [1011208]
       }
     ],
@@ -519,11 +634,20 @@
         "diedAt": 1028152,
         "now": 1046093,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1002570 },
-          { "beganAt": 1002852, "seenAt": 1028152 },
-          { "beganAt": 1046093, "seenAt": 1051601 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1002570
+          },
+          {
+            "beganAt": 1002852,
+            "seenAt": 1028152
+          },
+          {
+            "beganAt": 1046093,
+            "seenAt": 1051601
+          }
         ],
-        "longestLimitMs": 1000,
+        "longestLimitMs": 15000,
         "othersHeldUntil": []
       }
     ],
@@ -570,7 +694,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1004132, "isSuspectRunning": false }
+      {
+        "now": 1004132,
+        "isSuspectRunning": false
+      }
     ],
     "expected": ["s1"]
   },
@@ -644,7 +771,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1040930, "isSuspectRunning": true }
+      {
+        "now": 1040930,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s1", "s2", "s4"]
   },
@@ -679,7 +809,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1036877, "isSuspectRunning": true }
+      {
+        "now": 1036877,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s2"]
   },
@@ -740,7 +873,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1017510, "isSuspectRunning": true }
+      {
+        "now": 1017510,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s3"]
   },
@@ -801,7 +937,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1038562, "isSuspectRunning": true }
+      {
+        "now": 1038562,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s0", "s2", "s4"]
   },
@@ -875,7 +1014,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1008869, "isSuspectRunning": false }
+      {
+        "now": 1008869,
+        "isSuspectRunning": false
+      }
     ],
     "expected": ["s0", "s1", "s3", "s5"]
   },
@@ -910,7 +1052,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1068996, "isSuspectRunning": false }
+      {
+        "now": 1068996,
+        "isSuspectRunning": false
+      }
     ],
     "expected": ["s0"]
   },
@@ -927,7 +1072,12 @@
         "heldUntil": 995628
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1013930 }],
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1013930
+          }
+        ],
         "longestLimitMs": 1000,
         "othersHeldUntil": [1036754],
         "endedAt": 1004646,
@@ -958,9 +1108,18 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1007722 },
-          { "beganAt": 1008694, "seenAt": 1010500 },
-          { "beganAt": 1011906, "seenAt": 1020434 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1007722
+          },
+          {
+            "beganAt": 1008694,
+            "seenAt": 1010500
+          },
+          {
+            "beganAt": 1011906,
+            "seenAt": 1020434
+          }
         ],
         "longestLimitMs": 1000,
         "othersHeldUntil": [],
@@ -992,9 +1151,18 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1002630 },
-          { "beganAt": 1003420, "seenAt": 1004785 },
-          { "beganAt": 1004940, "seenAt": 1025868 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1002630
+          },
+          {
+            "beganAt": 1003420,
+            "seenAt": 1004785
+          },
+          {
+            "beganAt": 1004940,
+            "seenAt": 1025868
+          }
         ],
         "longestLimitMs": 1000,
         "othersHeldUntil": [995409, 1059711, 1017327],
@@ -1026,8 +1194,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000679 },
-          { "beganAt": 1001708, "seenAt": 1014115 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000679
+          },
+          {
+            "beganAt": 1001708,
+            "seenAt": 1014115
+          }
         ],
         "longestLimitMs": 1000,
         "othersHeldUntil": [],
@@ -1059,9 +1233,18 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1009469 },
-          { "beganAt": 1009996, "seenAt": 1015906 },
-          { "beganAt": 1016098, "seenAt": 1028822 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1009469
+          },
+          {
+            "beganAt": 1009996,
+            "seenAt": 1015906
+          },
+          {
+            "beganAt": 1016098,
+            "seenAt": 1028822
+          }
         ],
         "longestLimitMs": 1000,
         "othersHeldUntil": [],
@@ -1093,8 +1276,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1004340 },
-          { "beganAt": 1006761, "seenAt": 1029721 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1004340
+          },
+          {
+            "beganAt": 1006761,
+            "seenAt": 1029721
+          }
         ],
         "longestLimitMs": 1000,
         "othersHeldUntil": [],
@@ -1126,8 +1315,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1009574 },
-          { "beganAt": 1029804, "seenAt": 1076742 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1009574
+          },
+          {
+            "beganAt": 1029804,
+            "seenAt": 1076742
+          }
         ],
         "longestLimitMs": 1000,
         "othersHeldUntil": [],
@@ -1159,10 +1354,22 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000514 },
-          { "beganAt": 1058757, "seenAt": 1073208 },
-          { "beganAt": 1073707, "seenAt": 1074558 },
-          { "beganAt": 1117638, "seenAt": 1144642 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000514
+          },
+          {
+            "beganAt": 1058757,
+            "seenAt": 1073208
+          },
+          {
+            "beganAt": 1073707,
+            "seenAt": 1074558
+          },
+          {
+            "beganAt": 1117638,
+            "seenAt": 1144642
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [],
@@ -1194,14 +1401,38 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1177746 },
-          { "beganAt": 1178223, "seenAt": 1187459 },
-          { "beganAt": 1187610, "seenAt": 1190417 },
-          { "beganAt": 1191482, "seenAt": 1193460 },
-          { "beganAt": 1194803, "seenAt": 1197866 },
-          { "beganAt": 1197919, "seenAt": 1197919 },
-          { "beganAt": 1250910, "seenAt": 1282022 },
-          { "beganAt": 1282480, "seenAt": 1284033 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1177746
+          },
+          {
+            "beganAt": 1178223,
+            "seenAt": 1187459
+          },
+          {
+            "beganAt": 1187610,
+            "seenAt": 1190417
+          },
+          {
+            "beganAt": 1191482,
+            "seenAt": 1193460
+          },
+          {
+            "beganAt": 1194803,
+            "seenAt": 1197866
+          },
+          {
+            "beganAt": 1197919,
+            "seenAt": 1197919
+          },
+          {
+            "beganAt": 1250910,
+            "seenAt": 1282022
+          },
+          {
+            "beganAt": 1282480,
+            "seenAt": 1284033
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [],
@@ -1233,13 +1464,34 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000000 },
-          { "beganAt": 1003014, "seenAt": 1023061 },
-          { "beganAt": 1023618, "seenAt": 1031607 },
-          { "beganAt": 1032856, "seenAt": 1035721 },
-          { "beganAt": 1038486, "seenAt": 1044302 },
-          { "beganAt": 1057444, "seenAt": 1065396 },
-          { "beganAt": 1065590, "seenAt": 1065699 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000000
+          },
+          {
+            "beganAt": 1003014,
+            "seenAt": 1023061
+          },
+          {
+            "beganAt": 1023618,
+            "seenAt": 1031607
+          },
+          {
+            "beganAt": 1032856,
+            "seenAt": 1035721
+          },
+          {
+            "beganAt": 1038486,
+            "seenAt": 1044302
+          },
+          {
+            "beganAt": 1057444,
+            "seenAt": 1065396
+          },
+          {
+            "beganAt": 1065590,
+            "seenAt": 1065699
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [1053247],
@@ -1271,9 +1523,18 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1030512 },
-          { "beganAt": 1030942, "seenAt": 1030942 },
-          { "beganAt": 1032939, "seenAt": 1037880 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1030512
+          },
+          {
+            "beganAt": 1030942,
+            "seenAt": 1030942
+          },
+          {
+            "beganAt": 1032939,
+            "seenAt": 1037880
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [1035942],
@@ -1304,7 +1565,12 @@
         "heldUntil": null
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1034747 }],
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1034747
+          }
+        ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [],
         "now": 1033401,
@@ -1334,7 +1600,12 @@
         "heldUntil": 1001461
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1016286 }],
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1016286
+          }
+        ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [1040335, 1001883],
         "now": 1009361,
@@ -1364,7 +1635,12 @@
         "heldUntil": 998659
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1065087 }],
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1065087
+          }
+        ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [1036985, 1011453, 1030294],
         "now": 1017390,
@@ -1414,11 +1690,26 @@
         "diedAt": 1144642,
         "now": 1202493,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000514 },
-          { "beganAt": 1058757, "seenAt": 1073208 },
-          { "beganAt": 1073707, "seenAt": 1074558 },
-          { "beganAt": 1117638, "seenAt": 1144642 },
-          { "beganAt": 1202493, "seenAt": 1202493 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000514
+          },
+          {
+            "beganAt": 1058757,
+            "seenAt": 1073208
+          },
+          {
+            "beganAt": 1073707,
+            "seenAt": 1074558
+          },
+          {
+            "beganAt": 1117638,
+            "seenAt": 1144642
+          },
+          {
+            "beganAt": 1202493,
+            "seenAt": 1202493
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": []
@@ -1466,8 +1757,14 @@
         "diedAt": 1006168,
         "now": 1006321,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1006168 },
-          { "beganAt": 1006321, "seenAt": 1006321 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1006168
+          },
+          {
+            "beganAt": 1006321,
+            "seenAt": 1006321
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": []
@@ -1506,9 +1803,18 @@
         "diedAt": 1023267,
         "now": 1065281,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1016645 },
-          { "beganAt": 1019971, "seenAt": 1023267 },
-          { "beganAt": 1065281, "seenAt": 1065281 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1016645
+          },
+          {
+            "beganAt": 1019971,
+            "seenAt": 1023267
+          },
+          {
+            "beganAt": 1065281,
+            "seenAt": 1065281
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [1024896]
@@ -1547,11 +1853,26 @@
         "diedAt": 1121661,
         "now": 1122016,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000638 },
-          { "beganAt": 1001675, "seenAt": 1013250 },
-          { "beganAt": 1014148, "seenAt": 1024343 },
-          { "beganAt": 1116252, "seenAt": 1121661 },
-          { "beganAt": 1122016, "seenAt": 1136824 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000638
+          },
+          {
+            "beganAt": 1001675,
+            "seenAt": 1013250
+          },
+          {
+            "beganAt": 1014148,
+            "seenAt": 1024343
+          },
+          {
+            "beganAt": 1116252,
+            "seenAt": 1121661
+          },
+          {
+            "beganAt": 1122016,
+            "seenAt": 1136824
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": []
@@ -1590,11 +1911,26 @@
         "diedAt": 1027649,
         "now": 1070974,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1016814 },
-          { "beganAt": 1017946, "seenAt": 1021810 },
-          { "beganAt": 1022565, "seenAt": 1022565 },
-          { "beganAt": 1023457, "seenAt": 1027649 },
-          { "beganAt": 1070974, "seenAt": 1070974 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1016814
+          },
+          {
+            "beganAt": 1017946,
+            "seenAt": 1021810
+          },
+          {
+            "beganAt": 1022565,
+            "seenAt": 1022565
+          },
+          {
+            "beganAt": 1023457,
+            "seenAt": 1027649
+          },
+          {
+            "beganAt": 1070974,
+            "seenAt": 1070974
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [1042503]
@@ -1633,10 +1969,22 @@
         "diedAt": 1098455,
         "now": 1099055,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000000 },
-          { "beganAt": 1002679, "seenAt": 1005875 },
-          { "beganAt": 1006029, "seenAt": 1098455 },
-          { "beganAt": 1099055, "seenAt": 1104822 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000000
+          },
+          {
+            "beganAt": 1002679,
+            "seenAt": 1005875
+          },
+          {
+            "beganAt": 1006029,
+            "seenAt": 1098455
+          },
+          {
+            "beganAt": 1099055,
+            "seenAt": 1104822
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": []
@@ -1687,9 +2035,18 @@
         "diedAt": 1121846,
         "now": 1123210,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1113797 },
-          { "beganAt": 1114933, "seenAt": 1121846 },
-          { "beganAt": 1123210, "seenAt": 1156496 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1113797
+          },
+          {
+            "beganAt": 1114933,
+            "seenAt": 1121846
+          },
+          {
+            "beganAt": 1123210,
+            "seenAt": 1156496
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": []
@@ -1760,7 +2117,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1202493, "isSuspectRunning": true }
+      {
+        "now": 1202493,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s0", "s3"]
   },
@@ -1821,7 +2181,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1043723, "isSuspectRunning": false }
+      {
+        "now": 1043723,
+        "isSuspectRunning": false
+      }
     ],
     "expected": ["s0", "s2", "s3"]
   },
@@ -1882,7 +2245,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1000671, "isSuspectRunning": true }
+      {
+        "now": 1000671,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s0", "s2"]
   },
@@ -1930,7 +2296,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1001675, "isSuspectRunning": true }
+      {
+        "now": 1001675,
+        "isSuspectRunning": true
+      }
     ],
     "expected": []
   },
@@ -1978,7 +2347,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1018383, "isSuspectRunning": true }
+      {
+        "now": 1018383,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s4"]
   },
@@ -2026,7 +2398,10 @@
           "isRetry": true
         }
       ],
-      { "now": 1205013, "isSuspectRunning": false }
+      {
+        "now": 1205013,
+        "isSuspectRunning": false
+      }
     ],
     "expected": ["s0", "s2"]
   },
@@ -2074,7 +2449,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1172221, "isSuspectRunning": true }
+      {
+        "now": 1172221,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s1", "s4"]
   },
@@ -2091,7 +2469,12 @@
         "heldUntil": 1021385
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1013956 }],
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1013956
+          }
+        ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [],
         "endedAt": 1007538,
@@ -2122,9 +2505,18 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1030204 },
-          { "beganAt": 1030738, "seenAt": 1033383 },
-          { "beganAt": 1033933, "seenAt": 1042869 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1030204
+          },
+          {
+            "beganAt": 1030738,
+            "seenAt": 1033383
+          },
+          {
+            "beganAt": 1033933,
+            "seenAt": 1042869
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [1003515],
@@ -2155,7 +2547,12 @@
         "heldUntil": 1052484
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1033006 }],
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1033006
+          }
+        ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [],
         "endedAt": 1027134,
@@ -2186,8 +2583,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1005580 },
-          { "beganAt": 1009805, "seenAt": 1044427 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1005580
+          },
+          {
+            "beganAt": 1009805,
+            "seenAt": 1044427
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [],
@@ -2218,7 +2621,12 @@
         "heldUntil": 996724
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1017674 }],
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1017674
+          }
+        ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [1010633],
         "endedAt": 1012303,
@@ -2249,9 +2657,18 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1002522 },
-          { "beganAt": 1003476, "seenAt": 1051164 },
-          { "beganAt": 1051552, "seenAt": 1063213 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1002522
+          },
+          {
+            "beganAt": 1003476,
+            "seenAt": 1051164
+          },
+          {
+            "beganAt": 1051552,
+            "seenAt": 1063213
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [],
@@ -2283,8 +2700,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000000 },
-          { "beganAt": 1085496, "seenAt": 1119265 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000000
+          },
+          {
+            "beganAt": 1085496,
+            "seenAt": 1119265
+          }
         ],
         "longestLimitMs": 60000,
         "othersHeldUntil": [],
@@ -2346,7 +2769,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1003022, "isSuspectRunning": false }
+      {
+        "now": 1003022,
+        "isSuspectRunning": false
+      }
     ],
     "expected": ["s0"]
   },
@@ -2381,7 +2807,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1003404, "isSuspectRunning": false }
+      {
+        "now": 1003404,
+        "isSuspectRunning": false
+      }
     ],
     "expected": ["s3"]
   },
@@ -2429,7 +2858,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1008684, "isSuspectRunning": true }
+      {
+        "now": 1008684,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s1", "s2"]
   },
@@ -2490,7 +2922,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1003044, "isSuspectRunning": true }
+      {
+        "now": 1003044,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s0", "s1", "s2"]
   },
@@ -2551,7 +2986,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1022315, "isSuspectRunning": false }
+      {
+        "now": 1022315,
+        "isSuspectRunning": false
+      }
     ],
     "expected": ["s2"]
   },
@@ -2638,7 +3076,10 @@
           "isRetry": false
         }
       ],
-      { "now": 1004265, "isSuspectRunning": true }
+      {
+        "now": 1004265,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s1", "s2", "s3", "s4", "s5"]
   },
@@ -2699,7 +3140,10 @@
           "isRetry": false
         }
       ],
-      { "now": 9677435, "isSuspectRunning": true }
+      {
+        "now": 9677435,
+        "isSuspectRunning": true
+      }
     ],
     "expected": ["s1", "s2", "s3"]
   },
@@ -2717,8 +3161,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1007767 },
-          { "beganAt": 1008329, "seenAt": 7147867 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1007767
+          },
+          {
+            "beganAt": 1008329,
+            "seenAt": 7147867
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [995869],
@@ -2750,8 +3200,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1038911 },
-          { "beganAt": 1040183, "seenAt": 4716680 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1038911
+          },
+          {
+            "beganAt": 1040183,
+            "seenAt": 4716680
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [],
@@ -2782,7 +3238,12 @@
         "heldUntil": null
       },
       {
-        "lives": [{ "beganAt": 1000000, "seenAt": 1054321 }],
+        "lives": [
+          {
+            "beganAt": 1000000,
+            "seenAt": 1054321
+          }
+        ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1054288],
         "now": 1005502,
@@ -2813,11 +3274,26 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1003945 },
-          { "beganAt": 1004401, "seenAt": 1009702 },
-          { "beganAt": 1010127, "seenAt": 1011941 },
-          { "beganAt": 1012787, "seenAt": 1014825 },
-          { "beganAt": 1015850, "seenAt": 1021091 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1003945
+          },
+          {
+            "beganAt": 1004401,
+            "seenAt": 1009702
+          },
+          {
+            "beganAt": 1010127,
+            "seenAt": 1011941
+          },
+          {
+            "beganAt": 1012787,
+            "seenAt": 1014825
+          },
+          {
+            "beganAt": 1015850,
+            "seenAt": 1021091
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1030127, 1038568],
@@ -2849,10 +3325,22 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1003740 },
-          { "beganAt": 1035759, "seenAt": 1038843 },
-          { "beganAt": 1039233, "seenAt": 7127620 },
-          { "beganAt": 7128868, "seenAt": 7144022 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1003740
+          },
+          {
+            "beganAt": 1035759,
+            "seenAt": 1038843
+          },
+          {
+            "beganAt": 1039233,
+            "seenAt": 7127620
+          },
+          {
+            "beganAt": 7128868,
+            "seenAt": 7144022
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1058852],
@@ -2884,10 +3372,22 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000153 },
-          { "beganAt": 1001117, "seenAt": 1018665 },
-          { "beganAt": 1019287, "seenAt": 1030697 },
-          { "beganAt": 1033471, "seenAt": 6962986 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000153
+          },
+          {
+            "beganAt": 1001117,
+            "seenAt": 1018665
+          },
+          {
+            "beganAt": 1019287,
+            "seenAt": 1030697
+          },
+          {
+            "beganAt": 1033471,
+            "seenAt": 6962986
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1010250],
@@ -2919,8 +3419,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000333 },
-          { "beganAt": 1000434, "seenAt": 1009008 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000333
+          },
+          {
+            "beganAt": 1000434,
+            "seenAt": 1009008
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1186271],
@@ -2971,9 +3477,18 @@
         "diedAt": 1012051,
         "now": 1012785,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000987 },
-          { "beganAt": 1001097, "seenAt": 1012051 },
-          { "beganAt": 1012785, "seenAt": 1016078 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000987
+          },
+          {
+            "beganAt": 1001097,
+            "seenAt": 1012051
+          },
+          {
+            "beganAt": 1012785,
+            "seenAt": 1016078
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": []
@@ -3021,10 +3536,22 @@
         "diedAt": 1041195,
         "now": 1041873,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1001988 },
-          { "beganAt": 1002700, "seenAt": 1014470 },
-          { "beganAt": 1025214, "seenAt": 1041195 },
-          { "beganAt": 1041873, "seenAt": 1048875 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1001988
+          },
+          {
+            "beganAt": 1002700,
+            "seenAt": 1014470
+          },
+          {
+            "beganAt": 1025214,
+            "seenAt": 1041195
+          },
+          {
+            "beganAt": 1041873,
+            "seenAt": 1048875
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": []
@@ -3063,11 +3590,26 @@
         "diedAt": 1031815,
         "now": 1031826,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000000 },
-          { "beganAt": 1001082, "seenAt": 1004802 },
-          { "beganAt": 1005533, "seenAt": 1026101 },
-          { "beganAt": 1027175, "seenAt": 1031815 },
-          { "beganAt": 1031826, "seenAt": 1036409 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000000
+          },
+          {
+            "beganAt": 1001082,
+            "seenAt": 1004802
+          },
+          {
+            "beganAt": 1005533,
+            "seenAt": 1026101
+          },
+          {
+            "beganAt": 1027175,
+            "seenAt": 1031815
+          },
+          {
+            "beganAt": 1031826,
+            "seenAt": 1036409
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1010682, 1011096, 1020583, 1187175]
@@ -3106,9 +3648,18 @@
         "diedAt": 1454195,
         "now": 1454519,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1001562 },
-          { "beganAt": 1002465, "seenAt": 1454195 },
-          { "beganAt": 1454519, "seenAt": 1456896 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1001562
+          },
+          {
+            "beganAt": 1002465,
+            "seenAt": 1454195
+          },
+          {
+            "beganAt": 1454519,
+            "seenAt": 1456896
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": []
@@ -3147,9 +3698,18 @@
         "diedAt": 1038843,
         "now": 1039233,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1003740 },
-          { "beganAt": 1035759, "seenAt": 1038843 },
-          { "beganAt": 1039233, "seenAt": 7127620 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1003740
+          },
+          {
+            "beganAt": 1035759,
+            "seenAt": 1038843
+          },
+          {
+            "beganAt": 1039233,
+            "seenAt": 7127620
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1058852, 1045759]
@@ -3200,9 +3760,18 @@
         "diedAt": 15336105,
         "now": 15336929,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 15324534 },
-          { "beganAt": 15325571, "seenAt": 15336105 },
-          { "beganAt": 15336929, "seenAt": 15339699 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 15324534
+          },
+          {
+            "beganAt": 15325571,
+            "seenAt": 15336105
+          },
+          {
+            "beganAt": 15336929,
+            "seenAt": 15339699
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1027405]
@@ -3250,8 +3819,14 @@
         "diedAt": 1048093,
         "now": 1053829,
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1048093 },
-          { "beganAt": 1053829, "seenAt": 1056773 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1048093
+          },
+          {
+            "beganAt": 1053829,
+            "seenAt": 1056773
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1027452]
@@ -3283,8 +3858,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000000 },
-          { "beganAt": 6754920, "seenAt": 6785161 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000000
+          },
+          {
+            "beganAt": 6754920,
+            "seenAt": 6785161
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [],
@@ -3316,13 +3897,34 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000000 },
-          { "beganAt": 1002781, "seenAt": 1023252 },
-          { "beganAt": 1041414, "seenAt": 1043697 },
-          { "beganAt": 1080543, "seenAt": 1082303 },
-          { "beganAt": 1110825, "seenAt": 1110902 },
-          { "beganAt": 1159346, "seenAt": 1161030 },
-          { "beganAt": 1212421, "seenAt": 1218790 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000000
+          },
+          {
+            "beganAt": 1002781,
+            "seenAt": 1023252
+          },
+          {
+            "beganAt": 1041414,
+            "seenAt": 1043697
+          },
+          {
+            "beganAt": 1080543,
+            "seenAt": 1082303
+          },
+          {
+            "beganAt": 1110825,
+            "seenAt": 1110902
+          },
+          {
+            "beganAt": 1159346,
+            "seenAt": 1161030
+          },
+          {
+            "beganAt": 1212421,
+            "seenAt": 1218790
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [],
@@ -3354,9 +3956,18 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1002636 },
-          { "beganAt": 1002873, "seenAt": 1006170 },
-          { "beganAt": 1029292, "seenAt": 1036828 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1002636
+          },
+          {
+            "beganAt": 1002873,
+            "seenAt": 1006170
+          },
+          {
+            "beganAt": 1029292,
+            "seenAt": 1036828
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1069292],
@@ -3388,9 +3999,18 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1007163 },
-          { "beganAt": 1008440, "seenAt": 1008440 },
-          { "beganAt": 1013350, "seenAt": 1028233 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1007163
+          },
+          {
+            "beganAt": 1008440,
+            "seenAt": 1008440
+          },
+          {
+            "beganAt": 1013350,
+            "seenAt": 1028233
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [],
@@ -3422,9 +4042,18 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1030258 },
-          { "beganAt": 1031499, "seenAt": 1031582 },
-          { "beganAt": 1031867, "seenAt": 1038041 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1030258
+          },
+          {
+            "beganAt": 1031499,
+            "seenAt": 1031582
+          },
+          {
+            "beganAt": 1031867,
+            "seenAt": 1038041
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [1003031, 1013983],
@@ -3456,10 +4085,22 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1000630 },
-          { "beganAt": 1006979, "seenAt": 1014210 },
-          { "beganAt": 1015533, "seenAt": 1017545 },
-          { "beganAt": 1018273, "seenAt": 1028586 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1000630
+          },
+          {
+            "beganAt": 1006979,
+            "seenAt": 1014210
+          },
+          {
+            "beganAt": 1015533,
+            "seenAt": 1017545
+          },
+          {
+            "beganAt": 1018273,
+            "seenAt": 1028586
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [],
@@ -3491,8 +4132,14 @@
       },
       {
         "lives": [
-          { "beganAt": 1000000, "seenAt": 1026774 },
-          { "beganAt": 1027331, "seenAt": 6438376 }
+          {
+            "beganAt": 1000000,
+            "seenAt": 1026774
+          },
+          {
+            "beganAt": 1027331,
+            "seenAt": 6438376
+          }
         ],
         "longestLimitMs": 3600000,
         "othersHeldUntil": [998104],

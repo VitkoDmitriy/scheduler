@@ -233,9 +233,7 @@ export class Engine {
     if (isStartSaved) return { reason: 'start_not_confirmed' };
     const reason = this.findObstacle(owed);
     if (reason !== 'waits_after_interruptions') return { reason: reason ?? 'unknown' };
-    const detail =
-      `the service has ended ${owed.trouble.interruptions} times while this schedule was running. ` +
-      'The cause is unknown';
+    const detail = `${owed.trouble.interruptions} interrupted attempts. The cause is unknown`;
     return { reason, detail, ...this.findInterruptionWait(owed) };
   }
 

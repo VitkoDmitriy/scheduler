@@ -1,0 +1,25 @@
+[turn] developer-T017-loops-2 shared from 23:17:19Z, asked 23:10:59Z
+exit 0
+== it.WKdh.1.log
+start 3 of the service: it listens after 191 ms, the interruption is saved after 222 ms, the wait counts from 219 ms
+the next command starts 89 ms after the end of the wait
+start 4 of the service: it listens after 200 ms, the interruption is saved after 231 ms, the wait counts from 229 ms
+the next command starts 119 ms after the end of the wait
+start 5 of the service: it listens after 188 ms, the interruption is saved after 215 ms, the wait counts from 213 ms
+the next command starts 79 ms after the end of the wait
+▶ crash loop
+  ▶ of one schedule
+    ✔ the waits grow as shown, then everything completes by itself (62132.595291ms)
+  ✔ of one schedule (65232.896958ms)
+  ▶ of stops in order
+    ✔ a stop in order counts as no crash (4679.032542ms)
+  ✔ of stops in order (7751.758125ms)
+  ▶ of several schedules
+    ✔ suspects run one at a time, and pausing the likely ones lets the healthy one end (19644.126209ms)
+  ✔ of several schedules (22713.381ms)
+✔ crash loop (65233.801417ms)
+ℹ pass 3
+ℹ fail 0
+ℹ duration_ms 65404.581458
+
+[exited with code 0]
