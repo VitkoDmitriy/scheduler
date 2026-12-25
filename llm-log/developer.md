@@ -2716,3 +2716,147 @@ Checked, each watched past the next two due times:
 Next: the three corrections for T009 as separate commits. They are written, and their run is in the queue. Then T025 and T013. T019 is written as well and comes after T024.
 
 Open: none
+
+## 202 | 2026-12-25T19:11:51Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T012 is committed and `qa` can start. T025 comes next in order. I'll create its own branch and worktree as instructed, then queue the test with the change and once without it.
+
+## 203 | 2026-12-25T19:12:08Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two trees, T019 and T025, have a file that isn't formatted by the project's own settings. I'll fix that, and carry the T009 corrections into the later trees meanwhile.
+
+## 204 | 2026-12-25T19:12:30Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This git version only merges commits, not plain trees, so I'll merge file by file.
+
+## 205 | 2026-12-25T19:13:07Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything merged without further conflicts. I'll check all of these trees, and prepare T013 while the queue moves.
+
+## 206 | 2026-12-25T19:13:30Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The cron unit tests fail at random: a different case each time, although the cron code is the same in all of these trees. That could be a real fault in T013, so I'll find the cause before I go on.
+
+## 207 | 2026-12-25T19:14:52Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T026 needs only tests and touches no product code. I'll write it now, while the runs wait for the lock.
+
+## 208 | 2026-12-25T19:14:57Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+There's already a proxy that loses answers. F3 may be covered in part, and then the ticket says to extend that test.
+
+## 209 | 2026-12-25T19:15:34Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+F3 isn't covered: that proxy only affects the migrations, and the other one only delays answers. I'll check a few details, then write F1, F3 and F4.
+
+## 210 | 2026-12-25T19:16:58Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The text to replace was indented differently. The two queued runs wait up to two minutes for the new version, so I'm fixing it right away.
+
+## 211 | 2026-12-25T19:18:32Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The merge is clean. T026 goes back into the queue with the right version, and the T009 results are in.
+
+## 212 | 2026-12-25T19:21:21Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T009 corrections are written, but one test failure has to be explained before I commit them.
+
+**T009 corrections**
+1. **Wrong "time limit":** fixed. With the check removed, the test shows `time_limit` instead of `signal`.
+2. **Hanging kill:** fixed, its test passes. The fault I built in to prove it didn't compile, so that proof runs again.
+3. **Wrong "no place":** the test is stricter now and has the controlled case. It catches the fault where a reserved place counts as taken.
+
+**The open failure:** the existing test with more schedules than places and a kill gave up after 60 s, on correct code. Right after it, the service didn't answer one request. I don't know the cause yet. The test now runs once alone and twice alongside other work, and all three runs keep the service's log.
+
+**Other tickets**
+- **T025:** the test and the change work. Without the change the service survived, though the ticket expects it to die, so I changed the test load. The branch `crash-loop` exists, with nothing committed on it yet.
+- **T019:** written. The busy loop is caught clearly, with 31,250 transactions instead of 76. The forgotten wake-up is caught too, but not reliably enough, so I made that test stricter.
+- **T026:** the tests for F1, F3 and F4 are written but haven't run yet.
+- **T013:** a cron unit test sometimes failed on a busy machine. The test was wrong, not the product, and it's corrected.
+- **T023:** while merging, I found that a T019 change had been lost there. Neither the type check nor the unit tests noticed. It's repaired, and I compared the steps between all later tickets for similar losses.
+
+Five of my runs are in the queue behind the Q08 measurements and `qa`. I'll continue when the first one finishes.
+
+## 213 | 2026-12-25T19:23:07Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+F1, F3 and F4 pass, and each of their three faults is caught. But the failure after a kill is no coincidence. It comes back every time with my T009 corrections, while T025, which doesn't have them, passed the same test at the same moment. So I probably broke something in the product.
+
+One older test also fails on the final version: the late COMMIT after a kill. That could be the same cause or a second one.
+
+The run that keeps the service's log has just started and should show why. Nothing gets committed until that's clear.
+
+## 214 | 2026-12-25T19:24:22Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Reading the code again doesn't show a cause. The comparison run with a look inside the container is queued, behind the Q08 measurement and `qa`'s runs. I'm not guessing at a fix before I've seen it.
+
+Until then, the T009 corrections and everything built on them stay uncommitted. T012 (`01d7d9f`), which `qa` is testing, isn't affected: it doesn't contain these corrections.
+
+## 215 | 2026-12-25T19:27:50Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The failure is explained, and **the T009 corrections themselves were right**. Both causes were in tests:
+
+- **Test with the kill:** my new "no place" test ran at the same time in the same project and took both places. They now run one after the other.
+- **Late COMMIT:** the test's proxy didn't tell the database that the killed service was gone, so the dead service stayed the owner. This only affects versions from T018 on, and I fixed the proxy there.
+
+**Results since the last update**
+
+| Ticket | Result |
+|---|---|
+| T009 corrections | Each of the three faults was caught once. The full run of all tests is queued. |
+| T019 | Both faults are caught, but a forgotten wake-up slowed only about half of the starts. The test now judges the slowest quarter instead of the median the ticket asks for; I'll say so in the report. |
+| T026 | F1, F3 and F4 pass, and each of their faults is caught. |
+| T025 | The run with the new test load has just started. |
+
+Nothing new is committed since T012. Next come the three T009 corrections, T025 and T013, each as soon as its run is green. Several `qa` runs and a Q08 measurement are ahead of mine in the queue.
+
+## 216 | 2026-12-25T19:28:48Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That was the cause: Perl reserves a constant text before the command forks, so all processes shared one copy and the memory never ran out. The size now comes from a variable, and with 60 processes they need about 360 MB while only 256 MB are allowed. The run with and without the change is queued again, behind the T009 and T013 runs.
+
+Until then nothing is ready to commit, and I'm not adding any more runs to the queue.
+
+## 217 | 2026-12-25T19:44:39Z | developer -> HUMAN
+Question: T009 Places and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All green: 71 integration tests, the kill test, and both earlier steps on their own. I'm committing the three corrections now.
+
+## 218 | 2026-12-25T19:44:51Z | developer -> architect
+Question: T009 Places and time limit | Message: T009-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-02 | Reply to: -
+
+Reply to: T009-architect-02
+
+T009 DONE (three corrections)
+Commits: f9af50bf35f89518107c3ff73e191ec29c017869
+524ffd8adbbebc636bb8710a919ac4411ee74163
+a9e9088f4fdff9766148ef950f0714d6499dc735
+Tests, on the last commit: all integration tests -> 71 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 741059796). `npm test` -> 40 passed. On the first commit alone `time-limit.test.ts` and `isolation.test.ts` -> 11 passed, on the second one 12 passed. Type check and format clean, the five deliberate defects fit.
+
+1. **A wrong "time limit".** Before each kill, `/proc/<id>/status` of the command is read. Not alive, a zombie or no answer within 250 ms: `reached` and `killed` stay false, only the signal is saved, and the kill happens anyway.
+   Test: the service is stopped with `SIGSTOP` from before the command kills itself until after its limit, and a helper is left behind. **Without the check** it shows `time_limit` instead of `signal`.
+   **What remains:** between the check and the kill lie a few milliseconds. A command that kills itself with `SIGKILL` exactly then would still be called a time limit.
+2. **A kill that hangs.** The clean-up and the limit now share `src/killer.ts`: another helper after 5 s, at most ten that hang. The end of the command goes on at once. If it ended while a helper was still running, the service waits up to 1 s for its report, and only then is `killed` true.
+   Test: the first helper stops itself with `SIGSTOP`. An endless command with a limit of 5 s ends after 10 to 12 s as a time limit. Another one that ends by itself after 8 s is saved as a success and starts again within 3 s. **Without the correction** the test gives up after 60 s, because the first run never ends.
+3. **S3.** Only commands that ran during the whole answer count as proof: 299 answers were certainly right, 6 unclear. New case: one command runs, the other place is only reserved because the start can't be saved for 4 s. A third schedule waits and must not see "no place". **If reserved places count as taken,** it does, and the test fails.
+
+**Failed on the way:** my new case for S3 first ran at the same time as the test with the kill, in the same project, and took both places from it. That failed four times in the same way, also alone. The product was right, the two now run one after the other.
+
+Open: none
+
+T025 and T013 follow.
