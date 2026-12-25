@@ -2692,3 +2692,27 @@ Checked:
 For reading: the history moved from `runs.ts` to `history.ts`, and skipped due times to `skipped.ts`, because `runs.ts` had become too long. The queries for that are otherwise the same.
 
 Open: none
+
+## 201 | 2026-12-25T19:11:47Z | developer -> architect
+Question: T012 Delete | Message: T012-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T012-developer-01 | Reply to: -
+
+Reply to: Q13-architect-04, T019-architect-01, T009-architect-02
+
+T012 DONE. **`qa` can start.**
+Commit: 01d7d9f03dc7cefc08208f208d0e21685368d906
+Tests, on exactly this tree: all integration tests -> 68 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 95657155). `npm test` -> 40 passed. Type check and format clean, the five deliberate defects fit.
+
+Checked, each watched past the next two due times:
+1. **Deleted while a command runs, then killed:** no start ever again, the attempt is interrupted, the run unknown.
+2. **Deleted while a command runs that then fails:** the failure is saved, no retry, with the deletion as the reason.
+3. **Deleted while a retry waits:** failed, because of the deletion. Before a first attempt: not started.
+4. **Deletion and resume at the same moment:** always deleted. A pause or resume afterwards gets 409 `schedule_deleted`.
+5. **The process of a deleted schedule** keeps its place until its clean-up is confirmed.
+
+**Known when `qa` starts:** your three points for T009 are not in this commit. Two are faults of the product: a wrong "time limit" if the service is held up, and a kill at the limit that hangs. The third is only a test.
+
+Next: the three corrections for T009 as separate commits. They are written, and their run is in the queue. Then T025 and T013. T019 is written as well and comes after T024.
+
+Open: none
