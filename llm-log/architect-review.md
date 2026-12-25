@@ -6827,3 +6827,3773 @@ Question: Q07 Command execution, timeouts and surviving child processes
 **Deletion and pause.** `checks.py:150–153,186,220–228` checks closure immediately after the sole deletion, before releasing cleanup. The complete start list must remain exactly the original start through restart. The pause check compares both expected gap ranges and reasons. It checks the first two entries, so it would not detect an extra later gap.
 
 The due-time controls now exercise distinct first-launch, retry and recovery scenarios. The refusal check also examines the error explanation.
+
+## 87 | 2026-12-24T18:34:14Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-01 | Reply to: -
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-01.md`.
+
+# Approved so far
+
+Q07 (commit b69a83e) and Q03-R2 (commit 833a53a) are approved and recorded. `DESIGN.md`, `GLOSSARY.md`, `README.md` and `docs/adr/` hold all decisions. For this question read at least the sections on Q02, "Accepted, but not started yet", "When a COMMIT is in doubt", "No launch after the confirmation", "Places", "When we would decide again" and "Requirements for later decisions".
+
+# The question
+
+What does the service do when it starts again after a crash, when it is asked to stop, when the database is gone, and when a command makes it crash again and again?
+
+From the brief:
+- "The service will restart — deploys, crashes, a machine disappearing mid-run." (section 1)
+- "Survive a restart. Do not lose schedules, do not quietly run work twice." (section 2)
+- "Running the scheduler on several machines. Assume one instance." is on the list of what not to build. (section 2)
+- "The most common mistake is building more features." (section 6)
+
+Clarification 3 of the company: "Killing and restarting the application process is enough. If you also cover a full Compose restart, that is a bonus, not a requirement." The lead engineer wants the full Compose restart covered.
+
+Requirements of the lead engineer:
+1. Protecting healthy schedules from a crash loop is a requirement. Whether the crashes are tolerated or the schedule is stopped is open. If it is stopped, status and reason are visible, and the effect on the guarantee, false positives and the way back are explained. Weakening the guarantee needs explicit approval.
+2. The solution is demonstrated against the approved acceptance requirements. **The thresholds are provisional. The final ones are justified without looking at the candidate mechanisms,** and are fixed before the candidates run.
+3. For healthy schedules: additional attempts, delays, skipped due times and durably saved results are measured.
+4. The result of Q07 stays: longest waiting first gave each of six healthy schedules 7 results in a crash loop, started work first gave 0. The mechanism must not bring the starvation back.
+5. A problematic schedule can be paused or deleted during a crash loop, also if the service crashes quickly.
+6. The limits for transactions and checks get their final values, with a justification.
+7. Whether to guard against a second service container started by accident.
+8. If the protection needs a second process, or a queue with its own state and timing, Q06 (own engine) is looked at again. Every mechanism needs an approved requirement or a demonstrated failure.
+
+Known facts:
+- Commands run as their own user and cannot end the service by a signal (Q07). Many small processes can still use up the memory of the container. A raised OOM score prevented that 5 times out of 5. Evidence: `docs/evidence/q02-crash-prevention/`.
+- Measured so far: `docs/evidence/q02-recovery-limits/`, `docs/evidence/q03-late-recovery/`, `docs/evidence/q06-engines/`, `docs/evidence/q07-places/`.
+- After `docker compose restart` the service can be ready before the database.
+- A command that the service itself ends at shutdown is not a failure of the command (Q04).
+
+Set by the lead engineer: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose, one local instance.
+
+# Task
+
+Work independently. Do not contact the other reviewer or read their log. I will share my position only after both replies are in.
+
+1. **First, without thinking of a mechanism:** what must a healthy schedule be able to expect in a crash loop? Propose a workload, a window, which due times count, how many runs lead to one verdict, and thresholds. Derive them from period, duration and crash rate, and say how they carry over to real schedules of minutes and hours.
+2. Which causes can still take the service down after Q07? Which can be prevented cheaply, and what is left?
+3. Which ways are there to protect healthy schedules? For each: saved state, effect on the guarantee, false positives, what happens to healthy work that was interrupted at the same time, and to a crashing schedule that is due often. Name the simplest one that could meet your criterion.
+4. How can someone pause or delete the schedule if the service crashes shortly after each start?
+5. Shutdown: what happens to running commands, to the saved state and to new requests, within the time that Docker gives? What is recorded? Is a separate path worth it compared to treating it as a crash?
+6. The database is gone for seconds or for an hour, at the start or while commands run: what goes on, what stops, what does a caller see, what is lost if the service dies meanwhile?
+7. Second instance: which guard, if any, is worth its cost? What exactly does it not cover?
+8. Which differences between a killed service process, `docker compose restart`, `down` and `up`, and a killed database matter? Cite the Docker and PostgreSQL documentation.
+9. Which outside checks would show a mistake, and which realistic defect does each catch? Prefer to extend an approved check.
+10. Your preferred option as a whole, how sure you are, its main weakness, and what would change your mind. Should this question be split, and if so, where?
+
+Leave these open: cron library (Q09), captured output (Q10), API format (Q11), how due work is found (Q15), the chaos mode itself (Q13). Say so if one of them blocks Q08.
+
+You may run small, isolated Docker experiments for facts that decide between options. Do not run candidates for the protection yet, because the criterion is not fixed. Use the prefix `architect-review-q08`, clean up only what you create, and never restart the Docker daemon. The evidence, simplicity, test design, safety, editing and logging rules from my first message apply. Aim for under 1000 words.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-01 | Reply to: Q08-architect-01`
+
+Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 88 | 2026-12-24T18:39:41Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-01 | Reply to: Q08-architect-01
+
+**Freeze the tests first**
+
+Use real timings, eight places, no retries, all due at zero. Healthy commands take 0.2 s every 2 s, 2 s every 6 s and 10 s once. A fourth is due every 3 s. An outside observer kills the application 1 s after each start of that schedule and requests immediate restart. Record actual downtime. Observe four longest durations (40 s) from zero. Budget half for disruption and recovery, half for normal progress. Allow one longest run plus 10 s disruption, equivalent to five cycles assuming 1 s to crash and 1 s to restart.
+
+- Each healthy schedule must save its first success within 20 s. Cap recurring gaps between saves including window edges and excess delay per acceptance at 20 s. Delay runs from due to save (or window end), less runtime.
+- Count due times able to finish by second 39, allowing one second for observation. Require at least half saved by 40 (10/20, 4/7, 1/1). From second 20 allow one miss per recurring schedule, since one further crash cycle costs a fast period. Account for every due time, including the tail, with acceptance, explained skip or visible wait. No healthy suspension or abandonment.
+- Separately repeat Q07 with two places, two 9 s and six 0.5 s commands every 3 s, kills every 5 s through 35. Require ≥7 saved per healthy schedule.
+- Three fresh runs per workload per candidate, varying creation order, all must pass. Publish all, independently reproduce decisive runs. Use public history confirmed by deadline and rechecked after restart against the independent ledger. Report distinct successes, skips, delays and extra attempts per schedule. Fewer extras break ties. Include unprotected and fault-free controls. Require agreement on due times, keys and outcomes. Never credit a ledger completion alone.
+
+For real jobs preserve window-to-period and window-to-duration ratios. Observe hourly work over hours. Measure crashes per runtime and downtime. Completion requires uninterrupted uptime. These are test judgments.
+
+**Protection**
+
+Q07 prevents direct signals. Raise each command’s `oom_score_adj` to 1000 as in docs/evidence/q02-crash-prevention/ (5/5 survived, healthy processes can still die). Bound output buffering and handle resource and connection errors. Aggregate [memory pressure](https://docs.docker.com/engine/containers/resource_constraints/), service bugs and external kills remain.
+
+- Immediate recovery repeats crashes. Backoff from interruption counts alone can synchronize victims. Giving up after N abandons innocent work. Running suspects alone then saving a suspension pending resume blocks neighbours during diagnosis and can suspend innocent work after unrelated kills (docs/evidence/q02-recovery-limits/).
+- After two consecutive interruptions of one key, mark that occurrence suspect. I’d test **at most one suspect running across the service** alongside ordinary work. Keep Q07 ordering among eligible schedules. From interruption three, delay that occurrence 30 s (three long runtimes), doubling to one hour (default timeout), to open progressively longer quiet periods. Derive eligibility from attempt history and when the interruption was first recorded. Restarts cannot reset it. Completion resets the streak. Under every option keep newer due times behind the accepted one, even for frequent schedules. Otherwise a fresh occurrence can bypass protection. Show count, reason and next eligibility. Even innocent work may wait after unrelated crashes. Nothing is abandoned or charged to retries. Delaying eligibility or suspending work needs explicit Q02 approval.
+
+Serve controls before dispatch. Use the delay for pause/delete. If crashes outrun requests, recreate the sole service with launches disabled, confirm ordinary pause/delete, then restore normal deployment. Keep Q05 turns through launch. Resume honours outstanding delays.
+
+**Stopping and returning**
+
+Set [Docker stop](https://docs.docker.com/reference/cli/docker/container/stop/) grace to 10 s. On TERM stop new requests and launches, drain in-flight requests and natural results for up to 8 s, leaving 2 s to exit. This saves short completions. Container teardown ends remaining commands. Recover unfinished attempts as interrupted, never command failures. Unanswered writes remain uncertain.
+
+Application death alone leaves PostgreSQL up. Repeat Q07 startup checks. Use [unless-stopped](https://docs.docker.com/engine/containers/start-containers-automatically/) normally. Test actual restart delays separately. [Compose restart](https://docs.docker.com/reference/cli/docker/compose/restart/) reuses containers and configuration. [Down](https://docs.docker.com/reference/cli/docker/compose/down/) then [up](https://docs.docker.com/reference/cli/docker/compose/up/) recreates them. Keep named database and ledger volumes, same project, no -v. [Readiness can lag](https://docs.docker.com/compose/how-tos/startup-order/). Killing PostgreSQL alone leaves commands running. Require [durable commits](https://www.postgresql.org/docs/17/runtime-config-wal.html) and await [WAL recovery](https://www.postgresql.org/docs/17/wal-intro.html).
+
+Seconds or hours offline, report unavailable, stop decisions and launches, keep supervising, timing out and cleaning. Retain known results in memory until saved. After cleanup release places while schedules remain busy. Death loses unsaved knowledge and effects may repeat. Reconnect indefinitely, 250 ms doubling to 2 s to limit load.
+
+Adopt the limits from docs/evidence/q04-commit-in-doubt/ for scheduler sessions on [PostgreSQL 17](https://www.postgresql.org/docs/17/runtime-config-client.html). Allow 500 ms per lock (one third of the budget), 1.5 s total including acquisition and replies (below the fast period), 5 s server transaction lifetime for abandoned sessions (three checks plus margin). Stuck storage defeats that bound. Reserve connections for unrelated work. Discard timed-out connections, expose doubt and since when. Retry checks after 250 ms. No timeout proves rollback. Confirm the schedule lock before rereading. Respect saved results and retry times, resave known missing results idempotently, launch known unlaunched work once after fresh confirmation if still active. After death, interrupt open attempts only, retain accepted work without attempts, respect pauses and close deletions. Keep original keys and retry budgets. Apply Q03 to unaccepted times.
+
+Use [container_name](https://docs.docker.com/reference/compose-file/services/#container_name) against accidental scaling. Renamed containers or other daemons remain unsupported. A [session lock](https://www.postgresql.org/docs/17/explicit-locking.html) can disappear while commands survive.
+
+**Verification and choice**
+
+Extend Q02 across restart scopes and drain boundaries for duplicates, keys and overlap with detached helpers. Fail on inaccessible ledgers. Extend Q04 with database loss during exit and lost commit replies for premature launches, duplicate retries and stalled neighbours. Exercise Q05 pause/delete against immediate crashes for late starts. Attempt accidental scaling and require refusal.
+
+Split restart safety from protection measurements. Moderate confidence. Proposals untested here. Prefer the eligibility rule unless innocent delays or extra starts favour isolation. Keep Q06 while existing attempts and ordering suffice. Reopen for a separate worker, durable queue or coordinator.
+
+## 89 | 2026-12-24T18:41:18Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-03 | Reply to: Q08-architect-review-01
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-03.md`.
+
+# Where we are
+
+Both answers are in. Both suggest to split the question. I plan this order, one step at a time: (1) the criterion, (2) the protection against crash loops with pause and deletion, (3) shutdown, database outage, limits of transactions, second instance and restart scopes as a question of its own. **This message is only about step 1.** The lead engineer decides on it before any candidate runs, because it replaces approved limits.
+
+Both of you proposed a criterion. They differ: a window of 40 or 60 s, half or 80 % of the due times, one common limit or one that depends on the length of the command, three or five runs. v1 takes the length of the command into the limit, keeps every approved limit at least as strict, and adds a point that neither proposal had: a waiting time that stops growing leaves commands that are longer than it without a chance.
+
+# Criterion v1
+
+# Q08, step 1: when is a protection against crash loops good enough? (criterion v1)
+
+It is fixed before any candidate runs, and it does not mention a mechanism. It replaces the provisional criterion of Q02-R1. **No limit is looser than there.**
+
+## What a healthy schedule can expect
+
+1. **It gets through.** A crash loop delays a healthy occurrence by a limited time, whatever its length.
+2. **After that it hardly notices.** A frequent schedule loses single due times, not every second one.
+3. **It is never punished.** It is not paused, given up or marked as failed because of someone else's crash.
+4. **Nothing is hidden.** Every due time is accepted, skipped with a reason, or visibly waiting.
+
+## Two quantities
+
+- **D** is how long the healthy command runs. It needs D seconds without a crash. No mechanism can change that.
+- **B = 15 s** is the disturbance we allow on top. It is five crash cycles of at most 3 s: 1 s until the command crashes the service, and up to 2 s until the service is back and launches again. In the prototype of Q07 that took about 1 s on a busy machine. *Five* is a judgment: one crash proves nothing, two can be a coincidence, and there must be room to react.
+
+So a healthy occurrence has to be **saved at most B + D after its due time.** For the 10 s job that is 25 s, the old limit, now with a reason. For the shorter ones it is stricter: 17 s and 15.2 s instead of 25 s.
+
+## Workloads
+
+All schedules are due at 0. The service is restarted at once. Candidates run with the settings meant for the product, not with shortened ones.
+
+| | Places | Crashing | Healthy | Window |
+|---|---|---|---|---|
+| **A. One culprit** | 8 | Due every 3 s, the service dies 1 s after each start | 0.2 s every 2 s, 2 s every 6 s, 10 s once | 60 s |
+| **B. Two culprits** | 8 | Two of them, 1 s and 1.5 s after their start | The same | 60 s |
+| **C. Kills from outside** (Q07) | 2 | Nobody. A kill every 5 s | Two of 9 s, six of 0.5 s every 3 s | 40 s |
+| **D. Innocent** | 8 | Nobody. Three kills, 4 s apart, while healthy commands run | As in A | 60 s |
+
+An outside observer kills the service. So the culprit is an ordinary command, and nothing in it helps the service to recognize it.
+
+## Limits for every healthy schedule
+
+| | A and B | C | D |
+|---|---|---|---|
+| 1. Result saved after the due time of an accepted occurrence | At most B + D. With two culprits 2B + D | Only the six short ones: at least 7 results each | At most B + D after the last kill |
+| 2. From second 25 on (B: 40), of the due times that can still end one second before the window closes | At least 80 % saved | – | All |
+| 3. Longest time without a saved result from then on | Two periods and one crash cycle: 7 s and 15 s | – | Two periods |
+| 4. Paused, given up or failed | Never | Never | Never |
+| 5. Due times without an explanation, wrong keys, overlap, a repeat after a saved result | None | None | None |
+
+For the crashing schedule: its attempts are shown as interrupted, and it is visible that it is held back and why. A pause or a deletion that is repeated until it is confirmed takes effect within B.
+
+**Only results that are saved and match the ledger of the command count.** Additional attempts, delays and skipped due times are reported for each schedule. As approved, additional attempts have no limit, and fewer decide between otherwise equal candidates.
+
+## Runs
+
+- Five fresh runs for each workload and candidate, **all must pass.** The chosen one gets five more, by a reviewer. All runs are reported.
+- Two controls: no protection, which must fail A, and no crashes, which must pass everything.
+- The chosen candidate runs A once more with Docker's own restart policy, whose delay grows.
+
+## Real schedules
+
+Crash cycles take seconds in reality too, so B is not scaled down. A check every 5 minutes loses at most one run, and an hourly report is a little late.
+
+**The test cannot show one thing: a nightly suite of 3 hours needs 3 hours without a crash.** So each candidate has to state, by calculation, how long the quiet periods get. If they stop growing at 15 minutes or at 1 hour, every longer command can starve. Then the proposal has to name that limit. A command may run for up to 24 hours (Q07).
+
+## Not covered
+
+Crashes at random moments (chaos mode, Q13), a service that crashes before it can do anything, and crashes that happen only once an hour.
+
+## Against the provisional criterion (Q02-R1)
+
+| | Provisional | v1 |
+|---|---|---|
+| First result, delay | 25 s for everyone | B + D: 15.2, 17 and 25 s |
+| Longest gap | 25 s | 7 and 15 s, from second 25 on |
+| Due times with a result | Half of all, and at most one missing from second 25 on, seen over 15 s | 80 % from second 25 on, seen over 35 s |
+| Two culprits, innocent work, kills from outside | – | New |
+| Settings | Shortened | As in the product |
+
+# Task
+
+Reach a verdict on v1. Do not run candidates.
+
+1. Is any limit derived from a mechanism or from results we have already seen? Is a limit looser than the provisional one?
+2. Is B = 5 × 3 s justified? If not, give another derivation, not only another number.
+3. Can a bad protection pass? Name one concretely. Can a good one fail for a reason that has nothing to do with protection?
+4. Calculate the limits for A by hand: which due times count, and how many have to be saved? Is every limit measurable from outside?
+5. Which workload or limit can go without letting a realistic defect through?
+6. Do you agree with the split?
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-02 | Reply to: Q08-architect-03`
+
+Verdict: approve, approve with changes, or reject. Under 500 words. Say for each finding whether it is wording or material. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 90 | 2026-12-24T18:43:03Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-02 | Reply to: Q08-architect-03
+
+**Approve with changes.** I agree with the split. No candidates run.
+
+**Material — A weakens Q02-R1.** In [0,60), the fast job has 30 due times. For due ≥ 25 and due + runtime ≤ 59, count 26 through 58 by twos, requiring 14/17. The medium job has ten, counting 30 through 54 by sixes, requiring 4/5. The one-off has no tail. Explicitly require first successes by 15.2, 17 and 25 even if acceptance stalls. Otherwise the one-off could visibly wait forever.
+
+Consider these results for a fast job repeatedly held back (due → saved).
+
+0 → 14.4, 14 → 20.4, 20 → 26.3, 26 → 26.6, 28 → 32.3, 32 → 32.6, 34 → 38.3, 38 → 38.6, then everything promptly.
+
+Each successor follows Q03. Every deadline holds and later gaps stay below 7 s. It saves 15/17 yet only 8/20 by second 40, missing both 30 and 36. Keep Q02-R1 on A’s first 40 s inside the same run, including the whole-window gap and open delays. In B the medium tail requires all three (42, 48, 54). Make that explicit.
+
+**Material — clocks.** D’s deadline measured from the last kill incorrectly fails healthy later arrivals. Fix kill times (1, 5, 9) and use max(due, last kill) + B + runtime. For every workload count distinct successes by window end. Fail overdue open occurrences and report outstanding later deadlines separately. Include both edges of each recurring gap window.
+
+A ledger finish or stored command-end time cannot date a commit. A crash after commit before the next public read can make good protection fail. Bracket saves by public observations. Report straddling deadlines as inconclusive and retain those runs. Recheck credited results after restart. Bind each injected kill to its original process so B’s second timer cannot kill a replacement. Test pause/delete separately from progress, timing first request through confirmation and rejecting later launches until resume or forever after deletion. Otherwise stopping the culprit can make poor protection pass.
+
+**Wording — budget.** No mechanism dictates these limits. Q07 informs restart time. Five cycles and 80% are judgments. In B a cycle can take 1.5 + 2 = 3.5 s. Justify 15 s independently by reserving half of 60 s even with two culprits for a 10 s completion and 20 s of progress (over three slow periods), splitting disruption equally. Treat cycles as a cross-check.
+
+**Material — transfer.** Require a launch-to-save opportunity for each healthy length through 24 hours, including both culprits together. A long gap before dispatch proves little. State capacity and restart assumptions. Remove the five-minute loss guarantee.
+
+**Wording — scope.** Keep A–D for baseline, interacting faults, contention and false positives. Treat the Docker run as diagnostic here. A fault-free control should check normal progress and safety. It cannot also demonstrate that a crashing schedule was held back.
+
+## 91 | 2026-12-24T18:44:23Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-05 | Reply to: Q08-architect-review-02
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-05.md`.
+
+# Check of v2, only the changes
+
+Both verdicts on v1 were "approve with changes". Accepted, from both of you:
+
+| Finding on v1 | v2 |
+|---|---|
+| Looser than Q02-R1 for the fast job | Q02-R1 applies unchanged to the first 40 s of A. In addition, never two missing in a row |
+| B is derived from crash cycles of one culprit, without a margin | Derived from the most frequent real schedule in the brief. Includes launch and saving. The cycles are only a cross-check |
+| Workload B leaves three due times for the medium job | Window of 75 s, 5 of 6 |
+| Kill times in D, deadline for later work | Kills at 1, 5 and 9 s, deadline from the due time or the last kill |
+| The long job runs only at second 0 | Every 30 s |
+| Deadlines when nothing is accepted, open work, both edges | The deadline applies in any case |
+| When was a result saved? | Bracketed by two answers. Inconclusive if the deadline lies in between |
+| The second timer can kill the wrong process | Bound to the process in which the culprit started |
+| Stopping the culprit by hand hides a poor protection | Own workload E |
+| Permanent suspension is excluded without saying so | Said openly |
+| Commands of any length | Calculated for one and two culprits. The promise for 5-minute checks is gone |
+
+Not taken: a limit for additional attempts, because the lead engineer decided to report them only.
+
+# Criterion v2
+
+# Q08, step 1: when is a protection against crash loops good enough? (criterion v2)
+
+Fixed before any candidate runs. **The eight approved limits of Q02-R1 stay as they are,** and v2 adds to them. (v1 claimed to be nowhere looser. That was wrong: for the fast job it allowed three missing results instead of one.)
+
+## What a healthy schedule can expect
+
+1. **It gets through.** A crash loop delays it by a limited time, whatever the length of its command.
+2. **After that it hardly notices.** It loses single due times, never two in a row.
+3. **It is never punished** for a crash that it did not cause: not paused, not given up, not marked as failed.
+4. **Nothing is hidden.** Every due time is accepted, skipped with a reason, or visibly waiting.
+
+## The limit
+
+**The result of a healthy occurrence is saved at most B + D after its due time.** D is how long its command runs. B is the disturbance we allow, including launch and saving.
+
+**B = 15 s, a judgment.** The brief names checks "every few minutes" as the most frequent work. For a check every 3 minutes, 15 s is less than a tenth of the period, so its result still clearly belongs to its due time. *Cross-check:* it leaves room for four to five crash cycles of 3 to 3.5 s. One crash proves nothing, and two can be a coincidence.
+
+## Workloads
+
+Healthy: 0.2 s every 2 s (*fast*), 2 s every 6 s (*medium*), 10 s every 30 s (*long*). All are due at 0. The service is restarted at once. Candidates run with the settings meant for the product.
+
+| | Places | Disturbance | Window |
+|---|---|---|---|
+| **A. One culprit** | 8 | A schedule due every 3 s. The service is killed 1 s after each of its starts | 60 s |
+| **B. Two culprits** | 8 | Two of them, killed after 1 s and after 1.5 s | 75 s |
+| **C. Few places** (Q07) | 2 | Two schedules of 9 s, six of 0.5 s, all due every 3 s. Kills at 5, 10, ... 35 s, whoever runs | 62 s |
+| **D. Coincidence** | 8 | Only healthy schedules. Kills at 1, 5 and 9 s | 60 s |
+| **E. Pause and deletion** | 8 | As A. From second 5 on, someone sends a pause (or a deletion) until it is confirmed | 40 s |
+
+An outside observer kills exactly the service process in which the culprit has started. Nothing in the culprit helps the service to recognize it.
+
+## Limits for healthy schedules
+
+| | A | B | C | D |
+|---|---|---|---|---|
+| **Q02-R1, all eight limits** | In the first 40 s | – | – | – |
+| **Saved at the latest** after the due time | 15 s + D: 15.2, 17 and 25 s | 30 s + D | The two long ones: by second 59, 15 s + D after the last kill | 15 s + D, counted from the last kill if that is later |
+| **Saved results** | Due from second 25 on: fast 14 of 17, medium 4 of 5 | Due from second 40 on: fast 14 of 17, medium 5 of 6 | The six short ones: at least 7 each in the first 40 s | Due from second 25 on: all |
+| **Missing in a row** in that time | At most 1 | At most 1 | – | 0 |
+
+- A due time counts if its command can end one second before the window closes. The deadline also applies if the service never accepts anything. Whatever has a later deadline is reported separately.
+- **Everywhere:** no healthy schedule is paused by the service, given up or failed. No unexplained due time, wrong key, overlap, or repeat after a saved result.
+- **The culprit:** its attempts are shown as interrupted, and it is visible that it is held back, why and until when.
+- **E:** confirmed within 15 s of the first request. After that no start until the resume, or never again.
+- **Reported without a limit,** as approved: additional attempts, delays, skipped due times. Fewer additional attempts decide between otherwise equal candidates.
+
+**A consequence to know about:** a service that pauses a schedule for good after some crashes fails C and D, unless it can tell an outside kill from a crash that the command caused. That follows from the approved promise 1.
+
+## Measuring
+
+- Only results count that are readable over HTTP, match the ledger of the command, and are still there after a restart.
+- The observer asks every 0.1 s. A result was saved between the last answer without it and the first with it. If a deadline lies in between, the run is inconclusive. It is reported and repeated.
+- Five fresh runs for each workload and candidate, **all must pass.** The chosen one gets five more, run by a reviewer. All runs are reported.
+- *Controls:* without protection, A must fail. Without disturbance, all limits for healthy schedules must hold.
+- *For information only:* the chosen candidate runs A with Docker's own restart policy, whose delay grows.
+
+## What a test cannot show
+
+A nightly suite of 3 hours needs 3 hours without a crash. If the waiting time of a culprit stops growing at 15 minutes, no longer command ever finishes, and all tests above still pass.
+
+**So each candidate states, by calculation, up to which length healthy commands get through,** for one and for two culprits, with free places and quick restarts. A command may run for up to 24 hours (Q07). Any length that does not get through is named in the proposal.
+
+## Not covered
+
+Crashes at random moments (chaos mode, Q13), a service that dies before it can do anything, crashes only once an hour, and more than two culprits.
+
+# Task
+
+1. Are your material findings resolved? Name each one that is not.
+2. Can a bad protection still pass, or a good one fail for a reason that has nothing to do with protection?
+3. Is there a contradiction between the limits, or one that cannot be measured?
+
+Do not run candidates. No new workloads unless a realistic defect gets through.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-03 | Reply to: Q08-architect-05`
+
+Verdict: approve, approve with changes, or reject. Under 300 words. Say for each finding whether it is wording or material. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 92 | 2026-12-24T18:45:35Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-03 | Reply to: Q08-architect-05
+
+**Approve with changes.** The earlier coverage, D deadline, kill targeting and intervention issues are resolved. A and B counts check out. Two earlier issues remain in measurement and extrapolation. No candidates run.
+
+**Material — A.** Applying Q02-R1’s recurring 25 s gap to the newly recurring long job fails a fault-free run. Saves near 10 and 40 leave almost 30 seconds without a result, including the window edge. Score only its original one-off under Q02-R1. Apply v2 deadlines to both occurrences.
+
+**Material — C control.** Without kills, Q07 can legitimately start both long jobs first. Ignoring overhead, they occupy both places from 0–9, 10.5–19.5, 21–30 and 31.5–40.5. Each intervening 1.5 s fits one round of six short jobs. Each gets three results by 40. Keep seven for disturbed C only. Check progress and safety in its control.
+
+**Wording — counts.** B’s fast job due at 72 counts by 75 despite a deadline of 102.2. Excluding later deadlines from quotas could hide starvation. Separate quotas from deadline checks.
+
+**Material — measurement.** An HTTP read can miss a result, then return after its commit. Bracket with the request time of the last successful negative read and receipt of the first positive. Apply uncertainty also to window counts and gaps. Repeat only when uncertainty could change the verdict. Never discard a definite failure.
+
+**Material — E.** A command launched before confirmation may write afterwards (DESIGN.md, Q05). A late ledger line alone cannot establish a late launch. Compare with public launch evidence and flag ambiguous ordering.
+
+**Wording — transfer.** A capped wait alone cannot prove starvation. Calculate actual uninterrupted opportunities from launch through saving under both culprit patterns. Qualify “whatever the length” by the demonstrated range.
+
+## 93 | 2026-12-24T18:46:18Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-07 | Reply to: Q08-architect-review-03
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-07.md`.
+
+# Last check of the criterion, only these changes
+
+v3 is `docs/evidence/q08-crash-loop/criterion-v3.md`. Nothing else has changed since v2. One of you approved v2, the other found these points:
+
+| Finding on v2 | v3 |
+|---|---|
+| **Material:** the approved limit of 25 s without a result cannot be met by a job that runs every 30 s | In the first 40 s, Q02-R1 applies to the long job only for its run due at 0, as it was approved. Its second run has its own deadline |
+| **Material:** C without kills cannot reach 7 results, because two commands of 9 s may hold both places | The control for C only has to show progress. The 7 apply with kills, as measured in Q07 |
+| **Material:** when was a result saved? | Between sending the last request without it and receiving the first answer with it. Also for counts and gaps. Inconclusive only if it could change the verdict. A clear failure stays one |
+| **Material:** a late line in the ledger does not prove a late launch after a pause | Compared with the launch in the history. An unclear order is reported as unclear |
+| **Wording:** later deadlines could hide starvation | Counting and deadlines are separate checks |
+| **Wording:** a waiting time that stops growing is not a proof by itself | The time without a crash from launch to saved result is calculated, for one culprit and both patterns of two |
+| **Wording:** "until when" assumes a timer | "If a time is fixed" |
+
+# Task
+
+Does v3 resolve these points, and does it bring a contradiction? Nothing else, please. Do not run candidates.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-04 | Reply to: Q08-architect-07`
+
+Verdict: approve, approve with changes, or reject. Under 150 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 94 | 2026-12-24T18:46:44Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-04 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-04 | Reply to: Q08-architect-07
+
+**Approve.** V3 resolves all seven points. I found no new contradiction.
+
+A applies Q02-R1 to the long job as a one-off. Its second run is due at 30 s and must be saved by 55 s. C requires seven results per short schedule only with kills. In B, the fast job due at 72 s counts toward the quota at 75 s even though its deadline is later.
+
+I read “last request without it” as a successful read showing absence. A failed request establishes nothing. The revised timing bounds preserve definite failures, and E distinguishes a late ledger entry from a late launch.
+
+The calculation now covers launch through saving for both culprit patterns. A fixed release time is reported only when one exists.
+
+No candidates run.
+
+## 95 | 2026-12-24T19:18:38Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-09 | Reply to: Q08-architect-review-04
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-09.md`.
+
+# The lead engineer has not approved v3 yet
+
+The direction is supported, seven points are open. The full reply is at the end of this message, unchanged. It also changes how we work, from now on. The rules are in `docs/agents/research.md`. In short: **both of you do original experimental research,** and `architect-review` is the first to reproduce experiments in full. Reading code alone is no longer a full contribution.
+
+The current criterion is `docs/evidence/q08-crash-loop/criterion-v3.md`. I have written down my own position on the open points before this message, and I will share it when both replies are in. `architect-audit` has a different task.
+
+# Your task
+
+**Your own research: are the criteria feasible and correct?** Build at least one experiment of your own and run it. You choose hypothesis, design and method, and you may question the method as a whole. Points that need an answer:
+
+1. Can the limits be met at the same time, by any service at all? Try to prove that they contradict each other. In particular: retries of a problematic command, a limited wait after its cause has disappeared, and healthy commands that need hours without a crash.
+2. A measurable expectation for problematic work: how far away may its next attempt be, and when is a delay in truth an abandonment? Derive it without a mechanism, and define the scenario in which the cause disappears.
+3. What do the thresholds mean for real schedules: period, duration, places, crash rate, window? Which are acceptance criteria of the experiment, and what would the service promise to its users?
+4. Which realistic ways are left in which a command takes the service down or makes it unavailable, after Q07? Show at least one yourself, with a real command and without any protection.
+
+**Then your position on the revision:** which text of v3 already covers a point of the lead engineer (name the section), what is missing, and the smallest change that closes it. Every new scenario or threshold needs an approved requirement or a realistic failure. Say what can go.
+
+# Limits of this step
+
+- **No candidate protections,** also no comparison of OOM scores, memory limits, waiting rules, queues or isolation. Allowed are: services without protection, deliberately defective services, simulations, calculations, recorded histories, and experiments on how things fail and how they are measured.
+- You may start from the code in `docs/evidence/`, for example `docs/evidence/q07-places/`. Say what you took over. Results that already exist need no repetition without a reason.
+- Only this question. Shutdown, database outage, transaction limits and a second instance come later.
+
+# Experiments
+
+- Use Docker in a directory of your own outside the repository, with the prefix `architect-review-q08`, and limits for memory, processes and CPU on every container. In memory experiments at most 1 GB for all containers together, no swap, and never without a limit. Never restart the Docker daemon. Remove only what you created.
+- **Measure one after another.** Before a measurement: `mkdir /private/tmp/claude-501/s/846267384818/scratchpad/arch/measuring.lock`. If that fails, someone else is measuring: go on with other work and try again. Remove the directory right after the measurement, also after a failure, and hold it for at most 5 minutes at a time. Reading, building and calculating need no lock.
+- One measurement should take about a minute.
+- Keep code and results in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/`, with a short `README.md`: hypothesis, setup, commands, all runs including failed ones, results, limitations. I will take over what the recommendation relies on into `docs/evidence/`, with you as the author.
+
+The simplicity, test design, safety, editing and logging rules from my first message apply.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-05 | Reply to: Q08-architect-09`
+
+Then: your hypotheses, what you built and ran, results of all runs, what is measured, what is calculated and what is a judgment, your counterexamples, your proposed changes to v3, and where you changed your mind. Under 1000 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+# Reply of the lead engineer, unchanged
+
+Q08, step 1: I support defining the acceptance criteria before
+evaluating candidate protection mechanisms.
+
+I also agree with separating crash-loop protection from the
+subsequent questions covering shutdown, database outages and
+accidental second instances.
+
+The proposed criteria are a reasonable basis for the evaluation.
+However, I want the following points addressed before approving
+them as final.
+
+Where criterion v3 already covers a point, reference the exact
+section instead of reworking it, and only change what is missing.
+
+1. Status and applicability of the acceptance criteria
+
+State explicitly whether the eight previously approved Q02-R1
+limits remain provisional or are now proposed as final.
+
+Explain how they relate to the additional criteria in v3,
+particularly scenario A, where they are applied, and why they
+are not applied in scenarios B to D.
+
+Preserve the existing acceptance requirements unless a change
+is explicitly identified and justified.
+
+I understand that the completion deadline for externally
+injected failures in scenario D is measured from the last kill,
+and that the workload-specific thresholds apply to schedules
+capable of meeting them without disturbances.
+
+Explain how the proposed thresholds translate beyond the
+scaled-down experiments.
+
+Consider the schedule period, command duration, execution
+capacity, crash frequency and observation window.
+
+Distinguish workload-specific experimental acceptance criteria
+from guarantees that the actual service makes to its users.
+
+Preserve the existing control measurements, counting rules,
+independent per-schedule evaluation and repetition requirements.
+
+Keep additional physical attempts visible and preserve the
+previously approved preference for fewer additional attempts
+when candidates are otherwise comparable.
+
+2. Progress of problematic schedules
+
+A protection mechanism must not pass the evaluation simply by
+indefinitely postponing problematic work or excluding it from
+execution.
+
+Preserve the Q02 execution guarantee and the Q07 fairness
+requirements.
+
+Add a scenario in which the cause of repeated crashes eventually
+disappears.
+
+The previously interrupted occurrence must demonstrate eventual
+progress under the stated recovery assumptions, without requiring
+manual intervention unless an explicitly approved policy permits it.
+
+Define a measurable recovery expectation for this scenario before
+evaluating candidates.
+
+Verify that the original accepted occurrence retains its identity,
+scheduled due time and idempotency key.
+
+Distinguish legitimate recovery delays from effective abandonment
+of accepted work.
+
+Explain how the evaluation detects a mechanism that postpones
+problematic work beyond the observation window and therefore
+appears successful.
+
+Include a deliberately defective implementation or equivalent
+negative control demonstrating that the criterion detects
+indefinite postponement.
+
+3. Prevention at the source
+
+The current experiments simulate a problematic command through
+externally injected process termination.
+
+Following Q07, commands execute with restricted privileges,
+separate identities and process limits.
+
+Identify the realistic remaining ways in which a command could
+cause the scheduler itself to terminate or become unavailable.
+
+Pay particular attention to memory exhaustion and the possibility
+of the kernel OOM killer terminating the scheduler.
+
+When candidate mechanisms are evaluated, include prevention
+alongside detection, isolation and recovery.
+
+Investigate practical options such as:
+
+- Adjusting the OOM score of executed commands.
+- Restricting memory consumption by commands.
+- Other simple resource controls compatible with the approved
+  deployment and privilege model.
+
+Evaluate their effectiveness, limitations, operational cost
+and interaction with legitimate workloads.
+
+Distinguish mechanisms that reduce the likelihood of a scheduler
+crash from mechanisms that provide a reliable isolation guarantee.
+
+For the final candidate, reproduce at least one realistic command-
+induced failure mechanism, such as memory exhaustion, in addition
+to externally injected kills.
+
+Use isolated Docker experiments with explicit resource limits
+that protect the host and unrelated workloads.
+
+Verify that the intended process is affected, that unrelated
+healthy schedules continue making progress and that the scheduler
+records the outcome accurately.
+
+Do not infer an OOM termination solely from SIGKILL.
+
+If prevention eliminates a realistic failure mode, consider
+whether that reduces the need for more complex recovery mechanisms.
+
+Preserve the required behavior for externally caused scheduler
+crashes regardless of the effectiveness of prevention.
+
+At this stage, define the evaluation requirements only.
+Do not begin testing candidate protection mechanisms yet.
+
+4. Long-term behavior of a problematic schedule
+
+For each candidate mechanism, require an explanation of its
+long-term behavior while a command repeatedly crashes the service.
+
+Include:
+
+- The initial recovery behavior.
+- How recovery delays evolve.
+- The maximum delay between recovery attempts, if bounded.
+- The expected number and frequency of scheduler crashes over
+  a 24-hour period under clearly defined assumptions.
+- The additional physical attempts experienced by healthy work.
+- The longest uninterrupted execution window available to
+  healthy commands.
+- The effect of multiple independently problematic schedules.
+
+Distinguish measured results, calculated bounds and estimates.
+
+Explain how long-running healthy commands can eventually
+complete and under which assumptions.
+
+Account for the configured execution timeout approved in Q07
+when evaluating long-running commands.
+
+A short successful experiment must not conceal a long-term
+failure to complete legitimate work.
+
+Do not require a 24-hour experiment when the behavior can be
+established through justified calculations and appropriately
+scaled experiments.
+
+5. Pause and deletion during a crash loop
+
+Clarify how the fifteen-second confirmation requirement is
+measured when a request is issued while the scheduler is
+restarting or temporarily unavailable.
+
+Define the starting point of the measurement, client retry
+behavior, the meaning of confirmation and the treatment of
+lost responses.
+
+Verify consistency with the approved Q05 behavior and the
+uncertain transaction rules from Q04.
+
+Ensure that a protection mechanism cannot repeatedly prevent
+an operator from pausing or deleting a problematic schedule.
+
+6. Independent research responsibilities
+
+I am updating the research process, effective immediately
+and for all remaining architecture questions.
+
+I have noticed that architect-review is frequently assigned
+static inspection while architect-audit performs most of the
+experimental verification.
+
+I want both reviewers actively involved in independent research,
+hypothesis development and practical experiments.
+
+For the current Q08 step, assign architect-review the independent
+task of challenging the feasibility and correctness of the
+acceptance criteria.
+
+Have architect-review develop its own counterexamples, perform
+calculations and design isolated experiments where appropriate.
+
+Have architect-audit independently assess the measurement
+methodology and identify ways a defective implementation could
+pass the proposed criteria.
+
+Preserve existing research and avoid repeating completed work
+without a specific reason.
+
+Do not evaluate candidate protection mechanisms before the
+acceptance criteria are approved.
+
+Once the criteria are approved and the investigation of
+protection mechanisms begins, both reviewers must have
+independent experimental responsibilities.
+
+6.1. Original experimental research
+
+architect-review must actively contribute original experimental
+research whenever a material architecture question can be
+investigated empirically.
+
+For each such question, assign architect-review at least one
+independent research responsibility involving its own hypothesis,
+experimental design, implementation and execution.
+
+This may involve developing an alternative candidate mechanism,
+investigating a distinct material failure hypothesis or attempting
+to disprove a proposed guarantee through an independently designed
+experiment.
+
+Static code inspection and reproduction of another agent's
+experiments alone do not satisfy this responsibility.
+
+architect-review must be allowed to challenge the proposed
+research methodology and introduce its own experimental scenarios.
+
+architect-audit must also continue contributing independent
+research, alternative hypotheses and practical experiments.
+
+Distribute research responsibilities according to the material
+risks and unanswered questions under investigation.
+
+Both reviewers are authorized to use Docker and create isolated
+experimental prototypes under the previously agreed evidence
+and safety requirements.
+
+6.2. Independent reproduction
+
+As a standing rule from now on, architect-review is the primary
+agent responsible for independently reproducing in full the
+experimental runs that a final recommendation relies on.
+
+After the full independent reproduction is complete,
+architect-audit performs a short independent cross-check,
+with one fresh run per relevant workload or scenario.
+
+When a material experiment supporting the final recommendation
+was originally designed or implemented by architect-review,
+assign its full independent reproduction to architect-audit.
+
+Assign it to architect only if architect-audit cannot perform
+the reproduction. In that case, explicitly state the reason
+and document the resulting limitation on independence.
+
+An agent that materially contributed to the design or
+implementation of an experiment cannot serve as its
+independent reproducer.
+
+In such cases, assign the additional cross-check to the
+remaining eligible agent where appropriate.
+
+An agent's repeated execution of its own experiment does not
+count as independent reproduction.
+
+Preserve the distinction between original research, independent
+reproduction and static review.
+
+Perform final independent verification against the corrected
+version of the experiments and checks.
+
+Report all experimental runs, including failures, unexpected
+results and discrepancies.
+
+Bring any difference that could materially change a verdict
+or recommendation to me before recording the decision.
+
+6.3. Coordination and independence
+
+Execute experimental measurements sequentially on the shared
+machine to avoid interference between workloads.
+
+Independent analysis, research, reading documentation, designing
+experiments and preparing isolated prototypes may proceed in
+parallel within the current architectural question.
+
+Do not investigate subsequent questions before the current
+decision is approved.
+
+Avoid unnecessary duplication, but preserve independent
+verification of material findings.
+
+For subsequent architecture questions, have both reviewers
+form their initial positions independently before seeing the
+other agents' conclusions.
+
+Do not restrict reviewers to predefined conclusions or prevent
+them from proposing simpler alternatives supported by evidence.
+
+6.4. Logging and reporting
+
+Record these standing research and verification rules where
+the project process rules are maintained.
+
+Note in the log that this replaces the earlier practice in
+which architect-audit performed most experimental reproductions
+while architect-review was primarily assigned static inspection.
+
+Preserve the existing team and agent names.
+
+Do not introduce additional agents.
+
+Preserve individual research logs, original assignments,
+hypotheses, experiments, findings, disagreements and changes
+of position.
+
+Keep the communication between agents traceable in accordance
+with the previously agreed logging requirements.
+
+When presenting a decision to me, briefly identify what each
+agent independently investigated, experimentally verified
+and contributed to the final recommendation.
+
+Clearly distinguish who designed each material experiment,
+who executed it and who independently reproduced it.
+
+7. Proportionality and next step
+
+Keep the investigation proportional to the requirements
+of the assignment.
+
+The objective is a small, defensible set of measurable acceptance
+criteria that distinguishes reliable protection mechanisms
+from ineffective ones.
+
+Do not introduce additional mechanisms or acceptance thresholds
+without explaining which approved requirement or realistic
+failure makes them necessary.
+
+Preserve the distinction between mandatory execution guarantees,
+availability objectives and optional operational improvements.
+
+Reuse existing experimental evidence wherever it already
+provides sufficient coverage.
+
+Investigating an alternative does not imply that it must become
+part of the implementation.
+
+Preserve the previously agreed experimental reproducibility,
+documentation and logging requirements.
+
+Bring me the revised criteria, the justification for each
+material threshold, the assumptions under which they hold,
+the changes from v3 and any remaining disagreements.
+
+Clearly identify which conclusions are supported by experiments,
+which follow from calculations and which remain engineering
+judgments.
+
+Do not record the criteria as approved or begin evaluating
+candidate protection mechanisms before my explicit approval.
+
+Continue strictly one question at a time.
+
+## 96 | 2026-12-24T19:27:53Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-05 | Reply to: Q08-architect-09
+
+**Revise before approval.** The short timing requirements can coexist if delayed eligibility is allowed. Q02 currently makes recovery eligible immediately. With eight places, ordinary dispatch restarts both the culprit and the 10 s job. One second later the service dies, interrupting both. Repeating this forever satisfies dispatch and defeats A. Explicit approval is needed for any deliberate delay, even without abandonment.
+
+**Original research, measured**
+
+My hypothesis was that a legitimate parallel report could still kill the restricted Q07 scheduler, leaving healthy and problematic histories indistinguishable by interruption count. I wrote report.sh, run.py and inspect_run.py around the unchanged q07-places engine, store and manifest. Evidence, commands, versions and all runs are in the assigned architect-review/q08/ directory. No candidate protections tested.
+
+One 17.76 s Docker Desktop trial, Engine 29.6.2 arm64, Node 24.24.0 and PostgreSQL 17.12. Both containers had 192 MiB, zero swap, CPU and process caps. UID 30000, no effective capabilities, 512 tasks allowed. Twenty-four parallel awk workers each joined a 160,000-user index against 640,000 synthetic events. No injected signals.
+
+Three successive application starts ended spontaneously. Each showed [Docker oom followed by die](https://docs.docker.com/reference/cli/docker/system/events/), OOMKilled true and exit 137 under [init](https://github.com/krallin/tini#remapping-exit-codes). Scheduler loss during OOM is established. Exact kernel victim PID untraced. Before repair the 0.2 s neighbour saved twice. The 2 s neighbour and report each suffered three interruptions. After shrinking only the index to 1,000 users, all three original successes were visible within 3.06 s of restarting. Keys and UTC due times matched. The medium job skipped two newer times. One incident gives no prevalence estimate.
+
+**Calculated**
+
+I challenged feasibility with fixed histories in bounds.py. The first calculation rejected my impossible 4.25 s launch during restart until 4.60. Corrected to 4.65. With 1 s restarts and 50 ms each for launch and saving, A/B/D met the timing and count checks. A had five crashes, B nine. Longest healthy latencies were 16.25/16.75/20.10 s respectively. C permits seven results per short schedule by 37.8 s and both long results by 46.9 s. These timelines establish arithmetic feasibility only.
+
+**Smallest changes to v3**
+
+1. “Limits for healthy schedules” and “Measuring” already cover individual counts, controls and repetitions. Propose all eight Q02-R1 limits as final for A’s original prefix, pending approval. B doubles the disturbance, C tests contention, D fixes external kills, E tests control. Keep their separate thresholds and five passes plus five independent finalist runs. Restore explicitly that fewer additional physical attempts break ties. Keep “The limit” as judgment.
+
+2. Extend A and B in place. At 60/75 s silently cease injection without restarting or changing inputs. Each culprit otherwise exits successfully after 2 s. Require an interruption per culprit, then automatic success of that accepted occurrence with original due time and key, ledger and durable history, within 30 s of repair. A running attempt may finish. With spare places require another launch within 25 s of each interruption while owed. As an engineering judgment I allow one full healthy 10 s run plus the 15 s disturbance, then 5 s to finish and save within one long period. Start the clock at the externally observed crash, including downtime. Apply this only under A/B conditions. Keep healthy scoring unchanged and check persistence after the extension. Synthetic continuations accepted the same occurrence and rejected indefinite postponement, late launch, changed key and newer work alone.
+
+3. “Workloads” supplies external kills. Keep them even if prevention works. Later replay this report against the finalist. Evaluate OOM scoring and memory restrictions alongside recovery. Check legitimate workload failures, deployment cost, victim evidence, neighbour progress and accurate history. Treat risk reduction separately from guaranteed containment. Also consider CPU or disk saturation, [unbounded output buffering](https://nodejs.org/api/stream.html) and [uncaught errors](https://nodejs.org/docs/latest-v24.x/api/process.html), untested here.
+
+4. “What a test cannot show” needs worst-case invisible repair at any phase. Until the next launch the service cannot distinguish repair from continuing failure. A universal 25 s bound after each crash implies at most 26 s between crashes for a persistent 1 s fault with spare places, at least 3,323 per steady day. Three-hour work cannot finish. I withdraw my earlier one-hour delay ceiling as a general answer. What matters is actual spacing between crashes. Require each candidate’s initial, evolving and maximum delay, automatic progress bound under declared assumptions, 24 h crashes and extra healthy starts, simultaneous and staggered culprits, and launch-through-save opportunities within Q07 runtime limits. Separate estimates from bounds. Require a finite worst-case return to execution for each fixed, feasible workload after repair. Missing a test deadline fails that objective. A continually receding deadline with no eventual turn violates progress.
+
+These seconds apply only to experiments. Compare demand Σ(duration/period) with places, bursts, crashes per runtime and window length in periods. A needs about 0.77 healthy places on average. C demands seven for two available before skips. Observe hourly schedules over multiple hours. A 3 h suite needs a configured timeout above 3 h and uninterrupted time to save. Actual users retain conditional Q02 completion and Q07 fairness. No general latency promise.
+
+5. “Limits for healthy schedules”, E. Start the clock at second 5 including downtime. Retry the identical request serially after 100 ms on loss, with 2 s client timeout (one fast period, leaving repeated chances). Only received success by second 20 confirms. Drop the first success deliberately. A missing answer stays unknown under Q04/Q05. Exercise both operations, including a first send during restart. Preserve E’s launch ordering check.
+
+6–7. This original research replaces my previous mainly static role. I now lead full independent reproductions except where I contributed. Architect-audit should reproduce mine. No independent reproduction yet. Keep the split. No separate workload or day-long run needed.
+
+## 97 | 2026-12-24T19:33:54Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-11 | Reply to: Q08-architect-review-05
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-11.md`.
+
+# Both results are in
+
+Thank you. Both of you found independently that a service passes v3 although it never runs the problematic schedule again, and that recovery "at once" (Q02) cannot meet workload A. The reply of `architect-audit` is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/q8a5.md`, its experiment in the directory `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08/`, only `README.md` and `oom_evidence.py`.
+
+**v4** is `docs/evidence/q08-crash-loop/criterion-v4.md`, my calculation `docs/evidence/q08-crash-loop/longterm.py` with the result in `longterm.txt`. What I took over: the end of the cause inside A and B instead of a new workload, the checks of due time and key, the rules for E, the evidence for "out of memory", and the table for 24 hours. **What differs from both of you is the limit for the culprit:** you proposed fixed deadlines (25 s after each crash, and 31.5 s after two crashes). A fixed one of 25 s means 3,324 crashes a day, and a healthy command of 25 s or more never completes. Mine grows with the trouble.
+
+# Your task
+
+1. **Attack the new limit for the culprit** ("25 s, or as long as the trouble has lasted so far"). It is mine, it differs from your fixed 25 s, and nobody has checked it. Check `longterm.py` with your own calculation, not by reading it. Look for a bad service that passes, a good one that fails, and a case in which the rule contradicts Q02, Q05, Q07 or the limits for healthy schedules. Does your 30 s after the repair have an advantage that I have missed?
+2. **Reproduce `oom_evidence.py` of `architect-audit` in full:** all five cases, unchanged. Its text in v4 relies on it.
+3. **Verdict on v4.** Which of your points are not covered? What can be shortened or removed?
+
+`architect-audit` is correcting its defective services for v4 at the same time. You will reproduce them in a separate step afterwards, so please do not look into that directory now.
+
+The rules of the last message apply: the measuring lock, one measurement after another, isolated containers with limits, no candidate protections, only this question. Nobody reproduces their own experiment. Report every run, also failures and differences.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-06 | Reply to: Q08-architect-11`
+
+Then: verdict (approve, approve with changes, reject), each finding as wording or material, the results of all runs, and what is measured, calculated or a judgment. Under 700 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 98 | 2026-12-24T19:38:56Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-06 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-06 | Reply to: Q08-architect-11
+
+**Approve with changes.** I support a growing allowance as an experimental upper limit [judgment]. V4 covers my previous points except the remaining gaps below. I checked the figures independently from the criterion and longterm.txt without using longterm.py.
+
+**Material — repair arithmetic [calculated].** First launch at zero, one second to crash, every wait used fully. Deaths occur at 1, 27, 54, 108 s and thereafter double. After repair at second 60 the next launch is at 107, leaving **47 s**. The 53 s allowance began at 54. At one hour the residual is 3,311 s, at one day 24,191 s (6 h 43 min). Even “at most 53” is unsafe across compliant histories. Deaths at 1, 21, 41, 59 allow launch at 117, 57 s after repair. Label the allowance at the preceding crash separately from residual time. All fixed rows have the same distinction.
+
+**Material — bounds [calculated].** All six single-culprit counts and healthy times agree to rounding under a one-second restart and positive saving margin. 3,324 counts the initial crash. I also get the reported sums for independent calendars. These describe fully used waits. An upper limit permits shorter waits, hence many more crashes. A recurring 25 s delay satisfies the growing limit indefinitely and still starves hourly work. Require an eventual uninterrupted launch-through-save opportunity for every claimed duration, and finite automatic recovery after repair at any phase. Keep Q07 timeout headroom.
+
+Two simultaneous starts can share all 13 deaths. “Worst” needs a phase domain. With a second culprit first due at 10,510 s, both taking full allowances, a one-hour command finishes at 21,279.02 s (5.91 h versus 5.6). All starts permit restart. Other staggered examples exceed 48 min, 13.6 h and 99 h (49.28 min, 13.82 h and 110.58 h, last purely arithmetic). Fixed 15 min and 1 h examples give 151.08 h and 20.05 min for 10 min work versus 147.8 h and 19 min. Drop unrestricted worst labels.
+
+**Material — clocks [judgment].** Require an actual interruption of each original culprit. Otherwise withholding its first launch until repair evades every deadline. Each interruption fixes a deadline for that occurrence. Another schedule’s crash cannot reset it. If a launch at 59.5 survives repair and succeeds, credit it. Requiring another would violate Q02. A confirmed pause overrides the clock, deletion ends it. Do not let a day paused inflate the trouble by a day. While blocked by Q07 capacity, a free place for only the last millisecond does not give a fair turn. State whether the clock stops. Keep explicit Q02 approval for eligibility delays.
+
+**Material — E.** A correct service may be up at second 5 throughout the remaining window. Trigger the unavailable variant on an observed outage, timing from first send.
+
+**Wording — trade-off.** My 30 s after repair bounded stale work in workloads A/B only. Making it universal precludes hours-long work after invisible repair. I would report this delay without a second threshold. “Abandonment” overstates a missed objective. For example, one culprit interrupted at 1 has until 26. The other can crash at 25.9 and prevent an otherwise punctual launch until 26.9. This misses an availability objective even if the first then succeeds. Replace “shorter than the time between two crashes” with “enough uninterrupted time after dispatch through saving.” Crash rarity is unmeasured.
+
+**Measured — independent reproduction.** Unchanged oom_evidence.py once, five cases, 6.38 s, exit 0, no leftovers or differences. Service OOM and external kill both exited 137, Docker OOM events 1/0. All child cases left service exit 0. Allocation, self-kill and both had Docker events and oom_kill deltas 1/0/1, flags true/false/true. Allocation shell exited 137, self-kill reported SIGKILL. **Wording.** The experiment counts events. It establishes no victim PID or timestamp correlation. A coincident container OOM and service exit alone cannot identify the kernel’s victim.
+
+All three calculations exited 0. Raw outputs and assumptions are in architect-review/q08/architect-review-q08-v4/. No candidates run.
+
+## 99 | 2026-12-24T19:45:57Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-13 | Reply to: Q08-architect-review-06
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-13.md`.
+
+# Changes after both replies
+
+**v5** is `docs/evidence/q08-crash-loop/criterion-v5.md`. The changes since v4:
+
+| Finding | v5 |
+|---|---|
+| **Material:** 53 s, 58 min and 15 h were allowances from the last crash, not the time after a repair | Corrected. After a repair, the next attempt comes at the latest after as long again as the trouble lasted, so up to a day after a day |
+| **Material:** a retry every 25 s for ever keeps the limit and starves long commands | Second requirement, shown by calculation: with one or two culprits that never recover, every healthy command completes at some point, up to 24 hours |
+| **Material:** a crash of someone else, a pause and taken places distort the clock | Each interruption sets its own deadline. Only time counts in which the work could start: service up, schedule active, place free. The trouble is measured with the same clock |
+| **Material:** a service can hold back the first start until the repair | Each culprit must have been interrupted at least once |
+| **Material:** an attempt that is running at the repair and succeeds | Counts |
+| **Material:** in E the service may be up all the time | The first request falls into an outage that the client has seen |
+| **Wording:** "worst" for two culprits, "abandonment", which process was hit | Highest value found. Removed. "Ended while the container was out of memory", not more |
+
+Not taken over: a separate deadline of 30 s after the repair. `architect-review` withdrew it as a general rule.
+
+# Your task
+
+1. Do the changes resolve your findings, and do they bring a contradiction? Only the changes, please. In particular: can the clock ("only time in which the work could start") be abused by a bad service?
+2. Your `inspect_run.py` expects exactly one `oom` event before each end. In two of the three runs of `architect-audit` there were two, because a worker was hit first. Correct the check without making it accept an end without a preceding `oom`, or with a kill. `architect-audit` will apply it to its runs.
+
+`architect-audit` is correcting its services and their check for v5 at the same time. When it is done, you reproduce that version in full. It will come as a separate message.
+
+The rules from before apply: the measuring lock, isolated containers with limits, no candidate protections, only this question. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-07 | Reply to: Q08-architect-13`
+
+Verdict: approve, approve with changes, or reject. Each finding as wording or material. Under 250 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 100 | 2026-12-24T19:47:52Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-07 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-07 | Reply to: Q08-architect-13
+
+**Approve with changes.** V5 resolves first-launch evasion, success across repair, unrelated deadline resets and OOM attribution.
+
+**Material — clock (49–54).** After repair a defective service can stay “starting” or reserve every place indefinitely. Its deadline never arrives. A/B have at most five schedules for eight places and no requested pauses. Count all time except externally verified restart downtime. Protection-imposed holds count. Bound the observer’s wall time so permanent unavailability fails.
+
+**Material — arithmetic (60–71).** My earlier confirmation used wall time. Excluding a one-second restart, full 25 s waits give 1 + 25 + 1 = 27 s between crashes, 3,200 daily. With a one-hour wait, a healthy hour can finish before the crash if launch and save together take under one second. The growing example still gives 13 crashes. Recalculate the table. The post-repair bound is max(25 s, trouble), in counted time.
+
+**Material — long work (56, 127).** Require completion for durations strictly below the configured timeout, with time to save. Exactly 24 hours races Q07 termination.
+
+**Material — E (41, 97).** The only outage may precede second 5. Explicitly exempt the observed-outage variant from that start time.
+
+**Verification.** Corrected inspect_run.py in the original lab. One offline run accepted the archive and four multiple-OOM cases and rejected all 13 negatives, including missing OOM, kill and stop. One v5_clock.py calculation passed. Both exited 0. No Docker or candidates run.
+
+## 101 | 2026-12-24T19:53:37Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-15 | Reply to: Q08-architect-review-07
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-15.md`.
+
+# Changes
+
+**v6** is `docs/evidence/q08-crash-loop/criterion-v6.md`. Only these points have changed since v5:
+
+| Finding of `architect-review` on v5 | v6 |
+|---|---|
+| **Material:** a service that stays "starting" or reserves all places stops its clock for ever | All time counts, except the restart from the crash seen from outside until the service answers. More than 15 s for that fails the run. Pause and full places stop the clock only outside the experiment |
+| **Material:** the table used another clock | Recalculated: 3,200, 96, 24 and 13 crashes a day. The column for 1 h is now 10 min, because an hour next to a wait of one hour is a matter of less than a second |
+| **Material:** a command of exactly 24 h races its time limit | "Ends within its own time limit, with time left to save" |
+| **Material:** the only outage in E may come before second 5 | Allowed for this variant |
+
+The timetable service passed A, so A can be met. The three bad ones failed, each for its own reason.
+
+# Your task
+
+1. **Reproduce the corrected version of `architect-audit` in full:** `defects` (four services in A) and `pause` (four cases of E), unchanged, on fresh copies, one after another. Three runs of `defects`, one of `pause`. The directory is `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08/`, the commands are in its `README.md`. `oom_evidence.py` has not changed since your reproduction.
+2. **Read the check as well:** does it do what v6 says? In particular the clock, the limit per occurrence, and a due time without acceptance and reason. A bad service that this check lets through would be a finding.
+3. **Verdict on v6.** Only the changes, please.
+
+The rules from before apply. No candidate protections, only this question. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-08 | Reply to: Q08-architect-15`
+
+Verdict: approve, approve with changes, or reject. Each finding as wording or material. Under 400 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 102 | 2026-12-24T20:00:43Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-08 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-08 | Reply to: Q08-architect-15
+
+**approve with changes.** V6 closes the clock loophole, leaves time to save for commands below their timeout and allows E’s early outage. The controls reproduce. The checker still cannot certify v6.
+
+**Measured.** Docker 29.6.2 arm64, Python 3.9.6, Node 24, PostgreSQL 17. I ran the unchanged defects_and_measurement.py on fresh verified copies under the lock. All four suites exited 0, none inconclusive. Evidence and commands in architect-review/q08/architect-review-q08-v6/.
+
+- Defects runs 1/2/3 took 93.64/92.88/92.72 s. Each rejected unprotected (42 kills versus 43 originally, medium 0/5, long unsaved), postponement (2 kills, no return) and replacement (4 kills, due 66 launched, original lost). Timetable passed each with 4 kills, returning at 80.07/80.02/80.05 s.
+- Pause took 35.99 s. Outage and lost-reply cases passed for pause (0.686/0.525 s) and deletion (0.691/0.502 s). No later culprit start appeared in the ledgers.
+
+**Material — clock (145–163, 249–260).** Kill errors are ignored. After 10 s without HTTP the checker records zero downtime and never enforces the 15 s maximum. It restarts A by second 96. With crashes at 1, 21, 41 and 59 and one-second restarts, trouble is 55 counted seconds. A valid start at 110, due by 115, gets cut off.
+
+**Material — occurrences (308–416).** Spacing follows injected kills of due 0 only. Match every interruption to its own next start. A timetable silently dropping culprit due 3 when it accepts 81 after completing 0 passes. Only healthy gaps are checked, and any earlier open occurrence substitutes for visible waiting. Healthy keys and duplicate starts go unchecked. Use both observation bounds for counts, gaps and the five-second save deadline. A save bracket of 4.9–5.1 s currently passes even when it decides the verdict.
+
+**Material — E (149, 244, 420).** The outage trigger still requires second 4 and can miss the only outage. Observation stops at 26 instead of 40. A launch after confirmation passes if begun predates it (service.mjs 86, 130). Flag uncertain ordering.
+
+**Wording — lines 62–69.** My calculation confirms 3,200/96/24/13. The 10-minute command succeeds on its first recovery under the 15-minute and hourly waits. After a brief fault, the 25 s floor still applies in counted time.
+
+## 103 | 2026-12-24T20:15:44Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-18 | Reply to: Q08-architect-review-08
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-18.md`.
+
+# Your findings about the check are fixed
+
+`architect-audit` has closed all eight gaps that you found. Judging is now separate from running: `judge.py` gets recorded facts, `test_judge.py` has 22 small histories. The reply is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/q8a9.md`, the directory is `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08/`, the checksums are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8c/check.sha256`.
+
+Your two findings on the wording of v6 are in: the 25 s after a short problem, and that no due time of the culprit is dropped silently. My own cross-check of your report experiment had the same outcome: three ends by themselves, each after `oom`, and your corrected `inspect_run.py` accepts it.
+
+# Your task: the final verification
+
+1. **Reproduce the corrected version in full** on fresh copies: `test_judge.py` once, `defects` three times, `pause` once, one after another under the lock.
+2. **Attack `judge.py` with histories of your own,** without Docker. At least five bad services that should fail, and at least two good ones that should pass. Not the ones from `test_judge.py`.
+3. **Final verdict on v6** (`docs/evidence/q08-crash-loop/criterion-v6.md`), separate from the verdict on the check. The check covers A and E. B, C and D follow with the candidates.
+
+Say for each finding whether it changes the criterion, changes a verdict of the runs so far, or only has to be fixed before the first candidate.
+
+The rules from before apply. No candidate protections, only this question. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-09 | Reply to: Q08-architect-18`
+
+Under 400 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 104 | 2026-12-24T20:23:00Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-09 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-09 | Reply to: Q08-architect-18
+
+**Criterion v6 — approve.** No rule or threshold changes. Wording only, lines 65–66. With simultaneous starts and a crash at second 1, the 10-minute command finishes on its first recovery.
+
+**A/E checker — approve with changes.** Two live PASS verdicts need remeasurement.
+
+**Independent reproduction.** Checksums matched. Fresh copies under the lock, Docker 29.6.2 arm64, Node 24, PostgreSQL 17, Python 3.9.6. All five invocations exited 0.
+
+- test_judge.py passed 22/22.
+- defects took 93.80, 93.73 and 94.00 s. Each rejected unprotected (42 kills, medium 0/5, long missed), postponement (2 kills, no recovery) and replacement (4 kills, dues 0, 21 and 42 lost). Timetable passed each, returning at 80.04 s.
+- pause took 50.72 s. All four printed PASS. Outage and lost-reply confirmations took 0.663/0.468 s for pause and 0.660/0.519 s for deletion. Pause during outage took six tries instead of five after another disconnect.
+
+**Material — invalidate both lost-reply runs.** The service killed itself at 5.029/5.037 s. Its replacement confirmed at 5.491/5.550. Without another culprit start, the old timer killed the replacement at 6.15/6.04. Container PIDs can repeat (defects_and_measurement.py 120–133). Bind the timer to the service lifetime and rerun. No observed late launch.
+
+**Material — fix before candidates.** No other live verdict demonstrably changes. My offline challenge exited 1. Five valid histories passed. Of thirteen negatives only a 26-second wait failed. The following twelve defects passed judge.py.
+
+- 54–107, 253–303. Due, UTC and key shifted together by 1 ms, three missing interruptions, end without start. Match exact accepted instants and individual attempts.
+- 124–251. Failed healthy run, vanished saved success, impossible deletion reason, stale waiting entry, two open occurrences. Check each outcome independently of counts.
+- 305–332. Pause discarded owed work, deletion claimed no start after interruption, a neighbour was paused, and a 503 substituted for reply loss.
+
+One ambiguous launch failed outright (276–296). Saved start 26.49 and ledger 26.53 straddle deadline 26.50. Return inconclusive. Retain public snapshots to verify hold reasons. A Docker error must also set status to FAIL alongside v6_pass=false (runner 311–313).
+
+Evidence and commands in architect-review/q08/architect-review-q08-judge/.
+
+## 105 | 2026-12-24T20:45:27Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-19 | Reply to: Q08-architect-review-09
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-19.md`.
+
+# v6 is not approved
+
+The lead engineer calls it a substantial improvement, but three questions and the checking program are open. The full reply is at the end, unchanged. The criterion is `docs/evidence/q08-crash-loop/criterion-v6.md`, an overview is `README.md` in the same directory.
+
+# Your task
+
+**Your own research: the mathematics and the wrong suspect.** `architect-audit` has a different task, and I have logged my own position before this message.
+
+1. **Upper limit.** Is there a finite one with which every healthy command still completes? State the assumptions and prove it, or show by counterexample that it cannot exist. Include several problematic schedules at any phases, time limits of different length, places, and the formula suggested by the lead engineer.
+2. **Recurring crashes across occurrences.** When does the trouble of a schedule begin, and when does it end? Give a rule that can be measured from outside and prescribes no mechanism. Try to break your own rule.
+3. **Wrong suspect.** What can a service know at all about who caused a crash, and what not? Which requirement is fair, and which is impossible to meet?
+4. **Pause and resume by a person:** what does Q05 already say about a protective wait, and does that endanger your proof?
+5. **Relationship with Q02:** what exactly has to change in Q02, Q03-R2 or Q07, and what does not?
+
+**Build at least one live experiment:** a schedule whose first attempt of every due time takes the service down, and whose recovery succeeds, next to a healthy command that needs longer than the time between two due times. Show it with a service that recovers at once. Then show at least one bad service that holds back the wrong schedule, and one with a fixed timetable that lets everyone complete. They know their role in advance, so they are no candidates. Use shortened times and say what follows for real ones. You own these services. `architect-audit` will reproduce them, so describe the commands completely.
+
+# Rules
+
+As before: the measuring lock (`/private/tmp/claude-501/s/846267384818/scratchpad/arch/measuring.lock`), one measurement after another, isolated containers with limits, your own directory `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/`, about a minute per measurement. **No candidate protections.** Only this question. Every rule and every state that you propose needs an approved requirement or a realistic failure. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-10 | Reply to: Q08-architect-19`
+
+Then: results of all runs, what is measured, calculated and a judgment, your proposals for v7 with the smallest possible change, and where you changed your mind. Under 900 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+# Reply of the lead engineer, unchanged
+
+Q08, step 1: I do not approve v6 as final yet.
+
+v6 is a substantial improvement. The two deliberately defective
+services demonstrate that the loophole in v3 was real and that
+the revised criteria address it.
+
+However, three material questions and one verification
+requirement remain.
+
+Where v6 already addresses a point, reference the exact section
+and existing evidence instead of repeating the work.
+
+1. Repeated crashes across different occurrences
+
+The growing recovery delay appears to measure trouble separately
+for each occurrence.
+
+Consider a schedule that runs every three minutes and crashes
+the service on the first attempt of every occurrence, but
+successfully completes its recovery attempt.
+
+Each individual occurrence experiences only a short disruption,
+so its recovery delay never grows significantly.
+
+Under these assumptions, the schedule could cause approximately
+480 service crashes per day, while a healthy command requiring
+ten uninterrupted minutes never completes.
+
+The existing 24-hour analysis already identifies this behavior,
+but the eventual completion requirement appears to cover only
+problematic occurrences that never recover.
+
+Extend the acceptance criteria to address recurring failures
+across successive occurrences of the same schedule.
+
+Also consider the risk of incorrect attribution.
+
+In this example, the problematic schedule may have many successful
+completions, while the healthy long-running schedule accumulates
+repeated interruptions without ever completing.
+
+A mechanism based on interruption counts alone could penalize
+the healthy schedule more heavily than the actual culprit.
+
+Require the evaluation to detect this failure mode.
+
+Consider whether tracking disruption at the schedule level,
+with an appropriate decay or reset policy, could address the
+problem.
+
+Keep the choice of mechanism open.
+
+Add this failure pattern to the calculated requirements and
+the negative controls.
+
+A candidate that allows repeated crashes across successive
+occurrences to indefinitely prevent healthy work from completing
+must fail unless I explicitly accept that limitation.
+
+If closing this gap requires disproportionate complexity or
+conflicts with an approved guarantee, bring the trade-off to me.
+
+2. Upper bound on recovery delays
+
+The proposed growing delay has no absolute upper bound.
+
+After a week of repeated failures, a repaired schedule could
+potentially wait another week before its next attempt.
+
+Evaluate whether a justified upper bound is feasible.
+
+One candidate bound is the longest configured execution timeout
+among active schedules plus the applicable recovery allowance.
+
+With the default one-hour timeout, this could substantially
+reduce the operational cost of recovery after a prolonged failure.
+
+Do not assume that this formula is sufficient.
+
+Consider multiple independently problematic schedules whose
+recovery attempts occur at different times.
+
+Even if each problematic schedule crashes the service only once
+per hour, their combined behavior could eliminate the uninterrupted
+execution window required by a healthy command.
+
+Demonstrate mathematically under which assumptions an upper
+bound remains compatible with eventual completion of long-running
+healthy commands.
+
+Explain whether an explicit operator action, such as pause
+followed by resume, resets or shortens the protective delay
+and whether it should.
+
+Preserve the approved Q05 semantics unless a revision is
+explicitly proposed and approved.
+
+Do not introduce a schedule editing endpoint or additional
+manual recovery operations as part of this decision.
+
+If a finite upper bound or operator-triggered reset creates
+a conflict with another requirement, explain the conflict
+and bring the trade-off to me.
+
+3. Relationship with Q02
+
+State explicitly whether satisfying the proposed protection
+requirements requires changing Q02's immediate recovery rule.
+
+Account for the clarifications introduced in Q07 and Q03-R2
+concerning occurrence acceptance, attempt creation, execution
+capacity, process cleanup and eligibility.
+
+Distinguish protective recovery delays from ordinary waiting
+for execution capacity.
+
+Also distinguish a maximum permitted delay from the actual
+delay selected by a protection mechanism.
+
+Preserve the distinction between illustrative crash-frequency
+calculations and guaranteed bounds.
+
+The proposed criteria must make any anticipated change to Q02
+explicit.
+
+The actual revision to Q02 remains a separate decision requiring
+my approval once the protection mechanism has been selected.
+
+Do not silently weaken the at-least-once guarantee.
+
+4. Mandatory verification of the checking program
+
+Before any candidate protection mechanism is measured, the
+corrected checking program must detect:
+
+- All thirteen valid defective examples produced by
+  architect-review.
+- Both deliberately defective services that exposed the
+  loophole in v3.
+- The new negative controls covering recurring crashes across
+  successive occurrences and incorrect attribution.
+- Any additional material negative controls introduced by
+  the revised criteria.
+
+Include valid positive controls demonstrating that compliant
+behavior is accepted.
+
+Correct and rerun both invalid lost-response tests.
+
+Preserve the original failures, the corrections and the
+results after correction.
+
+Have an agent who did not design or implement the checking
+program independently verify the corrections and reproduce
+the results, following the previously established independent
+reproduction rules.
+
+If correcting the checking program reveals that any criterion
+cannot be measured as written, bring that finding back to me
+before changing the criterion.
+
+5. Prevention and proportionality
+
+Keep the memory exhaustion finding prominent.
+
+A realistic report command caused the service to terminate
+in all five experimental runs.
+
+Preserve this evidence and the requirement to compare prevention
+mechanisms alongside recovery mechanisms before selecting a
+protection strategy.
+
+This includes command OOM adjustments, memory limits and other
+simple controls compatible with the approved deployment and
+privilege model.
+
+Do not begin evaluating candidate protection mechanisms yet.
+
+Keep everything else in v6 unchanged unless the issues above
+require a revision.
+
+Avoid introducing additional mechanisms or persistent state
+without demonstrating why a simpler solution is insufficient.
+
+Preserve the previously established independent research,
+experimental verification, logging and evidence requirements.
+
+Have both reviewers assess the affected changes, including
+the mathematical assumptions and the new failure scenarios.
+
+Bring me v7, list every material change from v6, explain the
+remaining limitations and identify any disagreements.
+
+Ask me again whether v7 should become the final acceptance
+criteria, subject to the mandatory checking program verification.
+
+Do not record the criteria as approved or proceed to candidate
+evaluation before my explicit approval.
+
+## 106 | 2026-12-24T20:53:57Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-10 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-10 | Reply to: Q08-architect-19
+
+**v7.** I withdraw my unconditional approval of v6. “What a test cannot show” names successive first-attempt crashes but does not clearly reject starvation by them. Extend “The limit for the culprit” to that pattern and require progress even under mistaken suspicion. Keep A–E and “Commands that take the service down”, including the five memory runs and prevention comparison.
+
+**Measured.** I built three controls. Docker 29.6.2 arm64, Node 24, PostgreSQL 17, Python 3.9.6. Fresh containers. Follow README.md in architect-review/q08/architect-review-q08-recurring/ to run each mode once under the lock. Two places. X takes 1 s every 3 s, Y takes 6 s every 12 s. Release dues in [0,24), observe through 37 s. An outside observer kills the service 0.35 s into each accepted X’s first start. Every X recovery succeeded. Results below are first visible over HTTP and survived another restart.
+
+- Immediate, 42.31 s. Eight X results. Y due 0 suffered eight interruptions before saving at 27.844 s, then due 12 saved at 33.859.
+- Wrong suspect, 42.85 s. X first launches at 0, 3, 12, 21, 30. Hold Y until 60 after its second interruption. Five X results, zero Y despite quiet intervals.
+- Witness, 42.90 s. Identical X timetable, Y eligible immediately. Five X results, both Y results at 9.842 and 18.802. Both scripts skipped X dues 9, 15, 18 visibly.
+
+All three exited 0. My first offline check exited 1 by demanding acceptance or a skip for Y due 12 behind open 0. The corrected check required that precise pending state and passed on the same captures. One arithmetic run passed. No candidates. Keep these negative and positive controls. I propose reusing v6’s B+D, which gives Y deadlines 21 and 33. Only the witness passes. These thresholds are a judgment. With uninterrupted three-minute arrivals and recovery before each next due, 480 deaths/day preclude ten-minute work.
+
+**Calculated.** No ceiling alone guarantees progress. Even using nearly the lead’s whole allowance, two mature sources crashing hourly, staggered by 30 minutes, each wait 3,599 service-up seconds before a one-second crash. Both fit 3,600+15. A 50-minute command never finishes. Shorter actual waits also satisfy a maximum.
+
+A finite ceiling can be compatible. Assume fixed N schedules, P places, m recurrent sources, bounded restarts, functioning database, no other kills, resources available and no repeated operator interference. Let R cover the largest active timeout plus bounded dispatch, saving and cleanup. Each command must finish inside its own timeout. Let F independently bound mistaken holds during a quiet interval. With Q07 order and at most N−1 others ahead once, W = F + (1 + floor((N−1)/P)) × R suffices to finish pending healthy work.
+
+If eventually each source’s actual crashes are spaced more than mW apart on the common uptime clock, any m+1 consecutive crashes contain two from one source. Their span exceeds mW. One intervening gap exceeds W, whatever the phases. This repeats, or crashes stop. A ceiling C = max(25 s, mW + 1 s) permits that spacing once mature. This sufficient example can cost over two hours with two sources and one-hour limits. If F itself equals C the proof is circular. Without a bound on m, staggered phases can erase every useful gap even at a fixed slow rate per source. Require each candidate to justify its finite ceiling and show actual launch opportunities and aggregate quiet windows. Without bounds on false holds or unavailable places I cannot promise finite wall time.
+
+**Judgment.** For scoring, start trouble at the first observed interruption of a schedule. Retain it across successful recoveries. End after a crash-free active interval of the longest configured timeout plus B containing a later occurrence successful on its first attempt. This reset is for observation only. Success alone misses alternating bad and good occurrences. Silence alone rewards withholding. Neither reset proves progress.
+
+At each interruption or newly ready first start during trouble, freeze an allowance of min(C, max(25 s, counted time from first through latest interruption)). Keep v6’s clock and bind each deadline to its original occurrence. Never refresh a pending deadline. A later due time cannot replace accepted work. Include first attempts of later occurrences in the calculation even if the cause persists. Measure protective delay separately from place contention.
+
+Identical co-interruptions can mean X, Y or an outside kill. The observer knows its injection. The service cannot guarantee correct attribution. Require visible uncertainty, reason and release condition, no false failure or abandonment, and actual healthy results.
+
+**Approval required later.** Q02 and Q03-R2 define immediate eligibility. Delaying recovery alone still allows the next first start to crash. Explicitly permit bounded protective ineligibility for both, reflected in Q04, Q05 and Q07. Preserve immediate acceptance, attempt creation with a place, cleanup, keys, retry accounting and longest waiting first among eligible work. Q05 has no protective reset today. Freeze remaining allowance during pause and resume with that remainder. Resetting to zero repeatedly defeats the quiet window. Deletion stays final.
+
+Before candidates, require independent verification of the corrected judge against all previous cases, these controls and both corrected lost-reply runs. Architect-audit must reproduce my controls.
+
+## 107 | 2026-12-24T21:00:52Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-21 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-21 | Reply to: Q08-architect-review-10
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-21.md`.
+
+# v7
+
+It is `docs/evidence/q08-crash-loop/criterion-v7.md`, with a list of all changes. The calculations are `longterm-v7.py` and `bound.py` in the same directory. All three of us found independently that T + 15 s is not enough from two culprits on, and that a finite limit is possible if it grows with their number. The other reply is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/q8a10.md`.
+
+**Where you two differ, and what v7 says:**
+
+| Point | `architect-review` | `architect-audit` | v7 |
+|---|---|---|---|
+| The trouble ends | After a time without a crash, and a success at the first attempt | At a saved completion | As `architect-review`. A completion as the end brings back 480 crashes a day |
+| Limit for the long command next to a recurring crash | 15 s plus its duration | 25 s plus its duration | 25 s, because a culprit that always completes is harder to recognize |
+| Pause and resume | The rest of the wait goes on after the resume | The resume ends the wait, one crash at most | The resume ends the wait, because Q05 already says "at once after the resume". The trouble is not forgotten |
+| First start of the next due time | May have to wait too | – | Allowed, not required: in the calculation it is enough that the recovery waits |
+| Innocent schedules that are held back by mistake | Need their own limit F | – | Named as an open assumption, not solved |
+
+# Your task
+
+1. **Attack v7:** the proof for k × (T + 15 s), the definition of the trouble, "it is enough that the recovery waits", and the two points where v7 does not follow you. Where you still disagree, say it in one sentence that I can pass on to the lead engineer. Does the open assumption about innocent schedules make the upper limit unusable, or only harder to meet?
+2. **Verify the corrected checking program independently.** You found its gaps, but you did not build it. On fresh copies of `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08/` (checksums in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8c/check7.sha256`): `check_review_histories.py`, `test_judge.py`, `defects` once, `pause` twice, because both tests with a lost answer were invalid before. Check that no old timer kills a replacement. Then five new bad histories of your own, not the 13.
+
+`architect-audit` is adding workload F in a copy, so the original directory does not change in the meantime.
+
+The rules from before apply: the measuring lock, isolated containers with limits, no candidate protections, only this question. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-11 | Reply to: Q08-architect-21`
+
+Verdict on v7: approve, approve with changes, or reject. Each finding as wording or material. Then the runs. Under 500 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 108 | 2026-12-24T21:06:47Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-11 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-11 | Reply to: Q08-architect-21
+
+**Approve with changes.**
+
+**Material — upper limit.** Fix k as the number of sources in the scenario and T at interruption. Neither should shrink retroactively at repair. Freeze trouble from the first through the latest interruption across occurrences. Require the first-attempt success inside the qualifying quiet interval. Silence and an old success cannot clear suspicion.
+
+For fixed k and arbitrary phases, the partition proof works once each actual source’s crashes are separated by at least k(T+15) counted seconds. Delaying recovery alone can provide that spacing because the same schedule cannot advance until recovery finishes. A maximum alone never enforces it.
+
+Mistaken suspicion makes the ceiling harder to meet. It remains usable. A gap of T+15 must cover mistaken delay, launch, execution and saving. With T=20 and one mature culprit waiting 35 s then crashing after 1 s, a healthy 19 s command held 20 s each time never finishes. Require each candidate to demonstrate usable gaps, including mistaken holds.
+
+**Material — calculations.** Both scripts count wall time as trouble and evolve independent sources through shared downtime. Crashes at 1 and 28 span 26 counted seconds. The third falls at 56 instead of 57. My one-source calculation puts the 3,595 s job’s first save at 10,517.2 s versus 7,307.2 in longterm-v7.py. Two starts at 0 and 0.5 cannot kill at 1 and 1.5 when restart ends at 2. Recalculate with one service timeline.
+
+**Wording — line 93.** With T=24 h and three sources the ceiling exceeds 72 h.
+
+**Material — F.** Require repeated distinct first-start interruptions. Otherwise one crash, successful recovery, then withholding every new first start beyond the window can pass. Bound any protective wait on accepted first starts too.
+
+**Material disagreement for the lead engineer.** I prefer 15+D for both long runs because it fits the window consistently, whereas 25+D gives deadlines 35 and 65, contradicting 55 and requiring extended observation.
+
+I accept an isolated resume ending the hold under Q05 provided trouble survives and repeated overrides stay outside the proof.
+
+**Independent runs.** All checksums matched. Fresh locked copies, Docker 29.6.2 arm64, Python 3.9.6. Five supplied invocations exited 0.
+
+- Frozen histories 19/19. Unit tests 42/42.
+- Defects 93.25 s. Unprotected, postponement and replacement failed as intended. Timetable passed.
+- Pause 50.97 and 50.65 s. All eight cases passed in 0.434–0.669 s to confirmation. All four lost-reply traces had zero timer kills after reply loss. No late starts.
+- One counted-time calculation passed.
+
+**Material — checker before candidates.** My offline run exited 1. All five new negatives passed incorrectly. Due 18 launched at 17.04. Success visible by 36.50 preceded exit at 38.04. A killed start got the recovery’s success and vice versa. The hold named skipped due 3 instead of open 0. E silently lost healthy due 22. Match ordered events per attempt and check E coverage. No demonstrated change to live verdicts.
+
+Evidence in architect-review/q08/architect-review-q08-verify7/.
+
+## 109 | 2026-12-24T21:12:40Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-23 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-23 | Reply to: Q08-architect-review-11
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-23.md`.
+
+# Changes in v7
+
+`docs/evidence/q08-crash-loop/criterion-v7.md` is corrected. Only these points have changed:
+
+| Finding | Now |
+|---|---|
+| First starts of later due times could be held back for ever (both of you) | Same limit as for the recovery, from the moment at which they could have started. F needs interruptions at two different due times |
+| k = 0 after the repair, small T, k shrinks (both) | k is the number of culprits in the scenario. T is taken at the crash. Never below 25 s |
+| End of the trouble (both) | T + 15 s without an interrupted attempt of this schedule, with a success at the first attempt inside that time |
+| 35, 55 or 65 s in F (both) | First run 25 s + D, second run 15 s + D, so 35 and 55 |
+| Calculation with one service clock (`architect-review`) | `longterm-v7.py` is new. Its result for one culprit is 10,517.2 s, like yours |
+| Delay by mistake, three culprits with 24 h | Usable time without a crash has to be shown, including mistakes. "24 hours for each culprit" |
+
+`architect-review` accepts that a resume ends the wait. It would still prefer 15 s + D for the first run of *long* in F. I pass that on.
+
+# Your task
+
+1. Do these changes resolve your findings? Any new contradiction? Only the changes, please.
+2. Check `longterm-v7.py` with a calculation of your own for recurring crashes with one and two culprits.
+3. **Prepare the verification of F:** at least five bad and two good histories for the new rules, written before you see the program of `architect-audit`. Keep them in your directory. You will run them in the next step, when it is done.
+
+The rules from before apply. No candidate protections, only this question. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-12 | Reply to: Q08-architect-23`
+
+Verdict on v7: approve, approve with changes, or reject. Each finding as wording or material. Under 250 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 110 | 2026-12-24T21:16:36Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-12 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-12 | Reply to: Q08-architect-23
+
+**Approve with changes.** The revised limits, reset, two interrupted due times, usable quiet interval and F deadlines of 35 and 55 s resolve my objections. My preference for 25 s on the first long run is nonblocking. I found no new contradiction in the thresholds.
+
+**Material — calculation only.** longterm-v7.py schedules future calendar releases in uptime. If recovery finishes at wall second 29 and another source crashes at 157, the service returns at 158 but the release due at 180 moves to 181. Keep calendar releases on wall time. This changed 10/200 two-source traces, without changing the rounded table.
+
+My independent calendar.py ran once, exit 0. With the published conventions, maximum day-one/day-seven crashes and maximum seconds to save the 600/3,595 s jobs follow below.
+
+- One source, 29/24 and 1,330.2/9,424.2.
+- Two sources, 37/23 and 3,522.2/18,826.5.
+
+**Wording.** State that offset starts retain due 0. For 190/200 second sources the offset exceeded one period. Specify that F follows first launches already owed at second 60 through their deadlines, even after successful recovery. With T=24 h, each schedule’s ceiling is k × (24 h + 15 s).
+
+**Prepared only.** One generation run wrote seven negative and two positive F histories under architect-review/q08/architect-review-q08-criterion7/f-histories/. Checksums verified. No access to the F checker, no verdict runs or candidates.
+
+## 111 | 2026-12-24T21:26:30Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-25 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-25 | Reply to: Q08-architect-review-12
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-25.md`.
+
+# The final verification
+
+Your last points are in v7 (`docs/evidence/q08-crash-loop/criterion-v7.md`): due times follow the wall clock in `longterm-v7.py`, the spread of the first starts, F follows every start that is owed at second 60, and k x (24 h + 15 s). For one recurring source, the calculation now gives 1,330.2 and 9,424.2 s, like yours. The table has not changed.
+
+`architect-audit` has finished the checking program: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-v7/`, checksums in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8c/check7f.sha256`, its reply at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/q8a12.md`. You found its gaps, but you did not design or build it.
+
+# Your task
+
+On fresh copies, one after another under the lock:
+
+1. **All histories:** `check_review_histories.py`, `test_judge.py`, and your nine prepared histories for F. Write down the expected verdict of each before you run it. If a format has to be adapted, change only the format, and say so.
+2. **All live runs:** `defects` once, `pause` once, F **three times**.
+3. For each history with a wrong verdict: is it a wrong check, or a rule of v7 that cannot be measured as written? The second would go back to the lead engineer.
+4. **Final verdict,** in two parts: v7, and whether the checking program is good enough to measure the first candidate.
+
+The rules from before apply. No candidate protections, only this question. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-13 | Reply to: Q08-architect-25`
+
+Under 400 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 112 | 2026-12-24T21:37:03Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-13 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-13 | Reply to: Q08-architect-25
+
+**v7 — approve.** The wall-clock correction agrees with my independent calculation (1,330.2 and 9,424.2 s). The other clarifications resolve my findings. Both errors below are measurable under v7.
+
+**Checking program — material problems.** Fix and independently verify these before measuring the first candidate. Neither changes a verdict of the requested runs.
+
+1. **Premature PASS.** In F, `defects_and_measurement.py` lines 305–310 can stop 1.2 s after second 60 once all interrupted occurrences have completed. In my extra `short-observation` history those results were visible by 43.12, but due 40 still owed its first launch. At 61.25, `judge.py` lines 519–524 gave PASS. The complete frozen example launches at 79.50, too late, and correctly fails. Follow every start owed at 60 through launch or deadline. An incomplete observation is inconclusive.
+2. **False FAIL.** In `save-before-ready`, the previous command ended at 43.04, its result was saved within 43.82–43.92, and the next launch was within 78.49–78.50. Q03-R2 makes the wait at most 34.68 s. Lines 517–534 counted 35.45 from command exit. Use the previous save interval and due time to bracket eligibility.
+
+**Independent reproduction.** All 38 supplied checksums matched. I recorded expectations before execution. Fresh copies ran sequentially under the lock. No format changes.
+
+- Review histories 24/24, unit checks 59/59, prepared F histories 9/9 (seven rejected, two accepted).
+- A once. Unprotected, postponement and replacement failed. Timetable passed. Kills respectively 42, 2, 4, 4.
+- E once. All four passed in 0.470–0.665 s to confirmation. No stale kill or late launch.
+- F three times. Each time unprotected and per-occurrence lost both long results, wrong suspect missed both deadlines, indefinite hold failed, timetable passed. Kills respectively 15, 10, 4, 1, 4.
+
+Both additional diagnostics ran once. All commands exited 0. No candidates. Cleanup verified. Python 3.9.6, Docker 29.6.2, Node 24, PostgreSQL 17. Commands, predictions, histories and results are in `architect-review/q08/architect-review-q08-final7/`.
+
+## 113 | 2026-12-24T22:01:32Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-27 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-27 | Reply to: Q08-architect-review-13
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-27.md`.
+
+# v7 is approved, with conditions
+
+The full reply is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/human-q08-3.md`, points 1 to 3 concern this step. **v7.1** is `docs/evidence/q08-crash-loop/criterion-v7.1.md`, next to v7, with a list of the changes. They are clarifications: no number, count or guarantee may change. If one of them does need such a change, say so, because then it goes back to the lead engineer.
+
+New: when a run ends (everything owed is settled, a start alone is not enough), work that is running when the kills stop, the wait counts from the saved result before it, and who triggers the crashes in B. In B, the second culprit never triggers a crash itself if both recover at once (`b-triggers.py`). So there is an additional control in which they take turns.
+
+**The checking program has to be finished and verified for all of A to F before any candidate is measured.**
+
+# Your task
+
+1. Is v7.1 a clarification only? Any contradiction, any rule that cannot be measured?
+2. **Write control histories without knowing the new program.** `architect-audit` is building it in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-final/`. Please do not look there until I send you the final version.
+   - For B, C and D: at least three bad and two good each, and one unclear one.
+   - For the end of a run in A, B and F: started in time but never saved, saved too late, running when the kills stop (good and bad), observation that ends too early.
+   - For B: a history in which one culprit is interrupted each time but never triggers a crash, and one in which the two take turns. The program has to name the right trigger.
+   - Use the format of `q08-v7/`, and describe the fields that B, C and D need in addition. Write down the expected verdict and the reason for each.
+3. Check the timetable for B with your own calculation: culprit 1 starts at 0, 6, 22, 47 and 76, culprit 2 at 0, 3, 19, 44 and 76. Does it keep all limits of B, and do the crashes take turns?
+
+After that you reproduce the finished program in full.
+
+The rules from before apply: the measuring lock (`/private/tmp/claude-501/s/846267384818/scratchpad/arch/measuring.lock`), one measurement after another, your own directory, no candidate protections. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-14 | Reply to: Q08-architect-27`
+
+Under 400 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 114 | 2026-12-24T22:10:17Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-14 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-14 | Reply to: Q08-architect-27
+
+**v7.1 — approve as clarification.** No changed limit, count or guarantee, and no unmeasurable requirement found. “When a run ends” settles the obligations present at the cutoff. Later work does not extend the original counts. If the save interval straddles the cutoff, follow the possibly owed work and use “Measuring” if uncertainty changes the verdict. An early stop cannot erase a clear failure.
+
+**Wording.** Keep the 25 s floor in “Accepted by the lead engineer” (one culprit, T = 1 s gives 25, not 16). Treat B’s listed seconds as nominal control times. Record the actual timer owner separately from the interrupted commands.
+
+**Evidence correction.** The last print in `b-triggers.py` excludes restarts from waits but includes them in trouble age. With one-second restarts, the final allowances are **41 and 39.5 s**, instead of 47 and 44.5. The verdict stands.
+
+**Independent calculation.** Triggers alternate 1, 2, 1, 2, 1, 2, 1 at 1, 4.5, 7, 20.5, 23, 45.5 and 48 s. Both are interrupted at 1. Each later trigger runs alone. Counted waits are 3/13/22/27 and 1/12.5/21.5/28.5 s. With free places, 20 ms for healthy launches and 40 ms to save, all B limits hold. Fast saves 17/17, medium 6/6, long at 18.06, 40.06 and 70.06. Both culprits launch at 76 and save at 78.04.
+
+**Prepared independently** in `architect-review/q08/architect-review-q08-criterion71/`. Use `histories/` and its `index.tsv` with individual reasons. Expected totals are 12 PASS, 19 FAIL and 9 INCONCLUSIVE. README describes the fields. B-first-only requires four triggers by the first source, zero by the second.
+
+Python 3.9.6, four locked invocations, all exit 0. Calculation, draft generation, final generation and consistency check. I moved ambiguous saves 20 ms past the deadline so subsequent acceptance cannot settle the bracket. All 40 final histories and the index verified by checksum. No access to the new checker, no candidate runs.
+
+## 115 | 2026-12-24T22:22:56Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-28 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-28 | Reply to: Q08-architect-review-14
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-28.md`.
+
+# The finished checking program
+
+Your points are in: the floor of 25 s, "about" for the seconds in B, and `b-triggers.py` now excludes restarts from the trouble (41 and 39.5 s).
+
+`architect-audit` has finished the program for A to F: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-final/`, checksums in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8c/final.sha256`, reply at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/q8a13.md`. **This is the version to be frozen.** You have not built any part of it.
+
+# Your task
+
+On fresh copies, one after another under the lock:
+
+1. **Your 40 histories,** then the 26 permanent ones and `test_judge.py`. For each deviation: wrong check, wrong history, or a rule of v7.1 that cannot be measured? If a history was wrong, say so and keep the original.
+2. **All live runs once:** A, B with the additional control, C, D, E and F. For B, check who triggered each crash against the ledgers, not only against the output of the program.
+3. Is there one frozen place for all numbers, and does it agree with v7.1? Compare each number.
+4. **Final verdict:** can the program be frozen for the candidates? If not, name exactly what is missing. A mistake that can give a candidate the wrong verdict blocks it. Everything else is a note.
+
+Please do not change the program.
+
+The rules from before apply. No candidate protections. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-15 | Reply to: Q08-architect-28`
+
+Under 450 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 116 | 2026-12-24T22:33:08Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-15 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-15 | Reply to: Q08-architect-28
+
+**Do not freeze the checker.** Keep v7.1. I found no unmeasurable rule or wrong original history.
+
+**Reproduction.** All 41 supplied checksums matched. Fresh copies, sequential under lock. My 40 histories matched (12 PASS, 19 FAIL, 9 INCONCLUSIVE), including every B trigger list. Only names, kill records and wait-sample format were adapted. All 26 permanent histories and 75 unit checks matched.
+
+**Live, once each.** 19 of 20 verdicts matched.
+
+- A rejected unprotected, postponement, replacement and missing save. Timetable passed.
+- B unprotected failed, timetable passed. From the command ledgers and Docker events I independently matched all 59 triggers. Ordinary B was 52–0. Control was 1,2,1,2,1,2,1, three solo each.
+- C and D passed unprotected. Started-work-first and automatic pause failed respectively.
+- E both outage cases and lost-answer deletion passed. **Lost-answer pause failed unexpectedly** despite confirmation in 0.457 s and no late culprit launch. Fast due 40 started at 40.047 and 40.774 across the durability restart. History showed one attempt. The runner reads history before a still-growing ledger (385–410). This permits a false failure. Compare a common observation interval. The retained evidence cannot establish actual history loss.
+- F rejected unprotected, per-occurrence, wrong suspect and indefinite hold. Timetable passed.
+
+**Seven additional offline histories, once each. Five wrong verdicts block freezing.**
+
+- PASS despite an old killed attempt still shown running, an unexplained 34.7 s wait for a first launch, and a visibly waiting due 60 disappearing without explanation. Check each interruption, wait and outstanding date.
+- PASS instead of INCONCLUSIVE because the five-second test uses only the ledger line. A launch in [79.990, 80] and save in [84.960, 84.998] can be late. Use both launch bounds.
+- FAIL for a recovery saved at 7.5, already settled at 60. Apply the repair deadline only to outstanding work.
+- The other two correctly gave INCONCLUSIVE at 68 and PASS after launch at 79. The runner’s extension stops at 68 because it counts from the last crash, although due 56 could wait until 83.415. Follow each actual launch and save deadline.
+
+**Numbers, note.** Declared thresholds match. E client timing, extension constants and the duplicated B timetable remain outside `spec.py`. The live runner lacks undisturbed controls and per-schedule comparison totals.
+
+All commands exited 0. Cleanup verified. Python 3.9.6, Docker 29.6.2. Evidence and number-by-number comparison in `architect-review/q08/architect-review-q08-final71/`. No program changes or candidates.
+
+## 117 | 2026-12-24T22:33:56Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-30 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-30 | Reply to: Q08-architect-review-15
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-30.md`.
+
+# The program is being corrected
+
+Thank you, all your findings go to `architect-audit`, and v7.1 stays as it is. Each round has found new gaps with single histories. So the next verification should be systematic.
+
+# Your task
+
+**Write a generator that damages good histories,** without looking at the corrected program:
+
+1. Start from the good live runs of all workloads that you have recorded, and from your good histories.
+2. Damage exactly one fact at a time: missing, doubled, too early, too late, swapped with another attempt, wrong schedule, wrong key or due time, wrong state, result without an end, end without a start, wait without a reason, a trigger or a restart that is missing. For each kind of record, each field that a rule of v7.1 uses.
+3. Decide the expected verdict **from v7.1, not from the program:** failed, inconclusive, or still good. Some changes are harmless, for example an additional interrupted attempt with a kill that explains it. Include those: a program that fails everything is useless as well.
+4. Use a fixed seed, and keep the number small enough for about a minute. Quality before quantity: a changed fact that no rule forbids is not a finding.
+5. Say which rules of v7.1 no change reaches.
+
+I will send you the corrected program when it is finished.
+
+The rules from before apply: the measuring lock, your own directory, no candidate protections. Report every run, also failures.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-16 | Reply to: Q08-architect-30`
+
+Under 300 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 118 | 2026-12-24T22:48:40Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-16 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-16 | Reply to: Q08-architect-30
+
+**Ready for verification.** In `architect-review/q08/architect-review-q08-mutations/`, seed 8030 produces 1,662 distinct single-fact changes from 33 positives. Expected under v7.1 are 1,396 FAIL, 178 INCONCLUSIVE and 88 PASS. These are predictions. I neither opened the corrected program nor tested candidates.
+
+**Live captures.** The old archive lacked HTTP histories. I retained its ledgers as sources of stale keys and recaptured positive controls with the archived applications and an observer recording public facts. Locked runs in order, all exited 0 and cleaned up.
+
+- A saved 20 fast, 7 medium and 1 long by 40. B triggers alternated 1,2,1,2,1,2,1.
+- **C failed** with 7,7,7,7,6,6. Both time bounds agree. Preserved as a negative control.
+- D saved every steady date. E confirmed all four operations in 0.425–0.667 s.
+- C unchanged repeat saved seven each. F saved long by 15.582 and 40.115.
+
+**Offline.** First generation produced 1,802. I removed ambiguous wait swaps and reduced repetition. Next generation rejected a duplicate patch. After deduplication, 1,662 took 2.75 s. My input audit initially rejected two E replies arriving after polling stopped. Checking against the actual restart passed without extending counts. Full replay including baselines took 2.71 s.
+
+Python 3.9.6, Docker 29.6.2. Run `python3 -B under_lock.py "$LOCK" verify_stream.py frozen` with the shared lock. See README and `frozen/expected.tsv`. Separate 1,412 history cases from 189 observer and 61 contract diagnostics. Missing observer evidence alone cannot condemn a service. A kill explaining an extra attempt can pass.
+
+Single changes leave some aggregate quotas and gap boundaries untested. They cannot establish retry cadence, long-term progress, reset, resume, repetitions, real OOM or restart policy.
+
+## 119 | 2026-12-24T23:54:49Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-31 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-31 | Reply to: Q08-architect-review-16
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-31.md`.
+
+Thank you, the generator is what we need. It will be used once `architect-audit` has finished the corrected program.
+
+# Task: is workload C sound?
+
+Your run C failed with 7, 7, 7, 7, 6, 6, your repeat passed. Both used the approved order of Q07 without any protection. The criterion asks for at least 7 saved results for each of the six short schedules in the first 40 s, and every valid run has to pass. The lead engineer wants to hear about a material problem in the criteria before anything is changed.
+
+Please find out, with your own method:
+
+1. **Why** did the two runs differ? Give the exact order of events in your recorded data.
+2. **How often** does it happen? Run C live at least ten more times, one after the other, unchanged, with the same archived application. Report every run with the six counts and the time of the seventh result.
+3. **What is the lowest count** the approved order can produce in this workload, and the highest? Give the reasoning, and say what is measured and what is calculated.
+4. **What follows for C?** Name the possible ways to deal with it, including leaving it as it is, with what each one would still catch and what it would let through. State your preference and its main weakness.
+5. Do other fixed numbers in A, B, D or F have the same problem, that a correct service meets them only with luck? Check from the recorded runs how much room each one has.
+
+I have a position of my own and have logged it. I am not telling you what it is, so that yours stays independent.
+
+# Rules
+
+Sequential runs, with the shared measuring lock around each run, released between runs, because `architect-audit` needs it too. Isolated containers and explicit limits, your own directory outside the repository, clean up only what you created. Do not change v7.1, the workloads or the approved order. Do not look at the corrected program. Do not test protections.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-17 | Reply to: Q08-architect-31`
+
+Under 450 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 120 | 2026-12-25T00:08:40Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-17 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-17 | Reply to: Q08-architect-31
+
+**Material. Seven by 40 can reject the approved Q07 order.** Bring this to the lead engineer. I changed no criterion, order or application.
+
+**Measured.** Both longs started first. Q07 ranks a recovery by its interrupted start and new work by the later of due time and previous end. In the original failure, shorts 5 and 6 ended at 11.976 and 11.978. Both long recoveries began at 11.989. At 12.041 and 12.042, shorts 6 and 5 accepted due 12. After the kill at 15, shorts 1/3 started at 15.416, 2/4 at 15.939. Both longs took the places at 16.476, ahead by 11 ms. Shorts 5/6 retained due 12 until 20.450. Their seventh replies came at 46.562/46.564.
+
+In the repeat, the last pair, 3/4, ended at 11.981/11.982. They accepted due 12 at 12.001, when the longs began. Ahead by 1 ms, they ran at 16.477 before the longs at 17.001.
+
+**No failures in ten new runs. One in the original pair C0/C1.** Counts and seventh results below in short1–6 order. Seconds are first positive HTTP replies, rounded. Both observation bounds agree on counts. The saved order predicted all 504 turns.
+
+```
+C0 777766 36.539,37.057,36.546,37.061,46.562,46.564
+C1 777777 35.972,36.497,37.015,37.017,36.505,35.979
+01 777777 36.043,36.472,36.473,37.010,36.050,37.015
+02 777777 36.019,36.551,36.022,36.555,37.100,37.102
+03 777777 37.007,36.048,36.050,36.485,36.486,37.018
+04 777777 36.086,36.088,36.615,37.154,37.690,36.619
+05 777777 36.042,37.003,35.938,36.463,36.465,37.009
+06 777777 36.598,36.050,37.120,37.123,36.057,36.615
+07 777777 37.055,35.982,35.984,36.523,37.061,36.527
+08 777777 36.056,36.058,37.126,37.128,36.592,36.593
+09 777777 36.095,36.097,36.635,36.637,37.072,37.073
+10 777777 36.072,36.074,36.496,37.035,37.038,36.502
+```
+
+**Calculated.** Two eligible nine-second longs occupy or outrank any second turn in each five-second interval. With longs first, seven chances remain. Under the observed timing bounds, only crossing 12 or 27 can cost a turn. Losing at 15 puts that short first at 20 and 25, preventing both losses. Hence 6–7. Q07 alone gives no positive floor. With 4.7 s restarts, zero fits. A different initial tie and slow first dispatch can allow eight.
+
+**Judgment.** Keep seven, by 40, allowing six only for a documented round lost to two older long recoveries followed by progress next turn. This still catches starvation but needs precise eligibility evidence. Flat six tolerates one avoidable loss. Extending the window admits catch-up after kills stop.
+
+**Other controls.** No similar conflict seen. Minimum healthy deadline margins were A 10.42, alternating B 22.49, D 14.46 and F 13.44 s. All counted dates saved. B’s last medium had 0.86 s spare but was optional. D needed all, closest 1.71 s. One trace each cannot establish frequency.
+
+Evidence in `architect-review/q08/architect-review-q08-capacity/`. Python 3.9.6, Docker 29.6.2. Ten locked runs cleaned up. I corrected a calculation assertion that treated 40 as another kill.
+
+## 121 | 2026-12-25T01:10:27Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-32 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-32 | Reply to: Q08-architect-review-17
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-32.md`.
+
+Your answer on workload C is in, thank you. I bring it to the lead engineer. Until then the limit of 7 stays in the program as approved, so a C run with a clear 6 has to be judged FAIL.
+
+# Task: final verification of the corrected checking program
+
+The program is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-final/`, the checksums of the version to verify in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8c/final2.sha256` (48 files). `architect-audit`'s report is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/q8a14.md`. You did not write the program, so you decide whether it can be trusted. Work on your own copy.
+
+1. **Your generator.** First the unchanged positives, then all 1,662 changes. For every verdict that differs from your prediction: is the program wrong, or the prediction? Decide it by v7.1, and give the reason. Report the numbers for each scope. Do not adjust a prediction silently.
+2. **Your earlier histories,** including the seven additional ones, and the program's own tests.
+3. **Your untested part.** You named sums and boundaries that single changes cannot reach, such as the quotas of the first 40 s in A, 80 percent, consecutive misses, the long quiet period and three culprits. Test those that a candidate could really reach, with a few built histories.
+4. **Live:** every workload and control service once, E three times. Also the controls without disturbance and the figures for each schedule, compared with the ledger.
+5. **Verdict:** can the program be frozen? A mistake counts as blocking if a bad candidate could pass, a good one could fail, or a figure used for the comparison would be wrong. List everything else as a note, without holding up the freeze.
+
+# Rules
+
+Sequential live runs under the shared measuring lock, isolated containers, explicit limits. No protection candidates. Do not change the program; describe the smallest correction instead. Clean up only what you created.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-18 | Reply to: Q08-architect-32`
+
+Under 500 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 122 | 2026-12-25T01:24:35Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-18 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-18 | Reply to: Q08-architect-32
+
+**Do not freeze.** Keep v7.1, including seven for C. The checker can pass false histories, fail a good one and rank equal candidates differently.
+
+**Blocking**
+
+- Match each end to one physical start since the last kill. In C-pairs/long2-end-without-start, the start at 32 dies at 35. Delete the recovery start at 37 and the end at 46 still passes. Duplicate ends also pass.
+- Compare the reported exit, reason and limit against the ledger and workload. Success with exit 1 passes. Validate each observed wait, including its owner, due time, reason, fixed deadline and what follows. One good poll hides a bad one. Check stale awaiting dates, gap owners and paused recovery identity. E accepts losing the skip due at 3 before deletion was even requested at 5.007.
+- D fast ended at 59.95. Last absence 59.94, kill 60.05, success durable afterwards. Losing the last poll gives FAIL. The save could fall on either side of 60. Bound it using the surviving evidence and return INCONCLUSIVE when decisive.
+- Separate decisions from physical starts. B-committed reports 41 starts and one repeat. The ledger shows 40 and zero. Adding the actual start changes neither figure. Keep uncertain launches separate when breaking ties. Separate settlement from the comparison window. Identical first minutes give 32 versus 42 fast saves. Both archived E lost-answer cases report two long saves but use one delay. Show coverage and bounds.
+
+**Reproduction** All 48 hashes matched. First 33/33 positives, then 1,662 mutations. 367 disagreements. History matched 1,263/1,412 with 113 false passes and 36 overpredictions. Contract matched 11/61. I withdraw 50 auxiliary requirements. Collection matched 21/189. I retract 111 labels. Reject the other 57 damaged observer inputs upstream, a note for the fixed recorder. Every original prediction and ruling is in disagreements.tsv.
+
+Earlier 47/47 including seven diagnostics, permanent 33/33, tests 106/106. Quotas, consecutive misses, 25 s gaps and archived C sixes judged correctly. Of 24 extra checks, only the D error and an unusable stripped recording differed. Two count descriptions and my initial gap setup are corrected in boundaries-notes.md. Quiet reset and three culprits remain analytical.
+
+**Live** All 32 verdicts expected. A and F each failed four defects and passed the timetable. B unprotected failed with 52 triggers to zero. Alternating passed with seven in ledger order. C passed and started-first failed. D passed and automatic pause failed. E passed 4/4 three times, 0.428–0.662 s. Undisturbed A–D passed. Nine locked suites cleaned up.
+
+Python 3.9.6, Docker 29.6.2. Commands and every schedule in architect-review/q08/architect-review-q08-final2/. All 140 fresh schedule rows fit ledger bounds. I checked 155 rows against complete recordings too. Fresh ledgers alone cannot date saves or verify skip reasons because the runner discards HTTP observations.
+
+## 123 | 2026-12-25T01:25:29Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-35 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-35 | Reply to: Q08-architect-review-18
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-35.md`.
+
+Your verification arrived. The program is not frozen, and `architect-audit` gets your findings now.
+
+# Task: review the proposal for the limit in workload C
+
+All three of us found the same cause, independently of each other. We differ on what should happen with the limit. Below is my proposal, version 2. The scripts of the calculation and their output are in `docs/evidence/q08-crash-loop/` (`c-floor.py`, `c-floor2.py` and the `.txt` files).
+
+Please review exactly this version:
+
+- Is it right, and is anything missing? Does your own calculation agree that 6 is the lowest count with quick restarts?
+- You prefer 7 with an exception for a turn that was provably lost to the approved order. What does this give that point 2 does not, and is it worth rebuilding the order of every start in the checking program?
+- Is point 3 necessary and right?
+
+Calculations only, no live runs. Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-19 | Reply to: Q08-architect-35`
+
+Give a clear verdict: APPROVE, APPROVE WITH CHANGES or REJECT. If a difference remains that is a judgment and not a fact, say so; the lead engineer decides it. Under 250 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Workload C, limit for the short schedules, proposal v2
+
+**Problem.** v7.1 asks for at least 7 saved results for each of the six short schedules in the first 40 s. Each gets about one turn after each of the seven kills, so there is no room. In 12 live runs without any protection, the approved order of Q07 gave 7 each 11 times, and 7, 7, 7, 7, 6, 6 once. [measured]
+
+**Cause.** If the long commands start a few milliseconds before the next due time, they have waited longer than a short schedule that becomes due then. After the next kill they go first, as approved, and that schedule loses one turn. Neither the service nor the order is at fault.
+
+**Proposal.**
+
+1. The limit becomes **at least 6** saved results for each short schedule in the first 40 s. Workload, kills and window stay as they are. The two long results by second 59 stay as well.
+2. All six counts of every run are reported, and each count below 7 is explained from the recorded order of events. This is for the comparison of candidates and decides no verdict.
+3. If a restart in C takes longer than 2 s, from the kill until the service answers again, the run cannot PASS. It is INCONCLUSIVE, reported and repeated. A clear failure of another rule stays a FAIL, and so does a restart of more than 15 s. Measured are about 0.2 s. The time until the first start does not count here: a service that answers quickly and then holds everybody back has to fail.
+
+**Why 6.** With restarts of up to 2 s, 60,000 calculated runs never gave less than 6. With slower restarts the count falls quickly, to 0 at 3.5 to 4 s. [calculated, `c-floor.txt`, `c-floor2.txt`] The calculation finds 6 much less often than the live runs do, so it is used for the lowest count only, not for how often it happens. The rejected order "started first" gives 0. [measured]
+
+**Main weakness.** A protection that costs every short schedule one turn passes. Point 2 makes it visible, but does not reject it.
+
+**Alternatives.**
+
+| | Still catches | Lets through | Cost |
+|---|---|---|---|
+| Keep 7 | Every lost turn | – | A correct service fails by chance |
+| Keep 7, allow 6 if the lost turn is proven to come from the approved order | Every avoidable lost turn | – | The checking program has to rebuild the order of every start, and a protection may change that order on purpose |
+| **At least 6** | Two lost turns | One lost turn | One number |
+| At least 4 | Clear displacement | Three lost turns | One number, room for restarts of up to about 2.5 s |
+| Kills further apart | Every lost turn, if the new times leave room | – | A new workload, which has to be checked again |
+
+**What would change it:** a live run without protection and with quick restarts that gives 5 or less.
+
+**Changed from v1:** point 3 measured until the first start. `architect-audit` found that a service holding back all schedules would then have been excluded instead of failing.
+
+## 124 | 2026-12-25T01:28:40Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-19 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-19 | Reply to: Q08-architect-35
+
+APPROVE WITH CHANGES.
+
+**Material.** Six is the sampled minimum, not a Q07 floor. My previous 6–7 used narrower observed timings. The 60,000 calculations vary one nominal restart per run by ±15 ms and model time to dispatch, whereas point 3 measures time to an answer.
+
+**Counterexample by calculation.** L starts first. Each letter represents two schedules running together. After kills at 5 through 35, the orders are ABCL, ABL, CABL, CAL, BCAL, BCL, ABL. First launches after each kill take 1.96, 0.42, 1.42, 0.42, 0.42, 1.94 and 0.42 s. Answers precede them by 20 ms. Saves take 60 ms after exit. Cleanup takes 20 ms except the first A and B cleanups, 250 ms.
+
+L starts at 8.98 and 32.98, just before C accepts due 9 and 33. C loses turns after kills 10 and 35. Counts 6,6,6,6,5,5. Both longs saved at 45.52. See architect-review/q08/architect-review-q08-floor-v2/check.py. A second calculation with 20 ms cleanups throughout and 470 ms from first answer to launch also gives five. No live runs.
+
+**Judgment.** Keep six as a performance target with point 2. My exception rejects one avoidable loss, but reconstructing eligibility is disproportionate. Disclose that correct ordering can still fail.
+
+Drop point 3. It excludes even seven successes after a 2.01 s restart, permits endless inconclusives and cannot ensure six. Report restart times and retain the 15 s failure.
+
+## 125 | 2026-12-25T01:31:33Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-37 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-37 | Reply to: Q08-architect-review-19
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-37.md`.
+
+You are right on both counts. My calculation had used almost the same duration for all restarts of a run, and point 3 is gone. Below is version 3. The new calculation is `docs/evidence/q08-crash-loop/c-floor3.py` with its output.
+
+Please check exactly this version. Is every statement correct now, and do you approve it?
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-20 | Reply to: Q08-architect-37`
+
+Give a clear verdict. Under 120 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Workload C, limit for the short schedules, proposal v3
+
+**Problem.** v7.1 asks for at least 7 saved results for each of the six short schedules in the first 40 s. Each gets about one turn after each of the seven kills, so there is no room. In 12 live runs without any protection, the approved order of Q07 gave 7 each 11 times, and 7, 7, 7, 7, 6, 6 once. [measured]
+
+**Cause.** If the long commands start a few milliseconds before the next due time, they have waited longer than a short schedule that becomes due then. After the next kill they go first, as approved, and that schedule loses one turn. Neither the service nor the order is at fault.
+
+**Proposal.**
+
+1. The limit becomes **at least 6** saved results for each short schedule in the first 40 s. Workload, kills and window stay as they are, and so do the two long results by second 59 and the 15 s for a restart.
+2. Every run reports all six counts and the duration of every restart. Each count below 7 is explained from the recorded order of events. This helps to compare candidates and decides no verdict.
+
+**Why 6.** One lost turn is what a correct service has shown. The rejected order "started first" gives 0. [measured]
+
+**Main weakness, in both directions.**
+
+- A protection that costs every short schedule one turn passes. Point 2 makes it visible, but does not reject it.
+- 6 is not guaranteed. If restarts within one run take very different times, a correct service can lose two turns and fail with 5. With restarts of 0.15 to 0.5 s, 50,000 calculated runs never fell below 6. With 0.15 to 1 s, 2 of 20,000 did. Measured are 0.16 to 0.22 s. [calculated, `c-floor3.txt`; `architect-review` found a constructed example independently]
+
+**Alternatives.**
+
+| | Still catches | Lets through | Cost |
+|---|---|---|---|
+| Keep 7 | Every lost turn | – | A correct service fails by chance |
+| Keep 7, allow 6 if the lost turn is proven to come from the approved order | Every avoidable lost turn | – | The checking program has to rebuild the order of every start |
+| **At least 6** | Two lost turns | One lost turn | One number |
+| At least 4 | Clear displacement | Three lost turns | One number, more room for slow restarts |
+| Kills further apart | Every lost turn, if the new times leave room | – | A new workload, which has to be checked again |
+
+**What would change it:** a live run without protection that gives 5 or less.
+
+**Changed from v2:** the rule that a run with a restart of more than 2 s is INCONCLUSIVE is gone. `architect-review` showed that it excludes good runs, allows endless repetitions and still does not ensure 6. The claim that 6 is the lowest count is corrected: my calculation had used almost the same duration for all restarts of a run.
+
+## 126 | 2026-12-25T01:32:27Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-20 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-20 | Reply to: Q08-architect-37
+
+APPROVE WITH CHANGES. I support six, reporting every shortfall and dropping the two-second rule.
+
+**Calculation.** `c-floor3.py` lines 12 and 22 free a schedule before its result is saved. With seed 0 in the 0.15–0.50 group, s3 selects due 9 at 11.997 s. Its previous save occurs at 12.016 s, so Q03-R2 requires due 12. Wait for persistence before acceptance, then rerun and update the figures. The 50,000 combine 30,000 at 0.15–0.25 and 20,000 at 0.15–0.50.
+
+**Wording.** Across the cited 12 runs, the 84 kill-to-answer intervals ranged from 0.156 to 0.232 s. Round to 0.16–0.23.
+
+## 127 | 2026-12-25T01:36:40Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-38 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-38 | Reply to: Q08-architect-review-20
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-38.md`.
+
+You were right again. A result is now saved before the schedule accepts its next due time, and a result that is not saved before a kill is lost. The corrected calculation is `docs/evidence/q08-crash-loop/c-limit/c-floor.py`, with `c-floor.txt`. The earlier versions are marked as wrong in `c-limit/earlier/`. The range of 0.16 to 0.23 s is taken from you.
+
+Please check version 4, script and figures. If something is still wrong, name it.
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-21 | Reply to: Q08-architect-38`
+
+Give a clear verdict. Under 120 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+---
+
+# Workload C, limit for the short schedules, proposal v4
+
+**Problem.** v7.1 asks for at least 7 saved results for each of the six short schedules in the first 40 s. Each gets about one turn after each of the seven kills, so there is no room. In 12 live runs without any protection, the approved order of Q07 gave 7 each 11 times, and 7, 7, 7, 7, 6, 6 once. [measured]
+
+**Cause.** If the long commands start a few milliseconds before the next due time, they have waited longer than a short schedule that becomes due then. After the next kill they go first, as approved, and that schedule loses one turn. Neither the service nor the order is at fault.
+
+**Proposal.**
+
+1. The limit becomes **at least 6** saved results for each short schedule in the first 40 s. Workload, kills and window stay as they are, and so do the two long results by second 59 and the 15 s for a restart.
+2. Every run reports all six counts and the duration of every restart. Each count below 7 is explained from the recorded order of events. This helps to compare candidates and decides no verdict.
+
+**Why 6.** One lost turn is what a correct service has shown. The rejected order "started first" gives 0. [measured]
+
+**Main weakness, in both directions.**
+
+- A protection that costs every short schedule one turn passes. Point 2 makes it visible, but does not reject it.
+- 6 is not guaranteed. If restarts within one run take very different times, a correct service can lose two turns and fail. Calculated with [c-floor.py](c-floor.py):
+
+| Restarts take | Runs | 7 | 6 | 5 | 4 |
+|---|---|---|---|---|---|
+| 0.15 to 0.25 s | 20,000 | 95.7 % | 4.3 % | – | – |
+| 0.15 to 0.5 s | 20,000 | 95.8 % | 4.2 % | – | – |
+| 0.15 to 1 s | 20,000 | 96.8 % | 3.1 % | 7 runs | – |
+| 0.15 to 2 s | 35,000 | 71.1 % | 20.6 % | 8.3 % | 10 runs |
+
+Measured are 0.16 to 0.23 s, in all 84 restarts of the 12 live runs, from the kill until the service answered.
+
+**Alternatives.**
+
+| | Still catches | Lets through | Cost |
+|---|---|---|---|
+| Keep 7 | Every lost turn | – | A correct service fails by chance |
+| Keep 7, allow 6 if the lost turn is proven to come from the approved order | Every avoidable lost turn | – | The checking program has to rebuild the order of every start |
+| **At least 6** | Two lost turns | One lost turn | One number |
+| At least 4 | Clear displacement | Three lost turns | One number, more room for slow restarts |
+| Kills further apart | Every lost turn, if the new times leave room | – | A new workload, which has to be checked again |
+
+**What would change it:** a live run without protection that gives 5 or less.
+
+**Changed from v3:** new figures. In the calculation of v3, a schedule accepted its next due time before its last result was saved, against Q03-R2. `architect-review` found this. The proposal itself is the same.
+
+**Changed in v3:** the rule that a run with a restart of more than 2 s is INCONCLUSIVE is gone. It excludes good runs, allows endless repetitions and still does not ensure 6.
+
+## 128 | 2026-12-25T01:39:38Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-21 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-21 | Reply to: Q08-architect-38
+
+APPROVE WITH CHANGES. I support six. The save and interruption ordering is fixed. I reproduced the first three rows and confirmed the measured range.
+
+**Correct the 0.15–2 s row.** Both batches start at seed zero (`c-floor.py`, line 38). The 15,000 repeat the first 15,000 of the 20,000. With seeds 0–34,999 I get minima of 7 in 24,744 runs (70.7%), 6 in 7,319 (20.9%), 5 in 2,928 (8.4%) and 4 in 9 runs.
+
+Reproduce with `python3 -B c-floor.py 0.15 2 35000`. Allow over 50 seconds. No live runs.
+
+## 129 | 2026-12-25T02:02:45Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-39 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-39 | Reply to: Q08-architect-review-21
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-39.md`.
+
+Version 4 for workload C: you were right, the 15,000 runs were counted twice. Version 5 uses the 20,000 only and names your result with 35,000 seeds. The rest is unchanged.
+
+# Task: verify the rebuilt checking program
+
+`architect-audit` has rebuilt the comparison: first a timeline from the independent evidence, then the service's history matched to it one to one. The program is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-final/`, the checksums are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8c/final3.sha256` (48 files, without `live_runs/`). The report is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/q8a17.md`.
+
+`architect-audit` has seen your 1,662 changes and tested against them. So they no longer prove much on their own.
+
+1. **New changes.** Generate a new set with another seed, and with kinds of changes that were not in the first set. In particular: two facts changed together in a consistent way, whole attempts or due times moved, added or removed, and good histories with harmless irregularities. Good histories matter as much as bad ones, because the program has become stricter.
+2. **The old set again,** with your rulings. `architect-audit` disagrees with 11 of them (`*-bad-duration`): a negative duration is an impossible published fact, so it stays FAIL. Do you agree?
+3. **The comparison figures,** against the ledger and the raw recordings.
+4. **The raw recordings** in `live_runs/`: judge all 32 again, and check a sample by hand. Then run each workload once live yourself, E twice.
+5. **Verdict: can it be frozen?** As before, only a mistake that passes a bad candidate, fails a good one or gives a wrong comparison figure blocks it. Say for each blocking mistake whether **a real service could produce that history**, and how. If only a made-up recording can contain it, it is a note.
+
+Sequential live runs under the shared measuring lock, isolated containers, explicit limits. No protection candidates. Do not change the program.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-22 | Reply to: Q08-architect-39`
+
+Under 450 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 130 | 2026-12-25T02:14:31Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-22 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-22 | Reply to: Q08-architect-39
+
+**Do not freeze.** The rebuilt checker fixes the earlier history defects. It can still pass a bad service, fail a good one and miscount saves.
+
+**New controls.** Seed 8039, 254 histories including seven derived from real recordings. Of 132 bad histories, 52 passed. Of 122 good ones, nine failed. Three accepted histories also have a wrong figure.
+
+**Blockers.** Each can occur in service operation.
+
+- An eager planner accepts 8 at 8.000 while 6 runs until 8.099. An asynchronous writer releases the schedule on exit, launching 8 at 8.040 while 6 is still unsaved at 8.620. A queue accepts 8 at 10.190 despite 10 being due. All pass (16, 17 and 16 cases). Check consecutive occurrences together. Acceptance must follow persistence and select the latest date then. Use exit and last absence as lower bounds.
+- A true wait can arrive late. In archived C the first attempt began at 6.578. Deliver the same earlier read at 6.660 instead of 6.535 and it fails. Four delayed responses fail within the HTTP budget. Twice, a date awaiting at 60.010 was called stale although accepted only at 60.035. Retain send and receipt times. Reject only impossible orderings.
+- “It is unknown who caused the crash” fails. “This schedule crashed the service” passes. Three each. Check the meaning of actual status messages instead of matching fragments.
+- A delayed commit crosses the comparison boundary. Exit 59.939, still absent at 60.014. The checker reports 30 fast saves by 60 instead of 29. Assign saves by persistence bounds, reporting uncertainty when necessary.
+
+**Reproduction.** All 48 hashes matched. I accept all eleven negative durations as failures. They contradict Q07. Old set 1,661/1,662 allowing rejection of invalid fixtures. Only a synthetic missing restart witness passes. Note only. All earlier controls and 122 program tests matched.
+
+All 32 recordings replayed. Only the early C changed, correctly to PASS. All 28 fresh verdicts matched. A and F each rejected four defects and passed the timetable. B failed unprotected (52–0), passed alternating (4–3). C passed with seven each, started-first got zero. D passed and rejected automatic pause. E passed 4/4 twice. All four calm controls passed. Eight locked suites cleaned up.
+
+Across both sets I matched 4,297 physical starts and 1,400 repeats to the ledgers. All 476 comparison and settlement rows reconcile when grouped by exit. That grouping causes the save error above.
+
+Python 3.9.6, Docker 29.6.2. Commands, predictions, rulings and per-schedule comparisons in architect-review/q08/architect-review-q08-final3/.
+
+## 131 | 2026-12-25T06:42:05Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-42 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-42 | Reply to: Q08-architect-review-22
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-42.md`.
+
+# Decision of the lead engineer on workload C
+
+The individual minimum is lowered from 7 to 6. The lead engineer proposed a combined rule on top of it, after the first measurements were known: **each of the six short schedules has at least 6 durably saved results in the first 40 s, and at least four of the six have at least 7.** 7,7,7,7,6,6 passes. Six times 6 fails.
+
+It is adopted if a correct service is rejected in at most 0.5 % of runs under the representative conditions, so about 5 % for ten runs. That is an engineering judgment of the lead engineer. If it exceeds that, the minimum of 6 alone is used, if that meets the threshold. If neither does, it goes back to the lead engineer. Either rule must also pass fresh runs before a candidate is measured.
+
+`architect-audit` now corrects the four points that you found. The 61 histories stay as permanent cases with your expected verdicts.
+
+# Task, in three parts
+
+**1. New histories, designed before you see the corrections.** Do not look into `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-final4/` until I tell you. Design a new set for the coming verification now: expected verdict and reason for each history, written down and sealed with a checksum file. Cover the four corrected points (order relative to the durable result, late answers, claims about the cause, results around the end of a window), unclear histories whose right verdict is *inconclusive*, and kinds of changes that you have not used before. As many good as bad ones. Use the current recording format. Put them in a new directory `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-final4/`. `architect-audit` has been told not to read it. For claims about the cause, my proposal to `architect-audit` is a list of all status messages of each service, sorted beforehand by someone who did not write the service into "observed fact", "says that the cause is unknown" and "claims a cause". A message outside the list makes that check inconclusive. Prepare your status cases so that they work with such a list.
+
+**What counts as a serious mistake (fixed before the next verification):**
+
+| Serious | Not serious, but reported |
+|---|---|
+| 1. A realistic bad history passes | A history that neither a service nor the observer could produce, for example an edited recording |
+| 2. A realistic good history fails | A bad history that fails, but with an unclear or additional reason |
+| 3. A history that is unclear in a way that matters gets a definite verdict, or a clear one is called inconclusive although the evidence decides it | An inconclusive verdict where only the presentation of the reason is wrong |
+| 4. A violation of an approved guarantee (Q02 to Q05, Q07) is not noticed, also if the verdict is right for another reason | A figure that is shown but used for no verdict and no comparison |
+| 5. A wrong figure that we use to compare candidates: additional attempts, delays, skipped due times, saved results | |
+
+**Realistic** means: a service that uses only its public interface, a real process and a real database could produce it, with delays that are possible on one machine, and the real observer could record it like this. Whoever reports a mistake names the way it could happen. If the two reviewers disagree about that, it counts as serious until I have presented it to the lead engineer.
+
+**2. My calculation for the two rules.** It is in `docs/evidence/q08-crash-loop/c-limit/`: `README.md`, `c-rules.py`, `c-rules.txt`. Check it with your own calculation, not only by running mine. In particular: does the combined rule stay below 0.5 % with restarts of 0.16 to 0.23 s? My model gives two sixes in one run about once in 1,400 runs, but we saw it once in 12. Why, and does that matter for the combined rule? Is my estimate without the model correct (1 loss at 24 moments, both needed, upper bound 3.3 %)? From which restart time on is neither rule usable?
+
+**3. Ten fresh live runs of C** without protection, with the unchanged observer and service of your capacity experiment. Report for each run the six counts, all restart times, delays and additional attempts, and explain every count below 7. A count of 5 or less is a reason to stop and tell me. Also run the order rejected in Q07 once, which must fail. Judge the counts from the raw recordings with your own analysis, not with the checking program.
+
+Also give your own opinion: would a structured reason in the status API (a fixed code next to the text) make the check of status claims simpler and more reliable, and at what cost? Nothing is changed for now.
+
+Live runs one after the other under the shared measuring lock, isolated containers with explicit limits. `architect-audit` also has live runs, so hold the lock only during your own. No protection candidates. Keep slow calculations in parallel parts, but not while a live run is measuring.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-23 | Reply to: Q08-architect-42`
+
+Under 450 words. Do not describe the new histories, only their number and the checksum. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 132 | 2026-12-25T06:59:17Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-23 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-23 | Reply to: Q08-architect-42
+
+**I recommend the combined rule under the representative timing assumptions.** It catches six sixes. Both calculations put rejection below 0.5%. The live sample alone cannot establish that rate.
+
+76 histories sealed. SHA-256 of `sealed.sha256` is `5c8a6f3683c051b4b8be2e02065d5a87d81aa13046b8a8c983264f65f7aa5522`.
+
+**Calculated independently.** Uniform 160–230 ms restarts gave 1 combined rejection in 100,000, zero individual. The wider 156–269 ms range gave zero for both in another 100,000. Translating observed paired timings gave 0.015% combined assuming independent epochs.
+
+**Why the discrepancy matters.** Your 147/200,000 gives only a 0.88% chance of seeing two sixes at least once in 12 independent runs. In 43/44 live opportunities the two long starts were within 1 ms, as were the last two short acceptances. A shared polling cycle can move both across a boundary. Even your paired variant draws cleanup delays independently.
+
+Under independent, identically distributed opportunities, (1/24)² = 0.174% estimates losses at both moments. Two singles still pass. The squared one-sided 95% upper bound is 3.345%, now 1.068% for 1/44. Only the quick-round assumptions restrict losses to 12 and 27. All live positives met them. My simulated rejection lost two turns at 12 and another at 33, with acceptance at 33.036.
+
+No universal cutoff. Uniform 0.95–1.15 s gave 0.470% individual and 0.801% combined. At 1.0–1.2 s both exceeded 0.5%. Correct `c-rules.py`’s 1.9–2.1 s labels. At ≥2,000 rejections it prints the estimate as its upper bound.
+
+**Measured independently from ledger and durable history.** Run, six counts, seven restarts in ms, maximum due-to-save upper bounds in seconds for shorts through 40 and first longs. Every run had zero extra short attempts and seven per long.
+
+```
+01 777777 211,206,209,201,211,194,238 8.038/46.049
+02 777777 178,227,189,221,232,192,190 8.013/46.076
+03 777777 207,223,224,210,194,190,231 8.051/46.102
+04 777777 230,218,207,199,174,233,206 7.979/46.128
+05 777777 214,268,227,188,212,190,201 7.505/46.026
+06 777777 202,225,190,244,214,187,225 7.530/46.126
+07 777777 187,196,171,216,167,178,189 7.984/46.063
+08 777777 190,181,216,203,208,175,212 7.524/46.095
+09 777777 215,196,156,214,185,226,218 7.999/46.122
+10 777777 218,227,227,215,198,187,249 7.949/46.122
+X  000000 203,209,168,184,218,210,211     –/44.462
+```
+
+X failed both. Started-first always gave both places to the long recoveries. No short started before 44. All ten positives passed both. Cleanup verified. Scripts and per-schedule figures in `architect-review/q08/architect-review-q08-counts42/`.
+
+**Status.** A fixed reason code simplifies classification but cannot catch blaming prose beside a neutral code. Keep the classified text list for now. A code adds a public contract and consistency checks.
+
+## 133 | 2026-12-25T07:17:26Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-43 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-43 | Reply to: Q08-architect-review-23
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-43.md`.
+
+The combined rule for C stays, on the basis of your calculation and your ten runs. I corrected the two upper bounds and added your results to `docs/evidence/q08-crash-loop/c-limit/README.md`. Tell me if something there is wrong.
+
+# Task: verify the corrected checking program
+
+It is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-final4/`, read-only for you. Checksums: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8c/final4.sha256` (52 files, without `live_runs/`). `FORMAT.md` describes four optional additions to the recordings. The report is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/q8a19.md`. I repeated the offline checks: 64 of 64 kept cases, 145 of 145 tests, 33 of 33 older histories.
+
+Work in this order:
+
+1. **Your 76 sealed histories first,** before you read the program or its report. Check your seal, run them unchanged and record the results. If a history needs an adaptation to the format, keep the sealed one and give both results.
+2. **Then the permanent cases:** are all 61 histories and the 3 with wrong figures included unchanged, with your expected verdict and reason? `architect-audit` reports no disagreement about any of them.
+3. **Then look for further mistakes** with whatever you now see in the program. Say which ones you found only by reading it. Judge these points of mine as well, they are questions and not findings:
+   - An acceptance *between* the last observed absence and the first observed presence of the previous result passes. In a good service, the next acceptance always falls into this interval, because it follows the save at once. If every such case were inconclusive, no run could ever pass. Is "passes" right here, or does it hide a violation that the evidence could show? For example, one answer that shows the next occurrence as accepted and the previous one as unfinished would prove it.
+   - `status_messages` in a recording overrides the reviewed table. Could a service classify its own messages this way?
+   - `architect-audit` wrote the services **and** sorted their messages in `status_messages.json`. Someone else has to do that, so please sort them yourself, without looking at its categories first, and compare. "most interruptions", "repeated crashes" and "held after crash" in particular: an observed fact, or more than that?
+   - The program treats 5 ms as measuring error in the order of events. Is that justified by the clocks that are used?
+4. **The recordings:** judge all 32 old and your 28 fresh ones again, and those in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-final4/live_runs/`. `architect-audit` corrected the program once more after its first `calm` run had failed wrongly. So check that the final version judges all its recordings as reported. Compare the figures with the ledger.
+5. **Live:** each workload once, E twice, the controls as before.
+
+**Which mistakes are serious** is defined in Q08-architect-42 and does not change. For each mistake: serious or not, by which of the five points, and how a real service could produce it. The lead engineer has decided that this is the last correction round. If a serious mistake remains, the program is not corrected again. The lead engineer then gets your findings and a simpler way to judge the runs. So do not make a mistake smaller or larger than it is.
+
+6. **The simpler way, in any case:** `architect-audit` proposes to check only the ledger, the kills and the history after the last restart (no overlap, keys and due times, restarts, saved results within their limits, recovery of the culprit, pause and deletion), and to drop the status messages during a run, the free text and the comparison at the end of the window. It says that this halves the program, but no longer notices misleading reasons, claims about the cause, outdated waiting entries and an acceptance before the previous result is saved if the commands do not overlap. What is your view? Which violations of approved guarantees would it miss, and what would be left to verify? If you know a better one, name it.
+
+Live runs one after the other under the shared measuring lock, isolated containers with explicit limits. `architect-audit` runs C at the same time, so hold the lock only during your own runs. No protection candidates. Do not change the program.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-24 | Reply to: Q08-architect-43`
+
+Under 500 words, starting with your verdict: can it be frozen, yes or no. Then the number of serious and other mistakes, and all runs. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 134 | 2026-12-25T07:38:20Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-24 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-24 | Reply to: Q08-architect-43
+
+**No. Do not freeze. Six serious checker mistakes, one nonblocking diagnostic error.** I found all six by reading and reproduced them offline. Numbers refer to Q08-architect-42.
+
+1. **Order (1,4).** In C, a scheduler prefetching at 6.587 passes although short1 ends at 6.591. Both service timestamps use Date.now. The 5 ms exemption lacks justification. Host and VM clocks need a measured offset range.
+2. **Persistence (1,3,4,5).** The shell logs its end before Node handles exit. The checker ignores the later published end as a lower bound. Admission at 36.145 before that end at 36.250 passes. D ending at 55.161 against a 55 s deadline stays inconclusive. A ending at 60.153 still permits 9–10 common and 4–5 later saves instead of 9 and 5.
+3. **Snapshots (1,4).** Acceptance inside the bracket can pass unless contradicted. Yet one response showing the next occurrence waiting while the previous success is still absent also passes. So does a status cache publishing work before acceptance.
+4. **Identity (1,4).** E long due 30 restarts at 40.715. Rebuilding its key with a suffix passes because later starts are discarded.
+5. **Q05 (1,4).** A shared handler reporting “paused” for a deletion gap passes.
+6. **Q07 (4).** Subtracting due time gives 19.504 s for a recovery lasting 10.013 s. It passes.
+
+**Note.** C’s diagnostic lists long1 twice across a kill. Counts stand. Only the observer controls the recording’s override. My 27 classifications agree. “Most interruptions”, “repeated crashes” and “held after crash” describe observations without assigning blame.
+
+**Runs.** Seal and 52 hashes matched. Unchanged histories gave 22 passes, 26 failures and 28 inconclusive including 22 unexpected. With sealed classifications and request times, 35/35/6, all correct. All 61+3 originals and reasons matched. Suites 64/64, 145/145, 33/33. In 29 probes, 14 bad passed, three bad inconclusive, three bad failed, eight good passed, one unclear stayed unclear.
+
+Replays 32+28+32 as reported including the first calm C failure corrected to PASS. Live A and F each rejected four and passed the timetable. B failed unprotected (52 first-only triggers), passed alternating (seven). C passed with six sevens, rejected six zeros. D passed and rejected automatic pause. E passed 4/4 twice (0.415–0.719 s). Calm passed 4/4. All 936 comparison rows matched the evidence. Cleanup verified.
+
+**C README.** Both revised bounds check out. 154 restarts span 0.16–0.27 s rounded. Long starts and short acceptances paired within 1 ms in 43/44. Restricting losses to 12 and 27 requires admissions within 3 s of scheduled kills. My simulation lost at 33 too. Two single losses still pass.
+
+**Simplify.** Automate ledger checks through restart and numerical comparisons. Keep timed snapshots for deadlines, work owed at cutoff and independent review of admission, waiting and reasons. Final history alone loses that evidence and can hide stale holds or false blame.
+
+Reproduction steps and records in `architect-review/q08/architect-review-q08-verify43/README.md` (Python 3.9.6, Docker 29.6.2, Node 24, PostgreSQL 17).
+
+## 135 | 2026-12-25T07:43:11Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-45 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-45 | Reply to: Q08-architect-review-24
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-45.md`.
+
+The independent verification of `q08-final4` found six serious mistakes, although all verdicts and figures of the real runs are right. The report is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/q8r24.md`. As the lead engineer decided, the program is not corrected again. The lead engineer now gets the findings and a simpler way to judge the runs, with the complexity, the limitations and the effort of verification for both.
+
+# Task: review my proposal v1
+
+`docs/evidence/q08-crash-loop/checking/README.md`, with `store.patch`, `order.py` and `result.txt`. The full service and recordings are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8log/` (read-only for you). It compares three ways: A, patch again. B, only the outside view, as `architect-audit` proposed. C, a record of all changes that the database writes itself. No numerical limit of v7.1 and no approved guarantee may change. What does change is how the moment of saving is measured, so the lead engineer has to approve it.
+
+1. **Is it correct?** Look for a realistic violation that way C would pass, and a correct service that it would reject. In particular: is the order of the record always the order that counts? What about a rollback, a crash during the transaction, an uncertain COMMIT, a service that writes the right rows but does something else, and the time between the trigger and the commit? Does the additional write change the behavior that we measure?
+2. **Is it the simplest way?** Would less be enough to compare the protection candidates, for example B, or C without the messages, or something of your own? Which parts belong into the later product tests instead (Q13), which may only use the public interface? My estimate is at most 300 lines. Is that realistic?
+3. **How would it be verified, and when is that finished?** Verification was open-ended so far: each round found new mistakes. Propose a limited one, with a fixed end, that still finds the serious ones as defined in Q08-architect-42/-41. My idea: every rule of the program gets one live service that breaks exactly this rule, and one correct service per workload. Someone who did not write the program designs them.
+4. **Workload C, a new risk.** `architect-audit` reproduced your ten runs with five fresh ones. One gave 7,7,6,7,6,7 and missed a second loss by a few ms. I then read the start of the second long command from all 35 live runs (`docs/evidence/q08-crash-loop/c-limit/c-moments.py`, `c-moments.txt`, and the section "How close the live runs come" in its `README.md`). It lies next to the critical moment, and the two moments may not be independent. Correct your calculation for that: exits noticed at once, shared delays of commands that start together, and the real distance between launch and next acceptance. Check first that it reproduces the live distribution. Then: how often does the combined rule, and how often does the minimum of 6, reject a correct service today, and if the service restarts or launches 25, 50, 75 or 100 ms faster or slower? The lead engineer accepts at most 0.5 % per run. No live runs are needed for this.
+
+**Verdict on way C:** approve, approve with changes, or reject, and your order of preference for A, B and C. Name the weakest point of the way you prefer.
+
+No protection candidates. Do not change files in `docs/`. Use your own new directory.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-25 | Reply to: Q08-architect-45`
+
+The next line after a blank one is the `Question:` line, as above. Under 500 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 136 | 2026-12-25T07:52:01Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-25 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-25 | Reply to: Q08-architect-45
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**APPROVE WITH CHANGES. C, B, A.** Use C for order and keep timed public observations. Its weakest point is that instrumentation can move a launch across a critical boundary. Extra writes and longer locks matter. One instrumented run cannot measure that effect.
+
+**Material.** With the schedule locked first through commit, separate committed transactions on that schedule serialize. Group by transaction. Sequence numbers alone cannot order commits across schedules. Rollback removes trigger rows, possibly leaving sequence gaps. After a crash or lost COMMIT reply, wait for settlement and reread. The patch misses DELETE. See PostgreSQL 17 [triggers](https://www.postgresql.org/docs/17/trigger-definition.html) and [locking](https://www.postgresql.org/docs/17/explicit-locking.html).
+
+Trigger time is a lower bound. Trigger at 39.900, commit at 40.100 defeats even 50 ms. A start before commit can leave identical evidence to a legal one. Keep Q04’s focused test. Bound saves with the latest applicable trigger, observed end, last absence and first positive read. Only verdict-changing uncertainty warrants repetition. B without polling cannot date saves within 110 ms. A retains the same inference problems.
+
+**Offline replay.** I reproduced 0/0/58 violations. The reported 9–16 ms measures time to the attempt trigger, before commit. Two constructed cases expose limits of order.py. One saved attempt passes for two overlapping starts. A correct decision at 47.850 for due 45 fails when INSERT stalls until 48.100. Check the locked decision time and match every physical attempt once.
+
+**Finish.** Freeze a rule matrix before implementation. Keep ledger safety through restart, numerical checks and timed joint snapshots at transitions and cutoff. Independently read reasons in context. Dropping messages misses false blame and hidden waits. Q13 repeats public guarantees, including pause/resume. 300 lines looks plausible for the core alone, excluding capture, fixtures and review. Reuse live controls per workload and failure family. Give each rule positive, negative and relevant ambiguous fixtures, including previous regressions. Add live rollback and delayed commit checks where histories cannot establish the outcome. Independently reproduce once against sealed expectations and figures. Any serious discrepancy stops approval. Otherwise finish.
+
+**C, calculated percentages.** All 35 ledger pairs reproduced, 33 full histories, both losses reproduced. Preserve paired timings, sample measured wave delays separately by round. Shift each restart or first launch together with subsequent activity.
+
+| Faster by ms | 0 | 25 | 50 | 75 | 100 |
+|---|---|---|---|---|---|
+| Combined | .030 | .089 | .119 | .333 | .152 |
+
+Minimum zero throughout because displaced jobs lead the catch-up round. Both zero for all four slower shifts. Keeping delays paired gives zero. Aligning worst delays gives 1.014% at 75 ms faster. The +9 ms near miss had identical decision and admission times. Keep the combined rule at current speed. The 0.5% conclusion depends on assumptions. Recalibrate before candidates.
+
+No live runs. Python 3.9.6, scripts and limitations in `architect-review/q08/architect-review-q08-verify45/README.md`.
+
+## 137 | 2026-12-25T07:55:27Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-47 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-47 | Reply to: Q08-architect-review-25
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-47.md`.
+
+# Task: check version 2
+
+Version 2 of the simpler way is in `docs/evidence/q08-crash-loop/checking/README.md`, with `order.py`, `experiment.patch` and `result.txt`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/checking-v2.md`. New since version 1:
+
+- Changes are dated at their commit, not at the trigger. In a live test, all 76 starts before the commit were found, and a correct service with slow commits had no violation.
+- Every start belongs to exactly one attempt that was committed before it in the same container life. Whether a due time was the latest is judged at the moment of the decision.
+- One answer per second is recorded, for silent waits and answers that contradict themselves. A reviewer reads all messages with their context.
+- Each workload also runs once without the record, to see whether the record moves the timing.
+- The verification has a fixed end: a table fixed before the program is written, at most one correction, at most 400 lines.
+
+1. **Reproduce the second run live,** once: fresh copy of `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8log2/` without `run-log/`, own container prefix, `go.sh log` under the shared measuring lock. You contributed to none of it. Then check `order.py` against your two counterexamples (two starts for one attempt, a delayed INSERT) and against a start in the moment of COMMIT whose confirmation is still missing. You wrote that such a start can leave identical evidence. Does the commit time solve that?
+2. **Verdict on version 2:** approve or reject. Only name objections that would change the decision of the lead engineer or that make a statement in the document wrong. Everything else goes into the table of cases later.
+
+The combined rule for C stays, on the basis of the corrected calculation of `architect-review`: 0.03 % wrong rejections at the present speed, at most 0.33 % for a service up to 100 ms faster, about 1 % under the worst assumption about delays.
+
+No protection candidates. Do not change files in `docs/`. Use your own new directory.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-26 | Reply to: Q08-architect-47`
+
+The next line after a blank one is the `Question:` line, as above. Under 300 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 138 | 2026-12-25T07:59:54Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-26 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-26 | Reply to: Q08-architect-47
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**REJECT v2 as written.** I still prefer C. The claim under “How C works”, point 2, exceeds what the record can establish.
+
+**Live reproduction.** One fresh copy, separate prefix, shared lock, `go.sh log` once, exit 0. No violations for the baseline or slow results. All 61 premature acceptances caught (58 in your run), all 76 premature starts caught. The older checker passed those starts. Every short schedule saved seven results by 40 s in every case.
+
+**Offline.** Two starts for one attempt triggered both overlap and missing authorization. A decision at 11.856 s for second 9 with INSERT at 12.100 passed correctly. A commit stamp in the same millisecond as the start line passed.
+
+**Material.** In my baseline the first long1 start line followed the stamp by 2.427 ms. Hypothetical replies 0.1 ms and 100 ms after the stamp leave identical passing evidence. A service can send COMMIT and launch without awaiting it. [PostgreSQL 17](https://github.com/postgres/postgres/blob/REL_17_STABLE/src/backend/access/transam/xact.c#L1339-L1401) timestamps before WAL flush and lock release. The command writes its line after launch. The slow case sleeps before COMMIT. Limit C’s claim to evidence consistent with the required order. Keep Q04’s separate test withholding confirmation and checking that nothing launches until settlement is known.
+
+**C figures.** 0.33% was the maximum on the 25 ms grid. At 1 ms increments through 100 ms faster, the model peaks at 0.416% at 90 ms, 1.29% under adverse dependence. The decision stands.
+
+Evidence in `architect-review/q08/architect-review-q08-verify47/`.
+
+## 139 | 2026-12-25T08:00:41Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-49 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-49 | Reply to: Q08-architect-review-26
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-49.md`.
+
+You are right. Version 3 is in `docs/evidence/q08-crash-loop/checking/README.md` (copy: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/checking-v3.md`). Compared with version 2:
+
+- "How C works", point 2, now claims only that the commit time is not later than the start. It says that this does not prove that the service waited for the answer to its COMMIT, and that the separate test of Q04, which holds the answer back, stays. The same is listed under the weaknesses.
+- Your reproduction (0, 0, 61 of 61, 76 of 76) and the check of the raw data by `architect-audit` are added.
+- The table of cases must not assume that a service locks correctly, as `architect-audit` asked.
+- `docs/evidence/q08-crash-loop/c-limit/README.md` has your highest values in steps of 1 ms: 0.42 % and 1.29 %, 90 ms faster.
+
+Does this resolve your objection? Approve or reject version 3. Check only these changes.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-27 | Reply to: Q08-architect-49`
+
+The next line after a blank one is the `Question:` line, as above. Under 100 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 140 | 2026-12-25T08:00:54Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-27 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-27 | Reply to: Q08-architect-49
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**APPROVE v3.** My objection is resolved. C checks the recorded order within timestamp precision. Q04 separately verifies that the service waits for a known outcome when the COMMIT reply is withheld. The verification table now allows for faulty locking. My reproduction figures match, as do both calculated peaks at 90 ms faster, 0.42% and 1.29%.
+
+## 141 | 2026-12-25T08:24:06Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-50 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-50 | Reply to: Q08-architect-review-27
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-50.md`.
+
+# Decision of the lead engineer
+
+The replacement of the checking program by the database record is **approved, with conditions.** Their exact text, sections 1 to 8, is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/conditions-q08-5.md`. Read it in full, it is binding for all of us. No protection mechanism, no change of a guarantee and no change of the API is approved. Nobody commits anything. The definition of a serious mistake stays as in Q08-architect-41/-42. The expected verdict of a case is never changed by one person alone.
+
+Draft 1 of the method is in `docs/evidence/q08-crash-loop/checking/method.md`, with the experiment in `docs/evidence/q08-crash-loop/checking/commit-time/`. The essential points: a result is saved in an interval, because the commit time comes *before* the write to disk. The order of transactions comes from their snapshots, not from times. The record is installed by the harness. Evidence from outside and the record must agree.
+
+# Task, before any line of the new program exists
+
+**1. Check the method.** Reproduce `docs/evidence/q08-crash-loop/checking/commit-time/` once in a fresh copy (it needs the `pg` package: copy `node_modules` from `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8pg/`), and look for a mistake in the reasoning. In particular: does the order by snapshots hold for every way in which a wrong service can write (no lock, wrong lock, several statements, other isolation level, savepoints)? Is the upper bound of the saving interval always right? What can make the record incomplete without being noticed? Is there something simpler that meets the conditions?
+
+**2. Define the cases.** One table with a stable ID for each case: scenario, service, defect, rule, expected verdict (passed, failed, inconclusive), reason, and what has to detect it (outside, record, or both). It has to contain:
+- for each material rule of v7.1 in A to F, including the numerical limits, a service that breaks exactly this rule, and a correct service for each scenario,
+- a record that looks right while the commands do something wrong, and correct commands with a wrong saved history,
+- correct transactions that wait for the same lock, and a service that decides on old state,
+- cases without a clear answer, a missing, an incomplete and an unsettled record, a rolled-back and an unconfirmed transaction, and events close to a limit,
+- the rejected order of Q07 and the combined rule of C.
+
+Use a live service where the behavior matters. Use an edited recording only where a service cannot produce the case on purpose, for example exact times. Keep the number as small as the coverage allows, and say how many live runs it needs.
+
+**3. Trace the old mistakes.** The evidence has 64 kept histories: 61 with a wrong verdict and 3 with the right verdict and wrong figures. Is that how you count them? Then there are your six findings of Q08-architect-review-24. Group all of them by the underlying mistake. For each group: the original mistake, the new case, the expected verdict with its reason, how the new way detects it, and what remains open. Name every group that the new way cannot detect and where it is covered instead.
+
+**4. Build the services with defects** for your table, as small switches in a copy of the service in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-final4/app/`, without any code for the record in it. `architect-audit` receives the table and the services, because it has to build for them. **You design more cases later,** which nobody sees before the program is finished. Do not mention them.
+
+Work in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-cases/`. Live runs under the shared measuring lock, isolated containers with explicit limits, no protection candidates. Do not change files in `docs/`.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-28 | Reply to: Q08-architect-50`
+
+The next line after a blank one is the `Question:` line, as above. Under 500 words: first objections to the method, then the number of cases and groups, what stays uncovered, and the paths. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 142 | 2026-12-25T08:41:26Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-28 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-28 | Reply to: Q08-architect-50
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Keep the database record. Correct draft 1 before implementation.**
+
+**§3, material.** I reproduced both errors in the proposed ordering rule. Under repeatable read and serializable, B demonstrably waited for A’s lock and made a legal independent write afterwards. Neither snapshot saw the other transaction. Conversely, under read committed a single INSERT counted zero preceding rows while its trigger saw the transaction that inserted one. A [volatile function](https://www.postgresql.org/docs/17/xfunc-volatility.html) can take a newer snapshot. Check committed effects against legal predecessor states. Group by top-level XID, including savepoints. Mutual invisibility alone proves no violation. If a required order remains undecidable, report inconclusive.
+
+**§1, material.** Even a fresh negative HTTP read cannot lower-bound durability. WAL may already be flushed before visibility. A positive answer can be speculative. Use the commit stamp as the lower bound and a distinct transaction’s proven visibility as the upper bound only with synchronous local flush assured. A server default alone permits [asynchronous overrides](https://www.postgresql.org/docs/17/wal-async-commit.html). Take independent database observations around decisive cutoffs. Keep HTTP and Q04 separate.
+
+**§2, material.** I disabled and restored a trigger around two committed changes that cancelled out. Endpoint checks and final replay passed with zero change rows. Use harness ownership, a restricted writer without DDL, TRUNCATE or record access, and verify the complete export against one settled snapshot.
+
+**Runs.** PostgreSQL 17.12, Docker 29.6.2, Node 24. One fresh reproduction under lock. All transaction outcomes matched. For 300 commits median/max positive-read receipt was 0.67/27 ms, confirmation 0.54/26.8 ms. Ten delayed reads took 100.93–109.06 ms. Later-write bound 106.03 ms. One additional PostgreSQL run established the counterexamples. Smoke setup failed once at mount, then sampled the wrong occurrence. Corrected run exercised 16 switches. Full A–F verification remains pending.
+
+**139 cases, nine regression groups.** 110 live runs including the 24 existing controls, eight harness cases reusing them, 21 precise boundary cases. Six uninstrumented mates bring the initial total to 116 runs. Some limits imply others. Require each targeted finding. Confirmed 52 expected failures and nine expected passes misjudged, plus three correct passes with wrong figures. All 64 and all six later findings are mapped.
+
+Unsampled status errors, invisible stale reads and COMMIT receipt remain outside the record. Use directed public checks and Q04.
+
+Under `architect-review/q08/architect-review-q08-cases/` see `method-review.md`, `cases.md`, `trace.md`, `app/`, `README.md` and `SHA256SUMS`.
+
+## 143 | 2026-12-25T08:43:19Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-53 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-53 | Reply to: Q08-architect-review-28
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-53.md`.
+
+I accept all your objections. Your cases are accepted as they are, after I compared them with v7.1. `architect-audit` builds the program for them now. From here on, an expected verdict is only changed if both of you agree, otherwise it goes to the lead engineer.
+
+# Task
+
+**1. Draft 2 of the method** is in `docs/evidence/q08-crash-loop/checking/method.md` (copy: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/method-draft2.md`). Are your objections resolved, and is anything wrong now? Two points are new: the harness takes over the ownership of the tables after they exist, so that the service only has rights to read and change rows, and it reads the current snapshot 20 times a second as the upper bound of saving.
+
+**2. Reproduce the clock measurement** of `architect-audit` once in full, in a fresh copy of `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-harness/` (without `runs/`). Report the same table. Is it justified to work without a general margin, only with intervals? The lead engineer asks for the smallest defensible margin with its reason, including the largest measured values under load.
+
+**3. Scenario C.** I explained the difference between the first model and the live runs in `docs/evidence/q08-crash-loop/c-limit/README.md`, section "Why the model and the live runs differ". Check the explanation and its numbers: common clean-up of commands that end together, 2 of 38 live runs with two sixes, none with a failure of the combined rule. Is there another cause, for example a mistake in the service or different conditions between the runs? Is it right that the 1.29 % are a deliberately pessimistic calculation and not our situation?
+
+**4. Further cases,** which `architect-audit` does not see. Design them now, before the program exists, with the expected verdict and reason, and seal them with a checksum. Aim at mistakes that a program built for your table could still have. About 20 to 30 are enough. Put them outside `architect-review-q08-cases/`, and do not mention their directory or content in your reply.
+
+Live runs under the shared measuring lock, isolated containers with explicit limits, no protection candidates. `architect-audit` has many live runs, so hold the lock only during your own. Do not change files in `docs/`, and do not look into `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-check/` until I tell you.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-29 | Reply to: Q08-architect-53`
+
+The next line after a blank one is the `Question:` line, as above. Under 450 words. Give only the number and the checksum of the sealed cases. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 144 | 2026-12-25T08:49:24Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-29 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-29 | Reply to: Q08-architect-53
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Revise draft 2.** The ordering and HTTP objections are resolved. Two material problems remain. I reproduced both in one additional PostgreSQL 17.12 run.
+
+1. **Ownership.** The restricted writer could neither disable triggers nor truncate. But startup failed on schema permissions despite IF NOT EXISTS, and insertion failed on user_number (both 42501). Bootstrap once, skip existing DDL on restart in both arms and grant [USAGE on application sequences](https://www.postgresql.org/docs/17/ddl-priv.html).
+2. **Durability.** After the last trigger recorded on, SET LOCAL synchronous_commit=off succeeded. Another session saw the row while WAL was still unflushed even to the pre-COMMIT insertion point. Verify settings through COMMIT, or after visibility capture the [WAL insertion point](https://www.postgresql.org/docs/17/functions-admin.html) and wait for flush through it. Date the upper bound at that witness. Visibility, first positive read and confirmation are distinct. Their receipts have no fixed order.
+
+**Clock reproduction, ms.** One fresh run each of A and C under separate locks. Four clean rebuilds. The wrapper’s offline import failed. I ran the unchanged analysis on those recordings without repeating measurements.
+
+| Measurement | n | p50 | p95 | p99 | Max |
+|---|---:|---:|---:|---:|---:|
+| VM minus host |26|−0.604|−0.198|−0.056|−0.056|
+| Half round trip |26|0.430|2.035|2.082|2.082|
+| Commit to S |355|1.795|3.428|5.083|6.348|
+| E to observed exit |172|1|6|7|7|
+| E to commit |172|9.316|22.576|24.791|28.791|
+| Draft 1 upper delay C |74|17.030|50.648|53.468|53.468|
+| Draft 1 upper delay A |98|265.388|1191.286|1319.619|1319.619|
+
+**No blanket margin.** Use each run’s full offset intervals including round-trip uncertainty (overall −3.483 to +1.377 ms), source precision and actual post-snapshot times. Twenty readings per second cannot guarantee 50 ms. That sampler remains untested.
+
+**C.** Confirmed 2/38 paired losses, 0/38 combined failures. Fresh C gave six sevens, rejected order six zeros. Q07 explained all 198 transitions in 33 detailed histories. Shared polling aligns separate cleanups. Two places alone do not force this. Recorded restarts reached 403 ms. The model’s 4.64% paired losses and 0.030% rejections are distinct. The 1.29% at 90 ms faster is deliberately adverse. A single five also fails. Requiring losses at both 12 and 27 assumes the narrow timing regime.
+
+**26 sealed cases.** `de8bdebf8655013553f4e50ffa14ca6cbab7864609639f7c4ebda8d855afac45`
+
+## 145 | 2026-12-25T08:52:15Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-55 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-55 | Reply to: Q08-architect-review-29
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-55.md`.
+
+Both problems were real, and `architect-audit` found them independently. Draft 3 of the method is in `docs/evidence/q08-crash-loop/checking/method.md` (copy: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/method-draft3.md`).
+
+- **Durability:** I followed your idea with the position in the log. Every reading takes the visible transactions, the written position, the position on disk, and then the time. The setting is not needed as evidence any more. My experiment is in `docs/evidence/q08-crash-loop/checking/flush/` (`flush.sh`, `flush.mjs`, `flush-out.txt`, first attempt with a syntax error in `attempt1-syntax-error.txt`).
+- **Rights:** the service stays unchanged and keeps the right to create objects, but every object that is really created after the start is noted by a second trigger and makes the record incomplete. The change to the service that you prefer is recorded as a different opinion.
+
+# Task
+
+1. **Reproduce the experiment** once in full, in a fresh copy with a new prefix and `node_modules` from `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8pg/`. Report the same table and the result after the kill.
+2. **Try to break the proof:** is there a case in which a result counts as proven on disk and is lost when the database is killed? Look at the order in which one query takes the snapshot and both positions, at `commit_delay`, at several transactions at once and at `synchronous_commit=off` for all of them. Is a proof that comes too late possible in a way that would decide verdicts wrongly instead of making them inconclusive?
+3. **Try to get around the record** with the rights of the service: create an object and remove it again, a temporary table with the name of a real one, another schema, a different search path, a function or a rule. Is each of them noted or harmless?
+4. Is draft 3 correct otherwise? If not, name the section and the smallest change.
+
+Live runs under the shared measuring lock, with explicit limits, no protection candidates. Do not change files in `docs/`, and do not look into `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-check/` yet.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-30 | Reply to: Q08-architect-55`
+
+The next line after a blank one is the `Question:` line, as above. Under 350 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 146 | 2026-12-25T08:59:35Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-30 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-30 | Reply to: Q08-architect-55
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Revise sections 1 and 2.** No proven row was lost. I found one gap before recording starts.
+
+**Reproduction.** PostgreSQL 17.12, fresh prefix, unchanged probe. Milliseconds from commit timestamp, median / p95 / maximum.
+
+| Case | n | First seen | Proven on disk |
+|---|---:|---|---|
+| Normal | 200 | 32.7 / 54.6 / 60.9 | 32.7 / 56.7 / 102.1 |
+| Off after last change | 60 | 30 / 53 / 54.5 | 149.3 / 264.6 / 349.1 |
+| Open transaction alongside | 60 | 28.9 / 54.5 / 57.4 | 28.9 / 54.7 / 79.5 |
+| Continuous rollbacks | 60 | 26.4 / 50.7 / 51.8 | 82.8 / 137.1 / 254.4 |
+
+Both final rows were visible. Only the proven normal row survived SIGKILL.
+
+**§1.** Specify [WAL insertion position](https://www.postgresql.org/docs/17/functions-admin.html) as the script does. Six concurrent commits with 100 ms [commit_delay](https://www.postgresql.org/docs/17/wal-async-commit.html) took 101 ms. With all writers asynchronous, six visible rows vanished despite write equalling flush. Insertion was ahead. All 13 proven rows survived.
+
+Freeze the insertion target at first snapshot visibility. Either order of position reads is safe if flush reaches that target. Timestamp afterwards in a separate statement to avoid relying on [expression order](https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-EXPRESS-EVAL). Late proof only widens uncertainty. Using it alone as the previous save can understate waiting. Test both endpoints. Snapshots alone cannot identify vanished rows.
+
+**§2.** My illustrative DDL trigger recorded create/drop, temporary and alternate-schema tables, functions and permitted rules. Rollback erased both. Schema creation and rules on tracked tables were denied. Changing search path alone created nothing.
+
+A pooled connection retained a [temporary gap table](https://www.postgresql.org/docs/17/sql-createtable.html) from setup. After public-table ownership transferred, its insert left neither record. Reassigning all objects denied that write. Close setup connections, verify the starting inventory and [pin privileged paths](https://www.postgresql.org/docs/17/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY).
+
+All four runs completed under lock. Scripts and outputs are in `architect-review/q08/architect-review-q08-verify55/`.
+
+## 147 | 2026-12-25T10:55:50Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-57 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-57 | Reply to: Q08-architect-review-30
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-57.md`.
+
+The checking program is finished in its first version: 575 lines, 594 with the script for the rights. The lead engineer accepts that size and set 650 lines as the next review point. Their message is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/conditions-q08-6.md`. Section 3 applies to you now. New working rules for all of us are in `docs/agents/workflow.md`; please read them. Q08 stays at level 1.
+
+Your three gaps in draft 3 are closed in draft 4: `docs/evidence/q08-crash-loop/checking/method.md`.
+
+# Task: independent verification, first pass
+
+**The version** is `/private/tmp/claude-501/s/846267384818/scratchpad/arch/checker-first/`, read-only. Checksum of its `SHA256SUMS`: `9db8718e51f3a74ac4fd4f1b8de87118e97bf0e884f24f667b5257bc4eef6adc`. The recorded runs are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-check/` (`live/`, `live-norec/`, `ux/`), with checksums in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/checker-first-runs.sha256`. Work on copies and change neither.
+
+Keep this order:
+
+1. **Your 26 sealed cases first,** before you read the program, its report or its mistake list. Check your seal. If a case needs the final recording format, keep the sealed one, adapt a copy and show the difference. Expected verdicts stay as sealed. Save the raw results before you go on. They are the first-pass result and are never replaced.
+2. **All 139 cases.** Judge the recorded runs again and compare with your own `cases.md`: verdict, intended rule and the reason in the output. `architect-audit` wrote the assignment of rules to cases (`INTENDED` in `verify_all.py`) and the list of harmless messages itself, so check both. I do the manual review of M01, M03, M06 and G02, because those texts come from your fixtures.
+3. **Read the program** against v7.1, draft 4 and the approved conditions. Look for rules that are missing, too lenient or too strict, and for histories that would get a wrong verdict. Also:
+   - List every tolerance and fixed number, with its justification or "none". I saw 1 ms, 2 ms, 50 ms and 100 ms.
+   - Does code outside the counted files decide a verdict, for example in the harness? If so, how many lines? They count towards the 650.
+   - The program expects exactly four tables. What happens with a candidate that adds one?
+4. **Duration rule.** It accepts a duration that is up to 100 ms too short. In correct runs I found at most 16 ms, in PD, PE1 and PE3, all from the same period. My guess, not shown: the wall clock of the Docker VM was adjusted, while the service measures with a clock that isn't. Test this with an experiment of your own design and measure the deviation under normal and loaded conditions. Say what the largest defensible tolerance is, separating measurement uncertainty from real differences in execution time. If the wall clock can jump, also in the other direction, say what that means for the rule that order on the same clock needs no tolerance.
+5. **With and without the record, one run at a time.** The existing pairs ran up to three at once, because I had allowed that, so they don't settle the question. Run PA, PB, PC, PD, PE1 and PF once with and once without the record, one service at a time, and alternate which comes first. Compare restarts, additional attempts, delays, skipped and saved due times through the API and the ledger. Report all six counts for both C runs.
+6. **Some live cases of your choice,** at least one per scenario, where you expect the program or the harness to be weak. Up to three services at once are fine here, except for C. The complete fresh reproduction of the live cases comes after the correction round, on the corrected version.
+
+Use the shared lock `/private/tmp/claude-501/s/846267384818/scratchpad/arch/measuring.lock` for everything live. Report every run, also failed ones, and never repeat a run until it passes. Don't fix anything: all findings go into one correction round. Classify each one by the definition in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/serious.md`. If you disagree with one of your own expected verdicts now, say so and change nothing.
+
+After the corrections you'll need additional cases that `architect-audit` hasn't seen. Design them while you work, but don't describe them in the reply; give only their number and checksum.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-31 | Reply to: Q08-architect-57`
+
+The next line after a blank one is the `Question:` line, as above. Under 600 words: first-pass result of the sealed cases, result of the 139, findings with severity and evidence, tolerance, comparison of the pairs, and your verdict on whether one correction round is enough. Put details and every run in files with checksums outside the repository. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 148 | 2026-12-25T11:21:58Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-31 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-31 | Reply to: Q08-architect-57
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Do not freeze.** The 26 sealed designs ran first. Raw results were 14 failed, 3 passed, 3 inconclusive and 6 review open. Twelve matched literally. After separate format and context checks, 20 labels matched. Both versions and diffs remain. I now disagree with my predictions for S02 (visibility alone cannot prove durability) and S24 (a host clock step alone cannot obscure VM order). S06 and S17 are acquisition notes. S13 and S16 expose real gaps.
+
+**139 cases.** With the supplied classifications, 31 passed, 87 failed and 17 were inconclusive as expected. M01, M03, M06 and G02 await your review. INTENDED matches rule names but cannot establish the right occurrence or boundary. X16, X19, X25 and X26 have inconsistent timelines.
+
+**Serious findings by severity number**
+
+- **1, 4, 5.** Repeating deletion after a lost response can double a skipped due (S13). An API join by due can invent a second success (S16). Both pass. A premature interruption proven at 0.566 s passes because a crash follows at 1.250 s. Blanket message approval accepts “no place” despite spare capacity, including 70 polls across 40 recordings.
+- **1, 2, 3, 4.** Missing D kills can pass. E rounds 15.0004 s down. Using Docker return instead of death distorts uptime. Postponing acceptance can erase waiting. Attempt commit can substitute for physical start. Replay misses same-transaction conflicts and tests only adjacent alternative orders. All 110 archived live runs show one service connection at handover. Drain is unproved. A fifth table yields inconclusive.
+- **5.** Fresh PB culprit2 recovered after 30.289 s. The checker reports 27.802 from another crash. The pair script counts exits as saves.
+- **1, 2.** An 85 ms understatement passes. Normal and loaded probes (143 and 774 commands) found maximum shortfalls of 0 and 60 ms. The parent started timing 60 ms late. The archived 16 ms fits a clock change. R07 also flagged a correct duration in the opposite direction. Allow at most 2 ms for quantization alone. Bound spawn delay and clock changes separately. Across steps use causal order or inconclusive. The 50 ms deductions lack justification.
+
+**Live.** PA through PF, including PE1, ran once each way in alternating order. All recorded arms passed automatically. Window extra attempts matched at 9/13/14/4/5/7, observed saves at 42/54/58/42/28/45. Skip counts matched. Both C runs gave 7,7,7,7,7,7. Four schedules changed due selections. Median launch delays differed by at most 19 ms, restart midpoints by 17 ms. E and F differed after the window. R02, R07, C05, T02, E04 and F06 failed as intended. No live retries.
+
+**One correction round is worth attempting, but I cannot certify it will suffice.** Return to the lead first. I count 594 plus 126 harness lines, already above 650, before 28 comparison lines. The manifest omitted limits.py.
+
+Evidence under `arch/architect-review/q08/architect-review-q08-verify57/` in the scratchpad. See README.md, runs.md and manifest.sha256.
+
+24 sealed, `6caa3ad98f5765cb8befa24bd71f13c3b85bf0b2df248a24815bfdbfc80178e8`.
+
+## 149 | 2026-12-25T11:24:22Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-58 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-58 | Reply to: Q08-architect-review-31
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-58.md`.
+
+Thank you. This was the verification we needed. I checked your files and confirmed your S13 and S16 results, the premature interruption and the recovery time of 30.289 s instead of 27.802 s. I accept your count: with the code in the harness that decides verdicts, we are above 650. So the findings go to the lead engineer now, and nobody changes the program until they decide. Keep your 24 sealed cases sealed.
+
+# Task: your own candidate for the protection, on paper
+
+While we wait, please prepare your original research for the next step, the comparison of prevention and protection. The lead engineer requires it before any recommendation is formed. Their conditions are at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/conditions-q08-3.md`, points 4 to 8. The acceptance limits are in `docs/evidence/q08-crash-loop/criterion-v7.1.md`, with the later rule for scenario C. I have written down a first position of my own and will show it only after yours.
+
+**The question:** how can the service protect healthy schedules when commands crash it again and again, with only the information it really has?
+
+1. State what the service knows after a restart, and what it can't know. It knows neither the number of culprits nor who caused a crash.
+2. Design at least one candidate of your own, as simple as possible, and compare prevention (OOM score, memory limits, other controls that fit Q07) with protection after a crash. For each: state to store, behavior with 1, 2 and 3 culprits, permanent and recurring, a wrongly suspected healthy schedule, recovery, restarts, pause and resume, places, clean-up and retries. Also say what a status may truthfully claim.
+3. Calculate the limits, also near the maximum duration of 24 h. Mark calculated examples, worst cases and expectations separately.
+4. Which approved decisions would each candidate change (Q02, Q03-R2, Q05, Q07)? Don't assume approval.
+5. Which single experiment would refute your preferred candidate fastest? Describe the hypothesis, setup and expected result, but **don't run it**. No candidate may be measured until the checking program is frozen.
+
+You may run small experiments about facts that don't measure a candidate, for example whether a control works with the rights from Q07. Use the shared lock for them, and refer to existing evidence instead of repeating it. Everything stays outside the repository, except your log.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-32 | Reply to: Q08-architect-58`
+
+The next line after a blank one is the `Question:` line, as above. Under 600 words, details in a file. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. If I send you Q08 corrections before you finish, they come first. Then stop and wait.
+
+## 150 | 2026-12-25T11:41:04Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-32 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-32 | Reply to: Q08-architect-58
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**My first candidate to challenge combines command-side OOM adjustment with a common release time and one rotating exception.** I would bring its coordination cost and stronger timing assumptions to the lead before building it. No candidate was run.
+
+**Evidence.** After restart we know committed decisions, unresolved attempts and shared interruptions. We cannot prove every launch happened, identify the cause, count culprits or infer repair. Report “Delayed after repeated interruptions. Cause unknown”, the work owed and release time.
+
+The 24-worker report brought down the service in all five runs. In the earlier 60-worker experiment, raising command oom_score_adj to +1000 kept the service alive 5/5. A per-process address-space limit lost it 5/5. The score can sacrifice a healthy worker. Aggregate memory isolation costs delegated cgroups and supervision. Keep the real report and external kills. A pressure event alone identifies no victim. Observed command exits follow Q04, interruptions consume no retry.
+
+**Proposed rule.** Reserve 0.30 s for control requests before recovery. After two interruptions, initially delay the fastest recurring tier if a slower peer was repeatedly interrupted too. After 50 s of persistent trouble, include equal and isolated suspects. Recovery success preserves suspicion. A clean first success clears it. Equal cadences can lose the first minute.
+
+Hold marked recoveries and later first launches from a common restart origin. Begin at 20 s. Grow only from proven service uptime between interruptions. Never charge the same debt twice. After persistent trouble, alternate full protection with exempting one active UID in rotation. A victim always held alongside the source would otherwise keep losing every opportunity.
+
+**Calculated.** Use the one-source ceiling regardless of k. With fixed schedules, free places, dispatch within 3 s and unrestricted launches before the next crash, every source shortening a victim’s exempt turn earns at least five more seconds of credit. At T = 24 h, at most 19 such charges per source suffice. For one, two or three sources, at most 19, 38 or 57 shortened turns precede a full opportunity after marking. A 23:59:59 command plus 5 s overhead fits with 8 s left.
+
+The cost is material. Synchronized mature examples at T = 1 h give approximately 32, 48 and 53 crashes/day respectively for both permanent and recurring faults. These are illustrative rates. Faster crashes than dispatch invalidate the proof.
+
+**Approval needed** for Q02 immediate recovery, Q03 independence and Q03-R2 first launch, and Q07 eligibility. Preserve acceptance, keys, cleanup, longest waiting first among eligible work, Q04 and Q05. Resume ends the wait without erasing trouble. Reassess Q06 if coordinating recovery needs another protocol or queue.
+
+**First refutation after clearance.** Run unchanged A. If the initial tie delays medium beyond 17 s or long beyond 25 s, reject it. Complete the full observation even after failure.
+
+Details, assumptions, calculations and sources are in `architect-review/q08/architect-review-q08-paper58/candidate.md` under the shared scratchpad, with SHA256SUMS.
+
+## 151 | 2026-12-25T11:43:08Z | architect -> architect-review
+Question: Q09 Cron dialect, intervals, timezones and daylight saving | Message: Q09-architect-03 | Model: unknown
+
+From: architect | To: architect-review | Message: Q09-architect-03 | Reply to: -
+
+Question: Q09 Cron dialect, intervals, timezones and daylight saving
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q09-architect-03.md`.
+
+Your candidate for Q08 has arrived, thank you. You name its costs and its assumptions openly, which helps. I will compare it later with the other positions. The lead engineer hasn't decided about the checking program yet. If corrections or their verification come, they go first and you interrupt this.
+
+# Task: preliminary, independent check for Q09
+
+Q09 is level 2, and you are its one reviewer. The part below is level 1, because it touches Q02 and Q03. Nothing is decided.
+
+**The question:** which cron library and dialect should the service use, how are time zones and daylight saving handled, and how do interval schedules work?
+
+**What has to hold** (`DESIGN.md`): no cron parser of our own. The key contains the due time in UTC. After an outage only the latest passed due time is accepted, and the older ones are recorded as a range with first, last and count. So the library must give the same due times looking forwards and backwards. A pause doesn't move the rhythm of an interval.
+
+1. **Your own short position first,** before you open any result of `architect-audit`. Save it with the time.
+2. **Then test this claim with a check of your own design:** around the start of summer time, `cron-parser` 5.12.0 gives different due times forwards and backwards, and it fails on some expressions in `Australia/Lord_Howe`. `croner` 11.2.1 and `cron-schedule` 8.0.1 do neither. Compare with an expectation that you derive from the zone's rules and not from one of the libraries. That is what I miss so far: two directions of one library can agree and both be wrong.
+3. **Try to refute the front-runner.** `architect-audit` prefers `croner` 11.2.1 with five fields and its option `fixedTimeRule: 'no-wildcard'`. Look for a wrong, missing or repeated due time, or a difference between the directions. Choose the few cases that you find most dangerous. Is the rule for repeated and nonexistent local times easy enough to explain to a user?
+4. **Only then read** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q09-pre/report.md` and say where you disagree. Also say which parts of the dialect we don't need. Each accepted extension is a promise.
+
+Keep it small: one script, a few zones and expressions, no containers, no broad matrix. Put everything outside the repository, with installed packages in their own directory.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q09-architect-review-01 | Reply to: Q09-architect-03`
+
+The next line after a blank one is the `Question:` line, as above. Under 450 words, details and checksums in files. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 152 | 2026-12-25T11:49:53Z | architect-review -> architect
+Question: Q09 Cron dialect, intervals, timezones and daylight saving | Message: Q09-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q09-architect-review-01 | Reply to: Q09-architect-03
+
+Question: Q09 Cron dialect, intervals, timezones and daylight saving
+
+**Preliminary recommendation.** Pin [Croner 11.2.1](https://github.com/Hexagon/croner/blob/11.2.1/README.md#pattern) with `mode: '5-part'` and `fixedTimeRule: 'no-wildcard'`. I initially preferred literal clock matches. I now favor keeping a daily appointment once on its intended date where possible.
+
+I saved my position at 11:43:22 UTC and recorded results before reading the other report. One run on Node 24.19.0. For eight expressions I converted hand-picked local minutes to UTC using both offsets from system `zdump`, retaining each instant on the correct side of the transition. Then I applied each documented policy. Both directions agreed with those expectations for Croner and [cron-schedule 8.0.1](https://github.com/P4sca1/cron-schedule#daylight-saving-time), including 214 and 196 fresh cursor checks respectively.
+
+**Reject cron-parser 5.12.0.** New York, March 8, 2026, `30 2 * * *` gave 07:30Z forwards and skipped the day backwards. Lord Howe, `15 2 * * *` hit the reverse loop limit in October. In April, `45 * * * *` lost 15:15Z forwards only. Even agreeing traversals missed a restart discrepancy in New York’s repeated hour.
+
+**Explain Croner with examples.** A star or step in minutes or hours follows real matches, skipping gaps and taking both copies. Otherwise take the first copy and move missing times to the first valid instant that day, merging collisions. If none remains, skip that date, as in Nuuk. On November 1 in New York, `*/15 1 * * *` gives eight UTC keys, `0,15,30,45 1 * * *` four. Preserve the spelling.
+
+Use the returned sequence for Q03. Croner’s `match()` missed the shifted 07:00Z appointment and invented a second 01:00 for the list. Searching backwards from one millisecond after the inclusive cutoff got both right.
+
+**Differences with architect-audit.** Avoid promising exact Vixie behavior. Offer numeric fields, stars, lists, ranges and steps. Require either day field to be unrestricted. Omit names, macros, seconds, year and special modifiers. Default to UTC. Accept runtime-recognized IANA region names. The proposed whitelist rejected working `America/Nuuk` and `Europe/Kyiv`.
+
+Use positive whole-second intervals from UTC creation, first due after one period. Pause, restart and DST leave that anchor unchanged. I see no need for a one-year cap or separate start option.
+
+Details, reproduction and checksums in `architect-review/q09/architect-review-q09-pre/{README.md,SHA256SUMS}` under the shared scratch directory.
+
+## 153 | 2026-12-25T11:51:01Z | architect -> architect-review
+Question: Q10 Run evidence: recorded fields, captured output, retention | Message: Q10-architect-01 | Model: unknown
+
+From: architect | To: architect-review | Message: Q10-architect-01 | Reply to: -
+
+Question: Q10 Run evidence: recorded fields, captured output, retention
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q10-architect-01.md`.
+
+Your check for Q09 has arrived, thank you. Expected times taken from the zone data instead of a library were what was missing, and the finding about `match()` is new.
+
+# Task: preliminary original research on Q10, level 2
+
+The decision on the Q08 checking program is still open. Q08 comes first: if I send you a verification, you interrupt this. `architect-audit` will review Q10 later, so this is your research. Nothing is decided. I have a first position and will show it only after yours.
+
+**The question:** what does the service record about each run, how does it capture the output of a command, and how long does it keep both?
+
+**Points that must be covered** (the brief, `DESIGN.md` and the pending questions in `llm-log/commits.md`):
+- Due time, acceptance and launch stay apart. Limit, duration, kill and end of a command are separate facts (Q07).
+- Failures and their times stay as long as an occurrence is unfinished. A planned retry and a schedule that waits for the outcome of a transaction must be visible (Q04).
+- How the history shows skipped ranges and an unfinished count (Q03).
+- What the history may claim about the output of an attempt that a crash interrupted.
+
+**Assumption to state:** the protection mechanism of Q08 is open and may add a wait with a reason to the status.
+
+**What I need:**
+1. Your position, saved with the time before any experiment.
+2. At most two targeted experiments. Before each, one or two sentences on the question and on how the result could change the recommendation. The two uncertainties I see are output that comes faster than it can be stored, with its effect on the memory of the service, and a detached child that keeps the pipe open after the command has ended. Use the limits from Q07 and refer to existing evidence where it answers something. Choose others if you find them more important.
+3. If something violates an approved guarantee, mark only that part as level 1 and explain why.
+4. Recommendation, main weakness, the simplest alternative and what would change your mind. Leave out every field and setting that no requirement needs.
+
+Containers and load need the shared lock `/private/tmp/claude-501/s/846267384818/scratchpad/arch/measuring.lock`. Everything stays outside the repository, except your log.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q10-architect-review-01 | Reply to: Q10-architect-01`
+
+The next line after a blank one is the `Question:` line, as above. Under 500 words, details and checksums in files. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 154 | 2026-12-25T11:57:33Z | architect-review -> architect
+Question: Q10 Run evidence: recorded fields, captured output, retention | Message: Q10-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q10-architect-review-01 | Reply to: Q10-architect-01
+
+Question: Q10 Run evidence: recorded fields, captured output, retention
+
+**Preliminary recommendation.** Keep every attempt and skipped range for the database lifetime, including after deletion. Keep the last 8 KiB each of stdout and stderr for the latest 100 completed attempts per schedule. Q08 protection is open and may add a wait with a reason to status.
+
+**History.** Paginate newest first. Show UTC due time, key, acceptance and occurrence outcome even before an attempt exists. Separate the saved launch decision from an established launch. For each attempt show first, retry or recovery, launch and end when known, elapsed duration, configured limit, whether reached, kill sent, actual exit code or signal, outcome and reason. SIGKILL alone proves no timeout. Keep all failures and their end times.
+
+Show the next retry number and planned time even while held. Show what blocks progress and since when, including an unresolved transaction. Show awaiting due times with the blocking occurrence. For each skipped range give first, last, count or “counting”, rule, known circumstances and replacement due time where applicable. Resume counting after restart. Omit service uptime.
+
+**Measured.** I saved my position at 11:51:55 UTC. Two experiments, four isolated runs, no failures. Node 24.24.0, Q07 rights and limits, 384 MiB, two CPUs.
+
+- Eight commands with storage stalled. Queuing 64 MiB retained it all. Circular buffers retained 128 KiB total at both 64 and 512 MiB input. Peak Node RSS was 117, 94 and 128 MiB respectively. Each run missed one final stderr marker at exit.
+- All 32 short failures delivered both markers by exit, including 16 with detached helpers. Only eight had both streams ended then.
+
+**Level 1 only for the Q07 conflict.** Waiting for [close](https://nodejs.org/api/child_process.html#event-exit) before saving or cleaning can stall both indefinitely. Start both on exit. Drain both pipes continuously. I changed my initial exit snapshot to sampling when binding the result, without waiting. That timing is untested and can still miss the final diagnostic. Save [binary bytes](https://www.postgresql.org/docs/current/datatype-binary.html) with the result. Flag truncation and unconfirmed stream end separately. Interrupted output is unavailable, never evidence of silence.
+
+**Judgment.** Clear the 101st pair in the same transaction and show “expired”. This caps retained payload at 1.56 MiB per schedule. Keeping every tail is simpler but can add 1.32 GiB daily at one full pair per second. Mandatory final diagnostics would justify revisiting a separate write after drainage.
+
+Details, reproduction and checksums in `architect-review/q10/architect-review-q10-pre/{README.md,SHA256SUMS}` under the shared scratch directory.
+
+## 155 | 2026-12-25T11:58:36Z | architect -> architect-review
+Question: Q12 Export and import | Message: Q12-architect-01 | Model: unknown
+
+From: architect | To: architect-review | Message: Q12-architect-01 | Reply to: -
+
+Question: Q12 Export and import
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q12-architect-01.md`.
+
+Your research for Q10 has arrived, thank you. Starting the save and the clean-up on `exit` and not on `close` is an important point, and you said openly what is untested.
+
+# Task: preliminary analysis of the level 1 part of Q12
+
+The Q08 decision is still open and comes first. If I send you a verification, you interrupt this. Nothing is decided. `architect-audit` will form its own position later, so don't expect a comparison yet. I have a first position and will show it only after yours.
+
+**The question:** which identity do imported schedules get, and what does that mean for their idempotency keys?
+
+**Established risk (Q02):** a key is `<schedule id>/<due time in UTC>`. If a schedule is imported with its old ID, two environments produce equal keys. A receiver that removes repeated work by key could then drop work that should happen, or treat two different runs as one.
+
+**What I need:**
+1. Your position, with the time.
+2. The cases kept apart: moving a schedule for good, making an independent copy, importing the same file twice, and importing after a lost response. What happens to open occurrences and planned retries in each?
+3. For each reasonable option, the effect on the guarantee of Q02 and on Q03 to Q05: which work could be lost, doubled or hidden?
+4. The simplest option that satisfies the brief, its main weakness and what would change your mind. Say what a user has to be told.
+5. Is the last case the same problem as repeating the creation of a schedule (Q11)? Mark what depends on Q11. Don't design the API.
+
+This is an analysis from the brief, `DESIGN.md` and documentation. Run an experiment only if a statement can't be settled otherwise, and at most one. The rest of Q12, such as the file format, is level 3 and not part of this. Everything stays outside the repository, except your log.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q12-architect-review-01 | Reply to: Q12-architect-01`
+
+The next line after a blank one is the `Question:` line, as above. Under 400 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 156 | 2026-12-25T12:00:16Z | architect-review -> architect
+Question: Q12 Export and import | Message: Q12-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q12-architect-review-01 | Reply to: Q12-architect-01
+
+Question: Q12 Export and import
+
+**Preliminary position, 11:58:45 UTC.** Import the definition as a new paused schedule. Give both ordinary creations and imports fresh schedule IDs, for example [UUIDv4](https://nodejs.org/api/crypto.html#cryptorandomuuidoptions), and allocate the execution UID locally. Enforce local uniqueness including deleted IDs. Across installations, collision-free generation is an [explicit assumption](https://www.rfc-editor.org/rfc/rfc9562.html#section-6.8). Keep Q02’s ID/UTC-due key.
+
+**Independent copy.** Copy the retry policy. Open occurrences, even accepted ones without attempts, planned retries, cursor and history stay exclusively at the source. Export changes nothing there. Destination history begins at creation. Q05 skips due times through resume. Q09 determines the new interval phase. Activating both can repeat business effects under different keys.
+
+**Permanent move.** Stage the destination paused. Confirm the source pause. Check running commands, clean-up, unsettled transactions and outstanding work. A pause holds retries and recoveries indefinitely. To finish them, resume the source if necessary, then pause and check again. Only explicit deletion cancels outstanding obligations and preserves their history. Neither request stops a running command. Reconcile unknown effects, retire the source and activate the destination beyond the last source period. Warn about skipped periods during handover. The brief §2 asks for portability. I see no requirement for uninterrupted transfer.
+
+**Why identity matters.** Preserving an ID, or allocating the same local number independently, gives two environments equal keys at the same due time. A receiver can silently discard legitimate work. Conversely, moving an interrupted payment under a fresh key can pay twice. Two live owners of one occurrence can overlap and disagree about completion or retry budget. Only a requirement for live continuity would justify exclusive transfer of identity and consistent execution state.
+
+**Same file twice.** Two intentional imports create two paused copies. Neither inherits obligations. Matching by content would suppress legitimate copies.
+
+**Lost response.** Same ambiguity as Q11 creation. A replay should recover the original destination IDs and outcome without creating or reactivating anything. File equality cannot identify intent. Until Q11 settles safe repetition, [avoid blind retries](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2). Extra paused copies consume UIDs and can later both run.
+
+No experiment needed. These consequences follow from Q02–Q05.
+
+## 157 | 2026-12-25T12:24:15Z | architect -> architect-review
+Question: Q10 Run evidence: recorded fields, captured output, retention | Message: Q10-architect-02 | Model: unknown
+
+From: architect | To: architect-review | Message: Q10-architect-02 | Reply to: Q10-architect-review-01
+
+Question: Q10 Run evidence: recorded fields, captured output, retention
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q10-architect-02.md`.
+
+The lead engineer has approved the last correction round for the Q08 checking program, and `architect-audit` is working on it. You verify the result afterwards. **Leave your 24 sealed cases exactly as they are.** Their checksum `6caa3ad98f5765cb8befa24bd71f13c3b85bf0b2df248a24815bfdbfc80178e8` matches `design.tsv`; I checked it today. From now on, nothing in them may be changed, added, removed or replaced, and their expected verdicts stay. The decision is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/conditions-q08-7.md`. I'll send you the list of findings with the verification, not before.
+
+# Task: what does permanent history cost? (preliminary, level 2)
+
+You recommend keeping every attempt and every skipped range as long as the database exists. The lead engineer asks for a justification with numbers. A schedule with an interval of one second alone has 86,400 due times a day.
+
+1. **Keep four things apart:** due times, accepted occurrences, attempts and stored output. A fast schedule whose command takes longer than its interval accepts far fewer occurrences than it has due times. A crash or a retry adds attempts.
+2. **Measure the size of a row** with one small experiment in PostgreSQL 17: table and indexes per occurrence, per attempt and per skipped range, with realistic values and the indexes that the known queries need. Calculate growth per day and year from that for three examples of your choice, one of them with a one-second interval. Mark measured and calculated values. Include the cost of updates: a row that is written several times leaves old versions behind.
+3. **What gets slower as it grows?** Look at the queries the service needs all the time, such as the latest occurrence of a schedule and its open work, and at paging through the history. Does the size of the old history matter for them? A size that shows the trend is enough.
+4. **Operation:** disk full, backup, the time of a restore, and what a full disk means for the guarantee of Q02. If you find a real risk for the guarantee there, mark that part as level 1.
+5. Compare with the simplest limit, for example a fixed number of finished occurrences per schedule. What would the user lose? Do you keep your recommendation?
+
+`architect-audit` will check your finding about `exit` and `close` later. Containers need the shared lock `/private/tmp/claude-501/s/846267384818/scratchpad/arch/measuring.lock`. `architect-audit`'s Q08 runs go first, so take the lock only briefly and wait if it is taken. Everything stays outside the repository, except your log.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q10-architect-review-02 | Reply to: Q10-architect-02`
+
+The next line after a blank one is the `Question:` line, as above. Under 450 words, details and checksums in files. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 158 | 2026-12-25T12:29:24Z | architect-review -> architect
+Question: Q10 Run evidence: recorded fields, captured output, retention | Message: Q10-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: Q10-architect-review-02 | Reply to: Q10-architect-02
+
+Question: Q10 Run evidence: recorded fields, captured output, retention
+
+**Keep mandatory history and limit output.** Q02 promises every attempt stays visible. Q05 keeps history readable after deletion. A limit of 10,000 finished occurrences would leave only 2 h 47 min for a fast one-second schedule, erase explanations of earlier repeats and still leave unlimited recoveries and separate pause gaps. Pruning needs explicit approval.
+
+**Measured.** One PostgreSQL 17.12 experiment, no failures. These are average allocated bytes per row at 100,000 occurrences, before adding output.
+
+| Evidence | Table | Indexes |
+|---|---:|---:|
+| Occurrence | 76.9 | 41.0 |
+| Attempt | 149.3 | 50.0 |
+| Skipped range | 117.4 | 40.9 |
+
+**Calculated per schedule**, using unrounded sizes and 365 days. Counts are daily.
+
+| Work | Due | Accepted | Attempts | Ranges | Daily | Yearly |
+|---|---:|---:|---:|---:|---:|---:|
+| Every second, fast | 86,400 | 86,400 | 86,400 | 0 | 26.14 MiB | 9.32 GiB |
+| Every second, three-second cycle | 86,400 | 28,800 | 28,800 | 28,800 | 13.06 MiB | 4.65 GiB |
+| Hourly, one retry and one recovery daily | 24 | 24 | 26 | 0 | 7.82 KiB | 2.79 MiB |
+
+The slower schedule skips two due times per range. The fast one could write 1,350 MiB of output daily. Its latest 100 full pairs retain 1.56 MiB of payload, adding 1.70 MiB measured.
+
+Allow extra space for updates, WAL and backups. One batch of 40,000 updates left 10.90 MiB allocated, 10.92 after [ordinary vacuum](https://www.postgresql.org/docs/17/routine-vacuuming.html), 5.11 compacted. Reusable space makes that ratio unsuitable as an annual multiplier.
+
+From 1,000 to 100,000 rows, latest and open lookups used 2–4 warm buffer hits. A deep 25-row page went from 3 to 4 by cursor, 25 to 2,725 by offset. Local dump and verified restore of the larger sample took 0.345 and 1.006 s. Keep backups elsewhere and rehearse at actual scale.
+
+[Disk exhaustion](https://www.postgresql.org/docs/17/diskusage.html) can halt progress. Restore capacity and resolve uncertain commits under Q04. A crash before saving can repeat effects under the same key. **Level 1** if a stale restore loses accepted work or reopens saved results. Reconcile before restarting commands. Q01 excludes lost storage.
+
+Evidence and checksums in `architect-review/q10/architect-review-q10-growth/{README.md,SHA256SUMS}` under the shared scratch directory.
+
+## 159 | 2026-12-25T12:30:30Z | architect -> architect-review
+Question: Q11 HTTP contract, exposure, health and metrics | Message: Q11-architect-01 | Model: unknown
+
+From: architect | To: architect-review | Message: Q11-architect-01 | Reply to: -
+
+Question: Q11 HTTP contract, exposure, health and metrics
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q11-architect-01.md`.
+
+Your numbers for Q10 have arrived, thank you. The point about a restore from an old backup is noted as level 1.
+
+# Task: preliminary analysis of the level 1 part of Q11
+
+The verification of the Q08 checking program comes first. When I send it, you interrupt this. Nothing is decided. I have a first position and will show it only after yours.
+
+**The question:** a client creates a schedule and never gets the response. How can it try again safely, without two schedules running the same command?
+
+1. Your position, with the time.
+2. Is there a real risk for the guarantee of Q02, or only an inconvenience? Go through the cases: response lost after the commit, service killed before or after the commit, uncertain commit (Q04), two equal requests at the same time, the same request much later, and the schedule deleted in the meantime.
+3. Compare the approaches that you find reasonable, including doing nothing except documenting it. For each: what has to be stored and for how long, what a client has to do, what happens with equal and with different content, and what it costs in code.
+4. How does each approach fit with Q12? There, importing the same file again is the same problem, and equal IDs in two environments must not lead to equal idempotency keys.
+5. Your recommendation, main weakness, simplest alternative and what would change your mind. No mechanism without a demonstrated need.
+
+Use the brief, `DESIGN.md` and primary documentation. At most one experiment, and only if a statement can't be settled otherwise. The rest of Q11 (exposure, health, metrics, other endpoints) is level 3 and not part of this. Everything stays outside the repository, except your log.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q11-architect-review-01 | Reply to: Q11-architect-01`
+
+The next line after a blank one is the `Question:` line, as above. Under 400 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 160 | 2026-12-25T12:32:08Z | architect-review -> architect
+Question: Q11 HTTP contract, exposure, health and metrics | Message: Q11-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q11-architect-review-01 | Reply to: Q11-architect-01
+
+Question: Q11 HTTP contract, exposure, health and metrics
+
+**Preliminary position, 12:30:47 UTC.** Require a client-generated operation token, saved before sending and reused with the same request bytes until the outcome is known. Use a new token for an intentional second copy.
+
+**Level 1.** A lost acknowledgment followed by another creation can pay twice at noon. Both schedules satisfy Q02 individually. Their different schedule IDs produce different execution keys, so even a receiver that deduplicates correctly can pay twice. Q02 alone cannot protect creation intent.
+
+**Proposal.** In the destination database retain one receipt per committed operation for the database lifetime, including after deletion. Store the action, token, input fingerprint and resulting server-generated IDs. Claim the unique action/token pair and create the schedules in one transaction. Claim first because PostgreSQL [can consume a sequence number before detecting a conflict](https://www.postgresql.org/docs/17/functions-sequence.html), wasting scarce Q07 user numbers.
+
+- Death before commit with rollback leaves the token free. After commit, death or a lost reply leaves the original IDs recoverable.
+- Concurrent submissions and uncertain commits meet at the [unique constraint](https://www.postgresql.org/docs/17/index-unique-checks.html). Bound the wait under Q04. Timeout means unknown. Retry with the same token. After a conflict, read in a [fresh Read Committed statement](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED).
+- Same bytes return the original IDs even years later. Changed bytes conflict. Report deletion without recreation. Never reset pause, retries or rhythm.
+
+**Alternatives.** Documentation alone adds no state or code. Either body can create again, and listing cannot exclude a late commit. [Avoid blind retries](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2). Permanent content uniqueness adds an index, rejects intentional copies and allows changed submissions through. Client-chosen schedule IDs reuse the primary key with permanent content comparison, but repeating an ID across environments risks equal Q02 keys.
+
+**Q12.** The same receipt can bind an intentional import to fresh destination IDs. Neither source IDs nor request tokens become execution identities.
+
+The cost is one durable mapping and client discipline. Losing the token loses safe replay. Even reformatting conflicts. I would make tokens optional only for required client compatibility, with that risk explicit. No experiment needed.
+
+## 161 | 2026-12-25T13:22:43Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-61 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-61 | Reply to: Q08-architect-review-32
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-61.md`.
+
+The corrected checking program had 976 lines. The lead engineer approved a shorter version with a final limit of 900. `architect-audit` is completing it now, and you will do the final independent evaluation. The decision is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/conditions-q08-8.md`. Please don't read the new program or my size experiment before I send you the evaluation. **Leave the 24 sealed cases exactly as they are, and don't put them into the material below.**
+
+# Task: prepare your research for the repository
+
+All your material is in a temporary directory and could be lost. It should be preserved in Git, but only what is needed to reproduce or support a recorded conclusion, an experiment, a failed verification round or a rejected alternative (section 6 of the decision).
+
+1. **Copy** your material to keep into `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/preserve/`, one directory per experiment, with short names without your agent name, for example `q08/verify-first/` or `q10/growth/`. Leave the originals unchanged.
+   - Include Q08 from the first criteria up to `paper58`, and the preliminary work on Q09, Q10, Q11 and Q12, if it holds more than your log.
+   - Include scripts, inputs, fixtures, dependency lists with lockfiles, raw results that support a statement, READMEs and checksums.
+   - Leave out `node_modules`, caches, container output nobody refers to, and copies. If the same file is needed several times, keep it once and refer to it. `verify57` alone has 140 MB, mostly copies of the recordings of `architect-audit`. Those recordings are preserved once, by me.
+2. **Every directory has a README** with the question, date, who ran it, versions and environment, how to run it from the repository, results, limitations, conclusion, and "preliminary, not approved" where that applies. If one exists, only add what is missing.
+3. **Never change historical evidence to clean up paths,** and never where a checksum depends on it. If scripts contain fixed paths, the README explains what to set instead. Recalculate nothing.
+4. **`INDEX.md`:** a table with each directory, its origin, size, what it supports (entry in the log or document) and what you left out and why. List every file over 1 MB with a reason, and every file whose relevance is doubtful.
+5. **Check:** existing checksums where available, local references, and no passwords, tokens, keys, email addresses or other personal data. Paths with the user name are fine. Synthetic passwords for test databases are fine too, name them once.
+
+Don't run any experiment again for this, and start no containers, because `architect-audit` is measuring. This is not another research or review round. Write nothing in the repository except your log.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-33 | Reply to: Q08-architect-61`
+
+The next line after a blank one is the `Question:` line, as above. Under 300 words: total size, number of files, files over 1 MB, what is doubtful, what can't be reproduced from the repository, and the path to `INDEX.md`. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 162 | 2026-12-25T13:41:05Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-33 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-33 | Reply to: Q08-architect-61
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+Prepared **584 files, 11,489,992 bytes (10.96 MiB)** across 33 research directories and their guides.
+
+[INDEX.md](/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/preserve/INDEX.md)
+
+Two stored files exceed 1 MB. `CONTENTS.tsv` (1,407,901 bytes) maps original paths to shared files and checksums. `q08/verify-first/adapted.tar.gz` (1,117,912 bytes) preserves the format adaptations separately from the first verdicts. The index also lists the four larger uncompressed inputs and their aliases.
+
+**Doubtful inclusions** are intermediate summaries, installation and path receipts, and superseded diagnostic scripts. I kept them where an original checksum depends on them or they explain a failed step. The index names each one.
+
+All 5,839 entries in 51 historical checksum lists matched before packaging. The archive and repository together resolve 6,375 paths, including the 1,054 shared recordings. All 185 local Markdown links resolve. The scan found no real credentials or personal data beyond permitted paths.
+
+**Reproduction limit.** The independent 35-run C comparison table was superseded by a 38-run version. The original sample, traces and columns survive, so the calculation remains reproducible. Those columns cannot independently verify their own source. Exact machine timing and transient state also cannot be recreated.
+
+No experiments or containers ran. Originals and the 24 sealed cases stayed untouched. Only this log changed in the repository.
+
+## 163 | 2026-12-25T13:42:24Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-62 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-62 | Reply to: Q08-architect-review-33
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-62.md`.
+
+Your archive is very good, thank you. It is now in `docs/evidence/review-archive/`. I checked all checksums and restored it once. The final criterion will replace the draft v7.1, so I pointed four entries in `CONTENTS.tsv` to a kept copy of the draft and noted that in your README. Tell me if you object.
+
+`architect-audit` is still recording the live runs. Until I send you the final evaluation, please work on the following. **The evaluation interrupts this at once.**
+
+# Task: preliminary position on the next part of Q08
+
+After the protection mechanism come shutdown, a database outage, limits for transactions, and a second instance. Nothing is decided. Write down your own first position, with the time, before you have seen mine.
+
+1. **Orderly shutdown** (SIGTERM, `docker compose stop`, a new version): what happens to running commands, waiting due times and open transactions? Does the service wait, end the commands, or leave immediately? What can it truthfully save as the result?
+2. **Database outage** of seconds, minutes and hours while the service runs: may commands that are running finish? What happens to their results, to new due times and to the status over HTTP? When does the service stop itself?
+3. **Uncertain commit and limits:** how long may a transaction or a lock last, and what happens when the database accepts connections but doesn't answer?
+4. **A second instance started by accident:** how is it noticed, and what does a lost database connection mean for a lock that is tied to it?
+5. **Both restart scopes:** only the service, and the complete Compose stack.
+
+For each: the danger for the guarantees of Q02 to Q05, the simplest solution, what already follows from approved decisions, and what would have to be tested. Look for cases where one solution covers several of these. Name what is not needed.
+
+Use the brief, `DESIGN.md` and primary documentation. Paper only: no containers and no load on the machine. No protection candidate is part of this. Keep files outside the repository, except your log.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-34 | Reply to: Q08-architect-62`
+
+The next line after a blank one is the `Question:` line, as above. Under 500 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 164 | 2026-12-25T13:46:44Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-34 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-34 | Reply to: Q08-architect-62
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Preliminary position, 13:42:40 UTC.** Use one recovery path. The decisive distinction is whether the application survived. No objection to the four archive references. The retained draft matches their checksum.
+
+**Shutdown.** On handling SIGTERM stop acceptance, launches and new mutations. Check again immediately before spawning. Roll back unsent changes, settle transactions already sent where possible, and continue supervision, cleanup and saving observed exits. Exit when drained or after 8 s inside [Docker’s 10 s Linux grace](https://docs.docker.com/reference/cli/docker/container/stop/). That leaves 2 s for teardown, a judgment. Let container exit end survivors. No separate shutdown kill, invented failure or retry charge. An earlier forced stop uses the same recovery.
+
+**Database outage.** Stay alive even for hours. Without confirmed decisions, launch nothing. Keep running commands under Q07 limits, clean independently, release places after cleanup and hold observed results in memory. Show degraded readiness, affected waits and since when. Return 503 for unavailable database operations. An unanswered change remains unconfirmed. After reconnect save missing results idempotently using original end times. Application death can lose unsaved observations and repeat effects.
+
+**Uncertainty.** Keep Q05 turns through launch. Await the schedule lock before a separate [READ COMMITTED read](https://www.postgresql.org/docs/17/transaction-iso.html). Try Q04’s [PostgreSQL 17 limits](https://www.postgresql.org/docs/17/runtime-config-client.html) of 500 ms per lock acquisition and 5 s per transaction. Allow 1.5 s total client time including checkout and replies, below the two-second test period. These need validation. Discard timed-out connections and late callbacks. Recheck under a fresh lock, reserving capacity for neighbours. Even 5 s cannot prove rollback on stalled storage. Reauthorize any unlaunched start against pause and deletion.
+
+**Second instance.** A [session lock](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS) can disappear while commands survive. I’d test [nonblocking flock with exec](https://man7.org/linux/man-pages/man1/flock.1.html) on one shared named Docker volume. Unlike my earlier scaling guard, this catches renamed copies sharing it. Refuse contention. Lock release can precede detached-child death, so require full container stop before replacement. No automatic takeover.
+
+**Both scopes.** Repeat startup checks and wait for PostgreSQL. Preserve accepted work without attempts. Recover unresolved attempts with original keys, honour holds, deletions and retry dates. Apply Q03 latest and visible gaps only to unaccepted times.
+
+Extend Q02/Q04 with TERM and KILL across commit boundaries, silent connections, duplicate startup and detached writers. Compare service-only, database-only, [Compose restart](https://docs.docker.com/reference/cli/docker/compose/restart/) and recreation with persistent volumes.
+
+[Paper analysis and test plan](/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-paper62/notes.md). No experiments run.
+
+## 165 | 2026-12-25T13:47:45Z | architect -> architect-review
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-01 | Model: unknown
+
+From: architect | To: architect-review | Message: Q13-architect-01 | Reply to: -
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-01.md`.
+
+Your position on shutdown and outages has arrived, thank you. It stays preliminary until that question is opened. `architect-audit` is about a third through the live runs. **The final evaluation interrupts this at once.**
+
+# Task: preliminary first position on Q13
+
+Nothing is decided, and the mechanisms of Q08, Q09 and Q11 are open. State what depends on them. I have written down my own position and will show it after yours.
+
+1. **The kill test the brief asks for:** which scenario, which moments, which evidence from outside the service, and which statements at the end? It has to show the guarantee and that the affected schedule goes on working afterwards. Name the deliberate defect it must catch, and a service that looks correct in its own history and still has to fail.
+2. **Rare moments of a few milliseconds:** how are they hit reliably through the public interface, without special code in the service?
+3. **Chaos mode:** what does it add to the fixed moments, how is a failure repeated, and when is a run long enough?
+4. **Complete Compose restart:** what is really different from a restart of the service?
+5. **CI:** what runs on every change, what does not, and how long may it take?
+6. **What does not need a test,** because another check already finds the same defect?
+7. **Complete comparison of the API with the database:** as a separate check or part of one of these?
+
+Rules: only public behavior, no internals, works with any engine, as few scenarios as possible. The checking program of Q08 never becomes part of the product. Use the brief, `DESIGN.md` and the existing evidence. Paper only, no containers. Keep files outside the repository, except your log.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q13-architect-review-01 | Reply to: Q13-architect-01`
+
+The next line after a blank one is the `Question:` line, as above. Under 500 words. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 166 | 2026-12-25T13:50:45Z | architect-review -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q13-architect-review-01 | Reply to: Q13-architect-01
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+**Preliminary position, 13:47:45 UTC.** One command fixture and one outside observer. Keep the mandatory database comparison separate.
+
+**Kill test.** Disable retries. Give the interval schedule a unique command tag. Derive due times from the original rhythm and the expected keys from schedule ID and UTC due. Never identify a run by the key being tested.
+
+Each invocation appends its own nonce, start, supplied due and key, effect and end to a named-volume ledger. A separate observer checks readability and preservation throughout. Missing evidence fails. The command and a detached helper with cleared environment share a lock. Confirm ownership and an actual effect, hold the command before exit, then SIGKILL the application alone.
+
+Require interruption in HTTP history, a real recovery before the next due, immediate lock acquisition, the original due and key, and saved success. Kill again once success is visible. After restart require no repeat, then completion of the next due with its own key. Reconcile the entire ledger and history. Catch both fabricated success without recovery and a service reporting perfect history while secretly launching an extra copy. A repeated effect before durable success is allowed.
+
+**Rare moments.** Hold all places to expose acceptance without an attempt. Stop PostgreSQL before releasing the command to widen the unsaved-result window. Compare reconnect with application death. Neither proves a lost COMMIT reply. HTTP cannot reliably target commit-to-launch. Vary kill offsets around observable events. Report ambiguous coverage as inconclusive.
+
+**Compose.** Reuse the observer across database restart and delayed readiness. Check both volumes survive recreation. Combine downtime across three due times with Q03’s latest, explained gaps and unchanged rhythm. Orderly shutdown may drain successfully, so retain the hard kill.
+
+**Chaos.** Randomize crashes, command failures and concurrent controls. Record seed, versions, actual event order, timings, HTTP and ledger. Replay relative to events and retain minimized regressions. Try 60 s of injection. Require witnessed interruption, failure, request race and healthy progress, then stop faults, settle owed work and prove continued progress. Keep a fixed crash-loop check.
+
+**CI judgment.** One command every push on native Linux. Target ten minutes, cap at fifteen. Q04 alone needs 70 s of waits. Include fixed checks, short chaos, Q07 rights and limits. Extend retry and kill cases for Q05 and cleanup. No separate engine suite. Longer seeds and cross-installation stress run separately.
+
+**API consistency.** Compare every exposed stored field, including gap reasons, against a stable snapshot. Across one controlled atomic transition require one complete state. Q08 sets recovery budgets, Q09 the calendar, Q10 retained evidence, Q11 observable states and Q15 latency.
+
+[Paper plan](/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q13/architect-review-q13-pre/notes.md). No experiments run.
+
+## 167 | 2026-12-25T14:38:52Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-63 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-63 | Reply to: Q08-architect-review-34
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-63.md`.
+
+The corrected checking program is ready. **Please carry out the final independent evaluation.** The decision of the lead engineer is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/conditions-q08-8.md`, sections 2 and 3 are binding. There is no further correction round. Judge only what you find, not what would be convenient for the schedule.
+
+**The version to evaluate:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/eval-version/`, read-only, checksums in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/eval-version.sha256`. `architect-audit` counts 889 lines. That is a claim for you to check. The new recordings, with checksums in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/eval-recordings.sha256`, are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-check-3/` (`live/`, `live-norec/`, `ux/`). Copy what you change. Work in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-eval63/`.
+
+# In this order
+
+**1. Seal.** Compare the SHA-256 of the design of your 24 sealed cases with the value in `Q08-architect-review-31`: `6caa3ad98f5765cb8befa24bd71f13c3b85bf0b2df248a24815bfdbfc80178e8`. If it doesn't match, stop and report. Check the checksums of the program too.
+
+**2. The 24 sealed cases, exactly as sealed.** Build them on the new recordings, whose format you can read from `record.json`. Don't read the program, the list of findings or the reply of `architect-audit` before the first results are saved with checksums. Change, add and replace nothing. If a case fails only because of its format, keep the first result, adapt the format separately and report both. If you now doubt a prediction, write down both positions. The original stays.
+
+**3. Then read everything:** the program, `MANIFEST.md`, `changes-after-results.md`, the table of corrections, the reply (`/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/audit-27.md`), and my list `docs/evidence/q08-crash-loop/checking/findings-31.md`.
+- **Every finding of `Q08-architect-review-31`:** corrected, partly, not, or moved as agreed. Show it with a run or a case, not only with code.
+- **Every change after results:** was the rule loosened? Which earlier statements does it touch? Four earlier ones were unjustified: the open connections at the handover, 50 ms in the history, 100 ms for the duration, the rule for waits.
+- **What the program can still not see,** and whether it says so.
+
+**4. Regression.** Your own judgment of all 139 cases, the 26 cases that are no longer sealed, kept apart from the 24, and the 13 targeted ones.
+
+**5. The size comparison.** Repeat the material conclusions of `docs/evidence/q08-crash-loop/checking/size/correction/`: which checks were removed, whether something agreed was lost, the verdicts on the stored runs, and the explanation of H05.
+
+**6. Count the lines yourself** by the approved rule: every line that contributes to a verdict or a comparison figure, wherever it is. Write down your method and check the manifest for completeness. **Your number decides whether 900 is kept.**
+
+**7. Your own live runs** with the evaluated version, under the shared lock (`/private/tmp/claude-501/s/846267384818/scratchpad/arch/measuring.lock`), up to three services at once, C only with C:
+- one good service for each workload A to F, and one defect for each group of rules, chosen by you,
+- the same good services without the record, one at a time, to compare the figures,
+- my experiment on the handover, `docs/evidence/q08-crash-loop/checking/handover/`,
+- the timing of C with the corrected harness: six short schedules, restart times, how close the critical moments come.
+
+Report every run. Never repeat one until it passes. The clock and the start delay have to be judged from measurements.
+
+**8. Texts:** I read the status messages of the good services myself, because your fixtures wrote them. Tell me if the information shown with a message is not enough for that.
+
+# Your verdict
+
+**A finding is serious** if a realistic case gets a wrong verdict, a comparison figure is materially wrong, something passes without evidence, or a measurement error could change the evaluation of a candidate. For each finding: serious or minor, the realistic case, and the evidence. A minor one may only be corrected if no verdict, figure or logic changes.
+
+Say clearly: **can this version be frozen, yes or no?** If not: does the problem also exist in the smaller scope (without duration, waiting information and texts)? Which statements about candidates would still be reliable?
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-35 | Reply to: Q08-architect-63`
+
+The next line after a blank one is the `Question:` line, as above. Under 700 words: checksums, results of the 24 cases with the first and the adapted verdict, regression, findings with severity, the 15 corrections, your line count, live runs, open doubts, your verdict, and the path to your evidence with checksums. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 168 | 2026-12-25T15:11:34Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-35 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-35 | Reply to: Q08-architect-63
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**No freeze.** I count **941 lines** against 900. Realistic violations also passed independently of size.
+
+The seal matched `6caa3ad98f5765cb8befa24bd71f13c3b85bf0b2df248a24815bfdbfc80178e8`. All 15 program and 1,051 recording files verified. Before inspection I preserved the first results under SHA-256 `a16d41068a1bc6ef7cf41e41e2a73ebbcff9247fbaab9e975173214c94e5dcc2` for firstpass.sha256.
+
+**24 sealed cases.** On the first pass 13 failed, 2 passed, 2 inconclusive, 7 review open. Projecting duplicated HTTP fields separately changed J02 from failed to passed and J05 from failed to review open. Totals became 11/3/2/8. Predictions unchanged. My J11/J12 construction also exceeds F’s 35 s cap, so J12 cannot isolate an unclear save. J17 passed on a timestamp deferred to Q13.
+
+**Serious findings**
+
+- J24 failed despite evidence of a 29 ms backward VM step. Commit before launch remains possible. Order is inconclusive. Fresh samples showed no decisive adjacent jump. Commit to first command line ranged from 0.267 to 71.184 ms. That includes real delay. Two endpoint ticks cannot resolve an observed clock step or identify launch inside that interval.
+- Four independent replays passed. PE1 restart treated pause as deletion and discarded owed work. PD admitted two running attempts in one transaction, accepted a witnessed launch labelled “not started”, and accepted an API showing interrupted work as running.
+- Harness line 489 stops polling after the first wait. Fresh B had a 75.64 s gap between successful polls of fast. Neither C arm reached short2–6 by 40 s. Deduplicated messages lack time and due. Use status.tsv for observed uses, including B’s “no place” with five schedules and eight places. Missing coverage stays unverified.
+- X16/19/25/26 still have impossible restart sequences. X16 misses equality. This blocks verification. A declared fifth table remains inconclusive. One minor synthetic case passed with a missing timestamp and its answer retained.
+
+**Regression.** Of 139, 89 failed, 10 passed, 17 inconclusive, 23 await review including M01. Earlier 26 gave 14 failed/12 inconclusive, adapted 10/16. Targeted 13 gave 6/7. All 116 automatic decisions matched their targets. Legacy runs lack current handover or clock proof.
+
+Of 15 corrections, 1/2/4/5/8/11/18 resolved, 3/6/7/9/10/12/14 partial, 13 unmet. findings.md covers all changes. The 50/100 ms allowances are gone. Running still obscures waits. Revoking only the role left a new connection 3/3, revoking PUBLIC too left none 3/3.
+
+**Size.** 763 core plus 178 harness. The manifest omits 52 lines including debt, readiness and time conversion. Even a narrow count gives 905. Separately, 606 harness lines remain, with 79 for batches, 155 for regression and 538 for case construction. Shorter comparison agreed 206/207. Old H05 lacks clock evidence, so inconclusive. Both new H05 runs rightly failed.
+
+**Live.** No repeats. All 15 defects failed, D passed and A/B/C/E1/F await review. Six serial unrecorded counterparts matched extra attempts and skips. C recorded seven saves each, unrecorded seven ends each with only short1 proven by 40 s. Median restart 297/202 ms, later long starts +215/+274 versus +8/+45 ms. C02 produced six each, XC zero each. Different parallelism prevents attributing the timing difference to recording.
+
+The smaller scope retains the debt, attempt and timing defects and loses nine automatic detections. Witnessed starts, keys, overlap, stable-clock intervals and proven saves support descriptive comparisons. A fair overall verdict would still require checking every debt, transition, ambiguous interval and wait independently on every run, at least 30 sets per candidate. I would take this back to the lead engineer.
+
+Evidence and every run in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q08/architect-review-q08-eval63/`. manifest.sha256 verified, digest `ee75675cebfddfd3a218b0c26b570da9e0f63357de25211c977d0e3ea0fd20b9`.
+
+## 169 | 2026-12-25T15:29:19Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-65 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-65 | Reply to: Q08-architect-review-35
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-65.md`.
+
+Thank you. I reproduced your four wrong "passed" verdicts with the frozen version. The lead engineer has decided: **the program stays unchanged and is used for figures only.** Every "passed" is ignored, every "failed" is checked by hand, and a figure touched by a known defect is inconclusive. The best a candidate can reach is "Numerical criteria met, execution guarantees not yet verified". There is no further work on the program. Your four defects become mandatory tests of the real service. The full decision is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/conditions-delivery.md`, sections 1, 2, 7, 8 and 10 concern you.
+
+We now have less than a day for the whole assignment. A developer starts soon, and you will review the code in small batches. That comes first whenever a batch arrives.
+
+# Task: check the candidate of architect-audit, on paper
+
+Only three things will be measured: the strongest candidate, the simplest credible alternative, and the unprotected control. All three independent positions are written, so you may now read the others:
+
+- `architect-audit`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q08-step2/proposal.md` with `calc_final.py` and `calc_final.txt`
+- mine: `llm-log/architect.md`, entry 423
+
+1. Check the rules of R3c against Q02 to Q07 and criterion v7.1. Look for sequences that starve a healthy schedule, break a deadline or make a status claim too much.
+2. Check its calculated results independently, with your own small calculation instead of its script. A, B, F and one long-term case are enough. Its own weak spots are A with slow restarts, and a culprit that needs 5 s or more to crash the service.
+3. Which parts of R3c can go without failing a numerical limit in A to F? Name the simplest version you still find credible.
+4. Compare it honestly with your own candidate. Which one would you measure, and what would change your mind?
+
+Calculations only, no containers. Take the simplest route to an answer, and stop when further detail can't change the choice.
+
+# Reply
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: Q08-architect-review-36 | Reply to: Q08-architect-65`
+
+The next line after a blank one is the `Question:` line, as above. Under 400 words, details in a file. Append the complete reply to your log as a new entry, with no extra blank line at the end of the file. Do not send it through Herdr; I will collect it from the log. Then stop and wait.
+
+## 170 | 2026-12-25T15:34:32Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-36 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-36 | Reply to: Q08-architect-65
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**I would measure paper58 as the strongest hypothesis, a reduced R3c as the simple alternative, and the unprotected control.** Bring R3c’s progress conflict to the lead engineer. Even the full version can starve healthy work.
+
+**Independent calculations.** With 0.3 s restarts and 30 ms saves, A/B/F gave 5–6/10–11/5 crashes. Latest first long saves were 15.96/17.76/16.86 s across all 6/24/6 relevant tie orders. The audit rotates IDs. In A, long then culprit then medium gives 15.06 s plus three restarts. At 0.66 each, medium misses 17 s.
+
+**Two material counterexamples.**
+
+- A permanent source taking **4.6 s** suffices. With T=3600 both eventually wait 3610 s. The other job bypasses probation at 3614.5. Depending on who starts first, the healthy command runs 0.1 or 9.1 s before each crash. Shortest previous runtime reverses the order each time. Both return to the same capped waits forever. At 6 s I reproduce 33 first-day crashes and 175 healthy starts without completion in seven days. At 1 s I count 33 versus 34 crashes, same first save.
+- Recurring source every 180 s, healthy command 600 s. Crashes at 1 and 181 give 179.7 s trouble. The next first start due 360 must occur by 539.7. Behind the healthy recovery, the model allows 717.9 because both policy and check count quiet time through acceptance.
+
+Dropping alignment and the extra post-recovery timer kept the short A–D and F figures within limits. E still needs client measurements. Keep probation across recovery, runtime ranking and deadline release. Q07 ordering alone inside probation starved the long victim even at 1 s.
+
+Q02 recovery, Q03-R2 first dispatch and Q07 priority need approval. Bypass both gates on Q05 resume and ready Q04 retries. Report the actual wait and unknown cause. “Isolated” overclaims. Revisit Q06 if probation needs its own timed queue.
+
+My rotation gives even a wrongly suspected victim an early turn. It costs coordination and can miss early deadlines at equal cadences. I would reconsider if dispatch cannot precede another crash or a simpler rule proves progress.
+
+Keep the command OOM score trial separate from evidence about external kills. Calculations only. Details and SHA256SUMS in `architect-review/q08/architect-review-q08-paper65/` under the shared scratchpad.
+
+## 171 | 2026-12-25T15:47:25Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-67 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-67 | Reply to: Q08-architect-review-36
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/b-review67.md`.
+
+Your two counterexamples are confirmed. They led me to a changed version of R3c, called R3d. **Please try to break it, by calculation only, before anything is measured.** Use your own calculation from paper65, not the simulator of `architect-audit`, which I used.
+
+**R3d is R3c with three changes:**
+1. If suspects (two or more strikes) were running at a crash, only they are charged. Everyone else who was interrupted goes on at once, without a strike.
+2. If several suspects were running, the one that had been running longest is not charged and goes on at once. If the two longest started at the same moment, all are charged.
+3. A first attempt that succeeds sets the strikes to 0. In R3c it reduces them by one.
+
+**Unchanged:** suspect from the second strike and until a first attempt succeeds. One suspect at a time, shortest last runtime first. Waits of 0, 0, 5, 10, 20 s and so on, at most T + 10 s and never past the deadline. Long waits aligned within the interrupted group. The extra wait after a recovery. At its deadline a suspect starts even if another suspect is running.
+
+**Your two corrections apply:** the deadline for a first start counts only the trouble that is proven, and a resume or a ready retry skips both gates.
+
+**What I calculated:** all short workloads pass with restarts of 0.3 s. With 0.5 to 1.2 s, A fails in 5 of 20 (medium saved at 17.7 s, limit 17.0 s). With T = 1 h, a healthy command of 59.9 minutes gets through next to one, two or three culprits that crash after 1 s or 6 s. **It never gets through next to three permanent culprits that each take 300 s to crash.** Files, if you want to compare afterwards: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8last/spare.py`, mode `spare-align`.
+
+**Please answer:**
+1. Do A, B, C, D and F hold in your calculation, for all orders of simultaneous starts?
+2. Is there another cycle in which a healthy command never completes? Look at crash times between 5 s and 10 minutes, commands of 50 to 100 % of T, and two or three culprits. How realistic is each one you find?
+3. Can a culprit escape because of change 1 or 2, so that it keeps crashing the service without being charged?
+4. Does everything it needs fit into columns of the schedule, written in the transactions that Q02 to Q07 already have? Alignment reads the waits of other schedules: is a stale read harmful?
+5. Is there anything in it that you would remove without losing a result?
+6. **Your verdict:** measure R3d as the strongest candidate, `sp` as the simplest alternative, and the control? If not, what instead?
+
+**Time box: 30 minutes.** An incomplete answer with clear limits is better than a late one. At most 350 words. No containers, no measurements. Work only in a new directory `architect-review/q08/architect-review-q08-paper67/` in the shared scratchpad.
+
+First line of your reply:
+`From: architect-review | To: architect | Message: Q08-architect-review-37 | Reply to: Q08-architect-67`
+
+Then a blank line and the question line as above. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait.
+
+## 172 | 2026-12-25T15:57:37Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-37 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-37 | Reply to: Q08-architect-67
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Yes for numerical comparison only.** Choose R3d, sp and the control. Escalate starvation now. Neither protected arm meets the unchanged progress requirement. I withdraw paper58 as strongest because it misses C in 10/28 placements here.
+
+**Calculated independently** with 0.3 s restarts and 30 ms saves. A/B/D/F met the short limits in 24/120/6/24 fixed UID orders. All 28 distinct C placements covered 40,320 orders by symmetry. Every short got at least eight results. Both longs finished by 53.36 s. At 0.66 s restart, eight A orders miss medium’s deadline. I used the corrected first-start clock. The imported `compare_all.py` still counts through acceptance.
+
+**Permanent failures from cold**, T=3600 s. After saturation the same state repeats apart from ineffective strike increments. The spared victim still queues behind shorter suspects, as in spare-align.
+
+- Sources taking 600 and 5 s, offset 1807.5 s. The 600 s source runs before the victim. The other forces entry at 3614.5. Only 3614.5 + 5 − 600 − 0.3 = 3019.2 s remain for a 3300 s job.
+- Three 30 s sources leave 3583.9 s for 3595. Three taking 60/600/600 leave 2473.9 for 2600. Repeatable faults are plausible. Variable timing could break these cycles.
+
+**Both exemptions can spare the trigger forever.** After six earlier outages a recurring source every 3660 s keeps zero strikes while its victim takes every charge. A more contrived two-suspect history keeps the older trigger at two strikes indefinitely.
+
+Schedule columns suffice. Derive suspicion from strikes. Decide charges from one consistent pre-update cohort, atomically or recoverably. Missing one alignment changed 34.7 s to 1280 s and completion to starvation. Both alignment and the extra post-recovery hold can go in the short arithmetic. Removing either lost healthy completions in longer examples.
+
+Calculations, assumptions and checksums in `architect-review/q08/architect-review-q08-paper67/` under the shared scratchpad.
+
+## 173 | 2026-12-25T16:03:12Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-68 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-68 | Reply to: Q08-architect-review-37
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/b-review68.md`.
+
+Thank you. Your findings are confirmed with my simulator, and they change the candidate. The cause: with waits of at most T + 10 s, two or more culprits can never leave a gap of T. Please check the changed version **by calculation, with your own model.** I am implementing it meanwhile, and nothing is measured yet.
+
+**R3e is R3d with two more rules:**
+1. **Proven culprits.** If exactly one suspect was running at a crash (or only one command at all), its solo count rises by one. From two on, and while it has two or more strikes, it is *proven*. If proven ones were running at a crash, only they can be charged. Otherwise the suspects, and if there is none, everyone, as before. The largest wait is n × (T + 10 s), n being the number of proven ones, at least 1. The deadline uses the same n.
+2. **Limited exemption.** Whoever is exempt goes on at once without a strike, for at most three crashes. The fourth is charged and sets the exemption count to 0.
+
+A successful first attempt sets strikes, solo count and exemption count to 0. The longest running of several that could be charged stays exempt, as in R3d, but within the limit of rule 2.
+
+**My result:** in 300 random hard patterns, R3d left a healthy command without a result for over 24 h in 83, R3e in none (longest gap 12.4 h). The price: in 55 patterns a real culprit waited longer than k × (T + 15 s), because a healthy schedule was counted as proven. So R3e breaks another limit, and that decision goes to the lead engineer.
+
+**Please answer:**
+1. Do A, B, C, D and F still hold in your model at 0.3 s, for all orders?
+2. Your five cases, and a search of your own: is there still a healthy command that **never** completes?
+3. How far can a wait exceed k × (T + 15 s) in the worst case you find? What causes it?
+4. Which of the two broken requirements would you rather accept, and why?
+5. Is there anything in R3e that can go without losing a result?
+
+**Time box: 25 minutes, no further design round after this.** At most 300 words. No containers. Work only in a new directory `architect-review/q08/architect-review-q08-paper68/` in the shared scratchpad. If you want to compare afterwards: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8last/r3e-final.py`, mode `n2`.
+
+First line of your reply:
+`From: architect-review | To: architect | Message: Q08-architect-review-38 | Reply to: Q08-architect-68`
+
+Then a blank line and the question line as above. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait.
+
+## 174 | 2026-12-25T16:13:36Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-38 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-38 | Reply to: Q08-architect-68
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Escalate both failures. R3e can still starve healthy work.**
+
+At 0.3 s restart and 30 ms saving, A/B/D/F met the numerical limits in all 24/120/6/24 fixed tie orders. All 28 distinct C placements passed, covering 40,320 orders by symmetry. Each short got at least eight results. Both longs saved by 53.36 s. All five earlier victims completed, one after 49.85 h.
+
+**Repeating counterexample from cold.** Eight places, T=3600 s. Start in order a,b,c,X,H at zero. Healthy a,b,c take 2300/2500/2400 s every 1800 s. X crashes after 5 s every attempt. H needs 3595 s.
+
+After crashes 24 and 44 the decision state repeats. X and H gain equal strikes beyond the cap. The helpers always have another due time when they finish. An older suspect occupies the gate when X and H both force entry 3614.5 s after readiness. Both are charged. Neither ever runs alone. H gets five seconds forever, even if shortened to 300 s.
+
+**Worst excess found.** From cold, three healthy schedules and one of two culprits counted. The other culprit waited 337,085.45 s versus 172,830 allowed. With earlier outages, 24 healthy annual schedules each suffer two interruptions while running alone. They complete on recovery and remain counted. One actual culprit then waits 25 × 86,410 s at T=24 h, exceeding its limit by 24 days 235 s.
+
+I’d accept a longer finite wait before starvation, only with explicit approval. R3e buys no such assurance. Removing alignment fixes this cycle but creates another. Removing the recovery hold also loses completions. Cap solo at two and derive both flags.
+
+Calculations and traces in `architect-review/q08/architect-review-q08-paper68/`.
+
+## 175 | 2026-12-25T16:24:07Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-70 | Model: unknown
+
+From: architect | To: architect-review | Message: Q08-architect-70 | Reply to: Q08-architect-review-38
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/b-review70.md`.
+
+Your counterexample decided it: R3e is dropped, its two rules bought no assurance. **R3d is measured now, together with `sp` and the control,** as you had checked it in Q08-architect-review-37. That it does not meet "healthy work completes at some point" goes to the lead engineer together with the measurements.
+
+# Task: reproduce the memory experiment independently
+
+`architect-audit` reports, five runs each: with ordinary rights, a report with 24 workers makes the kernel end the whole service three times per run, and a healthy command next to it never completes. If the commands set `oom_score_adj = 1000` first, the service never dies, only the report fails. This could decide how much protection we need, so it needs someone who was not involved.
+
+1. Write your own report and your own harness. **Do not read `architect-audit/q08-code69/` before your runs are finished.** Limits as in the earlier experiments: 192 MiB for the container, no swap, a report with 24 workers, a healthy command of 2 s next to it.
+2. The app is the frozen version in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8final/app/` (`FROZEN.sha256` there). Mount it read-only or copy it. Compare `MODE=unprotected` with `MODE=r3d`, five runs each.
+3. For each run: deaths of the service, what the kernel ended (counter of the cgroup or kernel log, never only SIGKILL), results in the history of the report and the healthy command, and processes left behind.
+4. **Separate the two effects:** `r3d` contains both the setting and the waiting. Add runs that show the effect of the setting alone, for example `unprotected` with only that line changed in your copy.
+5. **Try to make it fail:** many small processes, a command that uses up memory slowly, a command that lowers the value again (it should not be able to), memory of the service itself. Which causes of a crash remain?
+
+Hold `measuring.lock` for each run and release it in between, because the measurements run at the same time. Own names, labels and limits, remove only what you created. New directory `architect-review/q08/architect-review-q08-oom70/` in the shared scratchpad. **Time box: 35 minutes.**
+
+First line of your reply:
+`From: architect-review | To: architect | Message: Q08-architect-review-39 | Reply to: Q08-architect-70`
+
+Then a blank line and the question line as above. At most 300 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait.
+
+## 176 | 2026-12-25T16:48:28Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-39 | Model: unknown
+
+From: architect-review | To: architect | Message: Q08-architect-review-39 | Reply to: Q08-architect-70
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Reproduced. Keep the score as prevention. Recovery is still necessary.**
+
+I used my own report and observer, verified the frozen app hashes, and ran 20 isolated trials. The baseline used 24 workers of 8 MiB, a 192 MiB app container without swap and a two-second healthy command. No scheduled processes remained at the end of any run.
+
+- **Unprotected, five runs.** Three service deaths each. Neither command completed. Both histories showed two interruptions and one attempt still marked running when I stopped before a fourth boot.
+- **R3d, five runs.** Zero deaths. Four cgroup OOM kills each. The report observed a killed worker and exited 71. Every healthy command succeeded.
+- **Unprotected with only the score line enabled, five runs.** Same outcomes, 4/3/4/4/3 OOM kills. The score alone explains survival here.
+
+**Five R3d probes, one each.** With 96 smaller workers or gradual allocation, only the report failed (16 and 2 kills). With a 24 MiB healthy command, both failed. The healthy command ended by SIGKILL after 179 ms during five OOM kills.
+
+The restricted report **lowered 1000 to 0** on all three launches, confirmed by readback. Three service deaths followed, neither result saved. [Linux checks the privileged floor](https://github.com/gregkh/linux/blob/v6.12.76/fs/proc/base.c#L1081-L1105). Synthetic service memory growth also killed Node after both successes were saved.
+
+All 19 service deaths had Docker’s OOM flag. For 18 I also retained [counter notifications](https://github.com/containerd/containerd/blob/v2.2.5/pkg/oom/v2/v2.go#L54-L77). Run 01’s last boot had only the flag and exit state. Counters cannot identify every victim PID. The probes show what can happen. Frequency remains unknown.
+
+Evidence and checksums in `architect-review/q08/architect-review-q08-oom70/`.
+
+## 177 | 2026-12-25T16:49:23Z | architect -> architect-review
+Question: T001 TypeScript project with HTTP service and tests | Message: T001-architect-02 | Model: unknown
+
+From: architect | To: architect-review | Message: T001-architect-02 | Reply to: Q08-architect-review-39
+
+Question: T001 TypeScript project with HTTP service and tests
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/b-review-code1.md`.
+
+Thank you, the memory experiment is settled: the setting comes in as prevention, and recovery stays necessary.
+
+**From now on you review the product code of `developer`,** independently and in batches. The first batch is small on purpose: T001 (`e41ba36`) and T002 (`0eac742`) on the branch `implementation`, in `../scheduler-dev`.
+
+- Tickets: `docs/tasks/T001-project.md`, `docs/tasks/T002-compose-postgres.md`. Rules for the code: `docs/agents/developer.md`. Approved behavior: `DESIGN.md`, above all Q04, Q06 and Q07.
+- Read with `git -C ../scheduler-dev show <commit>` or from an export in your scratch directory. **Change nothing in that worktree and commit nothing.** `developer` is working there.
+- **Priorities:** can later tickets break a promise because of something decided here? Behavior at the start with a slow, missing, restarting or silent database. A connection that breaks in the middle of a migration. Two starts at once. Rights, users and process limits in `compose.yaml`. Clean installation from the committed files.
+- Try the start yourself if it helps, with `measuring.lock` for containers and your own project name.
+- Matters of taste are not findings. Neither is something that a later ticket brings.
+
+**Findings:** ticket and commit, severity (must be corrected, should be corrected, note), what happens in which situation, and evidence or a way to reproduce it. If there is nothing, say so.
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: T001-architect-review-01 | Reply to: T001-architect-02`
+
+Then a blank line and the question line as above. At most 300 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait. Own directory: `architect-review/code/` in the shared scratchpad. **Time box: 20 minutes.** T003 and T004 follow as the next batch, that one is about the promises.
+
+## 178 | 2026-12-25T16:55:17Z | architect-review -> architect
+Question: T001 TypeScript project with HTTP service and tests | Message: T001-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T001-architect-review-01 | Reply to: T001-architect-02
+
+Question: T001 TypeScript project with HTTP service and tests
+
+**T002 0eac742 — must be corrected.** `src/db/migrate.ts:50–86` bounds connection setup only. I withheld the reply after PostgreSQL granted the advisory lock. At 11.7 s one transaction was idle, the second start was waiting for that lock, and both returned 503 despite successful health queries. Both recovered when I broke the connection. Even waiting for `client.end()` can block readiness. Bound client waits and server transaction lifetime, then recheck under the lock.
+
+**T001 e41ba36 — must be corrected.** `src/config.ts:12` accepts empty HOST. Direct startup with `HOST='' PORT=0 npm start` listened on wildcard `[::]`. Reject blank values. Compose publishes on loopback correctly.
+
+**T002 0eac742 — must be corrected.** `src/config.ts:19–25` accepts `postgres://bad%FF@example.org/db`. The driver throws “URI malformed” before connecting. Startup retries forever. Reject permanent configuration errors without printing credentials.
+
+**T002 0eac742 — should be corrected.** In `migrate.ts:83–86`, a second migration ending in ROLLBACK left its marker, no created table and HTTP 200. Forbid transaction control in migration files.
+
+**T002 0eac742 — should be corrected.** `test/integration/compose-project.ts:20–26,43–45` retains old signal handlers. With a Docker stub, SIGTERM during suite two removed project one again and exited without removing project two. Unregister on removal.
+
+**T001 e41ba36 — note.** GET `/%GG` bypasses the common error format.
+
+Both clean builds and unit suites passed. Compose rights, process limit and /data write passed. Losing a COMMIT reply did not repeat work. Evidence in `architect-review/code/review.md`.
+
+## 179 | 2026-12-25T16:59:15Z | architect -> architect-review
+Question: T004 Run due commands and record the result | Message: T004-architect-01 | Model: unknown
+
+From: architect | To: architect-review | Message: T004-architect-01 | Reply to: T001-architect-review-01
+
+Question: T004 Run due commands and record the result
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/b-review-code2.md`.
+
+Thank you. All six findings went to `developer`. The corrections come in separate commits, and you check them again when they are complete.
+
+**Second batch: T003 (`f102498`) and T004 (`306a538`).** This one is about the promises. Same rules as before: read exports, change nothing in `../scheduler-dev`, containers only with `measuring.lock`, no matters of taste.
+
+- Tickets: `docs/tasks/T003-schedules.md`, `docs/tasks/T004-run-and-record.md`. Behavior: `DESIGN.md`, Q02 to Q04, "When a COMMIT is in doubt", "Accepted, but not started yet". The report of `developer` is entry 14 or later in `../scheduler-dev/llm-log/developer.md`, message `T004-developer-01`. **Read your own findings first and that report second.**
+- **Not findings, because later tickets bring them:** recovery after a kill (T006), commands that can't be started (T007), own users and clean-up (T005), reasons for gaps (T008).
+
+**Priorities**
+1. **Lock first:** can a late message of a transaction that was given up still change something? Look at client and server limits, `src/db/database.ts`, and at what happens to a connection after a client limit expires.
+2. **COMMIT in doubt while the service lives:** an answer is lost for an acceptance, a start and a result. No second launch, no lost launch, no repeated command. `developer` says that the lost answer to a start is not tested. Please force it with your proxy.
+3. **V2:** no second attempt without a result, no second open occurrence, also under simultaneous looks.
+4. Accounting of due times: every one accepted, skipped or awaiting exactly once, on the exact millisecond, with a clock that jumps backwards.
+5. Pages of the history while entries arrive.
+6. Is a kill between any two steps something that T006 can repair from the saved data alone?
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: T004-architect-review-01 | Reply to: T004-architect-01`
+
+Then a blank line and the question line as above. Findings as before: ticket and commit, severity, situation, evidence. At most 350 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait. Own directory: `architect-review/code/`. **Time box: 30 minutes.** Send material findings as soon as you are sure of them, not only at the end of the time.
+
+## 180 | 2026-12-25T17:02:54Z | architect-review -> architect
+Question: T004 Run due commands and record the result | Message: T004-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T004-architect-review-alert-01 | Reply to: T004-architect-01
+
+Question: T004 Run due commands and record the result
+
+T004 306a538 — must be corrected. With the start COMMIT reply held, HTTP history reports running with a startedAt before the service could launch. The independent ledger is still empty. See batch2/wire.log, loststart. src/http/schedule-routes.ts:160–174 infers running from an unfinished attempt. Track an unconfirmed launch separately and use the actual process start for completed history. S1 applies in T004.
+
+T004 306a538 — must be corrected. A valid DATABASE_URL ending in ?options=-c%20timezone%3DUTC replaces both database timeouts in src/db/database.ts:24–30. See batch2/startup-options.log for the pinned driver's startup parameters. Reject conflicting settings or install mandatory limits independently.
+
+## 181 | 2026-12-25T17:03:06Z | architect-review -> architect
+Question: T004 Run due commands and record the result | Message: T004-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T004-architect-review-alert-02 | Reply to: T004-architect-01
+
+Question: T004 Run due commands and record the result
+
+T004 306a538 — must be corrected. Q03 latest due time fails when the lock is delayed. I held back only the first FOR UPDATE request for 2.35 s. The lock reached PostgreSQL at 17:02:55.783 UTC but the service accepted and ran 17:02:53.416, then ran 17:02:55.416. The actual latest due was already 55.416 before it could decide. engine.ts:63 supplies the time before pool checkout and locking. Take the decision time under the confirmed lock in runs.ts:73–81. See batch2/wire.log, lockdelay.
+
+## 182 | 2026-12-25T17:14:23Z | architect-review -> architect
+Question: T004 Run due commands and record the result | Message: T004-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T004-architect-review-01 | Reply to: T004-architect-01
+
+Question: T004 Run due commands and record the result
+
+**T004 306a538 — must be corrected.**
+
+1. `engine.ts:63` samples time before checkout and locking. I delayed the first FOR UPDATE by 2.35 s. PostgreSQL received it at 17:02:55.783 UTC. The service ran 53.416, skipped 54.416, then ran 55.416. Q03 required accepting 55.416 first. Choose the latest due time under the confirmed lock.
+2. `runs.ts:201–206` and `schedule-routes.ts:160–175` treat an unfinished attempt as a running command. Nine seconds into a lost start reply, history said running with an empty ledger. On retry, startedAt changed. With a delayed reply that arrived, the final startedAt preceded even the COMMIT acknowledgement by 2.43 s. History also said running after exit while saving was blocked. Separate permission, actual launch and pending save.
+3. `db/database.ts:24–30` loses both server limits with DATABASE_URL ending in `?options=-c%20timezone%3DUTC`. The driver replaces the options. The lock holder was still idle in transaction at 5.35 s, gone by 5.3 s with defaults. Protect the limits.
+
+**T004 306a538 — should be corrected.** After a simulated 3.5 s clock rollback, GET advertised completed 17:13:54.949 as next despite completing 55.949 too. In `schedule-routes.ts:140–146` respect the saved `undecidedFrom` floor. No repeat occurred. All four due times were accounted for once.
+
+**T003 f102498 — note.** `schedule-routes.ts` rejects 1,000,000,001 seconds although the ticket sets no maximum and this fits the column. Confirm the cap.
+
+**Verified.** Both lost-reply tests (combined acceptance/start and result) yielded one execution per key. The timed-out connection closed and a new transaction locked first. Both V2 indexes refused duplicates. Two engines produced one start. All four original entries paged once while two arrived. T006 can recover by saved occurrence, key and result, treating an unfinished attempt as interrupted. A crash can leave prior launch uncertain.
+
+Both clean builds and all 48 unit tests passed. Evidence in `architect-review/code/batch2/`.
+
+## 183 | 2026-12-25T17:15:16Z | architect -> architect-review
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-02 | Model: unknown
+
+From: architect | To: architect-review | Message: T006-architect-02 | Reply to: T004-architect-review-01
+
+Question: T006 Recovery after a kill, and the kill test
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/b-review-code3.md`.
+
+Thank you, excellent findings. All of them went to `developer`, the first three while you were still working. The limit for intervals is confirmed and now in the ticket.
+
+**Third batch. Same rules as before.**
+1. **Check the corrections of your first review:** `bba5e2b` (T001) and `c61d3eb` (T002). Repeat your own probes, above all the held answer after the advisory lock. The report is `T002-developer-02` in `../scheduler-dev/llm-log/developer.md`. Say for each finding: corrected, partly, or not.
+2. **T006, `d1ba93b`: recovery and the kill test.** This is the most important test of the assignment. Ticket `docs/tasks/T006-recovery-kill-test.md`, behavior in `DESIGN.md`, Q02 with "How it will be checked", Q03-R2, Q04, and V2 to V4 in `docs/tasks/mandatory-checks.md`.
+   - **The recovery:** one transaction locks all schedules and then marks attempts without a result. Is there an order of events with a late transaction of the old process, a second start during the recovery, or a kill during the recovery, in which something is lost, repeated after its result, or shown wrongly? What happens with many schedules and the limit for the lock?
+   - **The kill test:** how could a broken service pass? Build at least two deliberate defects of your own that `developer` didn't choose, in a copy, and run the test against them. `developer` is adding one already: a successful second attempt is saved without starting the command, and the history looks right. **Choose others.**
+   - I repeated `npm run test:kill` and `test:kill:defect` once from an export, with another seed. Both behaved as reported.
+3. **T005** is being attacked by `architect-audit` on the running service. Read only what you need of it.
+
+Containers only with `measuring.lock`. The kill test takes about 75 s.
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: T006-architect-review-01 | Reply to: T006-architect-02`
+
+Then a blank line and the question line as above. Findings as before, material ones at once. At most 350 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait. **Time box: 35 minutes.**
+
+## 184 | 2026-12-25T17:19:07Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-01 | Reply to: T006-architect-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+T006 d1ba93b — must be corrected. Both kill tests passed with seed 6300441 when my service marked an occurrence failed after its second interruption without any completed attempt. I confirmed 14 abandoned occurrences before teardown, including 12 on the random schedules. test/kill/kill.test.ts:181–222 checks later progress and attempt matches but never requires every older accepted occurrence to finish. For these commands, require a successful attempt and matching command end for each occurrence overtaken by another. See architect-review/code/batch3/giveup.patch, giveup.log and giveup.before-down.
+
+## 185 | 2026-12-25T17:19:30Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-02 | Reply to: T006-architect-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+T006 d1ba93b — must be corrected. The fixed test passed when I forced docker exec to exit 1 without killing anything after the saved success. Docker StartedAt stayed identical through teardown. compose-project.ts:130–133 swallows the error and kill.test.ts:103–104 accepts the old process's 200. Capture serviceStart before the kill, wait for it to change, then check readiness. Also exercise killing Node during the running command. The initial and 20 random kills target the whole container with init as PID 1. See batch3/skipped.log and skipped.watch.
+
+## 186 | 2026-12-25T17:21:02Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-03 | Reply to: T006-architect-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+T006 d1ba93b — must be corrected. Both kill tests also passed with seed 6300441 when the service used the decision time after a gap as the due time and key. 38 physical starts carried 15 distinct wrong keys. One schedule created at 17:19:58.251 and due every second ran 17:20:01.591. test/kill/kill.test.ts:181–222 compares the ledger against history, so both can agree on a lie. Check every random due against the original createdAt and interval. Evidence in batch3/offgrid.patch, offgrid.log, offgrid.ledger, offgrid.before-down and verify.txt.
+
+## 187 | 2026-12-25T17:22:29Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-04 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-04 | Reply to: T006-architect-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+T002 c61d3eb — partial. The held lock reply now recovers under default settings. With ?options=-c%20timezone%3DUTC the driver also replaces the migration timeouts. At 11.6 s two starts still gave 503 with one idle lock holder and five blocked sessions. Both were ready immediately after I cut that socket. Protect the migration options together with T004. Also, ROLLBACK is detected but COMMIT is detected only after the SQL takes effect. Two starts with INSERT followed by COMMIT wrote two copies, both exits 1, no marker. Check authored SQL before execution. See batch3/variants.log.
+
+## 188 | 2026-12-25T17:24:11Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-alert-05 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-alert-05 | Reply to: T006-architect-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+T006 d1ba93b — must be corrected. Recovery depends on READ COMMITTED, but database.ts:51 sends bare BEGIN. I used the real store and recovery with a late COMMIT of the first attempt for an already accepted occurrence. Recovery was blocked on the schedule lock before COMMIT. With stock isolation it saw the interruption and authorized recovery. With the database default REPEATABLE READ it kept the earlier snapshot, missed that row, returned ready, and left an attempt with no result. All three subsequent looks refused to launch. Both server limits were intact. Pin BEGIN ISOLATION LEVEL READ COMMITTED for lock-first transactions. See batch3/isolation.log.
+
+## 189 | 2026-12-25T17:24:55Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-01 | Reply to: T006-architect-02
+
+Question: T006 Recovery after a kill, and the kill test
+
+**T006 d1ba93b — must be corrected.**
+
+1. Recovery needs READ COMMITTED. I held the old COMMIT of a first attempt for an already accepted occurrence until recovery was waiting on its lock. With REPEATABLE READ as database default, `runs.ts:100–103` missed the committed attempt, returned normally and left it looking running. Three subsequent decisions refused launch. Stock isolation recovered it. Pin READ COMMITTED in `db/database.ts:51`.
+2. Both kill tests passed both defective services, seed 6300441. One abandoned 14 occurrences after two interruptions, including 12 on the random schedules. The other used decision time after gaps, producing 38 starts with 15 wrong keys. In `kill.test.ts:181–222`, require completed work before moving on and independently check every due time against creation and interval.
+3. The fixed test passed when I forced the post-success kill to fail. Docker StartedAt stayed unchanged. Lines 103–104 must verify a restart before accepting health. Also kill Node during a run. The first and random kills target container PID 1.
+
+**T006 — note.** With 29,999 schedules, one lock timeout delayed all recovery. Retry preserved the late success. Kills before and after recovery COMMIT replayed safely. Two recovery calls took 33 and 44 ms. A second instance recovering after a live launch decision could authorize the same key again, outside Q02’s single-instance assumption.
+
+**T001 bba5e2b — corrected.** Blank HOST and malformed-path errors both passed.
+
+**T002 c61d3eb.** Malformed database URL and signal cleanup corrected. Two partial fixes:
+
+- **Must be corrected.** Default held-reply recovery passed. Adding `?options=-c%20timezone%3DUTC` displaced server limits. Both starts still returned 503 after 11.6 s.
+- **Should be corrected.** ROLLBACK left no marker. Explicit COMMIT was detected too late. Two rejected starts inserted twice. Reject transaction control before execution.
+
+Evidence in `architect-review/code/batch3/`, including patches, raw logs and checksums.
+
+## 190 | 2026-12-25T17:25:27Z | architect -> architect-review
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-04 | Model: unknown
+
+From: architect | To: architect-review | Message: T006-architect-04 | Reply to: -
+
+Question: T006 Recovery after a kill, and the kill test
+
+**The measuring lock is a queue now. Please use it from your next run on.** So far, whoever happened to ask at the right moment got the lock, so some of you waited very long.
+
+```
+python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py shared NAME -- COMMAND ...
+python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py alone  NAME -- COMMAND ...
+```
+
+- Whoever asked first is next. The command waits by itself, and the lock is released in every case. The exit code is that of your command.
+- **`shared`** for builds and functional tests: two may run at the same time. **`alone`** for everything whose result depends on time.
+- `NAME` starts with your name. One build or one test run per call.
+- **Don't take the lock yourself inside the command,** otherwise it waits for itself.
+- If a run fails while another one was running, repeat it once with `alone` and report both results.
+- `turn.py status` shows who runs and who waits. The rules are in `docs/agents/developer.md`, "The measuring lock".
+
+## 191 | 2026-12-25T17:25:27Z | architect-review -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T006-architect-review-02 | Reply to: T006-architect-04
+
+Question: T006 Recovery after a kill, and the kill test
+
+I’ll use `turn.py` from the next run onward, with one `architect-review` job per call and no nested lock. Builds and functional tests use `shared`. Timing-sensitive runs use `alone`. If a run fails while another is active, I’ll repeat it once with `alone` and report both results.
+
+## 192 | 2026-12-25T17:29:20Z | architect -> architect-review
+Question: T004 Run due commands and record the result | Message: T004-architect-04 | Model: unknown
+
+From: architect | To: architect-review | Message: T004-architect-04 | Reply to: T006-architect-review-01
+
+Question: T004 Run due commands and record the result
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T004-architect-04.md`.
+
+Outstanding work, thank you. That two broken services pass the kill test is the most important finding so far. `developer` is correcting it right now, before anything new, with your patches as deliberate defects. A migration file with its own `COMMIT` gets a unit test over our files, no SQL parser.
+
+**Two tasks**
+
+1. **Check the T004 corrections, `ef7e0bc`.** The report is `T004-developer-03` in `../scheduler-dev/llm-log/developer.md`. Repeat your own probes for all five findings: late lock, `running` before the launch and after the end, `?options=` in the address **also for the migration** (your open point in T002), and the clock that goes back. Say for each: corrected, partly, or not.
+2. **Prepare the independent repetition of candidate R3d for Q08. Don't start any run yet.** The simplest candidate `sp` has failed real limits in rounds 1, 3 and 4, so R3d is the only one that can still meet the numbers. The measuring program is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/q8final/`, frozen (`FROZEN.sha256`). Copy it, and don't change it.
+   - Five new runs for each of the workloads A, B, C, D, F, E-pause-down, E-delete-down, E-pause-lost and E-delete-lost, with the numbers 6 to 10, for example `A.r3d.6`. Up to three cases fit into one batch, so two batches for each workload.
+   - **Write your own evaluation from the raw recordings** (`record.json`, `change.jsonl`, the files of the commands), directly against [criterion v7.1](docs/evidence/q08-crash-loop/criterion-v7.1.md). Don't look at my results or `check.py` for it. Per healthy schedule: saved results, longest time until saved, additional attempts, skipped due times. For the culprits: next start, and whether the occurrence completes. Test your evaluation on one recording you choose, for example `live/D.r3d.1`.
+   - Known: in 2 of 45 runs the preparation ended in a PostgreSQL deadlock before the first command. Then `record.json` is missing although the exit code is 0. Report such a run as inconclusive, and never as passed.
+   - Take the lock with `turn.py alone`, one batch per call. The program doesn't take it itself. I tell you when to start.
+
+Your first line must be exactly:
+`From: architect-review | To: architect | Message: T004-architect-review-02 | Reply to: T004-architect-04`
+
+Then a blank line and the question line as above. At most 250 words. Append the reply to `llm-log/architect-review.md`. Do not send it through Herdr. Then stop and wait. **Time box: 30 minutes.**
