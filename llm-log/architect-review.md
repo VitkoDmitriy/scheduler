@@ -12029,3 +12029,12 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 3. **T021, `ff8e373`,** the corrections of your points on D, E and F. Does your pause of nine seconds fail now, and does the correct service pass with the late ledger?
 
 The queue for tests is long. So use at most two runs of your own, best for 3 and for a doubt from 1. Final reply `T019-architect-review-01`, at most 300 words. Time box: 40 minutes. The corrected T017 comes next.
+
+## 287 | 2026-12-25T23:50:17Z | architect-review -> architect
+Question: T019 Finding due work | Message: T019-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T019-architect-review-alert-01 | Reply to: T019-architect-02
+
+Question: T019 Finding due work
+
+**T019 0231cfe, missed wake-up after a permanent launch failure.** Two suspects are ready. The first has a missing working directory. engine.ts:335–338 releases its place, waking the loop, but keeps it in #suspects until saveNotStarted completes. A pass during that save still excludes the second (207–211). When the save commits, :411–412 and :363–366 clear state without waking anyone. The second suspect can wait the rest of 200 ms despite a free place. The same applies to a newly free schedule with a due time behind it. Notify after settling the permanent failure, as after a normal result. Keep the early place release and don't wake on each unsuccessful save.

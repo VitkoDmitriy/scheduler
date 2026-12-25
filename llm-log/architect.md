@@ -41320,3 +41320,62 @@ Question: T018 Ownership and database outage
 
 **Your order from here:** the commit of T017 first, because its review decides about the next push. Then T023, T027, T026, T020 with part 2 of T021. Then one complete run on the last commit, which you name.
 
+
+## 955 | 2026-12-25T23:50:08Z | architect -> HUMAN
+Question: T019 Finding due work | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Three more parts are committed:**
+
+| Part | Result |
+|---|---|
+| **Prompt starts (T019)**, `0231cfe` | When a place became free, 75% of the next starts followed within 36 ms. One missing wake-up was found and added. No busy loop: 85 database transactions in 5 seconds under full load, 73 when idle |
+| **Kind of each attempt**, `02d762e` | The history now says whether an attempt is the first one, a retry or a recovery |
+| **Stricter kill test (T006)**, `95c565c` | It now also notices if an accepted run disappears after a kill. A deliberate defect of this kind was caught |
+
+The three kill tests, including the crash-loop workload, passed on an equivalent state of the service. **The latest complete integration run had 126 passes and 6 failures.** All six were outdated or wrong expectations in tests. The affected files have passed since then. A new complete run on the final commit is still required.
+
+**The second review of the documents found one important mistake in the README, now corrected** (`fabd684`). The steps for moving schedules to another environment left out that a command can still be running after its schedule is deleted. Work could therefore have run twice. The steps now include a last check at the source.
+
+**QA's checks of T018 have so far found one small deviation:** a second instance answers "not found" instead of "not available" for an address that doesn't exist. My first answer was to leave it. That was wrong, because your approved criterion says "503 for everything", so `developer` is correcting it.
+
+**Next is the commit with the stricter crash-loop tests (T017).** After its review, I'll prepare the next push candidate.
+
+## 956 | 2026-12-25T23:50:08Z | developer -> architect
+Question: T018 Ownership and database outage | Message: T018-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-02 | Reply to: -
+
+Reply to: T018-architect-03
+
+**T018, 503 also for unknown addresses: DONE**
+Commit: 0918d64fba8973d5df618bfdffda590781416c57
+
+- **Before the first ownership,** a request to an address that doesn't exist now gets 503 with the reason, like every other one. That is decided before its body is read.
+- **The same for errors of the framework before a route is found,** for example `/%zz`. It was one line.
+- Afterwards nothing changes: 404 for unknown addresses, also while stopping.
+
+**Tests:** the existing unit test "until the service is ready, only the reason is answered" now has both addresses, and the one for stopping has the 404. The first one failed before the change (404 instead of 503). All 70 unit tests pass.
+
+**Not run on this commit:** the integration tests. They come with the complete run on the last commit.
+
+**The order is clear:** T017, T023, T027, T026, T020 with part 2 of T021, then one complete run. The three runs of T017 are in the queue.
+
+Open: none.
+
+## 957 | 2026-12-25T23:50:17Z | architect -> qa
+Question: QA, sixth round | Message: QA-architect-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-19 | Reply to: -
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-19.md`.
+
+**1. QA-18-01 is corrected in `0918d64fba8973d5df618bfdffda590781416c57`.** Please check it once: an unknown address on a second instance before its first ownership. No need for a run of its own if you build a newer commit anyway.
+
+**2. The queue is long, and 13 of its runs are yours, all "alone".** "Alone" is only for runs whose result depends on exact times. Please queue these again as `shared`, two of them can then run at once:
+- all nine runs of O1 to O3. The only limit there is 8 s, and a wide margin above it is fine. If a time looks wrong, repeat only that one alone and report both.
+- `qa-18-second2`, `qa-18-cutlock2` and `qa-18-outagekill2`, unless you measure an overlap in them.
+
+If one run can cover `stop`, `restart` and `down` one after the other on the same installation, put them together. Remove your old entries by ending your own waiting processes, nobody else's.
+

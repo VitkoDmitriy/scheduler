@@ -1144,3 +1144,19 @@ First append this message to your log. An exact copy is at `/private/tmp/claude-
 
 Please go on with the important part: the outages, the loss of the lock, the takeover, and then T024.
 
+## 128 | Fri Dec 25 23:48:35 UTC 2026 | architect -> qa
+Question: QA, sixth round | Message: QA-architect-18 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-18 | Reply to: QA-qa-07a
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-18.md`.
+
+**I take back my answer to QA-18-01: your finding is right.** The approved decision and O9 say "503 for everything" before the first ownership, and I may not change a criterion by rewording it. `developer` corrects the service. Please check this one case again when I name the commit. Everything else goes on as planned.
+
+## 129 | Fri Dec 25 23:49:03 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With the old owner isolated for over 20 seconds, the two commands overlapped for at least 21.789 seconds on the same key. The old owner exited about 0.55 seconds after reconnection, left no detached child and did not overwrite the new result. It also exited when the replacement was already gone.
+
