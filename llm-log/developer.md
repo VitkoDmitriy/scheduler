@@ -3609,3 +3609,52 @@ Reply to: T017-architect-01
 T012 comes first, then T025.
 
 Open: none
+
+## 292 | 2026-12-25T20:31:00Z | developer -> HUMAN
+Question: T012 Delete | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I know enough for the short answer before T017. The seed run comes first, though, because T012 depends on it.
+
+## 293 | 2026-12-25T20:31:13Z | developer -> HUMAN
+Question: T012 Delete | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The log is committed. T025 is already written, on the old base, so I'll bring it onto the T012 version.
+
+## 294 | 2026-12-25T20:31:20Z | developer -> HUMAN
+Question: T012 Delete | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T025 fits onto the new base without changes. Now into the later versions, and then its runs.
+
+## 295 | 2026-12-25T20:33:36Z | developer -> architect
+Question: T012 Delete | Message: T012-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T012-developer-02 | Reply to: -
+
+Reply to: T012-architect-01, T012-architect-02, T008-architect-04
+
+Two corrections are committed.
+
+**T006, the random kill test failed for some seeds.** Commit: 70ddeba848b81b0d3b51b1e2278930d904f2171c
+It can crash the service many times in a row. Docker waits twice as long after each quick crash, and after nine of them longer than the 20 s that the test allows. About 1.3 % of all seeds contain that, so CI would sometimes have failed for nothing. Now at most five crashes follow each other, then the whole container is killed, which resets Docker's wait. Seed 408440445, run `alone`: with the old test 1 passed, 1 failed ("gave up after 20000 ms"), with the new one 2 passed.
+
+**T012, all four points about the history.** Commit: 1eb2adcc0fc3f1b0767906027043bd26bfef590c
+1. **Planned retry:** the transaction that saves a failure also saves whether a retry was planned. No times are compared any more.
+2. **Launch failure and deletion:** the reason is kept before the turn is given back, and the deletion saves it for the attempt. The run itself still says "deleted".
+3. **Gap after a pause:** every acceptance, pause and resume saves which occurrence was unfinished at that moment. The next decision names exactly that one. After the update of an existing database, this is empty for occurrences that have already ended, so nothing is claimed there.
+4. **One moment per answer,** as announced in T021-developer-01.
+
+| Deliberate fault | What the test says |
+|---|---|
+| Planned retry from equal times | names a retry that was never planned |
+| Gap from times | "… was held up": the occurrence is missing |
+| Deletion doesn't get the reason | `deleted` instead of `working_directory_or_shell_missing` |
+| Clock newer than the state (your case, with the proxy) | a waiting due time that never waited, after a deletion |
+| Only a cut-off before the query, 900 ms before the state is read | "… is missing in an answer after …", so the old error |
+
+Tests: integration tests -> 78 passed, 1 failed. That was my new test for point 2, which took the newest entry although a skipped due time can come first. Corrected, `delete.test.ts` -> 9 passed. I have not repeated the other files. Kill test -> 2 passed with the seed above, after the failure that led to the T006 correction. `npm test` -> 60 passed. Type check and format clean, the 5 deliberate defects still fit.
+
+**What remains:** the reason why something waits (`no_place` and so on) comes from what the service knows when it answers, not from the moment of the answer's data. The same is true for `nextDueAt` of a schedule, if its answer is held up during a deletion.
+
+Next: T025, its full run is waiting. T017 is being built.
+
+Open: none
