@@ -3520,3 +3520,92 @@ Failed runs on the way, both on a busy machine: one full run had a failure in `r
 Next: T012 with its four points. All are built, one test run is still open. Then T016.
 
 Open: none
+
+## 286 | 2026-12-25T20:27:56Z | developer -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T013 is committed and reported (`9d8947b`), and so is the T009 line about the proven kill (`1724d5b`). That one is ready for the first push. I haven't pushed anything.
+
+**T013:** schedules now take a cron expression with a time zone. 76 integration tests, both kill tests and 60 unit tests pass. The report asks `architect` to check three points:
+- After a restart, an unfinished count of skipped due times begins again. The ticket says it continues.
+- Short gaps are counted at once, within at most 5 ms.
+- For due times that still wait, the number can be empty if counting takes longer than that.
+
+**Next is T012** with its four points about the history. Its full run is still in progress and may report "the reason is not lost" as failed, because it began before I corrected that test. The corrected test file runs separately, with both faults.
+
+## 287 | 2026-12-25T20:28:01Z | developer -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All T012 faults are now caught for the right reason, and the corrected deletion tests pass (9 of 9):
+
+| Fault | What the test reports |
+|---|---|
+| A known launch failure isn't passed on to the deletion | `deleted` instead of `working_directory_or_shell_missing` |
+| The clock is newer than the state that was read | a waiting due time that never existed |
+| A planned retry is concluded from two equal times | a retry that was never planned |
+| The due time after a pause is compared by time | the occurrence that held it up is missing |
+
+The full run is still in progress. If at most my old, already corrected test fails in it, I'll commit T012 and go on with T016.
+
+## 288 | 2026-12-25T20:29:46Z | architect -> developer
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: T017-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-01 | Reply to: T009-developer-04
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Q08 is decided: R3d and the memory score are approved** (entry 741). T025 and T017 are now ordinary tickets for `implementation`. The branch `crash-loop` stays as it is, unused.
+
+**Read first,** on `main`: `DESIGN.md` "Crash loops (Q08)", `docs/tasks/T017-crash-loop.md`, `T025-memory-score.md`, and "Crash loops" in `mandatory-checks.md` (C1 to C7).
+
+**Order from now on:** the points about the history that you are working on, T025, T017, then T016, T015, T014, T018, T024, T019, T023, T026, T020 with part 2 of T021.
+
+**What the lead engineer insists on:**
+- The rules exactly as measured. One module with pure rules, as simple as possible. No other mechanism, no setting.
+- After the crashes stop, everything that is owed runs without an operator. Nothing owed is dropped, nothing overlaps, no retry is used up, nothing runs again after a saved success.
+- The status says why something waits and until when, if known, and never names a cause.
+- Extend existing tests where they already do most of it. **No limit is relaxed to make a test pass.** If one is missed, keep the output and send me the figures with the restart times.
+- **If you see that a guarantee breaks or the assignment contradicts it, stop and tell me at once.**
+
+T018 comes after T017, so the time without the service has to be saved some other way first. Take the simplest one that T018 can use later, for example a time in the database that is renewed every second.
+
+Before you build T017, tell me in at most 200 words where the rules are called, which columns you add, and what differs from the measured version. Don't wait for an answer.
+
+## 289 | 2026-12-25T20:30:07Z | developer -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The order has changed: after T012 come T025 and T017, both on `implementation` now. While the seed run goes on, I'll read the decision and both tickets.
+
+## 290 | 2026-12-25T20:30:38Z | developer -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I've read the rules and the measured loop. Next, the places in the product where they would be called.
+
+## 291 | 2026-12-25T20:31:06Z | developer -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: T017-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-01 | Reply to: -
+
+Reply to: T017-architect-01
+
+**Before I build T017.**
+
+**Where the rules are called:** one module `src/crash-loops.ts` with pure functions, called in five places:
+1. At the start, in the transaction that records interruptions.
+2. In the transaction that accepts a due time.
+3. In the one that saves a success.
+4. In the engine's look for work, where it chooses who may start. The transaction of the start checks the wait again.
+5. In the resume, which ends the wait.
+
+**New columns of `schedules`:** `strikes`, `interruptions`, `trouble_since`, `last_interrupted_at`, `last_run_ms`, `start_deadline`, `held_until`. **New table** `service_lives`: start and last sign of life, renewed every second.
+
+**What differs from the measured version:**
+- Your three rows: longest limit of the active schedules, times in the database, codes instead of text.
+- **A stop in order:** on SIGTERM the service saves that in its life. The next start then records the interruptions without calling the rules, so nobody gets a strike.
+- `suspect` has no column. In R3d it is always the same as two or more strikes.
+- The service looks every 200 ms, not every 50. In workload A only 15 ms were left, so this limit can be missed. I'll measure and not adjust anything.
+- Old lives are removed once no trouble reaches back to them.
+
+T012 comes first, then T025.
+
+Open: none
