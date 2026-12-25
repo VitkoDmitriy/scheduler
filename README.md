@@ -96,7 +96,7 @@ curl -X POST http://127.0.0.1:3000/import \
 - **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off and runs again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`. That isn't a failure and uses up no retry.
 - **Before planned maintenance with long commands:** pause their schedules, wait until the history shows no running command, stop the service, start it again and resume. Due times during the pause are skipped.
 - **When the database is away,** the service stays alive, lets running commands finish and starts nothing new. It saves the results as soon as the database is back. **If the service also dies in that time, these results are lost,** and the commands run again although they had finished.
-- **Run only one instance per database.** A second one started by mistake waits 10 seconds and ends with a message. This is a protection against mistakes, not support for several instances: while the database restarts or a connection breaks, both can run commands for a short time.
+- **Run only one instance per database.** A second one started by mistake waits 10 seconds and ends with a message. This is a protection against mistakes, not support for several instances: while the database restarts or a connection breaks, both can run commands at the same time. If the first one can't reach the database but the second one can, that lasts until its commands are finished.
 
 ## Retries
 

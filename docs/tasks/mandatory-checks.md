@@ -88,6 +88,7 @@ Required by the lead engineer (`llm-log/architect.md`, entry 624). With the real
 | O10 | Database restarted while a second instance waits | Whoever gets the lock goes on, the other one ends. Record how long both ran commands, if at all | T018 |
 | O11 | A clean-up that hangs, then recovers | Visible after a second with reason and time, no new start, other schedules on time, continues by itself | T005 |
 | O12 | No start after a confirmed success | See below | T006 |
+| O13 | **The owner changes while a command runs:** the old service loses the lock, a second one takes over, then the old one reaches the database again | The old one ends by itself with a clear message and saves nothing. Afterwards no process of its commands is left, also none that detached itself. The new one repeats the work with the same key. The ledger shows how long both ran | T018 |
 
 **O12, the order counts.** A start is forbidden if the API had already shown the success before it. The test reads the success first and the length of the command's file afterwards. Every later line for this key is a violation. That needs no comparison of clocks. A repeat **before** the success was shown is allowed, and the test must accept it. The defect that repeated 17 saved successes (`replay.patch`) has to fail for exactly this reason. `architect-review` checks that with the original defect.
 

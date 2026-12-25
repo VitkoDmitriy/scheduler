@@ -22,9 +22,10 @@
 - Known results: at most one for each schedule, 16 KiB of output each.
 - No leases, no election, no further services.
 
-**Acceptance criteria:** O4 to O10 in the [mandatory checks](mandatory-checks.md#stopping-outage-and-ownership), on the real service with the Compose file of the product. In addition:
+**Acceptance criteria:** O4 to O10 and O13 in the [mandatory checks](mandatory-checks.md#stopping-outage-and-ownership), on the real service with the Compose file of the product. In addition:
 1. `docker compose run` and a second Compose project on the same database: report what Docker does after the service has ended, how often it tries again and what the log says. `architect` puts that into DESIGN.md.
 2. All tests of T004 about lost answers still pass.
+3. **O13, required by the lead engineer:** look at the processes themselves after the old service has ended, not only at the history. Report the longest overlap, also for the case that the old one doesn't reach the database for 20 s while the new one works.
 
 **Show once** that O5 fails without the lock.
 

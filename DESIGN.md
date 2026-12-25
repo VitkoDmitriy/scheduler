@@ -880,7 +880,17 @@ The owner holds one advisory lock of PostgreSQL, on a connection of its own.
 
 **What Docker does then:** `restart: unless-stopped` starts a service that has ended again. A second one therefore keeps trying, and takes over when the first one is gone. How exactly is measured and added here.
 
-**This protects against a second start by mistake, not more.** During a restart of the database or a broken connection, two instances can run commands at the same time for a moment, because a lost lock doesn't stop a command that is already running. Several instances on purpose are not supported.
+**This protects against a second start by mistake, not more.** Several instances on purpose are not supported.
+
+**When the owner changes, two commands of one schedule can overlap.** The new owner sees the unfinished work and repeats it, as after any crash. It can't reach the processes in the container of the old one, and a lost lock doesn't stop them. They end with the old service. How long that takes depends on what the old one can still see:
+
+| The old service | Its commands end |
+|---|---|
+| Has died | With its container, before or while the new one takes over. PostgreSQL releases the lock a moment later |
+| **Reaches the database again** | As soon as it reads the other number or finds the lock taken. A matter of seconds, measured with O10 |
+| **Doesn't reach the database, but the new one does** | **Only when they are finished, at the latest at their time limit** (1 hour by default, 24 at most). It can't know that somebody else has taken over |
+
+The last case needs a second instance and a broken network at the same time. We accept it: ending all commands at every outage would repeat work that is about to finish. Only both starts with the same key let the receiver of the work notice it.
 
 #### Time limits
 
@@ -918,7 +928,7 @@ Evidence: [live runs and review](docs/evidence/q08-shutdown/README.md).
 
 ### How it will be checked
 
-On the real service with the Compose file of the product, judged by the file of the commands and not by the history alone: the twelve scenarios O1 to O12 in the [mandatory checks](docs/tasks/mandatory-checks.md#stopping-outage-and-ownership).
+On the real service with the Compose file of the product, judged by the file of the commands and not by the history alone: the scenarios O1 to O13 in the [mandatory checks](docs/tasks/mandatory-checks.md#stopping-outage-and-ownership).
 
 ## Cron, intervals and time zones (Q09)
 

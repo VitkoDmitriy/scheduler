@@ -90,7 +90,7 @@ Timing experiments for Q08 run on the same machine. The lock is a directory that
 | Editing, type check, unit tests, linting | Not needed |
 | Docker builds, containers, integration and kill tests | **Needed** |
 
-**Take it only through the queue.** Whoever asked first is next, and the lock is released in every case:
+**Take it only through the queue.** Whoever asked first is next, and the lock is released in every case. Only the measurements of Q08 go ahead, behind three others at most, because the end date depends on them:
 
 ```
 python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py shared NAME -- COMMAND ...
