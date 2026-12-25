@@ -6,9 +6,9 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 
 | ID | Ticket | Needs | Status |
 |---|---|---|---|
-| [T001](T001-project.md) | TypeScript project with HTTP service and tests | – | READY |
-| [T002](T002-compose-postgres.md) | Docker Compose, PostgreSQL and migrations | T001 | READY |
-| [T003](T003-schedules.md) | Create, read and list interval schedules | T002 | READY |
+| [T001](T001-project.md) | TypeScript project with HTTP service and tests | – | DONE |
+| [T002](T002-compose-postgres.md) | Docker Compose, PostgreSQL and migrations | T001 | DONE |
+| [T003](T003-schedules.md) | Create, read and list interval schedules | T002 | IN_PROGRESS |
 | [T004](T004-run-and-record.md) | Run due commands and record the result | T003 | READY |
 | [T005](T005-process-boundary.md) | Own user, clean-up and check at the start | T004 | READY |
 | [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | READY |

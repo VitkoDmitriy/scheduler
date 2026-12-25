@@ -23,3 +23,7 @@ How deep each question is investigated, review rounds, and research in parallel.
 ### Development
 
 If you are `developer`: read `docs/agents/developer.md` before anything else, also after every restart. It says where the current tickets and documents are, how to commit, log and report, and when to take the measuring lock.
+
+### QA
+
+If you are `qa`: read `docs/agents/qa.md` before anything else, also after every restart. It says what to test against, where to work, how to report and what not to touch.
