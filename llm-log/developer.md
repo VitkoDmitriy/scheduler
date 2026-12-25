@@ -3490,3 +3490,33 @@ Reply to: T009-architect-06
 T009, a proven kill also proves that the limit was reached. Commit: 1724d5bc166a94cd6443457c2cc29f3b66e2a59a (`npm test` -> 40 passed, `time-limit.test.ts` -> 6 passed; no test of its own, because it would have to block the threads of Node that read files).
 
 Open: none
+
+## 285 | 2026-12-25T20:27:53Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-01 | Reply to: -
+
+Reply to: T013-architect-01
+
+T013 DONE
+Commit: 9d8947b26195a52e2e8a0b329ae6e078fb3af18f
+
+Schedules take a cron expression with a time zone, as decided. `croner` 11.2.1 reads the text exactly as given, our check only refuses. `EST`, `+02:00` and `Etc/GMT+2` are refused now, which corrects T003.
+
+Tests: all integration tests -> 76 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 114066344). `npm test` -> 60 passed. Type check and format clean, and the 5 deliberate defects of the kill test still fit. The full run was made just before the last T009 line in `time-limit.ts`. That line was tested on its own.
+
+Criteria 1 to 6 are covered:
+- **1 to 4** in `cron.test.ts` (unit), with the expected moments written by hand in UTC. The runs of a repeated hour have different moments there, and the key contains the moment. The refused texts are also checked in `schedules.test.ts` on the service.
+- **5 and 6** on the service in `cron.test.ts` (integration). For the gap of a year, the test moves the creation and the next due time in the database, as the ticket allows.
+- I found no simple way to give the container another time, so a clock change is checked only in the module of the due times.
+
+**Please check these three:**
+1. **After a restart, a count that was not finished begins again** instead of continuing. The ticket says "continues". Continuing would need a partial number in the database, and by Q09 a year of minutes takes about 15 s of counting, in pieces about twice that. A partial number is never shown, and if the service is restarted again and again before the count ends, the number stays open.
+2. **Short gaps are counted at once,** within at most 5 ms, so that the number is there immediately in nearly all cases. Only longer ones are counted afterwards.
+3. **For due times that still wait,** `dueTimes` in `awaiting` can be null, if counting takes longer than these 5 ms. They get their number when they are skipped.
+
+Failed runs on the way, both on a busy machine: one full run had a failure in `retries.test.ts`, because the kill came too late (corrected with T008). And one check in `cron.test.ts` measured from before the restart, so slow starts would have failed it (corrected here).
+
+Next: T012 with its four points. All are built, one test run is still open. Then T016.
+
+Open: none
