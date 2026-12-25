@@ -4684,3 +4684,176 @@ Reply to: T017-architect-02, T013-architect-13
 T016 and T015 are built and tested on top of T017. I report them with their commits.
 
 Open: **should the limit in this test stay as it is?** It can fail on GitHub by chance, like workload A. My suggestion is the version that I took back: it is stricter on a fast machine and follows the real start on a slow one. Until you answer, nothing changes.
+
+## 393 | 2026-12-25T21:49:56Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The unchanged crash loop tests pass alone, 3 of 3. I'll report both results and the figures to `architect` now, since the decision on T017 is open anyway, and then read on in T018.
+
+## 394 | 2026-12-25T21:50:37Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-03 | Reply to: T017-developer-03
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Taking the change back and reporting it first was right.** The test stays as it is for now. The 1.5 s are your own tolerance and no approved limit, and your version checks the rule more directly. But the lead engineer wants to decide about anything that allows more time than before, so I ask them, right after workload A.
+
+Keep the output of the run with 6,717 ms next to that of workload A. **If you can show how long that start took from the logs you already have, add it.** No new runs for it.
+
+Everything else of T017 is accepted as reported. It stays uncommitted until the answer about workload A. T014 to T016 go on, on top of it. No reply needed.
+
+## 395 | 2026-12-25T21:51:01Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test stays as it is. I'll look for the start time of that run in the logs I already have.
+
+## 396 | 2026-12-25T21:51:07Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The service log of that run wasn't kept, so I'll check the full test output for any time that shows the start, and add that output to the evidence.
+
+## 397 | 2026-12-25T21:51:13Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The start can be calculated from the failed assertion itself, if the wait begins exactly when the service saves the interruption. I'll check that in the rules before I write it down.
+
+## 398 | 2026-12-25T21:51:37Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop test stays as it is, and T017 stays uncommitted.
+
+**The start took 1,717 ms in the failed run.** I calculated that from the failed assertion. The shown wait begins when the service saves the interruption, and here it is exactly 5,000 ms, so 1,717 of the 6,717 ms are the time from the container's start to that moment. The service's own log wasn't kept, so I can't say which part of the start was slow.
+
+The output of that run and this calculation are now next to workload A in `docs/evidence/q08-crash-loop/integrated/`, ready for the T017 commit.
+
+**T014 and T018:** their full runs are going, each with the kill test and its deliberate fault. In T018 I changed two things in the tests before the run:
+- **Outage:** the test now also checks that an outage gives no strike.
+- **Lock:** two tests hold the lock until they release it, instead of for a fixed 6 s. No assertion or limit got looser.
+
+**For the T018 report:** when a second service takes over, the work it interrupts counts as one interruption, as after a crash. The new owner can't tell the two apart, and a first interruption causes no wait.
+
+## 399 | 2026-12-25T21:55:48Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My heredoc ran the shell substitution itself. Again, quoted, and I'll check the result:
+
+## 400 | 2026-12-25T21:56:07Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T014 isn't clean yet. Its full run had 113 integration tests passed and 1 failed, and the kill test failed too. The deliberate fault without the 100 ms wait was caught.
+
+**1. Kill test: one attempt has no start in the command's file. The cause is open.** It was attempt 1 of a due time close to the end of the test. There are two possible reasons:
+- **The test reads too early:** the command had just been launched and hadn't written its first line yet. T014 now creates two pipes before each launch, which makes this gap a little longer.
+- **The service is wrong:** it shows an attempt whose command never ran. That would break a promise, and I would report it at once.
+
+The error message didn't show the state of the attempt, so I can't tell the two apart yet. The message now names it, and the assertion is unchanged. The test is queued to run alone with the same seed (625061315), keeping the service log and the command files. A pass alone won't settle it, because the timing differs from run to run.
+
+**2. Output of more than 100 attempts: a mistake in my test.** The command ran for only 0.4 s, so under load the kill came too late and interrupted nothing. The second run now lasts until the kill. All output tests are queued to run alone.
+
+T018's full run is still going. It contains T014, so the same two failures can show up there. I have also compared T024 with its ticket and found nothing missing. Its tests run after these.
+
+## 401 | 2026-12-25T21:56:36Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The ownership tests all pass, and without the lock the fault is caught. The kill test passes here too, with another seed. One failure is left in the pause test, so I'll look at that:
+
+## 402 | 2026-12-25T21:57:11Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T018's full run had one failure, and the cause is an outdated expectation in a test, not the service. In total, 122 integration tests passed and 1 failed. The kill test passed with seed 440804723, and the test caught the fault without the lock.
+
+**The failure:** the pause test stops the database and expected "it is unknown whether it was saved". Since T018, the service notices the lost lock and refuses the change before it begins, as the ticket asks. So nothing is unknown then. The test now checks both cases, each brought about on purpose:
+- **A pause that has already begun** and can't get the lock of its schedule: 503, and it is unknown whether it was saved.
+- **A pause during an outage:** 503 `ownership_uncertain`. Afterwards the schedule is still active, so nothing was changed.
+
+I'll report this changed expectation with T018.
+
+**How long two services ran the same command when the owner changed (O13):**
+
+| Case | Overlap |
+|---|---|
+| The old service reaches the database again at once | 198 ms |
+| It stays away for 20 s | 20,105 ms |
+| The database restarts while a second service waits | 0 ms |
+
+**Still open, and most important:** the attempt without a start in T014's kill test. Its repetition alone with the same seed is running now. The output tests of T014 and the pause tests of T018 follow, also alone.
+
+## 403 | 2026-12-25T21:59:32Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test passed when repeated alone with the same seed, but that doesn't settle T014's failure. I now think the test is wrong and not the service, though that isn't proven yet.
+
+**What I found:** the history shows an attempt as soon as its start is saved, while the command writes its first line only after the launch. The kill test didn't wait for that line with the newest attempt. The failed attempt became due close to the end of that test, which fits. The test has had this gap since T006, so it can also fail on GitHub by chance.
+
+**How I'm checking it:** the old and the new kill test run side by side, with the same seed and a command that notes its start 0.4 s late. The old one has to fail with an attempt that hasn't ended, and the new one has to pass. If the old one shows a *successful* attempt without a start instead, the service is at fault, and I'll report that at once.
+
+**The correction:** the test waits until the newest attempt has noted its start or has ended. If neither happens, it still fails. An attempt that has ended is judged exactly as before.
+
+**Next:**
+- The new kill test also runs unchanged, together with all five deliberate defects.
+- If everything fits, it becomes a small commit of its own for T006, because the mistake is already in the committed test. It doesn't have to wait for T017.
+- The repeated output tests of T014 are running now, and the pause tests of T018 are queued.
+
+## 404 | 2026-12-25T22:00:27Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The measurement is sound. It compares the highest memory use the service has ever had, so 0 means the 128 MiB didn't push it above its earlier peak. The check can also fail: an earlier version with sockets used 67 MiB more, over the limit of 64.
+
+**T014 now depends only on the kill test:** all 10 output tests pass alone, and in the full run everything else had passed. The comparison of the old and the new kill test comes right after the pause tests of T018, which are running now.
+
+## 405 | 2026-12-25T22:03:15Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The repeated pause tests had 7 passed and 1 failed. The failure is a mistake in the test I had just rewritten, not in the service.
+
+- **What works:** a pause that had already begun and couldn't get the lock was answered with "unknown whether it was saved", as intended.
+- **What was wrong:** the test then asked `/healthz` whether the outage had been noticed, and expected `ownership_uncertain`. But during an outage, `/healthz` reports the more direct cause, `database_unavailable`, so the test waited in vain for 60 s.
+- **Now:** the test repeats the pause itself until it is refused with `ownership_uncertain`. Every answer until then has to be 503, and afterwards the schedule still has to be active.
+
+The pause tests are queued to run alone once more. The comparison of the old and the new kill test is running now, along with the new test and all five deliberate defects.
+
+## 406 | 2026-12-25T22:03:43Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The comparison went as expected, so the test is the likely cause and not the service. With the late first line, the old test fails with the same error as in T014. Its message now also names the state: the attempt is `running`, so its command had only just been launched. The new test passes with the same delay and the same seed.
+
+**One limit of this proof:** the failed run of T014 didn't record the state of its attempt. So it's shown that the old test can fail like this without a fault in the service, but not that this was the cause that time. I'll say so in the report. The new test would still fail for an attempt that has ended successfully without a start.
+
+The new kill test is now running unchanged, together with all five deliberate defects. If it passes and all five are caught, I'll commit the correction for T006.
+
+## 407 | 2026-12-25T22:04:37Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything fits: the kill test passes, and all five defects are caught for the right reasons. I'll commit and report the correction.
+
+## 408 | 2026-12-25T22:04:51Z | developer -> architect
+Question: T006 Recovery and the kill test | Message: T006-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-05 | Reply to: -
+
+**A small correction of the kill test (T006), not asked for.** Commit: 7ae3371b1f5bb6f2451c87d4d8fa76fab32aafce. Only `test/kill/kill.test.ts` changed.
+
+**The random kill test could fail by chance although the service was right.** The history shows an attempt as soon as its start is saved. The command writes its first line only after the launch. The test compared both without waiting for that line. This has been possible since T006, also on GitHub.
+
+**How it was found:** the full run of T014 (not committed yet) failed with `random-2, due 2026-12-25T21:52:25.136Z, attempt 1: []`: an attempt without a start in the file of the command. That could also have been a broken promise, so I looked at it first.
+
+**Now** the test waits until the newest attempt has noted its start or has ended. If neither happens within 60 s, it fails. An attempt that has ended is judged as before, so a success without a start still fails. The message now names the state of the attempt.
+
+**Shown on purpose,** with seed 625061315 and a command that notes its start 0.4 s late:
+
+| Kill test | Result |
+|---|---|
+| Old | Failed with the same error, and the state was `running` |
+| New | Passed |
+
+**What this does not prove:** the failed run did not record the state of its attempt. So it is shown that the old test fails like this without a fault in the service, but not that this was the reason in that run. I see no sign of another one: the attempt became due close to the end of the test.
+
+**Runs:**
+- Failed full run of T014, with other load: kill test 1 passed, 1 failed, seed 625061315.
+- The same alone, still with the old check: 2 passed.
+- On this commit: kill test 2 passed, seed 819502190. All 5 deliberate defects are caught. `npm test` -> 60 passed. I did not repeat the integration tests, because no file of theirs changed.
+
+Next: the open runs of T018, then T024.
+
+Open: none
