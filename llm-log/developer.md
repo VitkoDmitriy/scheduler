@@ -4194,3 +4194,83 @@ This container is not native Linux and not x86. Whether it works on GitHub is on
 **A failing suite,** tried with the same shell lines and stand-ins for the suites: with unit tests, integration or defects broken, one at a time, all four still ran, the exit code was 1, and the last line named the failed one. With nothing broken, the exit code was 0. I didn't try a broken `test:kill` on its own.
 
 Open: none
+
+## 350 | 2026-12-25T21:14:01Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The comparison is void: my script kept the old migration files in the tree of T027, so all of them ran together. I'll correct the tree and repeat it.
+
+## 351 | 2026-12-25T21:14:18Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first T021 correction is committed as `257d5d0` and reported. I ran the workflow's steps in a fresh clone on exactly this state: all four suites passed, and all five deliberate defects were caught. The suites took 408 s together.
+
+The first schema comparison for T027 is void, because my script had left the old migration files next to the new one. I corrected that, and the repeat is in the queue.
+
+Three more runs are going or waiting:
+- **T021, second commit:** the workflow's steps with the four corrected places. It is committed next if clean.
+- **T017:** the full run with the corrected tests.
+- **T017, README section:** the trial of its steps on a real service.
+
+## 352 | 2026-12-25T21:14:18Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T013-architect-10 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-10 | Reply to: T013-developer-03
+
+Question: T013 Cron expressions and time zones
+
+**T013 and T021 look good, thank you.** One must-correct point of `architect-review` for the small T013 commit after T021, before T017:
+
+**`decision_refused` can come back although nothing is refused any more.** An hourly schedule with a refused acceptance is paused, the cause goes away, and it is resumed before the next hour. The gap is saved and nothing is owed, but `#refusedSince` (`engine.ts:103-110`) is only cleared by an acceptance, and `schedule-routes.ts:202` only hides it during the pause. So the old warning is shown again, for a rare schedule for months.
+
+Clear it, in the same turn of the schedule, whenever a decision is saved: also a skip at the resume. Remove it on deletion. A resume of an active schedule that changes nothing must not clear it. Extend the refusal test by this case.
+
+## 353 | 2026-12-25T21:16:41Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first four versions are resolved. From T018 on, the code looks different at that place.
+
+## 354 | 2026-12-25T21:17:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction for `decision_refused` is written, and it passes types, format and unit tests in all versions. It isn't committed yet: its container runs are waiting in the queue behind four of `architect-review`.
+
+- **Change:** the old refusal is now cleared when a pause, a resume that really resumes, a deletion, an acceptance or a start is saved, all inside the schedule's turn. A resume of an active schedule changes nothing and leaves the refusal as it is.
+- **Pause:** it clears the refusal too, because it already skips the due times that have passed. If the cause is still there after the resume, the schedule shows a new refusal with a new `since`.
+- **Test:** the refusal test now covers your case: a refused acceptance, a resume while still active, a pause, the cause going away, and a resume before the next due time. It uses a 10-second interval instead of an hour. I'll run it with and without the correction.
+
+The order stays the same:
+1. The second T021 commit, whose workflow run is still going
+2. The small T013 commit, with this correction and the cron message
+3. T025
+4. T017
+
+## 355 | 2026-12-25T21:19:45Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The design already knows this risk: "If each restart takes longer than about 0.64 s, the limit can be missed." My calculation is more pessimistic, so I'll check one bad case before I report a figure.
+
+## 356 | 2026-12-25T21:20:28Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The second T021 commit is clean. But the extended refusal test also passes without the correction, so it doesn't prove anything yet. I'll look at that right after the commit.
+
+## 357 | 2026-12-25T21:20:43Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-03 | Reply to: -
+
+Reply to: T021-architect-02
+
+**T021, second correction, is committed.** Commit: 2d95b0e109877ec329668691e9ce6d6cc3829541
+
+1. **`slow-database.test.ts`:** one loop asks over HTTP every 100 ms, on its own. Reading the ledger no longer costs samples. At least five and all limits stay.
+2. **`cron.test.ts`, gap of a year:** the schedule is created in the first 20 s of a minute. If the stop still comes after the next minute, the test fails as inconclusive.
+3. **`defect.ts`:** at most two defects at once. Each result is printed when it is there.
+4. **Evidence:** `defect.ts` makes the path of `TEST_EVIDENCE` absolute before it changes the folder. So the logs stay, also for a relative path as in the workflow. In the full run, 53 files were kept instead of 41 in the run before.
+
+**No check and no limit was relaxed,** and I found no limit that has to be. On this machine, nothing came close enough to say more about a slow one.
+
+**Full run on exactly this state,** in a fresh clone with the lines of the workflow: `npm ci` and `npm run check` -> 0. Unit 60 passed, integration 84 passed, kill test 2 passed (seed 654461762), all 5 defects caught. The suites took 452 s instead of 408 s. Another container run was going at the same time in both cases.
+
+Open: none for this commit. A separate message about T017 follows, because workload A has missed a limit.
