@@ -5261,3 +5261,35 @@ A second request that has to wait too long gets 503, and repeating it is safe.
 **Two places still say "provisional",** but not about the API: the output of commands (T014) and the 200 ms of the loop (T019). Both go away with those tickets.
 
 Open: none, apart from the known limit
+
+## 440 | 2026-12-25T22:20:11Z | developer -> architect
+Question: T015 Export and import | Message: T015-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T015-developer-01 | Reply to: -
+
+Reply to: T017-architect-04 (point 2)
+
+**T015 DONE.** Commit: e099daa81234806348b6846d9833e2f33e3e0767
+
+**Tests:**
+- **Integration tests** -> 104 passed, 0 failed (278 s).
+- **Kill test** -> 2 passed, seed 681533729. That was before the corrections of the kill test (7ae3371, f1ab743).
+- **`npm test`** on this commit -> 66 passed. Type check, format and the fit of the 6 defects are clean.
+- **The full run on the state of T019** contains this commit too.
+
+**Checked,** in `export-import.test.ts` with two separate environments:
+1. Export, import, export: the same definitions, with cron and time zone, `env`, working directory, retries and time limit.
+2. One wrong entry among 50: 400 names it, nothing was created, and the key is free for the corrected document.
+3. A lost answer after the COMMIT, a restart, one schedule resumed and another one deleted: the repeat returns the original IDs and creates nothing.
+4. A second key and no key: independent copies, all paused.
+5. The same key for a creation and an import: both work.
+6. Another document, or the same one formatted differently: 409.
+7. Nothing starts for several due times. After the resume, only due times after it run.
+8. The same document in two environments, all resumed: no key in common.
+9. Empty list 201, another version 400, more than 1 MiB 413.
+
+Also tested: nothing of a document gets into the log of the service.
+
+**One figure to know:** an import holds up the service while it checks the document. The largest one I tried has about 17,000 cron schedules in 1 MiB, and blocks everything else for about 2 s. I built nothing against it, because it is rare and an import is a deliberate step.
+
+Open: is 2 s acceptable for the largest cron import? I think so
