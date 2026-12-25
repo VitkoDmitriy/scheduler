@@ -138,3 +138,19 @@ A retry follows when the command ends with an exit code other than 0 or is ended
 3. After the restart it is started again, and it fails. There is no further retry.
 
 That is three starts with one retry. All three have the same `SCHEDULER_IDEMPOTENCY_KEY`, so that the command, or whatever receives its effects, can recognize a repeat.
+
+## Tests
+
+They need Docker and Node.js 24 or newer.
+
+| Command | What it does |
+|---|---|
+| `npm ci` | Installs what the other two need |
+| `npm run check` | Format, types and build |
+| `npm run test:all` | All tests: units, the real service in containers, the kill test, and a check that the kill test notices deliberate defects |
+
+**Stop a running installation before `npm run test:all`.** The tests use their own containers, ports and volumes and change nothing of it. But Linux counts the processes of a user across all containers, so both would share these limits.
+
+A test that says `inconclusive` has not found an error. The machine was too slow for the situation that it wanted to check. It still counts as failed, because nothing was shown.
+
+GitHub runs the same commands on every push, see [ci.yml](.github/workflows/ci.yml).

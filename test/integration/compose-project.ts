@@ -1,8 +1,10 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdir, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import { json } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
@@ -51,9 +53,31 @@ export class ComposeProject {
     return stdout;
   }
 
-  async remove(): Promise<void> {
+  /** `ledgers`: those to keep if evidence is wanted. What commands print is never kept. */
+  async remove(ledgers: string[] = []): Promise<void> {
+    await this.#keepEvidence(ledgers);
     await this.compose(...REMOVE);
     for (const signal of SIGNALS) process.off(signal, this.#removeAndExit);
+  }
+
+  /** The build keeps the log of the service and ledgers in the folder TEST_EVIDENCE. */
+  async #keepEvidence(ledgers: string[]): Promise<void> {
+    const folder = process.env['TEST_EVIDENCE'];
+    if (!folder) return;
+    const keep = async (name: string, args: string[]) => {
+      const options = { env: this.#env(), maxBuffer: 100 * 1024 * 1024 };
+      try {
+        const { stdout } = await run('docker', this.#arguments(args), options);
+        await writeFile(join(folder, `${this.name}.${name}.log`), stdout);
+      } catch (error) {
+        console.error(`no evidence "${name}" of ${this.name}: ${error}`);
+      }
+    };
+    await mkdir(folder, { recursive: true });
+    await keep('service', ['logs', '--no-color', '--timestamps', 'scheduler']);
+    for (const ledger of ledgers) {
+      await keep(ledger, ['exec', '-T', 'observer', 'cat', `/data/${ledger}`]);
+    }
   }
 
   get(path: string): Promise<Answer> {

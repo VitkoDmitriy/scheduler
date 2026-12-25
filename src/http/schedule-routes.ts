@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Blocked } from '../clean-up.ts';
+import { findCronProblem, isTimeZone } from '../cron.ts';
 import type { CurrentAttempt, Engine } from '../engine.ts';
 import {
   NoUserNumberLeft,
@@ -9,13 +10,14 @@ import {
   type ScheduleStore,
   upcomingDueTime,
 } from '../schedules.ts';
-import type {
-  Attempt,
-  Awaiting,
-  HistoryEntry,
-  HistoryStore,
-  OccurrenceEntry,
-  ShownPreviousOccurrence,
+import {
+  findAwaiting,
+  type Attempt,
+  type Awaiting,
+  type HistoryEntry,
+  type HistoryStore,
+  type OccurrenceEntry,
+  type ShownPreviousOccurrence,
 } from '../history.ts';
 import { findCause } from '../runs.ts';
 import type { SkipRule } from '../skipped.ts';
@@ -39,32 +41,44 @@ const wholeNumber = (min: number, max: number) => {
   return z.number({ error }).int({ error }).min(min, { error }).max(max, { error });
 };
 
-const newSchedule = z.strictObject(
-  {
-    name: text.optional(),
-    command: text.refine((value) => value.trim() !== '', 'must not be empty'),
-    cron: z.undefined({ error: 'cron is not supported yet, use intervalSeconds' }).optional(),
-    intervalSeconds: wholeNumber(1, LONGEST_INTERVAL_SECONDS),
-    timezone: text
-      .refine(isTimeZone, 'must be the name of an IANA time zone, for example Europe/Berlin')
-      .default('UTC'),
-    env: z
-      .record(
-        z
-          .string()
-          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must consist of letters, digits and _')
-          .refine((name) => !name.startsWith('SCHEDULER_'), 'SCHEDULER_ belongs to the service'),
-        text,
-      )
-      .default({}),
-    workingDirectory: text
-      .refine((value) => value.startsWith('/'), 'must be an absolute path')
-      .optional(),
-    retries: wholeNumber(0, 5).default(0),
-    timeLimitSeconds: wholeNumber(1, 86_400).default(3_600),
-  },
-  { error: (issue) => (issue.code === 'invalid_type' ? 'must be a JSON object' : undefined) },
-);
+const newSchedule = z
+  .strictObject(
+    {
+      name: text.optional(),
+      command: text.refine((value) => value.trim() !== '', 'must not be empty'),
+      cron: text
+        .superRefine((value, context) => {
+          const message = findCronProblem(value);
+          if (message !== undefined) context.addIssue({ code: 'custom', message });
+        })
+        .optional(),
+      intervalSeconds: wholeNumber(1, LONGEST_INTERVAL_SECONDS).optional(),
+      timezone: text
+        .refine(
+          isTimeZone,
+          'must be UTC or the name of an IANA time zone with its area, for example Europe/Berlin',
+        )
+        .default('UTC'),
+      env: z
+        .record(
+          z
+            .string()
+            .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must consist of letters, digits and _')
+            .refine((name) => !name.startsWith('SCHEDULER_'), 'SCHEDULER_ belongs to the service'),
+          text,
+        )
+        .default({}),
+      workingDirectory: text
+        .refine((value) => value.startsWith('/'), 'must be an absolute path')
+        .optional(),
+      retries: wholeNumber(0, 5).default(0),
+      timeLimitSeconds: wholeNumber(1, 86_400).default(3_600),
+    },
+    { error: (issue) => (issue.code === 'invalid_type' ? 'must be a JSON object' : undefined) },
+  )
+  .refine(({ cron, intervalSeconds }) => (cron === undefined) !== (intervalSeconds === undefined), {
+    error: 'exactly one of cron and intervalSeconds is needed',
+  });
 
 /** Query settings arrive as text. The cursor is the due time of the last entry that was shown. */
 const historyPage = z.strictObject({
@@ -136,12 +150,13 @@ export function registerScheduleRoutes(
     const page = { limit: limit + 1, before };
     const found = await history.read(id, page);
     if (!found) throw unknownSchedule(id);
-    const { schedule, entries, awaiting } = found;
+    const { schedule, entries } = found;
+    const awaiting = before === null ? findAwaiting(found, new Date()) : null;
     const shown = entries.slice(0, limit);
     const last = entries.length > limit ? shown.at(-1) : undefined;
     return {
       // Newer than all entries, so it belongs to the first page only.
-      awaiting: awaiting && before === null ? presentAwaiting(awaiting, schedule) : null,
+      awaiting: awaiting && presentAwaiting(awaiting, schedule),
       entries: shown.map((entry) => presentEntry(entry, schedule, engine)),
       nextCursor: last
         ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()
@@ -164,8 +179,14 @@ function unknownSchedule(id: string): RequestError {
 }
 
 function parseNewSchedule(body: unknown): ScheduleSettings {
-  const { cron: _refused, name, workingDirectory, ...settings } = parse(newSchedule, body);
-  return { ...settings, name: name ?? null, workingDirectory: workingDirectory ?? null };
+  const settings = parse(newSchedule, body);
+  return {
+    ...settings,
+    name: settings.name ?? null,
+    cron: settings.cron ?? null,
+    intervalSeconds: settings.intervalSeconds ?? null,
+    workingDirectory: settings.workingDirectory ?? null,
+  };
 }
 
 /** Returns the checked value or refuses the request and names every field that is wrong. */
@@ -176,17 +197,6 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
     [path.join('.') || 'request', message].join(': '),
   );
   throw new RequestError(400, 'invalid_request', problems.join('; '));
-}
-
-function isTimeZone(name: string): boolean {
-  // Offsets such as +02:00 are accepted by Intl, but they are not names.
-  if (!/^[A-Za-z]/.test(name)) return false;
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: name });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
@@ -317,7 +327,8 @@ function presentAttempt(attempt: Attempt, schedule: Schedule, engine: Engine) {
     startedAt: result === 'not_started' ? null : (startedAt?.toISOString() ?? null),
     endedAt: end?.endedAt.toISOString() ?? null,
     durationMs: end?.durationMs ?? null,
-    endedBy: end && findCause(end),
+    // Null also in the moment before it is known whether it was the time limit.
+    endedBy: end && end.limitReached !== undefined ? findCause(end) : null,
     exitCode: end?.exitCode ?? null,
     signal: end?.signal ?? null,
     timeLimit: {

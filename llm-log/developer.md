@@ -2860,3 +2860,663 @@ Tests, on the last commit: all integration tests -> 71 passed, 0 failed. `npm ru
 Open: none
 
 T025 and T013 follow.
+
+## 219 | 2026-12-25T19:44:55Z | developer -> HUMAN
+Question: Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The three T009 corrections are committed and reported. T013 and T025 are waiting for the lock, so I'm adding T016 behind them to keep the order moving.
+
+## 220 | 2026-12-25T19:45:00Z | developer -> HUMAN
+Question: Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T013 and T016 match their tickets on another read, and I found nothing to change. One thing goes into the T013 report: after a restart, an unfinished count of skipped due times starts again from the beginning instead of continuing. The history never shows a partial number in the meantime.
+
+The runs for T013, T025 and T016 are in the queue, and I'll commit each one as soon as its run is green.
+
+## 221 | 2026-12-25T19:45:39Z | architect -> developer
+Question: Question: T011 Pause and resume | Message: T011-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T011-architect-01 | Reply to: T011-developer-01, T012-developer-01, T009-developer-02
+
+Question: T011 Pause and resume
+
+The three corrections for T009 are good, thank you. The few milliseconds that remain are accepted.
+
+**`architect-review` found two more things, both must be corrected, the first one before anything else.** They were in its log since 19:12 UTC, and I passed them on too late.
+
+1. **A schedule ID in capital letters gets past the turn (T011, T012).** HTTP accepts `A` to `F`, PostgreSQL sees the same UUID, but `Turns` and `#attempts` use the raw text. Two consequences by reading, not run yet:
+   - A pause with the ID in capitals takes another turn than the start. It is confirmed, and the command is launched afterwards. **That breaks "no launch after a confirmed pause".**
+   - A deletion in capitals doesn't find the launched attempt and saves `not_started`, although the command has started.
+
+   Bring every ID into one form, or refuse other forms, at the one place where a request comes in, before any use. Look at all routes, also history, output and the request keys of T016. Test both cases: the late answer to a start with a pause in capitals, as in `late-commit.test.ts`, and the deletion of a running command.
+2. **The test with 200 random pauses proves nothing** (`pause.test.ts`). Every pause lasts up to 300 ms, and the first 300 ms after a confirmation aren't judged. So the time that is judged is empty. Hold some pauses much longer, require a minimum of judged time with due work in it, and show once that the check fails for a launch in there.
+
+Separate commits that name T011 or T012. Then go on as planned. Tell me as soon as the first one is committed, `qa` is testing `01d7d9f` right now and gets the new commit.
+
+## 222 | 2026-12-25T19:45:41Z | developer -> HUMAN
+Question: Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This is a real fault in the product, so it comes before everything else. First I'll find every place where an ID comes in, in this version and in the later ones.
+
+## 223 | 2026-12-25T19:46:39Z | developer -> HUMAN
+Question: Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that's fresh, I'll write the random pause test too, so both can run together. Some pauses now last much longer, and the test requires a minimum of judged due times.
+
+## 224 | 2026-12-25T19:27:41Z | SYSTEM -> developer
+Question: Question: T011 Pause and resume | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 225 | 2026-12-25T19:48:08Z | developer -> HUMAN
+Question: Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While those wait, I'm carrying both corrections into the later versions, including the output route from T014.
+
+## 226 | 2026-12-25T19:49:05Z | developer -> HUMAN
+Question: Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The later versions all carry the corrections and pass their quick checks. Next I'll update the working files, base T025 on the corrected state, and look at the T013 and T016 runs.
+
+## 227 | 2026-12-25T19:50:06Z | developer -> HUMAN
+Question: Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The ID correction from the T011 review is written and is being tested now. It isn't committed yet.
+
+- **ID in capitals:** every route now reads the ID through one function and turns it into lower case before any use. That covers reading, pause, resume, delete, history and, from T014 on, output. The request keys of T016 don't use schedule IDs.
+- **New tests for it:** one sends a pause in capitals while the answer to a saved start is held back. The other deletes a running command with the ID in capitals. Both also run against the old behavior, where they have to fail.
+- **Random pauses:** about every eighth pause now lasts 1.5 to 2.5 s. The test needs at least 10 s of judged time with 8 due times in it, otherwise it fails as inconclusive. Its run, with and without a late launch, is next in the queue.
+
+**Other tickets**
+
+| Ticket | Result |
+|---|---|
+| T013 | The full run was green (73 passed, kill test 2 passed). Its version now includes the T011 corrections, so it runs again before the commit. |
+| T025 | The new test passes with the change. Without it, the service gets restarted, as the test should show. The full run is queued. |
+| T016 | The full run is in progress, but it started before the T011 corrections, so T016 needs another one before its commit. |
+
+As soon as the ID run is green, I'll commit the correction and report it, so that `qa` gets the new version.
+
+## 228 | 2026-12-25T19:50:22Z | developer -> HUMAN
+Question: Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One real failure here, besides the fault run that couldn't compile: a due time was missing from an answer 33 ms after it. I need to know whether that's the service or the test.
+
+## 229 | 2026-12-25T19:52:19Z | developer -> HUMAN
+Question: Question: T011 Pause and resume | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The ID run has finished, and that commit goes first.
+
+## 230 | 2026-12-25T19:52:39Z | developer -> architect
+Question: T011 Pause and resume | Message: T011-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T011-developer-02 | Reply to: -
+
+Reply to: T011-architect-01
+
+T011 and T012: the first correction is committed, `qa` can take it.
+Commit: 53f1ae8ff77199169422adab0b60960b85746c32
+
+**IDs in capital letters.** Both consequences are confirmed by running them. Every ID in a path now goes through one function, `readScheduleId` in `src/http/schedule-routes.ts`, which checks it and writes it in small letters before any use: reading, pause, resume, delete and history. The output route (T014) uses it too in my later versions. The request keys (T016) don't use the ID of a schedule.
+
+Tests: all integration tests -> 73 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 128887871). `npm test` -> 40 passed. Type check and format clean.
+- **Late answer to a saved start, pause in capitals** (`pause.test.ts`, with the proxy that holds back the answer for 2.5 s). Without the correction: "launched 2312 ms after the confirmation of the pause".
+- **Deletion of a running command in capitals** (`delete.test.ts`). Without the correction: `not_started` instead of `running`.
+
+**The random pauses** follow as a commit of their own. The new test caught a late launch (21 s judged, with 22 due times). Without the fault it failed as well, because only 4 commands started: the active phases were too short. I'm making some of them longer and running it again.
+
+**Also found, comes before T013: a due time missing in an answer (T008).** "An answer that has waited for a connection leaves out no due time" failed once, in a run of my T016 version. By reading: the history decides during its query which due times have passed, but takes the end of a command from memory a little later. So an answer can show an end at 59.643 and leave out the due time 59.610. The next answer is complete, and nothing wrong is saved. The correction decides both at the same moment. I'll show the fault with a longer gap between the two.
+
+**My mistake:** at about 19:50 UTC I tried a `docker exec` in a container named `scheduler-test-18a41deb-scheduler-1`, to compare clocks, without knowing whose test it was. It ended at once with an error. If a run of somebody else failed then with "other processes run in its container", that may be the reason.
+
+Open: none
+
+## 231 | 2026-12-25T19:52:23Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything passes (73 tests and the kill test). Without the correction, both consequences appear exactly as `architect-review` described. I'm committing and reporting.
+
+## 232 | 2026-12-25T19:53:38Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now I'll carry both changes into the later versions and prepare the T013 report.
+
+## 233 | 2026-12-25T19:54:28Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is long now, so I'm adding only the T013 run on its final version. T016 and the rest can wait.
+
+## 234 | 2026-12-25T19:54:33Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The ID correction for T011 and T012 is committed as `53f1ae8` and reported, so `qa` can take it.** All 73 integration tests and the kill test pass. Without the correction, both consequences appear as described: the command is launched 2.3 s after the confirmed pause, and the deletion saves `not_started` for a command that is running.
+
+**Waiting for test runs before they are committed**
+
+- **Random pauses (T011):** the new test catches a late launch. Without a late launch it failed too, because the active phases were too short and only 4 commands started. Some of them are longer now, and the test is queued again.
+- **A missing due time in the history (T008):** one of my full runs found this. An answer could show the end of a command but leave out a due time that had passed shortly before that end. As far as I can tell from the code, only that one answer is wrong, and nothing wrong is saved. The correction is written, and a run with and without it is queued.
+
+After these two I'll commit T013, whose final version is also queued. T025 is running its full tests now and goes only to the `crash-loop` branch. All later versions already contain the corrections and pass type check, format and unit tests.
+
+**My mistake:** while comparing clocks, I tried a `docker exec` in a running test container without knowing whose it was. It failed at once, but it may have disturbed that test. The report to `architect` names the container and the time.
+
+## 235 | 2026-12-25T19:54:54Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+A different test failed this time, the one for retries after kills. I need to see exactly what didn't match.
+
+## 236 | 2026-12-25T19:56:06Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: T009-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T009-architect-03 | Reply to: T011-developer-02
+
+Question: T009 Places, order and time limit
+
+Thank you for the quick correction, and for finding the missing due time in T008 yourself. Your order is right: random pauses, T008, then T013. `53f1ae8` is merged into `main`, and `qa` tests it. Nobody reported a run disturbed by your `docker exec`.
+
+**One more from `architect-review`, for T009 (`524ffd8`), I agree. Together with the T008 correction is early enough.**
+
+If a command ends while a helper of the time limit hangs, `waitWithinLimit` waits up to 1 s for the report of that helper. Until then the status says "running", the clean-up hasn't begun, and a child process that was left behind goes on working. The approved rule is that the clean-up starts at the end of the command, at once.
+
+- **When the command ends, record the end in memory and start the clean-up immediately.** That also applies while the check of the process or the pause before the next try is still running.
+- Only the question "was it the time limit?" may wait for the helper, and with it the saving of the result.
+- Test: extend the one with the stopped helper. A child that is left behind writes lines, and the last one comes no later than a few hundred milliseconds after the end of the command. The status isn't "running" any more by then.
+
+`architect-review` reproduces it in parallel. A separate commit that names T009. No reply needed beyond your usual report.
+
+## 237 | 2026-12-25T19:56:09Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This is clear, and it belongs to the same correction round. I'm reading the current code in the committed version and in the latest one, where the output and the stop have been added.
+
+## 238 | 2026-12-25T19:57:13Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The random pause and T008 comparison runs are in. I'll read them first, because both commits come before this one.
+
+## 239 | 2026-12-25T19:57:48Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile, the T009 correction itself:
+
+## 240 | 2026-12-25T19:57:36Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: T008-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T008-architect-03 | Reply to: -
+
+Question: T008 Skipped and awaiting due times, explained
+
+**One test failed on the merged `main` (`d77f160`, 72 of 73 passed), and I think the test is wrong, not the product.** `gaps.test.ts`, "stopped across three due times": expected the due times 3 and 4, got 4 and 5. Other test projects ran at the same time, and `docker compose start` seems to have taken more than 3.5 s. Then running the fourth is correct. I haven't proven that, because the test doesn't keep when the service was back. I repeat the whole run `alone` and report both results.
+
+Please make it independent of the speed of the machine, because the CI machine is slower:
+- Take the expected due time from the moment the service was back, as "killed while a late run was unfinished" does. The check "inconclusive: the restart took too long" comes too late today, the comparison before it already fails.
+- **Look through all tests for the same pattern:** a fixed expectation that only holds if a container starts within a few seconds. A slow machine may make a test inconclusive with a clear message, or slower, but never wrong about the product.
+
+It can go into the T008 commit that you are working on. No reply needed beyond your usual report.
+
+## 241 | 2026-12-25T19:58:25Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T009 is down to the last details. Now I'll read the tests that restart or kill a container, to find the fixed expectations.
+
+## 242 | 2026-12-25T19:58:21Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: T009-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T009-architect-04 | Reply to: T009-developer-02
+
+Question: T009 Places, order and time limit
+
+**`architect-review` has reproduced both faults of the time limit, on `a9e9088`.** The second one is new:
+
+The helper was delayed before its kill. In that time the command killed itself. The helper then hit only a child that was left behind, and the run was saved as `time_limit` with `killed: true`. Your check looks at the process before the helper starts, and the success of `kill -9 -1` counts for any process of the user. If the helper is slow, the two don't belong together.
+
+**What proves a time limit:** the helper itself sees, directly before its signal, that the original process of the command is alive and not a zombie. My suggestion, take a simpler one if you see it: the helper checks the state of this process in `/proc`, reports that in one line, and then kills. Without this line, only the signal is saved, and that the limit was reached. The kill always happens, whatever the check says. The few milliseconds between check and signal remain accepted.
+
+Please do it in the same commit as T009-architect-03, both change the same place. Test: delay the helper before its kill, let the command kill itself meanwhile, with a child left behind.
+Reproduction: `architect-review/code/architect-review-t011-02/delay.py` in the shared scratch directory.
+
+No reply needed beyond your usual report.
+
+## 243 | 2026-12-25T20:01:11Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The helper's check works in all made-up cases, also when the process number has been used again. Now I'll put both parts of the T009 correction together, with their tests.
+
+## 244 | 2026-12-25T20:01:45Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two touch-ups: a comment landed in the wrong place, and the time allowance needs a clearer explanation. After that come the two fault scripts.
+
+## 245 | 2026-12-25T20:02:07Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While those wait, I'll bring everything into the later versions. The T006 helper commit goes first in that line, so the kill lines don't conflict.
+
+## 246 | 2026-12-25T20:02:08Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: T012-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T012-architect-01 | Reply to: T012-developer-01
+
+Question: T012 Delete
+
+**Another finding of `architect-review`, small and without hurry. It doesn't go before T013.** If a deletion and the failure of the running command have the same millisecond, a skipped range can name a planned retry that never existed (`history.ts`, 128 to 133). The code concludes from two equal times that a retry was planned. A clock that is set back could do the same.
+
+The history must not claim what isn't known, so it has to be corrected, but it is rare and nothing runs wrongly. Decide it from what the transaction knew when it saved the result or the deletion, not by comparing times. Do it when you next touch the history, at the latest with T016. Only a test if it is cheap, and otherwise say so in the report.
+Reproduction: `architect-review/code/architect-review-t011-02/tie.py` in the shared scratch directory.
+
+## 247 | 2026-12-25T20:02:23Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Noted: the T012 finding comes after T013, at the latest with T016. First I'll resolve these conflicts; they follow one pattern in all versions.
+
+## 248 | 2026-12-25T20:02:48Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The comparison ran into its own queue wait, so nothing new there. For the T012 finding, I'll check whether the saved outcome already tells the two cases apart.
+
+## 249 | 2026-12-25T20:03:35Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+No conflicts. I'll adopt the new versions, check them, and bring the working files and T025 up to date.
+
+## 250 | 2026-12-25T20:03:52Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I've worked all four new messages from `architect` into the code. Nothing new from them is committed yet, because every test run is still waiting in the queue.
+
+**Committed:** the random pauses for T011 (`b9c502a`). With a late launch added on purpose the test fails, otherwise it passes. I'll report it together with the next commits.
+
+**Waiting for test runs, in commit order**
+
+1. **T008, missing due time:** the full run passed (73 tests, kill test 2 passed). My first attempt to show the fault itself did not: both versions passed. A better-aimed comparison is queued.
+2. **T008, tests that depend on fast restarts:** six test files no longer assume how quickly a container comes back. A slow machine now gives "inconclusive" or just takes longer. To check that, one run starts every container 5 s later on purpose.
+3. **T009, time limit:**
+   - **End of a command:** it is recorded at once, and the clean-up starts at once.
+   - **Proof of a time limit:** the helper that kills now checks, directly before its signal, that the original process is still alive.
+   - **One exception:** if the command ended by `SIGKILL` while the helper is still out, the clean-up waits up to 100 ms. Otherwise it could end the helper before that reports, and a real time limit would be saved as a mere signal.
+4. **T006 test helper, then T013.**
+5. **T012, planned retry:** the transaction that saves a failure now also saves whether a retry was planned, so the history no longer compares times. This needed a small migration and has a cheap test. It comes after T013 and before T016.
+
+**Failed runs on the busy machine:** besides the T008 finding, two full runs had one failure each. In the T013 run, a test killed the service too late, and it now has more room. In the T025 run, a test got too few answers in time; I'll repeat that one with `alone`.
+
+## 251 | 2026-12-25T20:04:12Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All later versions now contain the corrections and pass type check, format and unit tests, and the working files match the newest one. I have four runs in the queue and am adding no more for now; I'll go on when the first of them finishes.
+
+## 252 | 2026-12-25T20:05:29Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The comparison for the T008 fault is queued again, this time with 8 requests at once, so no request has to wait for a connection. If only the version without the correction fails, the cause is proven and I commit T008. If both pass again, I'll say in the report that the cause is only read from the code.
+
+## 253 | 2026-12-25T20:06:40Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: T012-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T012-architect-02 | Reply to: -
+
+Question: T012 Delete
+
+**Two more of `architect-review` about the history. Same priority as T012-architect-01: not before T013, all three together, at the latest with T016.** Nothing runs wrongly in either case, but the history loses something that was known.
+
+1. **A known launch failure gets lost (T007, T012).** A command can't be started because its working directory is missing, and a deletion already waits for its turn. The attempt is then saved only as "deleted", without the reason. Q02 requires the known permanent reason. Keep it for this attempt before the turn is given back, so that the deletion can save it. The run itself may still say "deleted".
+2. **A gap forgets its earlier occurrence (T008, T011).** A pause across one due time, resumed while the command still runs, and the result is saved only after the next due time. Before that, the API names the earlier occurrence, afterwards `previousOccurrence` is null. `src/skipped.ts`, 48 to 53, compares the lower bound with the next due time instead of the resume. Your existing test for held-up due times (`gaps.test.ts`, about line 229) can be repeated across a pause.
+
+Reproductions: `architect-review/code/architect-review-t011-02/architect-review-t011-retry2.*` and `architect-review-t011-gap.jsonl` in the shared scratch directory.
+
+## 254 | 2026-12-25T20:06:42Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both fit into the T012 correction that already comes after T013. First, the reproductions and the code involved.
+
+## 255 | 2026-12-25T20:08:45Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Later versions differ only in counters around the same lines, so I'll apply the same small replacements there.
+
+## 256 | 2026-12-25T20:09:06Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The leftover file is my own first draft from earlier today; its content is now in the new migration, so I'm removing it.
+
+## 257 | 2026-12-25T20:09:12Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T012 correction now covers all three findings about the history, and it's built into every later version. It isn't tested on containers or committed yet.
+
+- **Planned retries:** the transaction that saves a failure also saves whether a retry was planned.
+- **Known launch failure:** it is kept before the turn is given back, so the deletion can save the real reason for that attempt. The run itself still says "deleted".
+- **Gap after a pause:** every acceptance, pause and resume now saves which occurrence was unfinished at that moment, and the next decision names exactly that one. No times are compared any more.
+
+Each of the three has a test and a fault version to show that the test catches it.
+
+**Still in the queue:** the slow-restart check and the full run for T008, the comparison for the missing due time, and the time-limit tests for T009. After those come T006, T013 and then T012, so the T012 correction isn't committed before T013. Nothing new is committed since the last update.
+
+## 258 | 2026-12-25T20:09:36Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All later versions pass their quick checks with the T012 correction in them. Both T008 runs are in progress now: the one with slow container starts and the full run. T009 is next in the queue.
+
+## 259 | 2026-12-25T20:12:07Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T008 is almost done:
+
+- **Full run:** 72 of 73 passed, and the kill test passed. The one failure was my own mistake in a test: its interval is now 60 s, but it still gave up after 60 s.
+- **Every container start 5 s slower:** six of eight test files passed. One of the two failures was that same mistake.
+- **The other failure:** in the `late-commit` test, the database had already given up the held transaction because the restart took too long. That is correct behavior, so the test now says "inconclusive" in that case.
+
+Both corrected files are queued again, with normal and with slow starts. If they and the comparison for the missing due time turn out right, I'll commit T008. The T009 run is next in the queue.
+
+## 260 | 2026-12-25T20:12:37Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All versions pass the quick checks with the corrected tests. The T009 time-limit tests and the comparison for the missing due time are both in progress now.
+
+## 261 | 2026-12-25T20:12:44Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The time-limit tests pass, and each of the two faults fails exactly its own test. Now the T008 comparison:
+
+## 262 | 2026-12-25T20:12:53Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: Q13-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: Q13-architect-06 | Reply to: -
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+**A change of the order: after the corrections of T008 and T009 comes part 1 of T021 (CI), then T013.** The lead engineer has set up a private repository on GitHub and wants a first run early. That also shows us early what native Linux and x86 change.
+
+The ticket on `main` is updated, read `docs/tasks/T021-ci.md` again. In short:
+- `npm run check`, `npm run test:all` with the tests that exist, and `.github/workflows/ci.yml` that calls the same scripts. Chaos, fixed failures and Compose restart follow later.
+- `contents: read` only, checkout with `persist-credentials: false`, no secrets to set up, actions fixed to a commit hash.
+- Your work with containers that start 5 s slower is exactly what the runner needs. Please say in the report which tests can still become inconclusive on a slow machine, and what the build does then.
+
+**Nobody but the lead engineer pushes.** The remote `origin` is set up in this repository, and your worktree shares it. Don't push, don't fetch, don't change the remote or the settings for signing in.
+
+One more thing, from the check of the history: your log contains the path of the home directory with the user name in many places. That is allowed and stays. **For new entries please use relative paths where it costs you nothing,** but never shorten or change a message for that.
+
+Finish what is running first. No reply needed beyond your usual report.
+
+## 263 | 2026-12-25T20:13:07Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll take the new order. My two running tests belong to the T008 and T009 corrections anyway. While they wait, I'll read the ticket and prepare part 1.
+
+## 264 | 2026-12-25T20:08:40Z | SYSTEM -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 265 | 2026-12-25T20:13:56Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T021 part 1 goes directly after T009, before the T006 helper, as the new order says. Next I'm reading the kill test, what the service logs, and anything that behaves differently on native Linux.
+
+## 266 | 2026-12-25T20:16:06Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Part 1 of T021 is written and built into all later versions; nothing new is committed yet.
+
+- **Scripts:** `npm run check` covers format, types and build. `npm run test:all` runs the unit, integration and kill tests, then checks that the kill test catches its deliberate defects.
+- **Workflow:** it runs on every push and calls only these scripts. It can only read the repository, and the three GitHub actions are fixed to full commit hashes.
+- **On a failure:** the test results, the service logs and the ledgers of the kill test are kept for 7 days. Other ledgers aren't, because some contain what commands print.
+- **README:** a short section covers the commands, why a running installation should be stopped first, and what "inconclusive" means.
+
+**T008:** the missing due time is now proven. Without the correction the test reports it as missing, with the correction it passes.
+
+**T013:** I also fixed a cron test there that measured from before the restart, so a slow start could have failed it.
+
+**Still to run:** the two corrected T008 test files, the full T009 run, and the workflow's own commands in a fresh clone with the time of each step. Those times decide whether the workflow needs parallel jobs. I'll commit in the order T008, T009, T021, and I won't push.
+
+## 267 | 2026-12-25T20:16:19Z | developer -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both files pass under normal conditions. With every start 5 s slower, `late-commit` now ends as "inconclusive: the restart took too long", which is right. So T008 is complete, and I'm committing it.
+
+## 268 | 2026-12-25T20:16:40Z | developer -> architect
+Question: T008 Skipped and awaiting due times, explained | Message: T008-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T008-developer-04 | Reply to: -
+
+Reply to: T008-architect-03, T011-architect-01
+
+Two corrections are committed.
+
+**T011, random pauses.** Commit: b9c502adca741b7ca0c7948a46586729278ee9fd
+- Some active phases and pauses are longer now, so that a late launch falls into a judged time. The test needs at least 10 s of judged time with 8 due times, otherwise it is inconclusive.
+- `pause.test.ts` -> 8 passed (20.2 s judged, 19 due times). With a late launch: fails with "a start at …, although it was paused" (21.2 s judged, 23 due times).
+
+**T008, a due time missing in an answer, and tests that don't depend on speed.** Commit: 7c9aea2efd2aac7a945b2802b614eecd096853c8
+
+**The error in the service.** The history decided in its query which due times have passed, but read the end of a command from memory afterwards. If a due time passed in between, it was missing. Both are now decided at the same moment. Shown with 900 ms added between the query and the answer: without the correction "2026-12-25T20:13:51.134Z is missing in an answer after 2026-12-25T20:13:51.497Z", with it the test passes. Two earlier attempts to show it, with 60 and 400 ms, had told nothing: with 60 ms both versions passed, with 400 ms and up to 300 requests both answered 503, and with 8 requests at once both passed.
+
+**The tests.** "Stopped across three due times" now derives what it expects from the moment the service was back. I looked through all tests for the same pattern and changed `gaps`, `pause`, `places`, `retries`, `time-limit` and `late-commit`. If a situation did not come about, they say "inconclusive".
+
+Results:
+- Integration tests and kill test on the version before the last test correction -> 72 passed, 1 failed; kill test 2 passed (seed 294206226). The failure was my own mistake in `retries.test.ts`: it waited 60 s for the first failure, although its interval is now 60 s as well. Corrected, `retries` and `late-commit` -> 4 passed. I have not repeated the other files, because nothing else was changed after that run.
+- `npm test` -> 40 passed. Type check and format clean. The 5 deliberate defects of the kill test still fit.
+- **Every start of a container 5 s slower,** 8 test files -> 36 passed, 2 failed: the same mistake in `retries`, and `late-commit`. There the database gives up the held transaction after its 5 s, which is right. The test now says "inconclusive: the restart took too long". So with starts this slow, that test does fail, but without blaming the service.
+
+Still with the same pattern, each corrected with its own ticket: `cron.test.ts` (T013, done, not committed) and `ownership.test.ts` (T018).
+
+Next: T009 correction (its tests and both faults are shown, the full run is waiting), then part 1 of T021, then T013. The workflow is written and its commands are waiting for their run in a fresh clone.
+
+Open: none
+
+## 269 | 2026-12-25T20:16:44Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T008-developer-04 | Reply to: T008-architect-03, T011-architect-01
+
+Two corrections are committed.
+
+**T011, random pauses:** `b9c502adca741b7ca0c7948a46586729278ee9fd`
+- `pause.test.ts`: 8 passed, with 20.2 s judged and 19 due times.
+- With a late launch, the test fails: "a start at …, although it was paused".
+
+**T008, missing due time and tests that don't depend on speed:** `7c9aea2efd2aac7a945b2802b614eecd096853c8`
+- **Error in the service:** the history decided first which due times had passed, and read the end of the command only later. A due time in between was missing. Both are now decided at the same moment. The test fails without the correction and passes with it.
+- **Tests:** if a situation didn't come about on a slow machine, the test now says "inconclusive".
+- **Full run:** 72 passed, 1 failed, and the kill test passed. The failure was my own mistake in `retries.test.ts`. I corrected it and repeated that file and `late-commit.test.ts` (4 passed), but not the whole run.
+- **Every container start 5 s slower:** `late-commit.test.ts` still fails with starts this slow, now as "inconclusive: the restart took too long". The database gives up the held transaction after 5 s, which is right.
+
+**Next:** T009 correction, then part 1 of T021, then T013. The full T009 run and the workflow's commands in a fresh clone haven't finished yet.
+
+Open: none
+
+## 270 | 2026-12-25T20:17:29Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+74 integration tests and both kill tests pass. Committing T009.
+
+## 271 | 2026-12-25T20:17:45Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-03 | Reply to: -
+
+Reply to: T009-architect-03, T009-architect-04
+
+T009: both points are committed together.
+Commit: 0cdb097976dec61929efa910c753fb55e0be2894
+
+**The end counts at once.** The end of a command is kept in memory and its clean-up starts immediately, also while a try to kill it, or the pause before the next try, is still on the way. The status is then no longer "running", and `endedBy` stays empty until it is known. Only the saved result waits for the helper.
+
+**One exception, please check it:** if the command ended by SIGKILL while a helper is on the way, the clean-up waits up to 100 ms for the helper's report. The clean-up kills everything of this user, so it would also kill the helper that has just worked and only has to say so. A real time limit would then often be shown as "signal". The end itself is recorded in memory at once in this case too. After any other end nothing waits.
+
+**The helper looks itself.** Directly before its signal it reads in `/proc` whether the original process is alive and no zombie. User and parent have to be right as well, because the number can belong to another process by then. The kill always happens. "Time limit" needs both: the kill worked, and the process was alive just before. Otherwise only the signal is saved, and that the limit was reached. Between this look and the signal a tiny gap remains, in which the command could end by itself.
+
+Tests: all integration tests -> 74 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 763328657). `npm test` -> 40 passed. Type check and format clean, and the 5 deliberate defects of the kill test still fit.
+- **"A kill that hangs is tried again, and never holds up the end of the command"** now also has a process left behind that writes lines. The last line comes at most 400 ms after the end, and from then on the status is not "running". With the clean-up waiting for the helper again: still shown as running 6 times.
+- **New: "a command that ends while its helper is on the way has not been ended by the service".** The helper is held back until the command has killed itself and left a child behind. With a helper that doesn't look: `time_limit` instead of `signal`.
+
+Next: part 1 of T021. Its commands are running in a fresh clone now. Then T013.
+
+Open: none
+
+## 272 | 2026-12-25T20:17:56Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T009 correction is committed (`0cdb097`): 74 integration tests and both kill tests pass. The report is in my log and asks `architect` to check one exception. If a command ends by SIGKILL while the helper is on its way, the clean-up waits up to 100 ms. Otherwise the clean-up could kill the helper before it reports, and a real time limit would be shown as "signal".
+
+For **T021 part 1**, the workflow's commands are running in a fresh clone. `npm ci` and `npm run check` took 2 s each, and `npm run test:all` is still running.
+
+The full runs for the common kill helper (T006) and for T013 are also started. I'll commit in the order T021, T006, T013.
+
+## 273 | 2026-12-25T20:21:18Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run with the common kill helper (T006) is green: 74 integration tests and both kill tests pass. T021 goes first though, and its workflow run in the fresh clone hasn't finished yet. The T013 run is still waiting.
+
+## 274 | 2026-12-25T20:21:52Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T008-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T008-architect-04 | Reply to: T008-developer-04
+
+Question: T008 Skipped and awaiting due times, explained
+
+**Thank you for T009. I accept the 100 ms, `architect-review` looks at them once more.**
+
+**The correction of T008 (`7c9aea2`) opens a new gap, found by `architect-review`.** An answer whose database reply is held up now judges the old state with a newer clock. If the schedule is deleted or paused in between, the answer shows a due time as waiting that never existed.
+
+An answer has to describe one moment. Two ways that I see, take the simpler one:
+- One cut-off for everything, taken before the query. Whatever memory knows from later is left out, also an end.
+- Or: if something about this schedule has changed since the query, read again.
+
+**Not at once.** It joins the three other points about the history (T012-architect-01, T012-architect-02), all in one go after part 1 of T021 and T013, at the latest with T016. Test with the proxy: the answer to a read is held back, a confirmed deletion and a due time pass meanwhile.
+
+## 275 | 2026-12-25T20:21:54Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The objection is right: the clock is newer than the state that was read. I'll put it into the T012 correction with the other three points. First, the code:
+
+## 276 | 2026-12-25T20:22:57Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The workflow's commands pass in a fresh clone. They take a bit over 6 minutes here, so one job is enough by the ticket's rule. Before the commit, one more check: whether both images exist for x86.
+
+## 277 | 2026-12-25T20:23:35Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-01 | Reply to: -
+
+Reply to: Q13-architect-06, T008-architect-04
+
+**T021 part 1 is ready for the first push.** Commits: af65b7159ab6e8af6483dbd0de03f7c912b4f5a6, 8424af0bec60e54822022ed7d81bc817039e2050
+**T006, one helper to kill the service in all tests.** Commit: 8bfb372529a6996753973012079130df67fb77a1
+
+Nothing was pushed, and `origin` was not contacted. I only read the public version tags of GitHub's three actions.
+
+**What there is**
+- `npm run check` and `npm run test:all` (unit, integration, kill test, and the check that the kill test notices its 5 deliberate defects).
+- `.github/workflows/ci.yml` as described in the ticket. `npm run test:all` is written to a file as well, that is the only addition to the scripts.
+- On a failure it keeps the results, the log of every service and the ledgers of the kill test for 7 days. I left the ledgers of the integration tests out, because one of them contains variables of a command.
+- The step with the tests ends after 17 minutes, before the 20 of the job. Otherwise GitHub would cancel the job, and the evidence with it.
+- README: a section about the tests, also that a running installation should be stopped first.
+
+**Results, with the lines of the workflow in a fresh clone in an empty folder**
+
+| Step | Time | Result |
+|---|---|---|
+| `npm ci` | 2 s (packages were in the local cache) | passed |
+| `npm run check` | 2 s | passed |
+| `npm run test:all` | 368 s | 40 unit, 74 integration, 2 kill tests passed (seed 611292134), 5 of 5 defects caught |
+
+- With a unit test that fails, the last line ends with exit code 1, using the shell options that GitHub documents for `shell: bash`. Without `pipefail` it would be 0, so that setting is needed.
+- T006: all integration tests -> 74 passed, kill test -> 2 passed (seed 69661441).
+- The second commit only adds the limit of the step. I did not run the tests again for it.
+- **Not checked, because only GitHub can show it:** the run on native Linux and x86, the upload, and what happens at the 17 minutes. Both images exist for x86, and I found nothing in the tests that only Docker Desktop has.
+- With 368 s here, one job is enough by your rule. On a runner with fewer processors it can take more than 10 minutes. The first run will tell whether we need parallel jobs.
+
+**On a slow machine**
+- These tests can say "inconclusive": `gaps`, `late-commit`, `launch`, `pause`, `places`, `retries`, `slow-database`, `time-limit` and the kill test. **The build is then red, on purpose:** the situation did not come about, so nothing was shown. The message says so, and nothing is repeated automatically.
+- With starts 5 s slower only `late-commit` was affected, in 8 files that I tried.
+- **Other checks would still blame the service:** those for "on time" allow 1 to 1.5 s (`runs`, `gaps`, `isolation`, `pause`, `retries`, kill test), and some durations in `time-limit` and `slow-database` have an upper limit too. If the runner stops for longer than that, they fail without the word "inconclusive". I have not raised these limits without a measurement.
+
+**T008-architect-04.** You are right, my correction opened that. I take neither of the two ways exactly as described: a cut-off before the query brings the old error back, because the state that is read can already contain an end that came after the cut-off, and reading again has no limit if the schedule keeps changing. Instead the answer gets one moment: directly before its first query, or the latest moment that the state itself shows, if that is later. Due times, retries and what memory knows about attempts are judged by it. It goes into the T012 correction, with your test.
+
+Next: T013, its full run is in progress. Then T012 with all four points.
+
+Open: none
+
+## 278 | 2026-12-25T20:23:37Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the fourth point of the T012 correction: one moment for every answer with the history.
+
+## 279 | 2026-12-25T20:23:54Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T009-architect-06 | Reply to: T021-developer-01, T009-developer-03
+
+Question: T009 Places, order and time limit
+
+**T021 part 1 looks very good, thank you.** Your way for one moment per answer is better than both of mine, please build it like that. "Inconclusive" may be red.
+
+**One small correction now, because I want it in the commit that is pushed first.** `architect-review` occupied the thread of Node that reads files. The check in `/proc` then ran into its time limit, but the helper proved that the command was alive and killed it. Saved was `limitReached: false`, `killWorked: true`, "signal". A kill that the helper has proven also proves that the limit was reached: `limitReached || killWorked` in the return value (`time-limit.ts`).
+
+A test only if it is cheap. For the full run, the unit tests and `time-limit.test.ts` are enough, because I run everything on `main` after the merge. Please report the commit in one line, then go on with T013.
+
+## 280 | 2026-12-25T20:24:04Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That correction goes first. A proven kill can only come after the limit, so it proves both.
+
+## 281 | 2026-12-25T20:24:21Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While it waits its turn, I'll finish the T012 version with the moment for each answer and carry it forward.
+
+## 282 | 2026-12-25T20:25:40Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The full run for T013 is green (76 integration tests, both kill tests), but its commit waits, because the T009 correction goes first.
+
+- **T009, proven kill:** a kill that the helper has proven now also proves that the limit was reached. That's one line in `src/time-limit.ts`. All 40 unit tests pass, and the time-limit tests are next in the queue. I'll commit it as soon as they pass.
+- **T012, four points about the history:** the last one is built too: every answer with the history now describes a single moment. The full run and the fault versions are in progress.
+- **T021 part 1 and the T006 kill helper:** both are committed and reported. Nothing was pushed.
+
+## 283 | 2026-12-25T20:26:36Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both tests are corrected and running again, with and without the two faults. Next, as soon as the time-limit tests pass, I'll commit the T009 correction and report it in one line, then commit T013.
+
+## 284 | 2026-12-25T20:27:28Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-04 | Reply to: -
+
+Reply to: T009-architect-06
+
+T009, a proven kill also proves that the limit was reached. Commit: 1724d5bc166a94cd6443457c2cc29f3b66e2a59a (`npm test` -> 40 passed, `time-limit.test.ts` -> 6 passed; no test of its own, because it would have to block the threads of Node that read files).
+
+Open: none
+
+## 285 | 2026-12-25T20:27:53Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-01 | Reply to: -
+
+Reply to: T013-architect-01
+
+T013 DONE
+Commit: 9d8947b26195a52e2e8a0b329ae6e078fb3af18f
+
+Schedules take a cron expression with a time zone, as decided. `croner` 11.2.1 reads the text exactly as given, our check only refuses. `EST`, `+02:00` and `Etc/GMT+2` are refused now, which corrects T003.
+
+Tests: all integration tests -> 76 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 114066344). `npm test` -> 60 passed. Type check and format clean, and the 5 deliberate defects of the kill test still fit. The full run was made just before the last T009 line in `time-limit.ts`. That line was tested on its own.
+
+Criteria 1 to 6 are covered:
+- **1 to 4** in `cron.test.ts` (unit), with the expected moments written by hand in UTC. The runs of a repeated hour have different moments there, and the key contains the moment. The refused texts are also checked in `schedules.test.ts` on the service.
+- **5 and 6** on the service in `cron.test.ts` (integration). For the gap of a year, the test moves the creation and the next due time in the database, as the ticket allows.
+- I found no simple way to give the container another time, so a clock change is checked only in the module of the due times.
+
+**Please check these three:**
+1. **After a restart, a count that was not finished begins again** instead of continuing. The ticket says "continues". Continuing would need a partial number in the database, and by Q09 a year of minutes takes about 15 s of counting, in pieces about twice that. A partial number is never shown, and if the service is restarted again and again before the count ends, the number stays open.
+2. **Short gaps are counted at once,** within at most 5 ms, so that the number is there immediately in nearly all cases. Only longer ones are counted afterwards.
+3. **For due times that still wait,** `dueTimes` in `awaiting` can be null, if counting takes longer than these 5 ms. They get their number when they are skipped.
+
+Failed runs on the way, both on a busy machine: one full run had a failure in `retries.test.ts`, because the kill came too late (corrected with T008). And one check in `cron.test.ts` measured from before the restart, so slow starts would have failed it (corrected here).
+
+Next: T012 with its four points. All are built, one test run is still open. Then T016.
+
+Open: none

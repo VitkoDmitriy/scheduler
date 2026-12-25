@@ -31,6 +31,7 @@ describe('schedules', () => {
     assert.deepEqual(rest, {
       name: null,
       command: 'true',
+      cron: null,
       intervalSeconds: 3600,
       timezone: 'UTC',
       env: {},
@@ -145,11 +146,40 @@ describe('schedules', () => {
     assert.deepEqual(await project.get('/schedules'), listBefore);
   });
 
-  test('cron is refused as not supported yet', async () => {
-    const answer = await project.post('/schedules', { command: 'true', cron: '0 2 * * *' });
+  test('cron and its time zone are stored as given, or refused with the reason', async () => {
+    const accepted = [
+      { cron: '30 2 * * *', timezone: 'Europe/Kyiv' },
+      { cron: '0,30 2 * * *', timezone: 'America/Nuuk' },
+      { cron: ' 0  0 * * 7', timezone: 'UTC' },
+    ];
+    for (const settings of accepted) {
+      const { status, body } = await project.post('/schedules', { command: 'true', ...settings });
+      assert.equal(status, 201, JSON.stringify(body));
+      const { cron, timezone, intervalSeconds } = (await project.get(`/schedules/${body.id}`)).body;
+      assert.deepEqual({ cron, timezone, intervalSeconds }, { ...settings, intervalSeconds: null });
+    }
 
-    assert.equal(answer.status, 400);
-    assert.match(answer.body.error.message, /cron is not supported yet/);
+    const refused: [settings: Record<string, unknown>, message: RegExp][] = [
+      [{ cron: '0 0 * * 1foo' }, /cron: must have five fields/],
+      [{ cron: '0 0 * * MON-FRI' }, /cron: must have five fields/],
+      [{ cron: '@daily' }, /cron: must have five fields/],
+      [{ cron: '0 0 0 * * *' }, /cron: must have five fields/],
+      [{ cron: '0 0 1 * 1' }, /cron: must not restrict both/],
+      [{ cron: '0 0 31 2 *' }, /cron: never happens/],
+      [{ cron: 5 }, /cron/],
+      [{ cron: '0 0 * * *', timezone: 'EST' }, /timezone: must be UTC or/],
+      [{ cron: '0 0 * * *', timezone: '+02:00' }, /timezone: must be UTC or/],
+      [{ cron: '0 0 * * *', timezone: 'Etc/GMT+2' }, /timezone: must be UTC or/],
+      [{ cron: '0 0 * * *', intervalSeconds: 60 }, /exactly one of cron and intervalSeconds/],
+      [{}, /exactly one of cron and intervalSeconds/],
+    ];
+    const before = (await project.get('/schedules')).body.schedules.length;
+    for (const [settings, message] of refused) {
+      const { status, body } = await project.post('/schedules', { command: 'true', ...settings });
+      assert.equal(status, 400, JSON.stringify(settings));
+      assert.match(body.error.message, message);
+    }
+    assert.equal((await project.get('/schedules')).body.schedules.length, before);
   });
 
   test('an unknown ID answers 404', async () => {

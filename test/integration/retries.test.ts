@@ -30,8 +30,7 @@ describe('retries', { concurrency: true }, () => {
     const history = await project.history(id).catch(() => []);
     return history.find(({ dueAt }) => dueAt === dueTime);
   };
-  const killAndRestart = async (project: ComposeProject) => {
-    await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+  const startAgain = async (project: ComposeProject) => {
     await project.compose('start', 'scheduler');
     await project.waitForHealth(200);
   };
@@ -44,9 +43,9 @@ describe('retries', { concurrency: true }, () => {
     after(() => project.remove());
 
     test('killed while it waits and while it is retried: two retries, no more and no less', async () => {
-      const INTERVAL_MS = 38_000;
+      const INTERVAL_MS = 60_000;
       const { id, createdAt } = await project.createSchedule({
-        command: `${NOTE} note start; sleep 1.5; note end; exit 1`,
+        command: `${NOTE} note start; sleep 2.5; note end; exit 1`,
         intervalSeconds: INTERVAL_MS / 1_000,
         retries: 2,
         env: { LEDGER: 'always' },
@@ -64,7 +63,7 @@ describe('retries', { concurrency: true }, () => {
         occurrence = await readOccurrence(project, id, first);
         return occurrence?.waiting?.for === 'retry';
       };
-      await waitUntil('the first failure', isWaitingForRetry);
+      await waitUntil('the first failure', isWaitingForRetry, INTERVAL_MS + 30_000);
       const planned = Date.parse(occurrence.attempts[0].endedAt) + 10_000;
       const expected = {
         for: 'retry',
@@ -75,15 +74,19 @@ describe('retries', { concurrency: true }, () => {
       assert.deepEqual(occurrence.waiting, expected);
       assert.equal(occurrence.state, 'waiting');
       await sleep(1_000);
-      await killAndRestart(project);
-      assert.ok(await isWaitingForRetry());
+      await project.kill();
+      await startAgain(project);
+      const isWaiting = await isWaitingForRetry();
+      assert.ok(Date.now() < planned, 'inconclusive: the restart took too long');
+      assert.ok(isWaiting);
       assert.deepEqual(occurrence.waiting, expected);
       assert.equal(occurrence.attempts[0].state, 'failed');
 
       // Killed during the first retry: a recovery follows, which uses up no retry.
       await waitUntil('the first retry', async () => (await events('start')).length >= 2);
-      await sleep(400);
-      await killAndRestart(project);
+      await project.kill();
+      assert.equal((await events('end')).length, 1, 'inconclusive: the retry had already ended');
+      await startAgain(project);
       const restartedAt = Date.now();
       await waitUntil('the end of the occurrence', async () => {
         occurrence = await readOccurrence(project, id, first);
@@ -109,7 +112,9 @@ describe('retries', { concurrency: true }, () => {
       assert.ok(secondWait >= 20_000 && secondWait < 20_000 + TOLERANCE_MS, `${secondWait} ms`);
 
       // A third retry would come after 40 s. Meanwhile, the next due time is on time.
-      await sleep((ends[2]?.time ?? NaN) + 40_000 + TOLERANCE_MS - Date.now());
+      const last = ends[2]?.time ?? NaN;
+      assert.ok(last < Date.parse(second), 'inconclusive: the restarts took too long');
+      await sleep(last + 40_000 + TOLERANCE_MS - Date.now());
       assert.equal((await events('start')).length, 4);
       const [next] = (await readEvents(project, 'always')).filter(
         ({ dueTime }) => dueTime !== first,
@@ -151,7 +156,7 @@ describe('retries', { concurrency: true }, () => {
         return occurrence?.attempts[0]?.state === 'failed' && other?.state === 'failed';
       });
       const failedAt = occurrence.attempts[0].endedAt;
-      await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+      await project.kill();
       await sleep(Date.parse(failedAt) + 10_500 - Date.now());
       await project.compose('start', 'scheduler');
       await waitUntil('two starts more', async () => {

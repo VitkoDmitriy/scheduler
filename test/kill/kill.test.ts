@@ -38,7 +38,7 @@ describe('kill', () => {
     await project.compose('up', '--detach', '--build');
     await project.waitForHealth(200);
   });
-  after(() => project.remove());
+  after(() => project.remove(['kill', 'random-0', 'random-1', 'random-2']));
 
   const readLedger = async (ledger: string) => {
     const lines = await project.readLedger(ledger);

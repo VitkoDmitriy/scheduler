@@ -124,7 +124,7 @@ describe('commands that cannot be started', () => {
     await waitUntil('the start', async () => {
       return (await project.readLedger('unknown').catch(() => [])).length === 1;
     });
-    await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await project.kill();
     await project.compose('start', 'scheduler');
     await project.waitForHealth(200);
 
