@@ -1,7 +1,8 @@
 import type { Database, Queries } from './db/database.ts';
 import { countDueTimes, latestDueTime, nextDueTime } from './due-times.ts';
+import { findSkippedRanges } from './gaps.ts';
 import type { LaunchFailureReason } from './launch-failures.ts';
-import { dueRule, lockSchedule, type Schedule } from './schedules.ts';
+import { dueRule, lockSchedule, readSchedule, type Schedule } from './schedules.ts';
 
 /** How a command ended. */
 export interface CommandEnd {
@@ -39,21 +40,47 @@ export interface Attempt {
   readonly detail: string | null;
 }
 
+export interface EndedOccurrence {
+  readonly dueAt: Date;
+  /** When its end was saved. */
+  readonly endedAt: Date;
+}
+
 export type HistoryEntry =
   | {
       readonly type: 'occurrence';
       readonly dueAt: Date;
       readonly acceptedAt: Date;
       readonly outcome: Outcome | null;
+      /** The earlier occurrence that was unfinished when this due time passed. */
+      readonly unfinished: EndedOccurrence | null;
       readonly attempts: Attempt[];
     }
   | {
       readonly type: 'skipped';
       readonly firstDueAt: Date;
       readonly lastDueAt: Date;
-      readonly dueTimes: number;
+      /** Null while they are still being counted. */
+      readonly dueTimes: number | null;
       readonly acceptedDueAt: Date;
+      readonly acceptedAt: Date;
+      /** The earlier occurrence that was unfinished when these due times passed. */
+      readonly unfinished: EndedOccurrence | null;
     };
+
+/** Due times that have passed and are neither accepted nor skipped yet. */
+export interface Awaiting {
+  readonly firstDueAt: Date;
+  readonly lastDueAt: Date;
+  readonly dueTimes: number;
+  /** The unfinished occurrence that they wait for. */
+  readonly blockedBy: Date | null;
+}
+
+export interface History {
+  readonly entries: HistoryEntry[];
+  readonly awaiting: Awaiting | null;
+}
 
 /** Accepted due times, their attempts and skipped due times, as they are saved. */
 export class RunStore {
@@ -127,6 +154,7 @@ export class RunStore {
   ): Promise<void> {
     return this.#database.transaction(async (queries) => {
       await lockSchedule(queries, scheduleId);
+      const now = new Date();
       const result = end.exitCode === 0 ? 'succeeded' : 'failed';
       const [saved] = await queries.query<{ dueAt: Date }>(
         `update attempts
@@ -138,8 +166,9 @@ export class RunStore {
       );
       if (!saved) return;
       await queries.query(
-        'update occurrences set outcome = $3 where schedule_id = $1 and due_at = $2',
-        [scheduleId, saved.dueAt, result],
+        `update occurrences set outcome = $3, ended_at = $4
+         where schedule_id = $1 and due_at = $2`,
+        [scheduleId, saved.dueAt, result, now],
       );
     });
   }
@@ -156,13 +185,14 @@ export class RunStore {
   ): Promise<void> {
     return this.#database.transaction(async (queries) => {
       await lockSchedule(queries, scheduleId);
+      const now = new Date();
       const [saved] = await queries.query<{ dueAt: Date }>(
         `update attempts set result = 'not_started', reason = $2, detail = $3
          where id = $1 and result is null
          returning due_at as "dueAt"`,
         [attemptId, reason, detail],
       );
-      if (saved) await endWithoutFurtherAttempt(queries, scheduleId, saved.dueAt);
+      if (saved) await endWithoutFurtherAttempt(queries, scheduleId, saved.dueAt, now);
     });
   }
 
@@ -170,37 +200,79 @@ export class RunStore {
    * Newest first by due time, at most `limit` entries, all older than `before`. Accepted and skipped
    * due times never overlap, and new entries are always newer than all others.
    */
-  async history(scheduleId: string, limit: number, before: Date | null): Promise<HistoryEntry[]> {
-    const rows = await this.#database.query<HistoryRow>(
-      `select entry.*, coalesce(attempts.list, '[]') as attempts
-       from (
-         (select due_at as position, 'occurrence' as type, accepted_at as "acceptedAt", outcome,
-            null::timestamptz as "firstDueAt", null::float8 as "dueTimes",
-            null::timestamptz as "acceptedDueAt"
-          from occurrences
-          where schedule_id = $1 and ($3::timestamptz is null or due_at < $3)
-          order by due_at desc limit $2)
-         union all
-         (select last_due_at, 'skipped', null, null, first_due_at, due_times::float8, accepted_due_at
-          from skipped_ranges
-          where schedule_id = $1 and ($3::timestamptz is null or last_due_at < $3)
-          order by last_due_at desc limit $2)
-       ) entry
-       left join lateral (
-         select json_agg(json_build_object(
-             'id', id, 'number', number, 'reason', reason, 'detail', detail, 'startedAt', started_at,
-             'result', result, 'endedAt', ended_at, 'durationMs', duration_ms,
-             'exitCode', exit_code, 'signal', signal
-           ) order by number) as list
-         from attempts
-         where entry.type = 'occurrence' and schedule_id = $1 and due_at = entry.position
-       ) attempts on true
-       order by position desc
-       limit $2`,
-      [scheduleId, limit, before],
-    );
-    return rows.map(toEntry);
+  history(
+    scheduleId: string,
+    page: { limit: number; before: Date | null; now: Date },
+  ): Promise<History | undefined> {
+    return this.#database.snapshot(async (queries) => {
+      const schedule = await readSchedule(queries, scheduleId);
+      if (!schedule) return undefined;
+      const entries = await readEntries(queries, scheduleId, page.limit, page.before);
+      return { entries, awaiting: await findAwaiting(queries, schedule, page.now) };
+    });
   }
+}
+
+async function readEntries(
+  queries: Queries,
+  scheduleId: string,
+  limit: number,
+  before: Date | null,
+): Promise<HistoryEntry[]> {
+  const rows = await queries.query<HistoryRow>(
+    `select entry.*, unfinished.ended_at as "unfinishedEndedAt",
+       coalesce(attempts.list, '[]') as attempts
+     from (
+       (select due_at as position, 'occurrence' as type, accepted_at as "acceptedAt", outcome,
+          unfinished_due_at as "unfinishedDueAt", null::timestamptz as "firstDueAt",
+          null::float8 as "dueTimes", null::timestamptz as "acceptedDueAt"
+        from occurrences
+        where schedule_id = $1 and ($3::timestamptz is null or due_at < $3)
+        order by due_at desc limit $2)
+       union all
+       (select last_due_at, 'skipped', accepted.accepted_at, null, skipped.unfinished_due_at,
+          first_due_at, due_times::float8, accepted_due_at
+        from skipped_ranges skipped
+        join occurrences accepted
+          on accepted.schedule_id = skipped.schedule_id and accepted.due_at = accepted_due_at
+        where skipped.schedule_id = $1 and ($3::timestamptz is null or last_due_at < $3)
+        order by last_due_at desc limit $2)
+     ) entry
+     left join occurrences unfinished
+       on unfinished.schedule_id = $1 and unfinished.due_at = entry."unfinishedDueAt"
+     left join lateral (
+       select json_agg(json_build_object(
+           'id', id, 'number', number, 'reason', reason, 'detail', detail,
+           'startedAt', started_at,
+           'result', result, 'endedAt', ended_at, 'durationMs', duration_ms,
+           'exitCode', exit_code, 'signal', signal
+         ) order by number) as list
+       from attempts
+       where entry.type = 'occurrence' and schedule_id = $1 and due_at = entry.position
+     ) attempts on true
+     order by position desc
+     limit $2`,
+    [scheduleId, limit, before],
+  );
+  return rows.map(toEntry);
+}
+
+/** Worked out when someone asks. Nothing about it is saved. */
+async function findAwaiting(
+  queries: Queries,
+  schedule: Schedule,
+  now: Date,
+): Promise<Awaiting | null> {
+  const rule = dueRule(schedule);
+  const firstDueAt = schedule.undecidedFrom;
+  const lastDueAt = latestDueTime(rule, now);
+  if (schedule.state !== 'active' || !lastDueAt || lastDueAt < firstDueAt) return null;
+  return {
+    firstDueAt,
+    lastDueAt,
+    dueTimes: countDueTimes(rule, { after: beforeMoment(firstDueAt), upTo: lastDueAt }),
+    blockedBy: (await findOpen(queries, schedule.id)) ?? null,
+  };
 }
 
 /** The due time that this schedule owes. If there is none, the latest one is accepted. */
@@ -209,11 +281,19 @@ async function findOrAccept(
   schedule: Schedule,
   now: Date,
 ): Promise<Date | undefined> {
+  return (await findOpen(queries, schedule.id)) ?? (await acceptLatest(queries, schedule, now));
+}
+
+async function findOpen(queries: Queries, scheduleId: string): Promise<Date | undefined> {
   const [open] = await queries.query<{ dueAt: Date }>(
     'select due_at as "dueAt" from occurrences where schedule_id = $1 and outcome is null',
-    [schedule.id],
+    [scheduleId],
   );
-  return open?.dueAt ?? (await acceptLatest(queries, schedule, now));
+  return open?.dueAt;
+}
+
+function beforeMoment(moment: Date): Date {
+  return new Date(moment.getTime() - 1);
 }
 
 /** The latest due time that has passed is accepted, and everything before it is skipped. */
@@ -223,34 +303,38 @@ async function acceptLatest(
   now: Date,
 ): Promise<Date | undefined> {
   const rule = dueRule(schedule);
-  const first = schedule.undecidedFrom;
-  const latest = latestDueTime(rule, now);
-  if (!latest || latest < first) return undefined;
+  const from = schedule.undecidedFrom;
+  const accepted = latestDueTime(rule, now);
+  if (!accepted || accepted < from) return undefined;
+
+  const [earlier] = await queries.query<EndedOccurrence>(
+    `select due_at as "dueAt", ended_at as "endedAt" from occurrences
+     where schedule_id = $1 order by due_at desc limit 1`,
+    [schedule.id],
+  );
+  const wasUnfinishedAt = (dueAt: Date) =>
+    earlier && dueAt < earlier.endedAt ? earlier.dueAt : null;
 
   await queries.query(
-    'insert into occurrences (schedule_id, due_at, accepted_at) values ($1, $2, $3)',
-    [schedule.id, latest, now],
+    `insert into occurrences (schedule_id, due_at, accepted_at, unfinished_due_at)
+     values ($1, $2, $3, $4)`,
+    [schedule.id, accepted, now, wasUnfinishedAt(accepted)],
   );
-  if (first < latest) {
-    const lastSkipped = latestDueTime(rule, new Date(latest.getTime() - 1));
+  const busyUntil = earlier?.endedAt ?? null;
+  for (const { first, last } of findSkippedRanges(rule, { from, accepted, busyUntil })) {
+    const dueTimes = countDueTimes(rule, { after: beforeMoment(first), upTo: last });
     await queries.query(
       `insert into skipped_ranges
-         (schedule_id, first_due_at, last_due_at, due_times, accepted_due_at)
-       values ($1, $2, $3, $4, $5)`,
-      [
-        schedule.id,
-        first,
-        lastSkipped,
-        countDueTimes(rule, { after: first, upTo: latest }),
-        latest,
-      ],
+         (schedule_id, first_due_at, last_due_at, due_times, accepted_due_at, unfinished_due_at)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [schedule.id, first, last, dueTimes, accepted, wasUnfinishedAt(first)],
     );
   }
   await queries.query('update schedules set next_due_at = $2 where id = $1', [
     schedule.id,
-    nextDueTime(rule, latest),
+    nextDueTime(rule, accepted),
   ]);
-  return latest;
+  return accepted;
 }
 
 /** How an occurrence ends that cannot get a further attempt, although none was successful. */
@@ -258,10 +342,11 @@ async function endWithoutFurtherAttempt(
   queries: Queries,
   scheduleId: string,
   dueAt: Date,
+  now: Date,
 ): Promise<void> {
   await queries.query(
     `update occurrences
-     set outcome = case
+     set ended_at = $3, outcome = case
        when exists (select from attempts where schedule_id = $1 and due_at = $2
                     and result = 'failed') then 'failed'
        when exists (select from attempts where schedule_id = $1 and due_at = $2
@@ -269,7 +354,7 @@ async function endWithoutFurtherAttempt(
        else 'not_started'
      end
      where schedule_id = $1 and due_at = $2`,
-    [scheduleId, dueAt],
+    [scheduleId, dueAt, now],
   );
 }
 
@@ -297,9 +382,15 @@ async function saveStart(
   return true;
 }
 
-type HistoryRow = { position: Date; attempts: AttemptRow[] } & (
-  | { type: 'occurrence'; acceptedAt: Date; outcome: Outcome | null }
-  | { type: 'skipped'; firstDueAt: Date; dueTimes: number; acceptedDueAt: Date }
+type HistoryRow = {
+  position: Date;
+  acceptedAt: Date;
+  unfinishedDueAt: Date | null;
+  unfinishedEndedAt: Date | null;
+  attempts: AttemptRow[];
+} & (
+  | { type: 'occurrence'; outcome: Outcome | null }
+  | { type: 'skipped'; firstDueAt: Date; dueTimes: number | null; acceptedDueAt: Date }
 );
 
 /** Times inside JSON arrive as text. */
@@ -317,12 +408,19 @@ interface AttemptRow {
 }
 
 function toEntry(row: HistoryRow): HistoryEntry {
+  const { position, acceptedAt, unfinishedDueAt, unfinishedEndedAt } = row;
+  const unfinished =
+    unfinishedDueAt && unfinishedEndedAt
+      ? { dueAt: unfinishedDueAt, endedAt: unfinishedEndedAt }
+      : null;
   if (row.type === 'skipped') {
     const { type, firstDueAt, dueTimes, acceptedDueAt } = row;
-    return { type, firstDueAt, lastDueAt: row.position, dueTimes, acceptedDueAt };
+    const range = { firstDueAt, lastDueAt: position, dueTimes };
+    return { type, ...range, acceptedDueAt, acceptedAt, unfinished };
   }
-  const { type, acceptedAt, outcome } = row;
-  return { type, dueAt: row.position, acceptedAt, outcome, attempts: row.attempts.map(toAttempt) };
+  const { type, outcome, attempts } = row;
+  const shown = { dueAt: position, acceptedAt, outcome, unfinished };
+  return { type, ...shown, attempts: attempts.map(toAttempt) };
 }
 
 function toAttempt(row: AttemptRow): Attempt {

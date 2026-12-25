@@ -41,13 +41,22 @@ export class Database implements Queries {
    * Runs the work in one short transaction. After any error the connection is closed and never used
    * again: the server then rolls back, unless it is already carrying out the COMMIT.
    */
-  async transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T> {
+  transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T> {
+    return this.#transact(BEGIN, work);
+  }
+
+  /** Several queries that all see the same moment. Changes nothing and waits for no lock. */
+  snapshot<T>(work: (queries: Queries) => Promise<T>): Promise<T> {
+    return this.#transact('begin isolation level repeatable read read only', work);
+  }
+
+  async #transact<T>(begin: string, work: (queries: Queries) => Promise<T>): Promise<T> {
     const client = await this.#connect();
     // A connection that breaks between two queries. The next query reports it.
     const ignore = () => undefined;
     client.on('error', ignore);
     try {
-      await send(client, BEGIN);
+      await send(client, begin);
       const result = await work({ query: (text, values) => send(client, text, values) });
       await send(client, 'commit');
       client.off('error', ignore);

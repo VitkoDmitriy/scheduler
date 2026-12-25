@@ -9,7 +9,7 @@ import {
   type ScheduleStore,
   upcomingDueTime,
 } from '../schedules.ts';
-import type { Attempt, HistoryEntry, RunStore } from '../runs.ts';
+import type { Attempt, Awaiting, EndedOccurrence, HistoryEntry, RunStore } from '../runs.ts';
 import { RequestError } from './errors.ts';
 
 // The only translation between HTTP and the rest of the service. The names are provisional (Q11).
@@ -76,8 +76,8 @@ export function registerScheduleRoutes(
   const present = (schedule: Schedule) =>
     presentSchedule(schedule, engine.findBlocked(schedule.id));
   const findSchedule = async (id: string): Promise<Schedule> => {
-    const schedule = z.guid().safeParse(id).success ? await schedules.find(id) : undefined;
-    if (!schedule) throw new RequestError(404, 'not_found', `There is no schedule ${id}`);
+    const schedule = isScheduleId(id) ? await schedules.find(id) : undefined;
+    if (!schedule) throw unknownSchedule(id);
     return schedule;
   };
 
@@ -101,22 +101,32 @@ export function registerScheduleRoutes(
 
   app.get<{ Params: { id: string } }>('/schedules/:id/history', async (request) => {
     const { limit, cursor } = parse(historyPage, request.query);
-    const { id } = await findSchedule(request.params.id);
+    const { id } = request.params;
+    const before = cursor === undefined ? null : new Date(cursor);
     // One more than asked for shows whether there is another page.
-    const entries = await runs.history(
-      id,
-      limit + 1,
-      cursor === undefined ? null : new Date(cursor),
-    );
-    const page = entries.slice(0, limit);
-    const last = entries.length > limit ? page.at(-1) : undefined;
+    const page = { limit: limit + 1, before, now: new Date() };
+    const history = isScheduleId(id) ? await runs.history(id, page) : undefined;
+    if (!history) throw unknownSchedule(id);
+    const { entries, awaiting } = history;
+    const shown = entries.slice(0, limit);
+    const last = entries.length > limit ? shown.at(-1) : undefined;
     return {
-      entries: page.map((entry) => presentEntry(id, entry, engine)),
+      // Newer than all entries, so it belongs to the first page only.
+      awaiting: awaiting && before === null ? presentAwaiting(awaiting) : null,
+      entries: shown.map((entry) => presentEntry(id, entry, engine)),
       nextCursor: last
         ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()
         : null,
     };
   });
+}
+
+function isScheduleId(id: string): boolean {
+  return z.guid().safeParse(id).success;
+}
+
+function unknownSchedule(id: string): RequestError {
+  return new RequestError(404, 'not_found', `There is no schedule ${id}`);
 }
 
 function parseNewSchedule(body: unknown): ScheduleSettings {
@@ -156,14 +166,42 @@ function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
   };
 }
 
+/**
+ * What is known about the time when a due time passed. Without an unfinished occurrence, the service
+ * did not get to it before. Whether it was down or slow is unknown, so nothing is claimed.
+ */
+function presentCircumstances(unfinished: EndedOccurrence | null) {
+  return {
+    unfinishedOccurrence: unfinished && {
+      dueAt: unfinished.dueAt.toISOString(),
+      endedAt: unfinished.endedAt.toISOString(),
+    },
+  };
+}
+
+function presentAwaiting({ firstDueAt, lastDueAt, dueTimes, blockedBy }: Awaiting) {
+  return {
+    firstDueAt: firstDueAt.toISOString(),
+    lastDueAt: lastDueAt.toISOString(),
+    dueTimes,
+    blockedBy: blockedBy?.toISOString() ?? null,
+  };
+}
+
 function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
   if (entry.type === 'skipped') {
     return {
       type: entry.type,
       firstDueAt: entry.firstDueAt.toISOString(),
       lastDueAt: entry.lastDueAt.toISOString(),
+      // Null: still being counted.
       dueTimes: entry.dueTimes,
-      acceptedDueAt: entry.acceptedDueAt.toISOString(),
+      decidedAt: entry.acceptedAt.toISOString(),
+      rule: {
+        reason: 'newer_due_time_accepted',
+        acceptedDueAt: entry.acceptedDueAt.toISOString(),
+      },
+      circumstances: presentCircumstances(entry.unfinished),
     };
   }
   const attempts = entry.attempts.map((attempt) => presentAttempt(scheduleId, attempt, engine));
@@ -177,6 +215,7 @@ function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
     type: entry.type,
     dueAt: entry.dueAt.toISOString(),
     acceptedAt: entry.acceptedAt.toISOString(),
+    circumstances: presentCircumstances(entry.unfinished),
     state: entry.outcome ?? (isWaiting ? 'waiting' : last),
     // What comes next and why it has not started.
     waiting: isWaiting

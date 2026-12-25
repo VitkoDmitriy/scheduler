@@ -129,20 +129,14 @@ describe('runs', () => {
             type === 'skipped' && Date.parse(lastDueAt) > previous && Date.parse(lastDueAt) < due,
         );
         const skipped = (due - previous) / 1_000 - 1;
-        assert.deepEqual(
-          between,
-          skipped === 0
-            ? []
-            : [
-                {
-                  type: 'skipped',
-                  firstDueAt: new Date(previous + 1_000).toISOString(),
-                  lastDueAt: new Date(due - 1_000).toISOString(),
-                  dueTimes: skipped,
-                  acceptedDueAt: dueTime,
-                },
-              ],
-        );
+        assert.equal(between.length, skipped === 0 ? 0 : 1);
+        if (skipped > 0) {
+          const [range] = between;
+          assert.equal(range.firstDueAt, new Date(previous + 1_000).toISOString());
+          assert.equal(range.lastDueAt, new Date(due - 1_000).toISOString());
+          assert.equal(range.dueTimes, skipped);
+          assert.equal(range.rule.acceptedDueAt, dueTime);
+        }
         if (index > 0) assert.ok(skipped >= 2, 'the command took longer than 3 intervals');
       });
 
@@ -207,6 +201,7 @@ describe('runs', () => {
   test('the history of an unknown schedule and wrong page settings are refused', async () => {
     const { id } = await project.createSchedule({ command: 'true', intervalSeconds: 3600 });
     assert.deepEqual((await project.get(`/schedules/${id}/history`)).body, {
+      awaiting: null,
       entries: [],
       nextCursor: null,
     });

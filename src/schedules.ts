@@ -89,12 +89,8 @@ export class ScheduleStore {
     }
   }
 
-  async find(id: string): Promise<Schedule | undefined> {
-    const [schedule] = await this.#database.query<Schedule>(
-      `select ${COLUMNS} from schedules where id = $1`,
-      [id],
-    );
-    return schedule;
+  find(id: string): Promise<Schedule | undefined> {
+    return readSchedule(this.#database, id);
   }
 
   /** All schedules that are not deleted, in the order of their creation. */
@@ -113,6 +109,14 @@ export class ScheduleStore {
 export async function lockSchedule(queries: Queries, id: string): Promise<Schedule | undefined> {
   const [schedule] = await queries.query<Schedule>(
     `select ${COLUMNS} from schedules where id = $1 for update`,
+    [id],
+  );
+  return schedule;
+}
+
+export async function readSchedule(queries: Queries, id: string): Promise<Schedule | undefined> {
+  const [schedule] = await queries.query<Schedule>(
+    `select ${COLUMNS} from schedules where id = $1`,
     [id],
   );
   return schedule;
