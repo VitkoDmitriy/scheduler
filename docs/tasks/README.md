@@ -26,7 +26,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T017](T017-crash-loop.md) | Crash loops: healthy schedules go on. Two time limits of its tests are with the lead engineer, review and QA are running | T011, T012, T025 | IN_PROGRESS |
 | [T016](T016-http-contract.md) | Request keys and the final form of answers | T003, better after T012 | DONE |
 | [T018](T018-ownership-outage.md) | One owner, and a database that is away | T012 | DONE |
-| [T019](T019-finding-work.md) | Finding due work: prompt, and no busy loop | T018 | READY |
+| [T019](T019-finding-work.md) | Finding due work: prompt, and no busy loop | T018 | DONE |
 | [T023](T023-health-metrics.md) | Health and metrics | T011 | READY |
 | [T024](T024-shutdown.md) | Stopping in order | T014, T018 | DONE |
 | [T027](T027-development-databases.md) | Refuse the database of a development version | T013 to T019, T023 to T025 | READY |

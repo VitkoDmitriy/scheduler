@@ -64,6 +64,8 @@ All requests and answers are JSON, except `/metrics`, which is text for Promethe
 | `running`, `ended_not_saved` | The command runs, or its result is just being saved. In rare cases it is `outdated`: the answer was overtaken while it was read, so ask again |
 | `waiting` | Not finished. `waiting` says what comes next (a first attempt, a retry or a recovery) and what it waits for |
 
+Each attempt has its own `state`, and `kind` says why it exists: `first`, `retry` after a failure, or `recovery` after an interruption.
+
 **Errors** look like `{"error":{"code":"invalid_request","message":"...","field":"cron"}}`. Programs should use `code`, not the text.
 
 | Status | `code` | Was a schedule changed? |

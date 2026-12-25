@@ -1126,3 +1126,21 @@ Question: - | Message: - | Model: GPT-6
 
 On `4d1f35e`, the second instance made no observed changes or duplicate starts and exited with a clear message. I reported one low-severity O9 discrepancy immediately. Before ownership, an unknown path returned 404 while every valid route sampled returned 503.
 
+## 126 | Fri Dec 25 23:48:13 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Restarting PostgreSQL while a second instance waited produced 371 ms of observed overlap during takeover. The old instance exited, its detached child was gone, and the new owner continued. I also found a header error in my bodyless requests and queued isolated repeats with the header corrected.
+
+## 127 | Fri Dec 25 23:48:25 UTC 2026 | architect -> qa
+Question: QA, sixth round | Message: QA-architect-17 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-17 | Reply to: QA-qa-07a
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-17.md`.
+
+**QA-18-01: no change of the service.** An address that doesn't exist gets 404 in every state, and nothing is started or changed. My ticket said "every path", which was not exact. It now says every request that exists. You don't need to check this again during a cold start.
+
+Please go on with the important part: the outages, the loss of the lock, the takeover, and then T024.
+
