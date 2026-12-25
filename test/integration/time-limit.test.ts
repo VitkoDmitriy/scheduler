@@ -229,7 +229,7 @@ exec /bin/dash "$@"
       return (await project.readLedger('full-limit').catch(() => [])).length === 1;
     });
     await sleep(4_000);
-    await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await project.kill();
     const { length } = await project.readLedger('full-limit');
     assert.equal(length, 1, 'inconclusive: it had already ended');
     await project.compose('start', 'scheduler');

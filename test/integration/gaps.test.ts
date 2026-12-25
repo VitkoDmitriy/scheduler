@@ -129,7 +129,7 @@ describe('due times that do not run', () => {
     const due = (number: number) => Date.parse(schedule.createdAt) + number * interval;
     // The command is still running at its second due time. The third one passes without a service.
     await sleep(due(2) + 500 - Date.now());
-    await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+    await project.kill();
     assert.equal((await readLedger('killed')).length, 1, 'inconclusive: it had already ended');
     await sleep(due(3) + 200 - Date.now());
     await project.compose('start', 'scheduler');

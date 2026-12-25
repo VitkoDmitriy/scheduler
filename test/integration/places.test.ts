@@ -77,7 +77,7 @@ describe('places', { concurrency: true }, () => {
         return lines.filter(([event]) => event === 'start').length >= 3;
       });
       await sleep(300);
-      await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+      await project.kill();
       const killedAt = Date.now();
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
@@ -180,7 +180,7 @@ describe('places', { concurrency: true }, () => {
       const last = await create('a', 4, 'sleep 1');
       // All three are due. The long runs are interrupted and have waited longest: since their start.
       await sleep(Date.parse(last.createdAt) + 6_500 - Date.now());
-      await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+      await project.kill();
       const { length } = await project.readLedger('order');
       assert.equal(length, 2, 'inconclusive: a long run had already ended');
       await project.compose('start', 'scheduler');

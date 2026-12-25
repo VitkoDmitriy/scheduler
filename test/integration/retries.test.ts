@@ -156,7 +156,7 @@ describe('retries', { concurrency: true }, () => {
         return occurrence?.attempts[0]?.state === 'failed' && other?.state === 'failed';
       });
       const failedAt = occurrence.attempts[0].endedAt;
-      await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+      await project.kill();
       await sleep(Date.parse(failedAt) + 10_500 - Date.now());
       await project.compose('start', 'scheduler');
       await waitUntil('two starts more', async () => {
