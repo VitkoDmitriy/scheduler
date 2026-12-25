@@ -109,6 +109,16 @@ describe('kill', () => {
       return occurrence?.state === 'succeeded';
     });
 
+    // 5. What the service says about it is right.
+    const [last, recovered, ...others] = await project.history(schedule.id);
+    assert.deepEqual(others, []);
+    const states = (entry: Json) => entry.attempts.map(({ state }: Json) => state);
+    assert.equal(last.dueAt, second);
+    assert.deepEqual(states(last), ['succeeded']);
+    assert.equal(recovered.dueAt, first);
+    assert.deepEqual(states(recovered), ['interrupted', 'succeeded']);
+
+    // 6. And it is true: the file of the command, which the service cannot see, says the same.
     const { starts, ended } = await readLedger('kill');
     const [one, two, three] = starts;
     assert.ok(one && two && three && starts.length === 3, `3 starts, not ${starts.length}`);
@@ -129,14 +139,6 @@ describe('kill', () => {
       const delay = time - Date.parse(dueTime);
       assert.ok(delay >= 0 && delay < TOLERANCE_MS, `started ${delay} ms after the due time`);
     }
-
-    const [last, recovered, ...others] = await project.history(schedule.id);
-    assert.deepEqual(others, []);
-    const states = (entry: Json) => entry.attempts.map(({ state }: Json) => state);
-    assert.equal(last.dueAt, second);
-    assert.deepEqual(states(last), ['succeeded']);
-    assert.equal(recovered.dueAt, first);
-    assert.deepEqual(states(recovered), ['interrupted', 'succeeded']);
   });
 
   test('after 20 kills at random moments, starts and attempts match one to one', async () => {
@@ -168,13 +170,21 @@ describe('kill', () => {
         await sleep(20);
       }
     })();
-    for (let kill = 0; kill < 20; kill += 1) {
-      await sleep(200 + random() * 1_500);
-      await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
-      await project.compose('start', 'scheduler');
-      await project.waitForHealth(200);
+    const killing = (async () => {
+      for (let kill = 0; kill < 20 && isWatching; kill += 1) {
+        await sleep(200 + random() * 1_500);
+        await project.compose('kill', '--signal', 'SIGKILL', 'scheduler');
+        await project.compose('start', 'scheduler');
+        await project.waitForHealth(200);
+      }
+    })();
+    try {
+      // Whichever fails first ends the test, and with it the other one.
+      await Promise.race([killing, watching]);
+    } finally {
+      isWatching = false;
+      await Promise.allSettled([killing, watching]);
     }
-    isWatching = false;
     await watching;
     assert.ok(answers > 100, `only ${answers} answers were checked`);
 

@@ -1,7 +1,9 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
+import http from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
+import { json } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
@@ -63,17 +65,24 @@ export class ComposeProject {
   }
 
   /** Status and body of an answer. Status 0 means that nobody answered. */
+  /** Status 0 stands for no usable answer, for example because the service was killed meanwhile. */
   async request(method: string, path: string, body?: unknown): Promise<Answer> {
     try {
-      const response = await fetch(`http://127.0.0.1:${this.#port}${path}`, {
+      // Not fetch: on macOS it ends the whole test if a new connection is reset at once.
+      const request = http.request({
+        host: '127.0.0.1',
+        port: this.#port,
         method,
+        path,
+        agent: false,
         signal: AbortSignal.timeout(15_000),
-        ...(body !== undefined && {
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(body),
-        }),
+        ...(body !== undefined && { headers: { 'content-type': 'application/json' } }),
       });
-      return { status: response.status, body: (await response.json()) as Json };
+      // Without a listener, an error after the answer would end the test.
+      request.on('error', () => undefined);
+      request.end(body === undefined ? undefined : JSON.stringify(body));
+      const [response] = (await once(request, 'response')) as [http.IncomingMessage];
+      return { status: response.statusCode ?? 0, body: (await json(response)) as Json };
     } catch {
       return { status: 0, body: undefined };
     }
