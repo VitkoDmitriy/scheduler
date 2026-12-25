@@ -56,6 +56,29 @@ This header protects your request to the service. `SCHEDULER_IDEMPOTENCY_KEY` pr
 - **Output:** the last 8 KiB each of stdout and stderr, for the latest 100 completed runs of a schedule. The service says whether output was cut off, may be incomplete, is no longer kept or is unavailable, for example after a crash.
 - **Don't print secrets.** Whoever can use the API can read the output.
 
+## Export and import
+
+```
+curl http://127.0.0.1:3000/export -o schedules.json
+curl -X POST http://127.0.0.1:3000/import \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: move-2026-12-25' \
+  --data-binary @schedules.json
+```
+
+- **The file can contain secrets.** The environment variables of your schedules are in it in plain text. Treat it like a password.
+- **An import creates new schedules with new IDs, all paused.** Nothing runs until you resume each one. One mistake in the file, and nothing is imported. The file can have up to 1 MiB.
+- **Repeat or second copy:** if the answer gets lost, send the same file with the same key, and you get the original answer. With a new key or without one, every import creates another set of schedules.
+- **Don't let original and copy run at the same time,** unless you want the work done twice. Their `SCHEDULER_IDEMPOTENCY_KEY` values differ, so no receiver can tell that they belong together.
+- **Only definitions are in the file.** Programs, files in `/data`, working directories and settings of the service have to exist at the destination. History and unfinished work stay behind. Intervals count from the import.
+
+**To move schedules to another environment for good**
+
+1. Pause them at the source, and let running commands finish.
+2. Look in the history whether a retry or an interrupted run is still owed. A pause keeps these. Resume until they are done and pause again, or give them up.
+3. Export, and import at the destination.
+4. Delete at the source. Then resume at the destination. Due times in between are skipped.
+
 ## Pause, resume and delete
 
 | Request | Once it is confirmed |

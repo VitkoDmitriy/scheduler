@@ -20,6 +20,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T012](T012-delete.md) | Delete | T011 | READY |
 | [T013](T013-cron.md) | Cron expressions and time zones | T008 | READY |
 | [T014](T014-output.md) | Output of commands | T010 | READY |
+| [T015](T015-export-import.md) | Export and import | T012, T013, T016 | READY |
 | [T016](T016-http-contract.md) | Request keys and the final form of answers | T003, better after T012 | READY |
 | [T023](T023-health-metrics.md) | Health and metrics | T011 | READY |
 
@@ -27,7 +28,6 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 
 | ID | Ticket | Waits for |
 |---|---|---|
-| T015 | Export and import | Q12 |
 | T017 | Crash-loop protection | Q08 |
 | T018 | Shutdown, database outage, COMMIT in doubt, second instance | Q08 |
 | T019 | Finding due work without constant polling | Q15 |

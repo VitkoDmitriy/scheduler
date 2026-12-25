@@ -1035,6 +1035,49 @@ Evidence: [analysis](docs/evidence/review-archive/q11/create/README.md), on pape
 
 On the real service: equal requests at the same moment, an answer that is held back and then repeated, the same key with other content and with the same content in other bytes, the same key for a creation and an import, and a repeat after a restart, a pause and a deletion. For access: the port can't be reached under another address of the machine. For health: 503 while the database is away, 200 next to a failing command.
 
+## Export and import (Q12)
+
+### What was proposed
+
+- **IDs:** keep the old ones, or create new ones (chosen).
+- **State after the import:** as exported, active, or paused (chosen).
+- **A file with a mistake:** import the rest, or nothing (chosen).
+
+### What we will do
+
+**`GET /export`** returns one JSON document with a format version and the definitions of all schedules that aren't deleted. It has no IDs, history, open work or user numbers.
+
+**`POST /import`** takes this document and creates **new schedules with new random IDs, all paused.**
+
+- **All or nothing.** One wrong entry rejects the document, and the error names the entry. An empty list is valid and creates nothing.
+- **At most 1 MiB.** A larger body gets 413.
+- **The rhythm of an interval starts at the import,** like at any creation.
+- **A repeat and a second import are different things.** With the same [`Idempotency-Key`](#http-contract-health-and-metrics-q11) and the same bytes, the original answer comes back and nothing is created. With a new key or none, the same document creates independent copies.
+- **Each environment has its own identities.** The key of a run contains the ID of the schedule. With new IDs, a receiver never mistakes the work of one environment for the work of the other.
+
+**Unfinished work stays where it is.** There is no automatic move and no handover between two running environments. The [README](README.md#export-and-import) describes how to move by hand.
+
+### Why
+
+The lead engineer approved new IDs, paused schedules, all or nothing, the limit of 1 MiB and leaving history and open work behind, and excluded any automatic migration.
+
+The team's analysis:
+
+- With the old ID, two environments would use the same key for the same due time. A receiver that recognizes repeats would then drop the work of one of them.
+- Active schedules would run in both environments as soon as the import is done, before anyone has looked.
+
+**Limitations we accept**
+- Every imported schedule has to be resumed on its own.
+- **If original and copy are both active, both run,** with different keys. No receiver can recognize this as a repeat.
+- A definition says nothing about its surroundings: programs in the container, files in `/data`, working directories, the owner of files, time zone data, and the settings of the service. They have to be prepared at the destination.
+- **The document contains environment variables in plain text,** possibly secrets.
+
+Evidence: [analysis](docs/evidence/review-archive/q12/import/README.md), on paper. Nothing has been tested yet.
+
+### How it will be checked
+
+On the real service: one wrong entry among many leaves nothing behind. A lost answer to an import is repeated with the same key, and the same document is imported with another key. Imported schedules start nothing until they are resumed. Two separate environments import the same document, and the keys that their commands see never match.
+
 ## Project constraints
 
 Set by the lead engineer, not by the brief: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose, as one local application instance. An existing engine may add its own services; their operating cost then counts in the comparison.
@@ -1060,6 +1103,7 @@ Things the brief does not say, and how we read them.
 | Whoever operates the service watches the disk, because the history only grows. | Q10 |
 | Whoever can reach the port may run commands. | Q11 |
 | A client that may lose an answer sends an `Idempotency-Key` and repeats the same bytes. | Q11 |
+| Whoever imports schedules prepares the surroundings and decides when each one starts. | Q12 |
 
 ## Requirements for later decisions
 

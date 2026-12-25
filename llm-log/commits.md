@@ -563,6 +563,22 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Evidence:** [analysis](../docs/evidence/review-archive/q11/create/README.md) on paper. Not tested yet.
 - **Recorded in:** [DESIGN.md](../DESIGN.md#http-contract-health-and-metrics-q11), [README.md](../README.md#creating-a-schedule-safely), [GLOSSARY.md](../GLOSSARY.md), [T016](../docs/tasks/T016-http-contract.md), [T023](../docs/tasks/T023-health-metrics.md).
 
+## Q12
+
+**Export and import.** Decision ID: Q12. Approved version: v2, with the clarifications of entry 579. Status: approved.
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| First position of `architect` | [architect.md](architect.md) 438 | Input to v1 |
+| Q12-architect-01 and the reply | [architect.md](architect.md) 439, 441, [architect-review.md](architect-review.md) 155, 156 | New IDs, paused |
+| Review of v1, together with Q11 | [architect.md](architect.md) 501, 504, [architect-audit.md](architect-audit.md) 152, 153 | Approve with small corrections, all included in v2: random IDs, a pause also holds owed work, empty list and size |
+| Version v2, question and decision | [architect.md](architect.md) 506, 542, 579 | **Approved,** with clarifications |
+
+- **Decision:** definitions only. An import creates new schedules with new IDs, all paused, all or nothing, up to 1 MiB.
+- **Clarifications of the lead engineer:** a repeat with the original key recovers the original outcome, and an intentional import with a new key may create copies. Document the limits of moving, the risk of two active sets, and secrets in plain text. No automatic migration, no handover between running environments.
+- **Evidence:** [analysis](../docs/evidence/review-archive/q12/import/README.md) on paper. Not tested yet.
+- **Recorded in:** [DESIGN.md](../DESIGN.md#export-and-import-q12), [README.md](../README.md#export-and-import), [T015](../docs/tasks/T015-export-import.md).
+
 ## Delivery
 
 **How the rest of the assignment is built in less than 24 hours.** Decided in [architect.md](architect.md) 488, after the request in 480 and the plan. No decision ID, because it changes no behavior of the service.
@@ -601,7 +617,6 @@ Provisional titles in dependency order. Since entry 416, preliminary research ma
 | ID | Title |
 |---|---|
 | Q08 | Crash recovery, shutdown and database outage, for both restart scopes. Step 1 is decided, see [Q08-1](#q08-1) |
-| Q12 | Export and import |
 | Q15 | Finding due work: polling, notifications or timers. Added with Q06, to be decided before Q13 |
 | Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
 | Q14 | Final review, always the last one |
@@ -616,6 +631,5 @@ The level of each question is in [the workflow](../docs/agents/workflow.md). Poi
 - **Q08** (from Q07, `architect`): the service can be ready before the database, for example after `docker compose restart`. The first prototype gave up, so it has to wait. Commands can no longer end the service by a signal, but they can still use up memory. Raising the OOM score of commands, so that Linux ends them before the service, was noted for Q07 and is not decided.
 - **Q13** (from Q07, `architect`): the named volume for the evidence of the kill test, and a second installation next to a running one, for example the test next to normal use. Both share the process limit.
 - **Q08** (from Q04, `architect`): a command that the service itself ends at shutdown is not a failure of the command.
-- **Q12** (from Q02, `architect`): importing schedules with their old IDs would produce equal idempotency keys in two environments.
 - **Q13** (from Q04, `architect`): how a COMMIT in doubt can be checked through the public interface, without touching the database's internals. Suggested by `architect-audit`: a failure by a signal, and a retry that can never be launched.
 - **Q13** (from Q08, lead engineer): a complete comparison of the API with the database for the finished service, as a mandatory check. It covers skipped due times with their reasons, all fields of an attempt, and whether one answer shows one single moment. Reason: [finding 15](../docs/evidence/q08-crash-loop/checking/findings-31.md).

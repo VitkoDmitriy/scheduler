@@ -53,6 +53,23 @@ Every status is compared with independent evidence: the ledger of the commands a
 
 S2 and S3 come from a real finding: the test service of Q08 said "no place" while places were free ([review](../evidence/q08-crash-loop/checking/manual-review/final/README.md)).
 
+## Repeating a creation or an import
+
+Required by the lead engineer with Q11 and Q12 (`llm-log/architect.md`, entry 579). The details are in the tickets.
+
+| | Check | Ticket |
+|---|---|---|
+| R1 | Simultaneous equal requests with the same key create once | T016 |
+| R2 | A lost answer, then a repeat | T016, T015 |
+| R3 | The same key with other content | T016, T015 |
+| R4 | The same JSON in other bytes | T016, T015 |
+| R5 | The same key for a creation and an import | T015 |
+| R6 | A repeat after a restart, a pause and a deletion | T016, T015 |
+| R7 | An invalid import leaves nothing behind | T015 |
+| R8 | Repeated import with the same key, and with another one | T015 |
+| R9 | Imported schedules stay paused | T015 |
+| R10 | Two environments never use the same key for a run | T015 |
+
 ## Showing that a test works
 
 Where practical, the defect is built in on purpose, once, and the test must fail. The output goes into the report of the ticket. `architect-review`, `architect-audit` or QA repeats V1 to V4 on their own. A corrected defect names its ticket and commit.
