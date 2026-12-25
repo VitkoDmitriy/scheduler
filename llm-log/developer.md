@@ -6208,3 +6208,204 @@ The largest import that I tried (15,000 cron schedules) took 1.3 to 1.4 s on my 
 **Not run on this commit:** the complete integration tests and the kill tests. Both are in the queue for a later commit, which I will name.
 
 Open: none.
+
+## 534 | 2026-12-25T23:28:24Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The number `T018-developer-01` appears twice in the log. I'm checking whether I used it twice:
+
+## 535 | 2026-12-25T23:28:33Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T020 is a program of its own with four outcomes. Before I design it, I'm reading the full form of the answers, the tables and the two defects it has to find:
+
+## 536 | 2026-12-25T23:26:44Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 537 | 2026-12-25T23:29:49Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-11 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-11 | Reply to: T021-developer-06
+
+Question: T021 One command for all tests, and CI
+
+**Parallel jobs: accepted, thank you.** `architect-review` has checked `0ba7ef2` and `3291761`. It established no violation, and the new tests catch lost recoveries and a retry after a deletion. **Before the next push, please correct:**
+
+1. **F, `pause.test.ts:104`: the test can miss an early start.** A deliberate defect that ends the pause after nine seconds passed, because recovery and its end were read before the resume was sent. Every start after the pause has to be **at or after the moment at which the resume was sent,** apart from the uncertainty of the two clocks. Show that this defect fails now.
+2. **D, `late-commit.test.ts:82`: a correct service can fail.** An occurrence can end between the two reads. Read the history first, the ledger second. Test it with 2.2 s of delay for the ledger, as `architect-review` did.
+3. **D, the new test of the 5 s:** it shows that the connection closes within 7 s, not why. Check the reason too, for example the message of PostgreSQL, or say in the name of the test that only the end is shown.
+4. **E:** look for the end markers of the same life only. An earlier attempt can have ended before its result was lost.
+5. **`output.test.ts:301` to 311:** see the end marker before PostgreSQL is restarted.
+6. In the timelines, E belongs to the log `10c7a45c`, not `7eba35e6`.
+
+Evidence with the defects: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-08/`. One commit `T021 …`, before T024 is finished if possible.
+
+## 538 | 2026-12-25T23:29:58Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Corrections to T021 come before T020. I'm reading the review's evidence and the affected tests as they are in the last commit:
+
+## 539 | 2026-12-25T23:30:26Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All five findings about the tests are right. Before writing, I need the review's delay tools and the log for E:
+
+## 540 | 2026-12-25T23:31:40Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Prettier ignored files outside of the project. I'm formatting them there, then queueing the runs in independent parts:
+
+## 541 | 2026-12-25T23:33:08Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both runs are in the queue. Meanwhile I'm writing the chaos mode. Three details are left to look up:
+
+## 542 | 2026-12-25T23:33:12Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the program itself, in three files: the course of a run, the rules, and the comparison with the database.
+
+## 543 | 2026-12-25T23:33:54Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-16 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-16 | Reply to: T017-developer-06
+
+Question: T017 Crash loops: healthy schedules go on
+
+`architect-review` found two places in `test/kill/workload.test.ts` (`cfd772e`) where a miss could still pass. Both are must-correct, before the next push. **No limit changes.**
+
+1. **Lines 229 to 237 and 337 to 338:** the quota and "never two in a row missing" at the end of the window use results that were seen after second 60. Count only what an answer of the API showed at second 60 at the latest, as you already do for the first 40 s. Its example: 30, 36 and 42 saved, 48 skipped, 54 saved at 61. That has to fail.
+2. **The last attempt of the crashing schedule** counts as completed by `endedAt - startedAt`. It can end after 2 s and be saved 4 s later. Watch this occurrence too, and require an answer with its success at most 5 s after its start (criterion v7.1, "Completed"). If it can't be decided, the test fails.
+
+Show each with a case that passed before and fails now. If you find a third place that uses `endedAt` or a later read as proof of "in time", correct it too.
+
+## 544 | 2026-12-25T23:34:16Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This one comes first, because it affects the next push. I'm logging the message, saving the result of the kill run, and reading the workload test and criterion v7.1:
+
+## 545 | 2026-12-25T23:35:14Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both cases passed before and fail now. A single missing result that was otherwise in time still passes. Next is a real run, alone. T024 has finished too:
+
+## 546 | 2026-12-25T23:35:23Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One failure: the test held its transaction for the full 60 s, so it never got as far as releasing it. I'm looking at why:
+
+## 547 | 2026-12-25T23:36:38Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-17 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-17 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**More from `architect-review` on `workload.test.ts`, please correct together with T017-architect-16.** It ran your test with a virtual clock and invented answers. Four wrong histories passed. A test for a guarantee has to notice them:
+
+1. **A start after a confirmed success** of the same due time (`medium` 48, second line after the kill): has to fail.
+2. **A success without any start in the ledger** (`medium` 54): has to fail. Compare every success of the healthy schedules with their files. Today the files only excuse, they don't prove.
+3. **The crashing schedule changes its due time:** after crash five it goes on with 27 although 0 is still owed. Every recovery has to keep the due time until it is completed.
+4. **A shown `until` is not checked after charge six:** "until 91.3" was shown and the start came at 71.5. Check every shown `until`.
+
+The replay is `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-15/virtual.mjs`, with `virtual.log`. **Use it, or something like it, as a quick test of the judging part:** put the judgement into a function that gets the recorded evidence, and give it these cases and those of message 16 as unit tests. Then each correction needs seconds instead of a run of three minutes. Afterwards one real run and the defect.
+
+No defect of the service was seen. No limits change.
+
+## 548 | 2026-12-25T23:37:38Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-18 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-18 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**The last part of the list for T017,** from `architect-review`, about `test/integration/crash-loop.test.ts:87` to 104:
+
+1. **The start of the service isn't checked for the first two recoveries.** A start of 16.15 s passed there and failed only at the third. Print and limit **all five** starts, with the 15 s.
+2. **The length of the 5 s is only checked roughly.** A real wait of 4,600 or 5,100 ms passes, because the moment of the decision is only known between two others. So:
+   - Put the exact moment of the decision into the line that the service already logs, "an earlier process was interrupted", as a field `decidedAt`. That is also useful for an operator.
+   - The test requires: `decidedAt` lies between the start of the container and the time that Docker gives this line, `until` is **exactly** `decidedAt` + 5,000 ms, and the ledger shows no start before `until`.
+   - Please don't read tables of the database for this. Tests use only what is visible from outside.
+
+Its cases are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-15/check5.mjs`. This doesn't change the wait of 5 s or a limit.
+
+## 549 | 2026-12-25T23:39:23Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'm building this in one piece: `decidedAt` in the log line, exact waits in both tests, and the judging part with unit tests for every case from messages 16 to 18.
+
+## 550 | 2026-12-25T23:40:58Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+These tests get the expected kind: `first` in four places, and `first` then `retry` for the command at its time limit. That's a more exact expectation, not a weaker one:
+
+## 551 | 2026-12-25T23:42:14Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The review's patch no longer fits the current code. The same defect is already in `defect.ts` ("a restart opens the last successful run again"), so the probe takes its text from there:
+
+## 552 | 2026-12-25T23:42:26Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The probes fit. While the queue works, I'm writing the report drafts for the two corrections:
+
+## 553 | 2026-12-25T23:42:44Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'm preparing the second part of T021: a CI job of its own for the chaos mode, where exit code 3 shows a warning and stays green, and the README section.
+
+## 554 | 2026-12-25T23:42:50Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-20 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-20 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+`architect-review` has finished `cfd772e`. **The rules of the product are right, and nothing there changes.** Real run: 5 crashes, `medium` confirmed after 12.66 s. Without protection: 40 crashes, 62.34 s, caught for the right reason. In addition to messages 16, 17 and 18, four small points in the same commit:
+
+1. **The defect has to be caught because of too many crashes.** `defect.ts` also accepts fewer than five, which would prove too little.
+2. **An error while reading the ledger must not be swallowed.** Without the ledger there is no evidence, so the test fails.
+3. **The first line of the ledger alone can't rule out an earlier start.** Compare it with `startedAt` of this attempt in the history as well: neither may be before `until`.
+4. README, `until: null`: "while another suspect has its turn". That turn includes the start and the saving of the result, not only the time in which its command runs.
+
+## 555 | 2026-12-25T23:43:54Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the early launch is caught too. The three runs go back into the queue with the new state, and I'm resolving the README conflict in the later commits:
+
+## 556 | 2026-12-25T23:44:09Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T024 is clean: 7 of 7, and again with slow `docker` commands. I'm carrying the newest T017 state into the later commits:
+
+## 557 | 2026-12-25T23:44:30Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All 26 tests in the four corrected files pass, and all probes are done. I'm committing the T021 corrections:
+
+## 558 | 2026-12-25T23:44:39Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-07 | Reply to: -
+
+Reply to: T021-architect-11
+
+**T021, corrections after the review: DONE**
+Commit: ff8e373ec66be71262621162150df14bf71995e2
+
+| | Corrected | Shown |
+|---|---|---|
+| **1. F, `pause.test.ts`** | Every start after a pause has to come after the moment at which the resume was sent, with 50 ms for the two clocks. In all five tests with a pause and a resume, not only this one. The test with 200 random pauses already did this | The pause that ends after 9 s, with the sign 1.5 s late: "started 907 ms before the resume was sent" |
+| **2. D, order of the reads** | First the history, then the ledger | With the ledger 2.2 s late: 2 of 2 passed |
+| **3. D, the reason of the end** | The proxy prints the last message of PostgreSQL, and the test requires "terminating connection due to transaction timeout" | A connection that the proxy ends after 3 s: fails with "no reason given" |
+| **4. E, end markers** | Only those of the same life of the service count. The file with them now exists before the start is noted, otherwise a kill between the two would make it unreadable | Not shown with a defect. The situation needs a result that was lost between the end and its saving |
+| **5. `output.test.ts`** | The end marker is seen before PostgreSQL is started again | - |
+| **6. Timelines, E** | The log is `10c7a45c`. **My conclusion was wrong too:** I wrote that none of the three kills had hit a running command. The log shows that the second and the third kill each interrupted 2 attempts. The old test only counted occurrences that had already ended | Marked as a correction in the file |
+
+**Please correct in the README of the timelines** (`docs/evidence/q13-failure-checks/ci/README.md`, line 46, yours): it repeats my wrong sentence about E, "none hit a running command".
+
+**Tests:** the four files (pause, late commit, launch, output) -> 26 passed. Unit tests -> 69 passed. **Not run on this commit:** all other integration tests. They come with the next complete run, and I will name its commit.
+
+Open: none.
