@@ -1,0 +1,90 @@
+[turn] architect-q8-29 alone from 17:27:31Z, asked 17:27:31Z
+BATCH m4-d (['D.r3d.4', 'D.sp.4', 'D.unprotected.4'], rec=True) rc=0 75.3s
+  D.r3d.4: review open | F=[] | U=[] | R=2
+  D.sp.4: review open | F=[] | U=[] | R=3
+  D.unprotected.4: passed | F=[] | U=[] | R=0
+[turn] architect-q8-30 alone from 17:29:03Z, asked 17:28:47Z
+BATCH m4-f (['F.r3d.4', 'F.sp.4', 'F.unprotected.4'], rec=True) rc=0 91.1s
+  F.r3d.4: review open | F=[] | U=[] | R=17
+  F.sp.4: review open | F=[] | U=[] | R=13
+  F.unprotected.4: failed | F=['Saved in time'] | U=[] | R=0
+[turn] architect-q8-31 alone from 17:33:52Z, asked 17:30:35Z
+BATCH m4-c (['C.r3d.4', 'C.sp.4', 'C.unprotected.4'], rec=True) rc=0 77.3s
+  C.r3d.4: review open | F=[] | U=[] | R=35
+  C.sp.4: failed | F=['C: everyone gets a result'] | U=[] | R=36
+  C.unprotected.4: review open | F=[] | U=[] | R=18
+[turn] architect-q8-32 alone from 17:37:36Z, asked 17:35:10Z
+BATCH m4-e-pause-down (['E-pause-down.r3d.4', 'E-pause-down.sp.4', 'E-pause-down.unprotected.4'], rec=True) rc=0 57.2s
+  E-pause-down.r3d.4: review open | F=[] | U=[] | R=2
+  E-pause-down.sp.4: review open | F=[] | U=[] | R=2
+  E-pause-down.unprotected.4: review open | F=[] | U=[] | R=2
+[turn] architect-q8-33 alone from 17:42:22Z, asked 17:38:34Z
+BATCH m4-e-delete-down (['E-delete-down.r3d.4', 'E-delete-down.sp.4', 'E-delete-down.unprotected.4'], rec=True) rc=0 56.8s
+  E-delete-down.r3d.4: review open | F=[] | U=[] | R=4
+  E-delete-down.sp.4: review open | F=[] | U=[] | R=4
+  E-delete-down.unprotected.4: review open | F=[] | U=[] | R=2
+[turn] architect-q8-34 alone from 17:47:45Z, asked 17:43:19Z
+BATCH m4-e-pause-lost (['E-pause-lost.r3d.4', 'E-pause-lost.sp.4', 'E-pause-lost.unprotected.4'], rec=True) rc=0 57.1s
+  E-pause-lost.r3d.4: failed | F=['A known end of the wait is shown'] | U=[] | R=7
+  E-pause-lost.sp.4: review open | F=[] | U=[] | R=6
+  E-pause-lost.unprotected.4: review open | F=[] | U=[] | R=3
+[turn] architect-q8-35 alone from 17:52:15Z, asked 17:48:43Z
+BATCH m4-e-delete-lost (['E-delete-lost.r3d.4', 'E-delete-lost.sp.4', 'E-delete-lost.unprotected.4'], rec=True) rc=0 57.0s
+  E-delete-lost.r3d.4: review open | F=[] | U=[] | R=7
+  E-delete-lost.sp.4: review open | F=[] | U=[] | R=6
+  E-delete-lost.unprotected.4: review open | F=[] | U=[] | R=2
+[turn] architect-q8-36 alone from 17:56:23Z, asked 17:53:12Z
+BATCH m5-a (['A.r3d.5', 'A.sp.5', 'A.unprotected.5'], rec=True) rc=0 80.9s
+  A.r3d.5: review open | F=[] | U=[] | R=12
+  A.sp.5: review open | F=[] | U=[] | R=11
+  A.unprotected.5: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=[] | R=4
+[turn] architect-q8-37 alone from 18:02:36Z, asked 17:57:44Z
+BATCH m5-b (['B.r3d.5', 'B.sp.5', 'B.unprotected.5'], rec=True) rc=0 161.2s
+  B.r3d.5: review open | F=[] | U=[] | R=20
+  B.sp.5: review open | F=[] | U=[] | R=20
+  B.unprotected.5: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=[] | R=4
+[turn] architect-q8-38 alone from 18:10:43Z, asked 18:05:18Z
+BATCH m5-d (['D.r3d.5', 'D.sp.5', 'D.unprotected.5'], rec=True) rc=0 75.7s
+  D.r3d.5: review open | F=[] | U=[] | R=2
+  D.sp.5: review open | F=[] | U=[] | R=3
+  D.unprotected.5: passed | F=[] | U=[] | R=0
+[turn] architect-q8-39 alone from 18:17:02Z, asked 18:11:59Z
+BATCH m5-f (['F.r3d.5', 'F.sp.5', 'F.unprotected.5'], rec=True) rc=0 91.5s
+  F.r3d.5: review open | F=[] | U=[] | R=16
+  F.sp.5: review open | F=[] | U=[] | R=12
+  F.unprotected.5: failed | F=['Saved in time'] | U=[] | R=0
+[turn] architect-q8-40 alone from 18:25:58Z, asked 18:18:34Z
+BATCH m5-c (['C.r3d.5', 'C.sp.5', 'C.unprotected.5'], rec=True) rc=0 76.9s
+  C.r3d.5: review open | F=[] | U=[] | R=36
+  C.sp.5: review open | F=[] | U=[] | R=33
+  C.unprotected.5: review open | F=[] | U=[] | R=19
+[turn] architect-q8-41 alone from 18:42:26Z, asked 18:27:16Z
+BATCH m5-e-pause-down (['E-pause-down.r3d.5', 'E-pause-down.sp.5', 'E-pause-down.unprotected.5'], rec=True) rc=0 56.2s
+  E-pause-down.r3d.5: review open | F=[] | U=[] | R=3
+  E-pause-down.sp.5: review open | F=[] | U=[] | R=3
+  E-pause-down.unprotected.5: review open | F=[] | U=[] | R=2
+[turn] architect-q8-42 alone from 18:48:32Z, asked 18:43:23Z
+BATCH m5-e-delete-down (['E-delete-down.r3d.5', 'E-delete-down.sp.5', 'E-delete-down.unprotected.5'], rec=True) rc=0 57.6s
+  E-delete-down.r3d.5: review open | F=[] | U=[] | R=4
+  E-delete-down.sp.5: review open | F=[] | U=[] | R=4
+  E-delete-down.unprotected.5: review open | F=[] | U=[] | R=1
+[turn] architect-q8-43 alone from 18:50:47Z, asked 18:49:30Z
+BATCH m5-e-pause-lost (['E-pause-lost.r3d.5', 'E-pause-lost.sp.5', 'E-pause-lost.unprotected.5'], rec=True) rc=0 56.7s
+  E-pause-lost.r3d.5: review open | F=[] | U=[] | R=5
+  E-pause-lost.sp.5: failed | F=['A known end of the wait is shown'] | U=[] | R=6
+  E-pause-lost.unprotected.5: review open | F=[] | U=[] | R=3
+[turn] architect-q8-44 alone from 18:53:26Z, asked 18:51:44Z
+BATCH m5-e-delete-lost (['E-delete-lost.r3d.5', 'E-delete-lost.sp.5', 'E-delete-lost.unprotected.5'], rec=True) rc=0 57.5s
+  E-delete-lost.r3d.5: review open | F=[] | U=[] | R=5
+  E-delete-lost.sp.5: review open | F=[] | U=[] | R=7
+  E-delete-lost.unprotected.5: review open | F=[] | U=[] | R=2
+[turn] architect-q8-again-21 alone from 18:55:41Z, asked 18:54:24Z
+BATCH m3-f-again (['F.r3d.3', 'F.sp.3', 'F.unprotected.3'], rec=True) rc=0 91.8s
+  F.r3d.3: review open | F=[] | U=[] | R=18
+  F.sp.3: MISSING record.json
+  F.unprotected.3: failed | F=['Saved in time'] | U=[] | R=0
+[turn] architect-q8-again-25 alone from 18:57:20Z, asked 18:57:13Z
+BATCH m3-e-pause-lost-again (['E-pause-lost.r3d.3', 'E-pause-lost.sp.3', 'E-pause-lost.unprotected.3'], rec=True) rc=0 56.8s
+  E-pause-lost.r3d.3: review open | F=[] | U=[] | R=5
+  E-pause-lost.sp.3: review open | F=[] | U=[] | R=6
+  E-pause-lost.unprotected.3: review open | F=[] | U=[] | R=3

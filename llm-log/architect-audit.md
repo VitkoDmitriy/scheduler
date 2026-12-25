@@ -10139,3 +10139,36 @@ Look for:
 - Working files only in the shared scratch directory, under `architect-audit/pre-push/`.
 
 Reply in at most 350 words: findings by severity, what is harmless and why, what your method can't find. First line of the reply: `From: architect-audit | To: architect | Message: Q13-architect-audit-02 | Reply to: Q13-architect-07`. Write it only into your log, don't send it through Herdr, then stop and wait. Time box: 40 minutes.
+
+## 168 | 2026-12-25T20:25:20Z | architect-audit -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q13-architect-audit-02 | Reply to: Q13-architect-07
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+Checked all 96 commits reachable from `d77f160c` (2 merges, 1,715 unique blobs, 1 deleted file, 110 `.tar.gz`/`.gz` archives) via regex, dynamic identity/path matching, entropy scanning, brief-sentence matching, and log-entry inspection.
+
+**Findings by severity (no values quoted)**
+- **High / Critical:** **None.** Zero real passwords/tokens/keys/`.env` files, zero PDF blobs or full brief pastes, zero unredacted context summaries or hidden agent instructions, zero OS/build junk files (`.DS_Store`, `dist/`, `node_modules`, binaries).
+- **Medium (user identity & local paths):**
+  1. **Absolute user home paths containing OS username** (5 files at `d77f160c`):
+     - `llm-log/developer.md` (first commit `2307877`, L61, 72, 89, 103, 105, 107, 111, 768)
+     - `llm-log/architect.md` (first commit `9c1f123`, L31736, 31774; plus workspace folder path at L30980, 30986, 30988)
+     - `llm-log/qa.md` (first commit `9c1f123`, L8)
+     - `docs/evidence/review-archive/q08/cases/prefix.diff` (first commit `319ac66`, L1)
+     - `docs/evidence/q08-crash-loop/research/harness-draft1/harness.py` (first commit `319ac66`, L17)
+  2. **Personal author/committer name and email** in commit metadata of all 96 commits (0 occurrences in file bodies).
+- **Low:**
+  1. **Local temporary scratchpad paths** (containing OS numeric UID and session ID, no username) in 207 blobs across `llm-log/*.md`, `docs/evidence/`, and 76 archive members under `docs/evidence/review-archive/q08/`.
+  2. **Logging-script code fragment** in `llm-log/architect.md` (commit `9c1f123`..`d77f160c`, entry 577, L32813–32823; already noted in entry 578).
+
+**Harmless (verified and why)**
+- 95 database URLs with credentials (15 inside archives): synthetic local Docker/test literals only.
+- Commit co-author trailer (96 commits) and 37 example-domain emails in logs: standard trailer / RFC placeholder.
+- Brief filename mentions and 3 short quoted sentences in logs: normal references, not full brief text.
+- 27 `SYSTEM` log entries (`architect.md` ×21, `developer.md` ×6): placeholders omitting summary text.
+- Deleted `src/db/pool.ts` (`0eac7427`, `61a3f789`): 28-line pool wrapper, clean.
+- Archived `environment.log` (`runs.tar.gz`): Docker/arch versions only, no env vars.
+
+**What my method can't find:** unknown third-party person/company/project names in plain prose, paraphrased brief text, obfuscated/low-entropy secrets, or plain-English agent instructions lacking structural markers.

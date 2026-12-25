@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next.
 
-**Status:** architecture phase, no code yet. Decided: Q01 (scope), Q02 (execution guarantee), Q03 (missed and overlapping work), Q04 (retries), Q05 (pause, resume and delete), Q06 (build a small engine on PostgreSQL), Q07 (running commands). Reopened: Q02-R1 (provisional criterion for Q08), Q02-R2 (the end "unknown"), Q02-R3 (pause and deletion limit promise 1), Q04-R1 (a saved start is launched only if the schedule is active), Q03-R2 (a due time is accepted before there is an attempt). Next: Q08 (crash recovery, shutdown and database outage). The decision index is [llm-log/commits.md](llm-log/commits.md).
+**Status:** Q01 to Q13 and Q15 are decided, and the service is being built ([tickets](docs/tasks/README.md)). Open: Q14, the final review. The decision index is [llm-log/commits.md](llm-log/commits.md). Where a later decision changed an earlier one, the text says so and names it, for example Q03-R2.
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3:
 
@@ -62,7 +62,7 @@ For recovery after a crash we compared five rules: start again at once, give up 
 
 "At least once" means *completed* at least once, not merely started, and not necessarily successful.
 
-1. **At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit, and after a restart a new attempt is allowed immediately. A permanent launch failure ends this promise, and so does the deletion of the schedule. While the schedule is paused, the promise waits (Q02-R3).
+1. **At least once.** Every *accepted* occurrence gets new attempts until one is completed. Interrupted attempts have no limit. After a restart a new attempt is allowed immediately, unless the schedule keeps being interrupted. Then it waits for a limited time ([Q08](#crash-loops-q08)). A permanent launch failure ends this promise, and so does the deletion of the schedule. While the schedule is paused, the promise waits (Q02-R3).
 2. **No repeat after a result.** Once an attempt is completed, or saved as not started, recovery never starts that occurrence again. Only a configured retry can.
 3. **Nothing hidden.** Every attempt stays in the history. An interrupted attempt is shown as interrupted, never as a success or an ordinary failure.
 4. **One key per occurrence.** All attempts for an occurrence, recovery and retry alike, receive the same idempotency key. No other occurrence ever does. The key is the schedule ID plus the due time in UTC, for example `<schedule id>/2026-12-23T23:00:00.000Z`, passed as the environment variable `SCHEDULER_IDEMPOTENCY_KEY`. The due time is also passed on its own (Q07).
@@ -78,12 +78,12 @@ A due time that was not accepted has no such promise. After downtime or a long r
 
 | | What happens to an accepted occurrence | Who causes it |
 |---|---|---|
-| Interruption by a crash | Still owed. A new attempt is allowed after the restart | The service |
+| Interruption by a crash | Still owed. A new attempt is allowed after the restart, for a suspect after a limited wait (Q08) | The service |
 | Pause | **Still owed, but no attempt starts until the resume,** however long that takes. It is visible as held back | The caller |
 | Deletion | **No longer owed.** No attempt starts any more. A known result is kept, otherwise the occurrence ends as unknown, failed or not started, with the deletion as the reason | The caller |
 | Permanent launch failure | No longer owed | The command or its environment |
 
-As first approved, promise 1 had only the last exception. It was silent about pause and deletion, and left them to Q05. Both make the promise weaker, and the lead engineer approved that explicitly: a command must not go on crashing the service after someone asked to stop it. Nothing else ends or delays the obligation on purpose. The other promises stay the same: the same key, no overlap and a complete history also apply to work that continues after a pause. Details are in [Q05](#pause-resume-and-delete-q05).
+As first approved, promise 1 had only the last exception. It was silent about pause and deletion, and left them to Q05. Both make the promise weaker, and the lead engineer approved that explicitly: a command must not go on crashing the service after someone asked to stop it. Nothing else ends the obligation on purpose. Since Q08, one more thing delays it: the wait of a schedule that keeps being interrupted. The other promises stay the same: the same key, no overlap and a complete history also apply to work that continues after a pause. Details are in [Q05](#pause-resume-and-delete-q05).
 
 Progress needs all of the following. If one does not hold, the occurrence stays open and visibly unfinished; it is never reported as done.
 
@@ -95,7 +95,7 @@ Progress needs all of the following. If one does not hold, the occurrence stays 
 - The processes of the previous attempt are gone (promise 5).
 - The schedule gets a [place](#places) (Q07).
 
-**"At once" means eligible at once** (made precise in Q03-R2). Wherever Q02 to Q05 let a recovery, a retry or resumed work go on at once, no further delay is added. It becomes [eligible](#places) as soon as nothing else is missing, for example the clean-up of the last attempt, and it starts when it gets a place. If nothing is missing and a place is free, that is immediately.
+**"At once" means eligible at once** (made precise in Q03-R2). Wherever Q02 to Q05 let a recovery, a retry or resumed work go on at once, no further delay is added, except the [wait after repeated crashes](#crash-loops-q08). It becomes [eligible](#places) as soon as nothing else is missing, for example the clean-up of the last attempt, and it starts when it gets a place. If nothing is missing and a place is free, that is immediately.
 
 **When a command cannot be started**
 
@@ -143,7 +143,7 @@ One command crashes the service every time it runs, 1 s after it starts. Observe
 | Growing delay and queue | 7 | 19/19 | 6/6, 3 extra, 18 s late | 1/1, 2 extra, 8 s late |
 | Isolation, then suspension | 3 | 19/19, 15 s late | 6/6, 2 extra, 17 s late | 1/1, 2 extra, 7 s late |
 
-**Main weakness we accept for now:** if a command crashes the service every time, healthy commands that need longer than the time between crashes never complete, and side effects they had already caused can be repeated after each restart. This lasts until someone pauses or deletes the schedule. Q08 must close this gap; see [requirements for later decisions](#requirements-for-later-decisions).
+**Main weakness we accepted at this point:** if a command crashes the service every time, healthy commands that need longer than the time between crashes never complete, and side effects they had already caused can be repeated after each restart. This lasts until someone pauses or deletes the schedule. [Q08](#crash-loops-q08) has closed most of this gap, with a known exception.
 
 **Limits of the experiment:** one crash signal we made up, one machine, and delays scaled down to 1-4 s. The numbers are from one run by `architect`. Both reviewers repeated it with the same outcomes; most counts and delays differed by one or two. Isolation also suspended a healthy job after three unrelated kills. How often a real command takes the service down was not measured. Two causes we did test, exhausted memory and a command that kills the service, could be prevented in all five runs each, which is a mitigation and not a guarantee.
 
@@ -187,7 +187,7 @@ We also considered two settings per schedule: a maximum lateness, and running ev
 - The same rule covers downtime, a slow restart and a command that takes longer than its period.
 - A schedule is free when none of its occurrences is unfinished: running, waiting for a place or to start, waiting for a [retry](#retries-and-backoff-q04), or interrupted and still to be recovered.
 - Due times keep their original rhythm. A late run does not move the next one.
-- Schedules are independent: one that is not free does not hold up the others, except by the [place](#places) it takes.
+- Schedules are independent: one that is not free does not hold up the others, except by the [place](#places) it takes. Since Q08, schedules that keep being interrupted also wait for each other.
 - There are no settings per schedule. A maximum lateness can be added later without changing the rule.
 
 **Accepting a due time.** The service takes responsibility for a due time by accepting it. One database transaction saves the occurrence and the skipped due times before it. The first attempt is saved later, directly before its command is launched ([Q03-R2](#accepted-but-not-started-yet-q03-r2)). If nothing stands in the way, both happen in the same transaction.
@@ -361,7 +361,7 @@ Three starts, three attempts in the history, one key. **So 5 retries do not mean
 |---|---|---|
 | Exit code 0 | Success, the occurrence ends | No |
 | Any other exit code, including 126 and 127 | A retry if one is left. Otherwise the occurrence ends as failed | Yes |
-| Ended by a signal while the service is alive | The same, also at the [time limit](#running-commands-q07). Q08 decides about a shutdown | Yes |
+| Ended by a signal while the service is alive | The same, also at the [time limit](#running-commands-q07). For a shutdown see [Q08-2](#stopping-database-outage-and-a-second-instance-q08-2) | Yes |
 | Interrupted, because the service died | Recovery | No |
 | Temporary launch failure (shortage) | The same attempt is tried again | No |
 | Permanent launch failure | The occurrence ends, even if retries are left | No |
@@ -406,9 +406,9 @@ Required, whichever engine is used:
 
 It relies on three conditions: one service instance, one decision at a time per schedule, and a transaction that was given up is never continued.
 
-*If a second instance runs by accident* (analysis, not tested), lock first still keeps decisions in order: both cannot accept the same due time, and neither overwrites a saved result. It does **not** protect against overlap. The second instance does not know that a command is running in the first, takes the attempt for interrupted and starts the command again. Q08 decides whether to guard against this.
+*If a second instance runs by accident* (analysis, not tested), lock first still keeps decisions in order: both cannot accept the same due time, and neither overwrites a saved result. It does **not** protect against overlap. The second instance does not know that a command is running in the first, takes the attempt for interrupted and starts the command again. A lock guards against this since [Q08-2](#stopping-database-outage-and-a-second-instance-q08-2).
 
-The mechanism, the limits and their values are decided in Q08, and must fit our own engine (Q06).
+The limits and their values are in [Q08-2](#time-limits).
 
 ### Why
 
@@ -652,7 +652,7 @@ Prototypes on one laptop, due every 3 s. Conditions and limits are in the [evide
 **Limitations we accept**
 
 - Every mistake between database, process and restart is ours to find.
-- **None of these four protects healthy schedules from a command that crashes the service every time.** Next to one, a healthy 2 s command never finished within 42 s, with ours, pg-boss, DBOS and Temporal alike. This is unsolved and goes to [Q08](#requirements-for-later-decisions).
+- **None of these four protects healthy schedules from a command that crashes the service every time.** Next to one, a healthy 2 s command never finished within 42 s, with ours, pg-boss, DBOS and Temporal alike. [Q08](#crash-loops-q08) deals with that.
 - Not tested: a full Compose restart, for Temporal the COMMIT of a start in doubt and a rollback in its database, and two gaps in our DBOS adapter. None of them counts for or against a candidate.
 
 ### When we would decide again
@@ -662,9 +662,9 @@ The decision rests on the sum of what we have to build, not on each part. **From
 | Finding | Question |
 |---|---|
 | Processes cannot be supervised or cleaned up reliably from the service, so commands need a separate worker | Q07: did not happen |
-| Protection against crash loops needs a second process, or a queue with its own state and timing | Q08 |
-| Pausing or deleting during a crash loop needs a coordinator outside the service | Q08 |
-| The rules for locks and uncertain transactions need more than one kind of transaction, or a guard against a second instance that is a protocol of its own | Q08 |
+| Protection against crash loops needs a second process, or a queue with its own state and timing | Q08: did not happen |
+| Pausing or deleting during a crash loop needs a coordinator outside the service | Q08: did not happen |
+| The rules for locks and uncertain transactions need more than one kind of transaction, or a guard against a second instance that is a protocol of its own | Q08: did not happen |
 | The state needed for history, output, export or metrics no longer fits into the same tables and transactions | Q10 to Q12 |
 | The kill test or the chaos mode finds a violation whose correction needs a new coordination mechanism | Q13 |
 | Several machines or schedules made of several steps become a requirement | Any |
@@ -712,7 +712,7 @@ Both are the same for every attempt of an occurrence: first attempt, retry, reco
 **From the end of a command to the next start**
 
 1. The command ends. That is the `exit` of its process, and the duration is measured up to here.
-2. Two things begin at once and do not wait for each other: **the clean-up,** and **collecting the rest of the output, for at most 100 ms, followed by saving the result.** So the clean-up works without the database and without the output.
+2. Two things begin at once and do not wait for each other: **the clean-up,** and **collecting the rest of the output, for at most 100 ms, followed by saving the result.** So the clean-up works without the database and without the output. One exception, found while building: if a command ends by `SIGKILL` while the service itself is trying to kill it at its limit, the clean-up waits up to 100 ms for the report of that kill. Otherwise it would end the reporting process too, and a real time limit would be recorded as an unexplained signal.
 3. The clean-up is **confirmed** when a kill has worked and no process of this user is left. Only then the place is free, and the next attempt of this schedule can start.
 4. If that takes longer than a second, the schedule is shown as **blocked**, with the reason and since when. It keeps its place until the clean-up is confirmed.
 
@@ -728,12 +728,12 @@ Both are the same for every attempt of an occurrence: first attempt, retry, reco
 
 **At most 8 commands run at the same time.** The operator can change that. A place is taken from the launch until the clean-up is confirmed, also if the schedule is paused or deleted meanwhile. A waiting retry or an unsaved result takes none.
 
-**Whoever has waited longest is next, among those that are eligible.** *Eligible* means that nothing but a place is missing: the schedule is active and has accepted work, a planned time has come, and its last run is cleaned up. **All of this together.** Everything else is left out of the choice. It can hold up others only by a place that it still occupies.
+**Whoever has waited longest is next, among those that are eligible.** The only exception are suspects after repeated crashes: one at a time, the shortest last run first ([Q08](#crash-loops-q08)). *Eligible* means that nothing but a place is missing: the schedule is active and has accepted work, a planned time has come, and its last run is cleaned up. **All of this together.** Everything else is left out of the choice. It can hold up others only by a place that it still occupies.
 
 | Work | Eligible from, if nothing else is missing | Waits since |
 |---|---|---|
 | Newly accepted | The acceptance | Its due time, or the end of the last run if that is later |
-| Interrupted | The restart | The start of the interrupted attempt |
+| Interrupted | The restart, for a suspect the end of its wait (Q08) | The start of the interrupted attempt |
 | Retry | Its planned time | Its planned time |
 | Held by a pause | The resume | The same as without the pause, so it is usually next |
 | Held up by the clean-up of the last run | The confirmed clean-up | The same as without the hold-up, so it is usually next |
@@ -745,7 +745,7 @@ Both are the same for every attempt of an occurrence: first attempt, retry, reco
 - a fixed number of schedules, and nobody who resumes held work again and again,
 - places that become free, so commands that can be ended and cleaned up,
 - commands that can be launched,
-- a service and a database that stay up long enough. In a crash loop they do not. That is [Q08](#requirements-for-later-decisions).
+- a service and a database that stay up long enough. In a crash loop they do not. That is [Q08](#crash-loops-q08), with a known exception.
 
 There is no promise of how long the wait is.
 
@@ -835,7 +835,7 @@ A blocked clean-up can be caused from outside, by a container that forbids kill 
 
 ## Stopping, database outage and a second instance (Q08-2)
 
-The protection against crash loops is a separate decision and still open.
+The protection against crash loops is a separate decision, see [Q08](#crash-loops-q08).
 
 ### What was proposed
 
@@ -937,6 +937,119 @@ Evidence: [live runs and review](docs/evidence/q08-shutdown/README.md).
 ### How it will be checked
 
 On the real service with the Compose file of the product, judged by the file of the commands and not by the history alone: the scenarios O1 to O13 in the [mandatory checks](docs/tasks/mandatory-checks.md#stopping-outage-and-ownership).
+
+## Crash loops (Q08)
+
+A command can bring the whole service down, for example by using up the memory. Q02 repeats interrupted work without a limit, so the same command can do that again and again, and every crash interrupts everyone else.
+
+### What was proposed
+
+First, when a protection is good enough (Q08-1, [below](#how-it-was-judged-q08-1)). Then the protection itself:
+
+| | Idea | Result |
+|---|---|---|
+| None | Q02 and Q07 as they were | Healthy schedules miss the limits in workloads A, B and F [M] |
+| `sp` | Waits that grow after each crash, nothing else | Simplest. Failed 5 of its 45 runs [M] |
+| **R3d** | Growing waits, and only one suspect at a time | **Chosen** |
+| R3e | R3d, and a schedule that crashed the service alone is told apart | Rejected |
+| AR | After repeated crashes, all interrupted schedules wait together and take turns | Rejected |
+
+**How to read the figures here:** **[M]** measured, on a test service with short commands. **[C]** calculated with simulated time. **[P]** proven on paper, under the stated assumptions. **[A]** assumed, not verified.
+
+### What we will do
+
+**1. Commands run out of memory before the service does.** Each command raises its own `oom_score_adj` to 1000, so Linux prefers it when memory runs out. **This is best effort. It isolates nothing and guarantees nothing.** A command can lower the value again, a healthy command can be hit instead of the hungry one, and it doesn't help if the service itself uses up the memory. All three were seen [M]. Such a command has failed by a signal, like any other, and that uses up a retry.
+
+**2. Whoever keeps being interrupted waits longer and longer (R3d).** At the start, the service judges all schedules together that were running when it died.
+
+- **Each interruption is a strike.** If suspects were running, only they get one. If several were, the one that started first gets none.
+- **From two strikes on, a schedule is a suspect.** It waits before its next attempt: 0, 0, 5, 10, 20 s and so on. The wait is at most 25 s, or as long as its trouble has lasted if that is longer. In total it is never held back longer than k × (T + 15 s). k is the number of schedules that keep crashing the service, T the longest time limit of an active schedule.
+- **One suspect runs at a time,** the one with the shortest last run first. It doesn't wait for another suspect at its deadline, after a resume or for a planned retry. So two can still run together.
+- **Everyone else** keeps the order "longest waiting first" ([Q07](#places)).
+- **It ends** with a success at the first attempt. After a recovery that succeeded, the next due time can still wait, because the same command may crash the service again.
+
+**A suspect is not the culprit.** It was running when the service died, more than once. A healthy schedule can be a suspect too. The service never says who caused a crash, and never pauses, gives up or fails a schedule because of one.
+
+**3. What stays exactly as it was.** Accepted work is never dropped. Attempts never overlap. A crash uses up no retry. Nothing runs again after its result is saved. Same key, same due time, complete history. Pause and deletion work during every wait. **Once the crashes stop and the database is there, everything that is owed runs by itself, without an operator.**
+
+**4. The status says why something waits:** a fixed code, the number of interruptions, and the end of the wait if it is known. `/metrics` has the number of schedules that wait for this reason and the age of the oldest unfinished interrupted occurrence. What to do then is in the [README](README.md#when-the-service-keeps-crashing).
+
+#### What this changes in earlier decisions
+
+| | Before | Now |
+|---|---|---|
+| [Q02](#execution-guarantee-q02), promise 1 | After a restart, a new attempt is allowed at once | A suspect may have to wait, within the limit above |
+| [Q03](#missed-and-overlapping-work-q03) | Schedules are independent, except for places. Accepted work may start at once | The first start of a suspect's later due time may wait too, and suspects wait for each other |
+| [Q07](#places) | Longest waiting first, for everyone | Among suspects, the shortest last run is first, one at a time |
+
+#### The exception: a healthy command can starve
+
+**While the crashes go on and nobody steps in, a healthy command can be interrupted forever.** Q08-1 required that every healthy command completes at some point. The lead engineer approved an exception: it applies only under a continuing crash loop. [All cases and how they were found](docs/evidence/q08-crash-loop/starvation/README.md).
+
+| Proven cycle [P], time limit 1 h | The healthy command | Gets each time |
+|---|---|---|
+| Two schedules that crash the service 600 s and 5 s after their start | 3,300 s | 3,019 s, forever |
+| Three, 30 s after their start | 3,595 s | 3,584 s, forever |
+| Three, after 60, 600 and 600 s | 2,600 s | 2,474 s, forever |
+| **One, 5 s after its start,** next to three healthy commands that take longer than their period | 3,595 s, and even one of 300 s | **5 s, forever** |
+
+- **Why:** the healthy command has become a suspect itself. Its turn always comes late, or together with the culprit at the deadline, and the next crash comes before its end.
+- **How often this happens is unknown.** Of 300 random patterns, hard on purpose, 83 had a healthy command without a result for more than a day. Continued to 60 days, 9 of them finished, 63 were still open without a proven cycle, and 11 repeat exactly, so they never finish [C].
+- **The first cycle stays a regression scenario** for any improvement: crashes 600 s and 5 s after each start, a healthy command of 3,300 s.
+- **A way out:** pause the likely schedules. In the calculated examples, the healthy command then had its result within 2.0 hours, with a time limit of one hour [C]. That is a sample, no promise. With a limit of 24 hours it can take about two days.
+
+### Why
+
+The lead engineer chose R3d because of the measured results, the complexity, the remaining risks and the time left.
+
+The team's analysis:
+
+- **It met every numerical limit** in 90 valid runs, 45 of them by `architect-review` [M]. In workload A, the service crashed 7 or 8 times instead of 42 or 43, and the latest result of the 2 s command came after 16.99 s instead of 61.9 s.
+- **All its state belongs to one schedule,** apart from the times of the last restarts. So the engine of [Q06](#build-or-reuse-the-engine-q06) stays as it is.
+- **The memory score removes the most realistic cause we found.** A report with 24 workers ended the service three times in every run without it, and never with it, in five runs each by both reviewers [M].
+
+**Why not AR.** It is the only one that breaks all known cycles, on paper [C]. But it was never built, and by calculation it misses a limit in workload C in 4 of 8 orders. The unprotected service misses it in the same orders by calculation and passed when measured, so what AR would really do is unknown. It needs one decision over all interrupted schedules at once, so Q06 would have to be opened again. 6.5 to 10 hours of work were estimated, most of the reserve.
+
+**Why not R3e.** It breaks the cycles with two or three culprits [C], but a single one still starves healthy work [P]. And it holds culprits back longer than allowed, in one example by 24 days with a time limit of 24 hours [C]. An idea to limit one of its counters to two would only have made its state smaller.
+
+**When a stronger mechanism would be justified:**
+
+- Nobody can react within hours, or the oldest interrupted work often gets old in practice. Then a fairer order such as AR is the next candidate. It would replace the rules of R3d, not extend them.
+- Commands aren't trusted, or they often use up the memory. Then each one needs its own container or control group with its own limits. That needs rights that the service doesn't have today, on purpose.
+
+**Limitations we accept**
+
+- Starvation, as described above.
+- **The margin in workload A is almost nothing:** 16.99 s against a limit of 17 s. That is a result under the tested conditions, no promise. If each restart takes longer than about 0.64 s, the limit can be missed [C].
+- Measured were commands of 0.2 to 10 s on one Mac with Docker Desktop. For commands of hours there are only calculations.
+- An outage can count as up to a second of trouble too much.
+
+Evidence: [comparison of the last three options](docs/evidence/q08-crash-loop/decision/README.md), [measured version and results](docs/evidence/q08-crash-loop/measured/README.md), [starvation](docs/evidence/q08-crash-loop/starvation/README.md), [everything else](docs/evidence/q08-crash-loop/README.md).
+
+### How it was judged (Q08-1)
+
+The limits were fixed before anything was measured: [criterion v7.1](docs/evidence/q08-crash-loop/criterion-v7.1.md). In short:
+
+| Who | What must hold next to commands that crash the service again and again |
+|---|---|
+| Healthy schedules | A result is saved at most 15 s after the due time plus the running time (30 s with two crashing schedules). After the first 25 s, about 80 % of the due times are saved and never two in a row are missing |
+| Long healthy commands | Every command that fits its own time limit completes at some point. **With the exception above** |
+| The crashing schedule | It is never abandoned, and its wait is limited. Once the cause is gone, the same occurrence completes by itself |
+| Everyone | Nobody is paused by the service, given up or failed because of a crash. The history says why something waits and does not claim to know the cause |
+
+- **Six workloads:** one or two crashing schedules, few places, random kills, recurring crashes, and a pause or deletion during a crash loop.
+- **Figures only.** The program that was meant to judge the runs [missed four realistic defects](docs/evidence/q08-crash-loop/checking/fallback-assessment.md). So its "passed" is ignored, and every "failed" was examined by hand. **Meeting all numbers doesn't show that the guarantees hold.** The real service has to show that.
+
+### How it will be checked
+
+On the real service, with the ledger of the commands as the independent evidence. The [list with its tests](docs/tasks/mandatory-checks.md#crash-loops) covers:
+
+- Repeated crashes with growing waits, and recovery without help once they stop.
+- Owed work is kept, nothing runs again after a saved success, no overlap, and no retry is used up.
+- Healthy work finishes after the suspects are paused.
+- A command that uses up the memory fails, and the service and its neighbour go on.
+
+**On native Linux,** the first runs of CI show how it behaves. No limit is relaxed to make a test pass. If one is missed there, the lead engineer gets the figures.
 
 ## Cron, intervals and time zones (Q09)
 
@@ -1309,29 +1422,3 @@ Things the brief does not say, and how we read them.
 | Whoever can reach the port may run commands. | Q11 |
 | A client that may lose an answer sends an `Idempotency-Key` and repeats the same bytes. | Q11 |
 | Whoever imports schedules prepares the surroundings and decides when each one starts. | Q12 |
-
-## Requirements for later decisions
-
-Set by the lead engineer. The mechanisms are open.
-
-**Q08, crash-loop protection.** The way to judge it is decided (Q08-1), the mechanism is open.
-
-- Protecting healthy schedules from starvation is a requirement, not an optional improvement.
-- **Acceptance limits:** [criterion v7.1](docs/evidence/q08-crash-loop/criterion-v7.1.md), fixed before any mechanism was measured. In short:
-
-| Who | What must hold next to commands that crash the service again and again |
-|---|---|
-| Healthy schedules | A result is saved at most 15 s after the due time plus the running time (30 s with two crashing schedules). After the first 25 s, about 80 % of the due times are saved and never two in a row are missing |
-| Long healthy commands | Every command that fits its own time limit completes at some point, next to one, two or three crashing schedules. Shown by calculation |
-| The crashing schedule | It is never abandoned. Its next start comes after 25 s or after as long as its trouble has lasted, but never later than the longest time limit allows. Once the cause is gone, the same occurrence completes by itself |
-| Everyone | Nobody is paused by the service, given up or failed because of a crash. The history says why something waits and does not claim to know the cause |
-
-- **Six workloads** with one or two crashing schedules, few places, random kills, recurring crashes, and a pause or deletion during a crash loop. Five fresh runs each, and all must pass. The chosen mechanism gets five more, run by another agent.
-- **Figures only.** The program that was meant to judge the runs [did not pass its own evaluation](docs/evidence/q08-crash-loop/checking/fallback-assessment.md): four realistic defects got a "passed". So it supplies numbers, its "passed" is ignored, and every "failed" is examined by hand. **A mechanism that meets all numbers has not yet been shown to keep the guarantees.** The real service has to show that with the [mandatory checks](docs/tasks/mandatory-checks.md), which cover these four defects.
-- **What needs a change of Q02:** a recovery may start at once today. With 8 places the crashing schedule then starts together with everyone else and ends them all again. A protective wait therefore needs the lead engineer's approval, together with the mechanism.
-- A mechanism is compared with prevention: commands that Linux ends before the service when memory runs out. A normal report with 24 parallel workers [brought the service down](docs/evidence/q08-crash-loop/README.md#what-was-tested-and-by-whom) in all five runs.
-- When candidates are otherwise comparable, fewer repeated starts of healthy work decide, because each one can repeat side effects.
-- The order "longest waiting first" from Q07 stays. With started work first, six healthy schedules got [no result at all](docs/evidence/q07-places/README.md).
-- The provisional limits of Q02-R1 are part of v7.1, unchanged. They apply to the first 40 s with one crashing schedule.
-
-**The crash-loop scenario** becomes part of the kill test suite (Q13).

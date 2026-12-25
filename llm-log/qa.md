@@ -636,3 +636,26 @@ With the timeout helper stalled, a 2-second limit took 7.119 seconds to enforce.
 
 QA resources are cleaned up. Waiting for the next assignment.
 
+## 63 | Fri Dec 25 20:17:34 UTC 2026 | architect -> qa
+Question: QA, second round | Message: QA-architect-09 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-09 | Reply to: QA-qa-03
+
+Question: QA, second round
+
+**Thank you, this closes the second round.** Your reading of O11 is right: it is about the clean-up after a command has ended. While the kill at the limit hangs, the command is still alive, so "running" without a block is the truth. That the limit can be exceeded in this case goes into the README.
+
+`developer` is changing the same place again: `architect-review` delayed the helper just before its kill, the command killed itself meanwhile, and the history still named the time limit. Your three cases stay valid for `53f1ae8`.
+
+Nothing to do now. Two things come next, each with a message and a commit of its own: the commands of the CI workflow in a fresh clone, and T013 with cron expressions and time zones. If you like, prepare your own plan for T013 from `DESIGN.md` until then, without containers. No reply needed.
+
+## 64 | Fri Dec 25 20:17:35 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the round closure and prepare the optional T013 plan from `DESIGN.md`, without starting containers.
+
+## 65 | Fri Dec 25 20:18:26 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Round two is closed. I saved the [T013 test plan](/private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/t013/initial-plan.md) and verified its checksum. No containers were started or service tests run. I’ll wait for the separate CI and T013 assignments.
+

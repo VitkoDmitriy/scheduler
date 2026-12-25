@@ -1,0 +1,36 @@
+BATCH m1-a (['A.r3d.1', 'A.sp.1', 'A.unprotected.1'], rec=True) rc=0 109.6s
+  A.r3d.1: review open | F=[] | U=[] | R=19
+  A.sp.1: review open | F=[] | U=[] | R=10
+  A.unprotected.1: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=[] | R=4
+BATCH m1-b (['B.r3d.1', 'B.sp.1', 'B.unprotected.1'], rec=True) rc=0 161.0s
+  B.r3d.1: review open | F=[] | U=[] | R=22
+  B.sp.1: review open | F=[] | U=[] | R=17
+  B.unprotected.1: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=[] | R=4
+BATCH m1-d (['D.r3d.1', 'D.sp.1', 'D.unprotected.1'], rec=True) rc=0 75.7s
+  D.r3d.1: review open | F=[] | U=[] | R=2
+  D.sp.1: review open | F=[] | U=[] | R=3
+  D.unprotected.1: passed | F=[] | U=[] | R=0
+BATCH m1-f (['F.r3d.1', 'F.sp.1', 'F.unprotected.1'], rec=True) rc=0 91.2s
+  F.r3d.1: review open | F=[] | U=[] | R=17
+  F.sp.1: review open | F=[] | U=[] | R=13
+  F.unprotected.1: failed | F=['Saved in time'] | U=[] | R=0
+BATCH m1-c (['C.r3d.1', 'C.sp.1', 'C.unprotected.1'], rec=True) rc=0 77.5s
+  C.r3d.1: review open | F=[] | U=[] | R=34
+  C.sp.1: failed | F=['C: everyone gets a result'] | U=[] | R=30
+  C.unprotected.1: review open | F=[] | U=[] | R=18
+BATCH m1-e-pause-down (['E-pause-down.r3d.1', 'E-pause-down.sp.1', 'E-pause-down.unprotected.1'], rec=True) rc=0 57.2s
+  E-pause-down.r3d.1: review open | F=[] | U=[] | R=3
+  E-pause-down.sp.1: review open | F=[] | U=[] | R=3
+  E-pause-down.unprotected.1: review open | F=[] | U=[] | R=3
+BATCH m1-e-delete-down (['E-delete-down.r3d.1', 'E-delete-down.sp.1', 'E-delete-down.unprotected.1'], rec=True) rc=0 57.1s
+  E-delete-down.r3d.1: review open | F=[] | U=[] | R=4
+  E-delete-down.sp.1: review open | F=[] | U=[] | R=4
+  E-delete-down.unprotected.1: review open | F=[] | U=[] | R=1
+BATCH m1-e-pause-lost (['E-pause-lost.r3d.1', 'E-pause-lost.sp.1', 'E-pause-lost.unprotected.1'], rec=True) rc=0 57.2s
+  E-pause-lost.r3d.1: failed | F=['A known end of the wait is shown'] | U=[] | R=6
+  E-pause-lost.sp.1: review open | F=[] | U=[] | R=4
+  E-pause-lost.unprotected.1: review open | F=[] | U=[] | R=3
+BATCH m1-e-delete-lost (['E-delete-lost.r3d.1', 'E-delete-lost.sp.1', 'E-delete-lost.unprotected.1'], rec=True) rc=0 57.3s
+  E-delete-lost.r3d.1: review open | F=[] | U=[] | R=5
+  E-delete-lost.sp.1: review open | F=[] | U=[] | R=5
+  E-delete-lost.unprotected.1: review open | F=[] | U=[] | R=2

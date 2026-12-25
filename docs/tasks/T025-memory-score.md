@@ -1,6 +1,6 @@
 # T025 Linux ends a command before the service when memory runs out
 
-**PROVISIONAL.** Allowed by the lead engineer before the decision on Q08 (`llm-log/architect.md`, entry 655). **Only on the branch `crash-loop`, never on `implementation`.**
+**Approved with [Q08](../../DESIGN.md#crash-loops-q08)** (`llm-log/architect.md`, entry 741). It goes to `implementation` like every other ticket.
 
 **Objective:** a command that uses up the memory ends itself, not the service with all its neighbours.
 

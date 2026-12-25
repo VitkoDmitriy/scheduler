@@ -1,5 +1,7 @@
 # Q08, which protection? The three alternatives compared
 
+**Decided on 2026-12-25: C,** with all exceptions listed here (`llm-log/architect.md`, entry 741). The text below is the comparison as it was before the decision.
+
 Set by the lead engineer (`llm-log/architect.md`, entry 668): only existing proposals, one hour at most, no new design, prototype or measurement. **[M]** measured, **[C]** calculated, **[P]** proven on paper under the stated assumptions, **[E]** estimated, **[?]** unknown.
 
 In all three, commands get a score that makes Linux choose them before the service when memory runs out (T025). **That makes one kind of crash rarer. It guarantees and isolates nothing:** a command can lower its own score, and a healthy command or even the service can still be hit.

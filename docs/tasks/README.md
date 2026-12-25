@@ -14,14 +14,16 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | DONE |
 | [T007](T007-launch-failures.md) | Commands that cannot be started | T006 | DONE |
 | [T008](T008-skipped-due-times.md) | Skipped and awaiting due times, explained | T006 | DONE |
-| [T009](T009-places-time-limit.md) | Places, order and time limit. Two corrections are open, see entries T009-architect-03 and T009-architect-04 | T006 | IN_PROGRESS |
+| [T009](T009-places-time-limit.md) | Places, order and time limit | T006 | DONE |
 | [T010](T010-retries.md) | Retries with backoff | T007, T009 | DONE |
 | [T011](T011-pause-resume.md) | Pause and resume | T010 | DONE |
 | [T012](T012-delete.md) | Delete | T011 | DONE |
 | [T021](T021-ci.md) | One command for all tests, and CI. **Part 1 comes first,** right after the corrections of T008 and T009 | part 2: T026, T020 | READY |
-| [T013](T013-cron.md) | Cron expressions and time zones | T008 | READY |
+| [T013](T013-cron.md) | Cron expressions and time zones | T008 | DONE |
 | [T014](T014-output.md) | Output of commands | T010 | READY |
 | [T015](T015-export-import.md) | Export and import | T012, T013, T016 | READY |
+| [T025](T025-memory-score.md) | Linux ends a command before the service when memory runs out | T010 | READY |
+| [T017](T017-crash-loop.md) | Crash loops: healthy schedules go on | T011, T012, T025 | READY |
 | [T016](T016-http-contract.md) | Request keys and the final form of answers | T003, better after T012 | READY |
 | [T018](T018-ownership-outage.md) | One owner, and a database that is away | T012 | READY |
 | [T019](T019-finding-work.md) | Finding due work: prompt, and no busy loop | T018 | READY |
@@ -30,20 +32,13 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | READY |
 | [T020](T020-chaos.md) | Chaos mode | T012, T014, T018, T026 | READY |
 
-**Provisional, only on the branch `crash-loop`.** Allowed before the decision on Q08 (entry 655). Nothing of it goes to `implementation` or `main` until the lead engineer has decided.
-
-| ID | Ticket | Needs | Status |
-|---|---|---|---|
-| [T025](T025-memory-score.md) | Linux ends a command before the service when memory runs out | T010 | READY |
-| [T017](T017-crash-loop.md) | Crash loops: healthy schedules go on | T011, T012, T025 | READY |
-
 **Planned, waiting for a decision.** These get a ticket as soon as the question is decided.
 
 | ID | Ticket | Waits for |
 |---|---|---|
 | T022 | README: run, test, API, "What I did not finish", time spent. Known details to mention: `startedAt` can move 1 to 5 ms earlier after a kill. A time limit can be exceeded by some seconds if the kill itself hangs. Stop a running installation before the tests | All |
 
-**Order** (entry 668): T009 to T012, then T025 on `crash-loop`, T013, T016, T015, T014, T018, T024, T019, T023, T017, T026, T021, T020. `qa` starts its second round with the commit of T012.
+**Order** (entries 668 and 741): the points about the history (T012-architect-01, -02, T008-architect-04), T025, T017, T016, T015, T014, T018, T024, T019, T023, T026, T020 with part 2 of T021. If something is blocked, the next one that isn't.
 
 **First milestone:** T002 to T004. `docker compose up` starts, a schedule can be created, its command runs, and the saved result can be read. From then on, an independent QA agent can start.
 

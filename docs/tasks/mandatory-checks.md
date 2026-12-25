@@ -82,6 +82,22 @@ Every status is compared with independent evidence: the ledger of the commands a
 
 S2 and S3 come from a real finding: the test service of Q08 said "no place" while places were free ([review](../evidence/q08-crash-loop/checking/manual-review/final/README.md)).
 
+## Crash loops
+
+Required by the lead engineer with Q08 (`llm-log/architect.md`, entry 741). On the real service, with the ledger as the independent evidence. **A test that already covers a row is extended or named, not written again.** No limit is relaxed to make one pass.
+
+| | Check | Expected | Ticket |
+|---|---|---|---|
+| C1 | The service is killed again and again after the start of the same schedule | The waits grow as decided. The status shows code, number and end of each wait, and the next start matches | T017 |
+| C2 | The crashes stop, nobody does anything | The same occurrence completes by itself, with its original due time and key | T017 |
+| C3 | Work that is owed during all crashes, also of suspects that wait | Nothing is dropped, skipped or given up. No retry is used up | T017 |
+| C4 | A success is saved, then more crashes | No further start for this key (O12) | T017, with the kill test |
+| C5 | Several schedules and crashes | Never two processes of one schedule, never more than the places, one suspect at a time except in the cases that are allowed | T017 |
+| C6 | A healthy command is itself a suspect. The likely schedules are paused, each pause is confirmed | It gets its result. The paused ones start nothing, and after their resume they go on with the same key | T017 |
+| C7 | A command uses up the memory of the container | It fails by a signal, or its shell reports the failure of its child. The service isn't restarted, a neighbour isn't interrupted, the retry comes. Without the score, the same test fails | T025 |
+
+**The proven cycle** (crashes 600 s and 5 s after the start, a healthy command of 3,300 s, [case 1](../evidence/q08-crash-loop/starvation/README.md)) stays the regression scenario for any later improvement. It is a calculation of days, no test in CI.
+
 ## Repeating a creation or an import
 
 Required by the lead engineer with Q11 and Q12 (`llm-log/architect.md`, entry 579). The details are in the tickets.

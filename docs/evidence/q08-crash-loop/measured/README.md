@@ -7,4 +7,18 @@ Frozen on 25 December 2026, 16:17:27 UTC, before the first official run. Checksu
 
 **Differences to the product,** which the provisional implementation has to solve (T017): one time limit for all schedules (60 s), boot times in a file in the container, and a heartbeat every 250 ms.
 
-The results follow with the decision. No candidate is approved.
+## Results
+
+**R3d met every numerical limit in 90 valid runs. That says nothing about the execution guarantees,** which the real service has to show.
+
+| | Runs | Result | Where |
+|---|---|---|---|
+| R3d, by `architect` | 45, five for each of nine workloads. Two of them repeated | All limits met. Every automatic "failed" is a false alarm | [table](results/table-final.txt), [repeated runs](results/table-repeat.txt), [each "failed" examined by hand](results/hand-checks.md) |
+| R3d, by `architect-review` | 45 more, with its own evaluation | All limits met. Closest: 16.985 s, limit 17 s (A.6, medium) | [repetition](results/repetition/SERIES.md), [figures](results/repetition/runs.tsv) |
+| `sp` | 45 | Failed in A.4, B.4, C.1, C.3 and C.4 | The same table |
+| Unprotected | 45 | Failed in all runs of A, B and F | The same table |
+| Memory score | 5 with and 5 without by `architect-audit`, 20 runs by `architect-review` | The service dies three times without it, never with it. A command can undo it, a healthy one can be hit | [memory](results/memory/README.md) |
+
+**The two repeated runs** (F.3, E-pause-lost.3) had recorded nothing: a deadlock in the preparation of the measurement, before the first command. The raw data is in `series.tar.gz`, `repetition/raw.tar.gz` and `memory/*.tar.gz`.
+
+**Conditions:** one Mac with Docker Desktop on arm64. Commands of 0.2 to 10 s. The longest restart in the series of `architect` took 0.78 s, in workload A 0.36 s.

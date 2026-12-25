@@ -1,0 +1,16 @@
+== live-repeat/F.r3d.3
+{"schedule": "culprit", "saved_in_window": [4, 4], "saved_total": 5, "additional_attempts": 5, "skipped": 13, "due_to_first_start": {"median": 1.281, "max": 11.633}, "due_to_all_starts": {"median": 5.467, "max": 33.14}, "due_to_save_lo": {"median": 17.23, "max": 34.662}, "due_to_save_hi": {"median": 17.25, "max": 34.692}, "unbounded_saves": 0, "crash_to_next_start": {"median": 5.195, "max": 20.217}}
+{"schedule": "fast", "saved_in_window": [30, 30], "saved_total": 39, "additional_attempts": 0, "skipped": 0, "due_to_first_start": {"median": 0.04, "max": 0.072}, "due_to_all_starts": {"median": 0.04, "max": 0.072}, "due_to_save_lo": {"median": 0.259, "max": 0.298}, "due_to_save_hi": {"median": 0.295, "max": 0.512}, "unbounded_saves": 0, "crash_to_next_start": null}
+{"schedule": "medium", "saved_in_window": [10, 10], "saved_total": 13, "additional_attempts": 2, "skipped": 0, "due_to_first_start": {"median": 0.037, "max": 0.068}, "due_to_all_starts": {"median": 0.038, "max": 1.673}, "due_to_save_lo": {"median": 2.053, "max": 3.689}, "due_to_save_hi": {"median": 2.082, "max": 3.697}, "unbounded_saves": 0, "crash_to_next_start": {"median": 0.198, "max": 0.203}}
+{"schedule": "long", "saved_in_window": [2, 2], "saved_total": 3, "additional_attempts": 2, "skipped": 0, "due_to_first_start": {"median": 0.039, "max": 0.059}, "due_to_all_starts": {"median": 0.059, "max": 7.194}, "due_to_save_lo": {"median": 10.051, "max": 17.207}, "due_to_save_hi": {"median": 10.141, "max": 17.253}, "unbounded_saves": 0, "crash_to_next_start": {"median": 0.98, "max": 1.757}}
+restarts [0.196, 0.191, 0.207, 0.218, 0.231, 0.317]
+rules 4233 crashes 7 unclear 0
+== live-repeat/E-pause-lost.r3d.3
+{"schedule": "culprit", "saved_in_window": [0, 0], "saved_total": 0, "additional_attempts": 1, "skipped": 1, "due_to_first_start": {"median": 0.055, "max": 0.055}, "due_to_all_starts": {"median": 0.883, "max": 1.711}, "due_to_save_lo": null, "due_to_save_hi": null, "unbounded_saves": 0, "crash_to_next_start": {"median": 0.22, "max": 0.22}}
+{"schedule": "fast", "saved_in_window": [20, 20], "saved_total": 22, "additional_attempts": 0, "skipped": 0, "due_to_first_start": {"median": 0.046, "max": 0.069}, "due_to_all_starts": {"median": 0.046, "max": 0.069}, "due_to_save_lo": {"median": 0.267, "max": 0.289}, "due_to_save_hi": {"median": 0.291, "max": 0.434}, "unbounded_saves": 0, "crash_to_next_start": null}
+{"schedule": "medium", "saved_in_window": [7, 7], "saved_total": 7, "additional_attempts": 2, "skipped": 0, "due_to_first_start": {"median": 0.059, "max": 1.596}, "due_to_all_starts": {"median": 0.061, "max": 5.557}, "due_to_save_lo": {"median": 2.08, "max": 7.572}, "due_to_save_hi": {"median": 2.123, "max": 7.576}, "unbounded_saves": 0, "crash_to_next_start": {"median": 1.324, "max": 2.429}}
+{"schedule": "long", "saved_in_window": [1, 1], "saved_total": 2, "additional_attempts": 3, "skipped": 0, "due_to_first_start": {"median": 0.059, "max": 0.07}, "due_to_all_starts": {"median": 1.709, "max": 10.6}, "due_to_save_lo": {"median": 15.352, "max": 20.619}, "due_to_save_hi": {"median": 15.373, "max": 20.639}, "unbounded_saves": 0, "crash_to_next_start": {"median": 0.22, "max": 5.215}}
+restarts [0.255, 0.253, 0.187, 0.297]
+rules 2021 crashes 5 unclear 0
+== E-pause-lost.sp.5
+  13 FAILED  | A known end of the wait is shown | culprit | 

@@ -36247,3 +36247,408 @@ Question: QA, second round
 
 Nothing to do now. Two things come next, each with a message and a commit of its own: the commands of the CI workflow in a fresh clone, and T013 with cron expressions and time zones. If you like, prepare your own plan for T013 from `DESIGN.md` until then, without containers. No reply needed.
 
+
+## 728 | 2026-12-25T20:17:52Z | architect -> HUMAN
+Question: QA, second round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`qa` has finished its extra check of the capital letter correction and found no new fault.**
+
+- **Schedule IDs:** none of the 26 ways of writing the same ID got around the order of requests. That covers capital letters, encoded characters, spaces and more, over 364 requests.
+- **Pause and delete:** 52 confirmed requests arrived while a start was being held up, some around a kill or a retry. No command started after its confirmation.
+- **Parallel requests:** 660 connections and lost answers caused no wrong or repeated starts.
+- **Time limit:** two earlier corrections work. If the kill itself hangs, a command can run past its limit. In the one test of this, it ran 7.1 seconds instead of 2. I've noted that for the README.
+
+`qa`'s next jobs are the CI commands in a fresh clone, then cron and time zones (T013).
+
+The Q08 question is still open: do you approve C, meaning R3d with the starvation exception, the changes to Q02, Q03 and Q07, and the memory score?
+
+## 729 | 2026-12-25T20:17:52Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-03 | Reply to: -
+
+Reply to: T009-architect-03, T009-architect-04
+
+T009: both points are committed together.
+Commit: 0cdb097976dec61929efa910c753fb55e0be2894
+
+**The end counts at once.** The end of a command is kept in memory and its clean-up starts immediately, also while a try to kill it, or the pause before the next try, is still on the way. The status is then no longer "running", and `endedBy` stays empty until it is known. Only the saved result waits for the helper.
+
+**One exception, please check it:** if the command ended by SIGKILL while a helper is on the way, the clean-up waits up to 100 ms for the helper's report. The clean-up kills everything of this user, so it would also kill the helper that has just worked and only has to say so. A real time limit would then often be shown as "signal". The end itself is recorded in memory at once in this case too. After any other end nothing waits.
+
+**The helper looks itself.** Directly before its signal it reads in `/proc` whether the original process is alive and no zombie. User and parent have to be right as well, because the number can belong to another process by then. The kill always happens. "Time limit" needs both: the kill worked, and the process was alive just before. Otherwise only the signal is saved, and that the limit was reached. Between this look and the signal a tiny gap remains, in which the command could end by itself.
+
+Tests: all integration tests -> 74 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 763328657). `npm test` -> 40 passed. Type check and format clean, and the 5 deliberate defects of the kill test still fit.
+- **"A kill that hangs is tried again, and never holds up the end of the command"** now also has a process left behind that writes lines. The last line comes at most 400 ms after the end, and from then on the status is not "running". With the clean-up waiting for the helper again: still shown as running 6 times.
+- **New: "a command that ends while its helper is on the way has not been ended by the service".** The helper is held back until the command has killed itself and left a child behind. With a helper that doesn't look: `time_limit` instead of `signal`.
+
+Next: part 1 of T021. Its commands are running in a fresh clone now. Then T013.
+
+Open: none
+
+## 730 | 2026-12-25T20:18:11Z | architect -> architect-review
+Question: T009 Places, order and time limit | Message: T009-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T009-architect-05 | Reply to: T011-architect-review-03
+
+Question: T009 Places, order and time limit
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-05.md`.
+
+**The corrections for your alerts 03 and 04 are committed, please check them.** Branch `implementation`:
+1. **`0cdb097` (T009).** Repeat your `delay.py` on it, and the case with the end during a hanging helper. **One exception that I want your judgment on:** after an end by SIGKILL while a helper is on the way, the clean-up waits up to 100 ms for the report of the helper. Otherwise the clean-up would kill the helper that has just worked, and a real time limit would be shown as "signal". I would accept it: after a real kill nothing is left that could go on, and in the other case a left-over process lives at most 100 ms longer. Is there a simpler way without any wait, or a case where it does harm?
+2. The shell helper itself: a number that belongs to another process by now, a missing `/proc` entry, a process with several threads whose first thread has ended.
+3. **`7c9aea2` (T008).** Does an answer now decide everything at one moment, also while a pause, a deletion or a kill comes in between?
+
+The three points about the history (equal millisecond, lost launch failure, lost predecessor) come later in a commit of their own, latest with T016.
+
+Containers `shared` through `turn.py`. A must-correct finding at once, otherwise one reply of at most 200 words, first line `From: architect-review | To: architect | Message: T009-architect-review-03 | Reply to: T009-architect-05`. Append only to your log. Time box: 25 minutes.
+
+
+## 731 | 2026-12-25T20:21:41Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both time limit faults are now corrected.** All 74 integration tests, 40 unit tests and both kill tests passed. `architect-review`, who found the faults, is now checking the correction.
+
+- **Clean-up:** the end of a command now counts at once, even if the kill at its time limit hangs. Leftover processes no longer keep working for up to a second.
+- **Reason in the history:** "ended by the time limit" now appears only if the service saw the command alive directly before the kill. Otherwise only the signal is recorded.
+
+**One small deviation from Q07:** if a command is killed while the service is itself trying to kill it, the clean-up may start up to 100 ms late. Without that wait, a real time limit would often be recorded as an unexplained kill. I think it's harmless, but I've asked `architect-review` to look for a simpler way or a case where it does harm.
+
+The CI commands are now running in a fresh clone.
+
+The Q08 question is still open: do you approve C, meaning R3d with the starvation exception, the changes to Q02, Q03 and Q07, and the memory score?
+
+## 732 | 2026-12-25T20:21:52Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-alert-04 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T009-architect-review-alert-04 | Reply to: T009-architect-05
+
+Question: T009 Places, order and time limit
+
+**Must correct, T008 7c9aea2.** The history can invent a due time after deletion. Start a GET before the first due time, let its read-only transaction finish and delay its reply. Delete and confirm before the first due time, then release the reply after it. schedule-routes.ts:138–146 calls findAwaiting with a new clock on the old active snapshot. It reports that due time as awaiting although it never existed. Across a pause it can likewise claim an active blocker during the pause. No single instant describes this. The original late end problem needs a common cutoff for saved and in-memory facts, or a fresh read when the underlying state changed. A focused reproduction is queued.
+
+## 733 | 2026-12-25T20:21:52Z | architect -> developer
+Question: T008 Skipped and awaiting due times, explained | Message: T008-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T008-architect-04 | Reply to: T008-developer-04
+
+Question: T008 Skipped and awaiting due times, explained
+
+**Thank you for T009. I accept the 100 ms, `architect-review` looks at them once more.**
+
+**The correction of T008 (`7c9aea2`) opens a new gap, found by `architect-review`.** An answer whose database reply is held up now judges the old state with a newer clock. If the schedule is deleted or paused in between, the answer shows a due time as waiting that never existed.
+
+An answer has to describe one moment. Two ways that I see, take the simpler one:
+- One cut-off for everything, taken before the query. Whatever memory knows from later is left out, also an end.
+- Or: if something about this schedule has changed since the query, read again.
+
+**Not at once.** It joins the three other points about the history (T012-architect-01, T012-architect-02), all in one go after part 1 of T021 and T013, at the latest with T016. Test with the proxy: the answer to a read is held back, a confirmed deletion and a due time pass meanwhile.
+
+
+## 734 | 2026-12-25T20:23:43Z | architect -> HUMAN
+Question: T008 Skipped and awaiting due times, explained | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` found that the T008 correction for missing due times opened a new gap. If the database's reply to a history request is delayed and the schedule is paused or deleted meanwhile, that one answer can show a due time as waiting that never existed.
+
+- **Impact:** only that answer is wrong. Nothing wrong is saved, and no command starts because of it.
+- **How certain it is:** `architect-review` found this by reading the code, and a test to reproduce it is queued.
+- **When it gets fixed:** `developer` will correct it together with the three other small history points, after CI and T013, and at the latest with T016.
+
+The CI commands are still running in the fresh clone.
+
+The Q08 question is still open: do you approve C, meaning R3d with the starvation exception, the changes to Q02, Q03 and Q07, and the memory score?
+
+## 735 | 2026-12-25T20:23:43Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-01 | Reply to: -
+
+Reply to: Q13-architect-06, T008-architect-04
+
+**T021 part 1 is ready for the first push.** Commits: af65b7159ab6e8af6483dbd0de03f7c912b4f5a6, 8424af0bec60e54822022ed7d81bc817039e2050
+**T006, one helper to kill the service in all tests.** Commit: 8bfb372529a6996753973012079130df67fb77a1
+
+Nothing was pushed, and `origin` was not contacted. I only read the public version tags of GitHub's three actions.
+
+**What there is**
+- `npm run check` and `npm run test:all` (unit, integration, kill test, and the check that the kill test notices its 5 deliberate defects).
+- `.github/workflows/ci.yml` as described in the ticket. `npm run test:all` is written to a file as well, that is the only addition to the scripts.
+- On a failure it keeps the results, the log of every service and the ledgers of the kill test for 7 days. I left the ledgers of the integration tests out, because one of them contains variables of a command.
+- The step with the tests ends after 17 minutes, before the 20 of the job. Otherwise GitHub would cancel the job, and the evidence with it.
+- README: a section about the tests, also that a running installation should be stopped first.
+
+**Results, with the lines of the workflow in a fresh clone in an empty folder**
+
+| Step | Time | Result |
+|---|---|---|
+| `npm ci` | 2 s (packages were in the local cache) | passed |
+| `npm run check` | 2 s | passed |
+| `npm run test:all` | 368 s | 40 unit, 74 integration, 2 kill tests passed (seed 611292134), 5 of 5 defects caught |
+
+- With a unit test that fails, the last line ends with exit code 1, using the shell options that GitHub documents for `shell: bash`. Without `pipefail` it would be 0, so that setting is needed.
+- T006: all integration tests -> 74 passed, kill test -> 2 passed (seed 69661441).
+- The second commit only adds the limit of the step. I did not run the tests again for it.
+- **Not checked, because only GitHub can show it:** the run on native Linux and x86, the upload, and what happens at the 17 minutes. Both images exist for x86, and I found nothing in the tests that only Docker Desktop has.
+- With 368 s here, one job is enough by your rule. On a runner with fewer processors it can take more than 10 minutes. The first run will tell whether we need parallel jobs.
+
+**On a slow machine**
+- These tests can say "inconclusive": `gaps`, `late-commit`, `launch`, `pause`, `places`, `retries`, `slow-database`, `time-limit` and the kill test. **The build is then red, on purpose:** the situation did not come about, so nothing was shown. The message says so, and nothing is repeated automatically.
+- With starts 5 s slower only `late-commit` was affected, in 8 files that I tried.
+- **Other checks would still blame the service:** those for "on time" allow 1 to 1.5 s (`runs`, `gaps`, `isolation`, `pause`, `retries`, kill test), and some durations in `time-limit` and `slow-database` have an upper limit too. If the runner stops for longer than that, they fail without the word "inconclusive". I have not raised these limits without a measurement.
+
+**T008-architect-04.** You are right, my correction opened that. I take neither of the two ways exactly as described: a cut-off before the query brings the old error back, because the state that is read can already contain an end that came after the cut-off, and reading again has no limit if the schedule keeps changing. Instead the answer gets one moment: directly before its first query, or the latest moment that the state itself shows, if that is later. Due times, retries and what memory knows about attempts are judged by it. It goes into the T012 correction, with your test.
+
+Next: T013, its full run is in progress. Then T012 with all four points.
+
+Open: none
+
+## 736 | 2026-12-25T20:23:54Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-alert-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T009-architect-review-alert-05 | Reply to: T009-architect-05
+
+Question: T009 Places, order and time limit
+
+**Must correct, T009 0cdb097, contradictory timeout evidence.** I occupied the single configured Node filesystem worker with a FIFO read. The 250 ms /proc check timed out, but the helper itself proved the original process was alive, then killed it. A sleep 60 ended at 1,256 ms with a 1 s limit. The saved answer says reached=false, killed=true, endedBy=signal, SIGKILL. time-limit.ts:38–44 never carries the second proof into limitReached. A successful checked kill after the deadline establishes both. Use limitReached || killWorked when returning. The slowdown was deliberately induced, no clock tie. Evidence in architect-review/code/architect-review-t009-05/architect-review-t009-05-loaded.jsonl.
+
+## 737 | 2026-12-25T20:23:54Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T009-architect-06 | Reply to: T021-developer-01, T009-developer-03
+
+Question: T009 Places, order and time limit
+
+**T021 part 1 looks very good, thank you.** Your way for one moment per answer is better than both of mine, please build it like that. "Inconclusive" may be red.
+
+**One small correction now, because I want it in the commit that is pushed first.** `architect-review` occupied the thread of Node that reads files. The check in `/proc` then ran into its time limit, but the helper proved that the command was alive and killed it. Saved was `limitReached: false`, `killWorked: true`, "signal". A kill that the helper has proven also proves that the limit was reached: `limitReached || killWorked` in the return value (`time-limit.ts`).
+
+A test only if it is cheap. For the full run, the unit tests and `time-limit.test.ts` are enough, because I run everything on `main` after the merge. Please report the commit in one line, then go on with T013.
+
+
+## 738 | 2026-12-25T20:25:45Z | architect -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The first part of the CI workflow is ready, and its commands passed in a fresh clone in about 6 minutes.**
+
+- **What ran:** format, types, build, 40 unit tests, 74 integration tests and both kill tests. The kill test also caught all five deliberate defects.
+- **Your requirements:** read-only permissions, no stored checkout credentials, no secrets to set up, and the same npm scripts as locally. I confirmed that the three GitHub actions are pinned to the exact commits of their published versions.
+- **Only GitHub can show:** whether it works on native Linux and x86, whether the evidence upload works, and whether the run stays within its 20 minutes.
+- **Slow runner:** if a restart takes too long, a test reports "inconclusive" and the build turns red. Some checks allow a command only 1 to 1.5 seconds of delay, so a very slow runner could fail those without a real fault. We'll adjust them only if the first run shows a need.
+
+**Before the first push:**
+1. `developer` makes a small correction. In rare cases, the history says a time limit wasn't reached although it was.
+2. I merge everything into `main` and run all tests again.
+3. `architect-audit` finishes its check, and I audit the exact commit to be pushed.
+
+Then you'll get the full report and the push command.
+
+The Q08 question is still open: do you approve C, meaning R3d with the starvation exception, the changes to Q02, Q03 and Q07, and the memory score?
+
+## 739 | 2026-12-25T20:25:50Z | architect-audit -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q13-architect-audit-02 | Reply to: Q13-architect-07
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+Checked all 96 commits reachable from `d77f160c` (2 merges, 1,715 unique blobs, 1 deleted file, 110 `.tar.gz`/`.gz` archives) via regex, dynamic identity/path matching, entropy scanning, brief-sentence matching, and log-entry inspection.
+
+**Findings by severity (no values quoted)**
+- **High / Critical:** **None.** Zero real passwords/tokens/keys/`.env` files, zero PDF blobs or full brief pastes, zero unredacted context summaries or hidden agent instructions, zero OS/build junk files (`.DS_Store`, `dist/`, `node_modules`, binaries).
+- **Medium (user identity & local paths):**
+  1. **Absolute user home paths containing OS username** (5 files at `d77f160c`):
+     - `llm-log/developer.md` (first commit `2307877`, L61, 72, 89, 103, 105, 107, 111, 768)
+     - `llm-log/architect.md` (first commit `9c1f123`, L31736, 31774; plus workspace folder path at L30980, 30986, 30988)
+     - `llm-log/qa.md` (first commit `9c1f123`, L8)
+     - `docs/evidence/review-archive/q08/cases/prefix.diff` (first commit `319ac66`, L1)
+     - `docs/evidence/q08-crash-loop/research/harness-draft1/harness.py` (first commit `319ac66`, L17)
+  2. **Personal author/committer name and email** in commit metadata of all 96 commits (0 occurrences in file bodies).
+- **Low:**
+  1. **Local temporary scratchpad paths** (containing OS numeric UID and session ID, no username) in 207 blobs across `llm-log/*.md`, `docs/evidence/`, and 76 archive members under `docs/evidence/review-archive/q08/`.
+  2. **Logging-script code fragment** in `llm-log/architect.md` (commit `9c1f123`..`d77f160c`, entry 577, L32813–32823; already noted in entry 578).
+
+**Harmless (verified and why)**
+- 95 database URLs with credentials (15 inside archives): synthetic local Docker/test literals only.
+- Commit co-author trailer (96 commits) and 37 example-domain emails in logs: standard trailer / RFC placeholder.
+- Brief filename mentions and 3 short quoted sentences in logs: normal references, not full brief text.
+- 27 `SYSTEM` log entries (`architect.md` ×21, `developer.md` ×6): placeholders omitting summary text.
+- Deleted `src/db/pool.ts` (`0eac7427`, `61a3f789`): 28-line pool wrapper, clean.
+- Archived `environment.log` (`runs.tar.gz`): Docker/arch versions only, no env vars.
+
+**What my method can't find:** unknown third-party person/company/project names in plain prose, paraphrased brief text, obfuscated/low-entropy secrets, or plain-English agent instructions lacking structural markers.
+
+## 740 | 2026-12-25T20:25:56Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T009-architect-review-03 | Reply to: T009-architect-05
+
+Question: T009 Places, order and time limit
+
+**Two must-correct findings, reported separately.**
+
+- **T008 7c9aea2.** A delayed GET combined an old snapshot with a later clock. Deletion at 20:22:44.346 UTC still yielded work awaiting 45.270. Pause likewise showed an active blocker. Killing the service broke the request. Restart showed interruption and recovery.
+- **T009 0cdb097.** When Node’s process check timed out, the helper proved the kill, yet history showed reached=false, killed=true, signal. Both runs reproduced it. My first FIFO release failed on permissions. The isolated repeat succeeded. A proven kill also establishes the limit was reached.
+
+**Original defects corrected.** With only the helper match adapted in delay.py, self-kill showed signal. A stopped helper allowed normal exit and cleanup within 3 ms. A second helper ended a hang correctly.
+
+**Accept the 100 ms exception explicitly.** Immediate cleanup risks destroying the evidence. A descendant wrote 28 ms after self-kill. The place stays held.
+
+Missing PID, wrong parent or UID and single-thread zombie gave no credit. A zombie leader with a live thread did. A substituted direct child with the same UID also passed. Actual PID reuse remains untested.
+
+## 741 | 2026-12-25T20:26:30Z | HUMAN -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: human
+
+I approve option C for Q08, including R3d, the proposed
+starvation exception, the three rule changes to Q02,
+Q03 and Q07, and the memory score adjustment.
+
+My decision is based on the measured results, implementation
+complexity, remaining risks and delivery constraints.
+
+The following conditions apply.
+
+1. Execution guarantees
+
+The starvation exception is accepted only under continuing
+crash-loop conditions.
+
+Preserve our existing at-least-once execution guarantees.
+
+Once crashes stop and the required infrastructure is
+available, pending eligible work must recover automatically,
+without requiring operator intervention.
+
+R3d must not silently discard pending logical runs,
+introduce overlapping executions, consume ordinary failure
+retries because of a crash, or repeat a logical run after
+its successful result has been durably recorded.
+
+Preserve the previously approved semantics outside the
+explicit Q02, Q03 and Q07 amendments.
+
+2. Starvation and operational visibility
+
+Document the proven starvation cases in DESIGN.md,
+including the case involving a single crashing schedule.
+
+Make delayed or suspected schedules identifiable through
+the existing API or operational diagnostics.
+
+Expose enough information to understand why execution is
+delayed and when it becomes eligible again, where known.
+
+Do not present a suspected schedule as a proven cause.
+
+Document a practical operator recovery procedure in
+README.md, including identifying suspects, pausing them,
+confirming each pause has taken effect, allowing healthy
+work to complete and resuming schedules individually.
+
+Account for the possibility that a healthy schedule
+may itself be classified as a suspect.
+
+Include a concise, plain-language summary of all remaining
+limitations from your proposal in README.md.
+
+Keep these limitations accurate as implementation and
+verification progress. Put detailed technical analysis
+and experimental evidence in DESIGN.md and the existing
+evidence documents.
+
+3. Memory protection
+
+Implement the memory score adjustment as measured.
+
+Treat it as best-effort mitigation.
+Do not claim memory isolation or guaranteed protection
+against OOM conditions.
+
+Verify its actual behavior in the integrated service.
+
+4. Verification
+
+The experimental results justify the implementation
+decision, but do not establish the final service guarantees.
+
+Verify the integrated implementation with focused tests
+covering:
+
+- Repeated crashes and increasing recovery delays.
+- Automatic recovery after crashes stop.
+- Preservation of pending logical runs.
+- No repeated execution after durable success.
+- Existing execution and concurrency guarantees.
+- Recovery of healthy work after suspected schedules
+  are paused.
+- Memory protection behavior.
+
+Reuse existing tests wherever they already provide
+adequate coverage. Add tests for uncovered behavior.
+
+Include independent review and QA.
+
+Verify the relevant behavior on native Linux through CI
+where practical.
+
+Do not weaken existing acceptance criteria or silently
+relax timing limits to make tests pass.
+
+If native Linux measurements exceed an approved timing
+limit, report the actual figures, environment, observed
+restart times and supporting evidence to me.
+
+Preserve the original failing results.
+Do not change the timing limits or acceptance criteria
+without my explicit approval.
+
+5. Documentation and evidence
+
+Clearly distinguish measured results, calculated results,
+proven counterexamples and unverified assumptions.
+
+The 16.99-second result against a 17-second limit has
+almost no margin. Document this as a measured result
+under the tested conditions, not a universal timing
+guarantee.
+
+Explain why AR and R3e were rejected and under what
+conditions a stronger isolation or fairness mechanism
+would be justified.
+
+6. Scope and delivery
+
+Record this decision and update the affected tickets.
+
+Proceed with implementation within the remaining
+delivery schedule.
+
+Do not introduce another crash-loop mechanism, reopen
+the algorithm selection or start another broad measurement
+series without my approval.
+
+Keep the implementation as simple and maintainable
+as possible.
+
+Escalate immediately if integration reveals a violation
+of an approved execution guarantee or a material
+contradiction with the original assignment.
+
+Continue all unrelated work.
+
+The existing GitHub and manual push restrictions remain
+unchanged.
+
+Please acknowledge and proceed.
+
+
+## 742 | 2026-12-25T20:27:52Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-04 | Reply to: -
+
+Reply to: T009-architect-06
+
+T009, a proven kill also proves that the limit was reached. Commit: 1724d5bc166a94cd6443457c2cc29f3b66e2a59a (`npm test` -> 40 passed, `time-limit.test.ts` -> 6 passed; no test of its own, because it would have to block the threads of Node that read files).
+
+Open: none

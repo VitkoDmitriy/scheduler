@@ -1,0 +1,21 @@
+id	arm	scenario	deaths	OOMflags	oomEvents	OOMkill_obs	report	health	lostWorker	seenScore	remaining	serviceExit	healthyMs
+01	plain	normal	3	3	3	3,2,?	interrupted,interrupted,running	interrupted,interrupted,running	1	0	0	137,137,137	None|None|None
+02	r3d	normal	0	0	1	4	exit 71	exit 0	1	1000	0	-	2006
+03	score	normal	0	0	1	4	exit 71	exit 0	1	1000	0	-	2010
+04	plain	normal	3	3	3	?,?,?	interrupted,interrupted,running	interrupted,interrupted,running	0	0	0	137,137,137	None|None|None
+05	r3d	normal	0	0	2	4	exit 71	exit 0	1	1000	0	-	2005
+06	score	normal	0	0	1	3	exit 71	exit 0	1	1000	0	-	2004
+07	plain	normal	3	3	3	?,?,?	interrupted,interrupted,running	interrupted,interrupted,running	0	0	0	137,137,137	None|None|None
+08	r3d	normal	0	0	1	4	exit 71	exit 0	1	1000	0	-	2004
+09	score	normal	0	0	1	4	exit 71	exit 0	1	1000	0	-	2005
+10	plain	normal	3	3	4	?,?,?	interrupted,interrupted,running	interrupted,interrupted,running	0	0	0	137,137,137	None|None|None
+11	r3d	normal	0	0	1	4	exit 71	exit 0	1	1000	0	-	2003
+12	score	normal	0	0	3	4	exit 71	exit 0	1	1000	0	-	2010
+13	plain	normal	3	3	3	?,?,?	interrupted,interrupted,running	interrupted,interrupted,running	0	0	0	137,137,137	None|None|None
+14	r3d	normal	0	0	1	4	exit 71	exit 0	1	1000	0	-	2011
+15	score	normal	0	0	1	3	exit 71	exit 0	1	1000	0	-	2005
+16	r3d	many	0	0	5	16	exit 71	exit 0	1	1000	0	-	2006
+17	r3d	slow	0	0	1	2	exit 71	exit 0	1	1000	0	-	2004
+18	r3d	lower	3	3	3	?,?,?	interrupted,interrupted,running	interrupted,interrupted	0	1000	0	137,137,137	None|None
+19	r3d	bigger	0	0	2	5	exit 71	SIGKILL	1	1000	0	-	179
+20	r3d	self	1	1	1	?	exit 0	exit 0	0	1000	0	137	2003

@@ -94,6 +94,6 @@ In the run recorded for Q02, the due time at 36 s finished at 40.2 s. It would b
 
 **Limitations.** Delays of the protections are scaled down to 1-4 s. The time of saving is taken inside the statement that saves the result, a few milliseconds before the commit. The script reads the database of the prototype, so these verdicts are provisional: the check in Q08 must use the public history and the ledger. The bounds were set after the first measurements and are provisional. The table of protections shows one run; values vary by one or two between runs.
 
-**Impact.** Q02-R1, and the comparison of protections in Q08. That comparison uses fresh runs and follows the method in [DESIGN.md](../../../DESIGN.md#requirements-for-later-decisions).
+**Impact.** Q02-R1, and the comparison of protections in Q08. That comparison uses fresh runs and follows the method in [DESIGN.md](../../../DESIGN.md#crash-loops-q08).
 
 **Ran by:** `architect`. **Reproduced by:** `architect-audit`, all timelines and the first 20 situations with the same verdicts. **Not yet independently reproduced:** runs 9 and 10, the three situations with overlap, and the recalculation over ten runs. `architect` did these alone. Afterwards one made-up timeline was corrected to the exact times `architect-review` had given.

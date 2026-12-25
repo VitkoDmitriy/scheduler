@@ -95,7 +95,7 @@ Process rules the lead engineer added with this approval:
   4. Protection against starvation is recorded as a requirement for Q08 with its acceptance criterion, and the scenario for Q13. The measured table, its limits and the main weakness are in DESIGN.md.
 - **Disagreement:** `architect-audit` would have limited promise 5 to crash recovery. The lead engineer decided against it and asked Q07 to solve the concern by cleanup.
 - **Evidence:** [kill moments](../docs/evidence/q02-kill-moments/README.md), [overlap boundaries](../docs/evidence/q02-overlap-boundaries/README.md), [recovery rules](../docs/evidence/q02-recovery-limits/README.md), [crash prevention](../docs/evidence/q02-crash-prevention/README.md), [launch failures](../docs/evidence/q02-launch-failures/README.md).
-- **Recorded in:** [DESIGN.md, Execution guarantee](../DESIGN.md#execution-guarantee-q02), [DESIGN.md, Requirements for later decisions](../DESIGN.md#requirements-for-later-decisions), [ADR 0001](../docs/adr/0001-at-least-once-execution.md), [GLOSSARY.md](../GLOSSARY.md).
+- **Recorded in:** [DESIGN.md, Execution guarantee](../DESIGN.md#execution-guarantee-q02), [DESIGN.md, Crash loops (before 2026-12-25: Requirements for later decisions)](../DESIGN.md#crash-loops-q08), [ADR 0001](../docs/adr/0001-at-least-once-execution.md), [GLOSSARY.md](../GLOSSARY.md).
 
 ## Q03
 
@@ -170,7 +170,7 @@ It was discussed together with Q03, so its messages are in the table of [Q03](#q
 - **Not reviewed or reproduced:** the correction, the recalculation over ten runs and the two newest runs are by `architect` alone. The lead engineer asked for no further review round, and requires an independent reproduction in Q08.
 - **Disagreement, decided by the lead engineer:** `architect-audit` wanted a limit or a justification for extra attempts of healthy schedules. There is no hard limit for now. Q08 reports them, and fewer decide between comparable candidates.
 - **Evidence:** [healthy schedules next to a crashing command](../docs/evidence/q03-late-recovery/README.md).
-- **Recorded in:** [DESIGN.md, Requirements for later decisions](../DESIGN.md#requirements-for-later-decisions).
+- **Recorded in:** [DESIGN.md, Crash loops (before 2026-12-25: Requirements for later decisions)](../DESIGN.md#crash-loops-q08).
 
 ## Q04
 
@@ -456,7 +456,7 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 
 ## Q08-1
 
-**Crash-loop protection, step 1: when is it good enough, and how is that measured?** Decision ID: Q08-1. Approved version: criterion v7.1, with the decisions of entries 321, 366, 394, 443, 460 and 488. Status: approved. **The mechanism is not decided.**
+**Crash-loop protection, step 1: when is it good enough, and how is that measured?** Decision ID: Q08-1. Approved version: criterion v7.1, with the decisions of entries 321, 366, 394, 443, 460 and 488. Status: approved. The mechanism was decided later, in [Q08](#q08).
 
 | Prompts and messages | Log entries | Outcome |
 |---|---|---|
@@ -490,11 +490,11 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Where `architect` was wrong:** v1 was looser than Q02-R1 in three places. The first draft of the check in the database missed early starts. In entry 446 it told the lead engineer that the program had ignored an open connection, corrected in 452.
 - **Known defects of the program,** now [mandatory checks V1 to V4](../docs/tasks/mandatory-checks.md): owed work dropped during a pause, two running attempts for one occurrence, a run recorded as "not started", interrupted work shown as running.
 - **Evidence:** [overview](../docs/evidence/q08-crash-loop/README.md), [criterion](../docs/evidence/q08-crash-loop/criterion-v7.1.md), [scenario C](../docs/evidence/q08-crash-loop/c-limit/README.md), [checking](../docs/evidence/q08-crash-loop/checking/README.md), [research](../docs/evidence/q08-crash-loop/research/README.md).
-- **Recorded in:** [DESIGN.md](../DESIGN.md#requirements-for-later-decisions).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#crash-loops-q08).
 
 ## Q08-2
 
-**Stopping, database outage, time limits and a second instance.** Decision ID: Q08-2. Approved version: v2, with the clarifications of entry 624. Status: approved. Independent of the protection against crash loops, which is still open.
+**Stopping, database outage, time limits and a second instance.** Decision ID: Q08-2. Approved version: v2, with the clarifications of entry 624. Status: approved. Independent of the protection against crash loops, see [Q08](#q08).
 
 | Prompt or message | Log entry | Outcome |
 |---|---|---|
@@ -512,6 +512,32 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Disagreement:** `architect-review` preferred the lock on a file, `architect-audit` the lock in the database or none. Shown to the lead engineer.
 - **Evidence:** [live runs](../docs/evidence/q08-shutdown/README.md), one each, not reproduced.
 - **Recorded in:** [DESIGN.md](../DESIGN.md#stopping-database-outage-and-a-second-instance-q08-2), [README.md](../README.md#stopping-updates-and-outages), [T018](../docs/tasks/T018-ownership-outage.md), [T024](../docs/tasks/T024-shutdown.md), [mandatory checks](../docs/tasks/mandatory-checks.md#stopping-outage-and-ownership).
+
+## Q08
+
+**Crash-loop protection, step 2: the mechanism.** Decision ID: Q08. Approved version: option C of the comparison, as restated in entry 723. Status: approved with the conditions of entry 741.
+
+| Prompts and messages | Log entries | Outcome |
+|---|---|---|
+| Q08-architect-65 to 68, candidates compared by calculation | [architect.md](architect.md) 489 to 515, [architect-review.md](architect-review.md) 169 to 174, [architect-audit.md](architect-audit.md) 148 to 155 | R3e dropped after a counterexample. R3d, `sp` and the unprotected service are measured |
+| Q08-architect-69 and 70, check of the test service, and memory exhaustion | [architect.md](architect.md) 511, 517, 518, 530, [architect-audit.md](architect-audit.md) 154, 155, [architect-review.md](architect-review.md) 175, 176 | The memory score works on its own, with limits |
+| The series of `architect`, frozen version | [architect.md](architect.md) 516, 521, 532, 557 | 45 valid runs of R3d within all limits |
+| Provisional implementation allowed | [architect.md](architect.md) 655 | Isolated, no approval of R3d |
+| Q08-architect-72 and 73, independent repetition and long-term starvation | [architect.md](architect.md) 620, 662, 691, [architect-review.md](architect-review.md) 205, 211, 219 | 45 more valid runs. Endless cycles proven |
+| Frame for the decision | [architect.md](architect.md) 668 | Three existing options, one hour, no new design |
+| First position of `architect` | [architect.md](architect.md) 680 | C |
+| Q08-architect-74 and 75, check of the comparison | [architect.md](architect.md) 681, 682, 684, 689, [architect-review.md](architect-review.md) 217, 218, [architect-audit.md](architect-audit.md) 165, 166 | Both would choose C, `architect-review` only with explicit exceptions |
+| Question, request for the complete proposal, and the proposal | [architect.md](architect.md) 692, 722, 723 | **Not approved yet** |
+| Decision | [architect.md](architect.md) 741 | **C approved** with conditions |
+
+- **Decision:** R3d, the memory score, the exception for starvation during a continuing crash loop, and the changes to Q02, Q03 and Q07.
+- **The lead engineer's reasons:** the measured results, the complexity of the implementation, the remaining risks and the delivery.
+- **Conditions of the lead engineer:** the exception holds only while the crashes go on, and afterwards everything recovers without an operator. No owed run is dropped, no overlap, no retry used up by a crash, nothing repeated after a saved success. Starvation and the procedure for the operator are documented, the status names no cause. The memory score is best effort. The integrated service is tested, reviewed and checked by QA, on native Linux through CI where practical. No limit is relaxed. No other mechanism and no further series without approval.
+- **What `architect-review` contributed:** the endless cycles and their proofs, AR, the independent repetition, the limits of the memory score.
+- **What `architect-audit` contributed:** the simulator, the first memory experiment, and the check of the test service.
+- **Where `architect` was wrong:** it told the lead engineer that 3 of 18 groups of the repetition were left, but there were 5. It used the wrong variant of R3e in one calculation, found by `architect-review`. Its short question (692) named one exception, but not that the 17 s margin is small enough to be missed on a slower machine. The restatement (723) does.
+- **Evidence:** [comparison](../docs/evidence/q08-crash-loop/decision/README.md), [measured version and results](../docs/evidence/q08-crash-loop/measured/README.md), [starvation](../docs/evidence/q08-crash-loop/starvation/README.md).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#crash-loops-q08), [ADR 0009](../docs/adr/0009-growing-waits-after-repeated-crashes.md), [README.md](../README.md#when-the-service-keeps-crashing), [T017](../docs/tasks/T017-crash-loop.md), [T025](../docs/tasks/T025-memory-score.md), [mandatory checks](../docs/tasks/mandatory-checks.md#crash-loops).
 
 ## Q09
 
@@ -661,6 +687,7 @@ What we have to build, and which engine could take it over. Looked at again afte
 | One owner: a lock on its own connection, a number, stopping all changes while it is uncertain | Q08-2 | Not examined again. The commands we start need it with any engine |
 | Stopping in order | Q08-2 | None for the commands themselves |
 | Request keys: one table, claimed in the transaction of the creation | Q11 | None. An engine recognizes its own jobs, not our requests |
+| Protection against crash loops: strikes, waits, one suspect at a time, time without the service | Q08 | None. [None of the four engines](../DESIGN.md#build-or-reuse-the-engine-q06) protected healthy schedules |
 | Number of places, who is next, timer of the limit | Q07 | pg-boss, DBOS, Temporal, each with its own order |
 
 | After | Added | Measured cost | Result |
@@ -668,6 +695,7 @@ What we have to build, and which engine could take it over. Looked at again afte
 | Q06 | The list above | Prototype: PostgreSQL 47 % of a CPU core, 78 to 136 MB. Temporal: 11 % with its server, 416 to 473 MB | Building stands. The CPU had to come down, settled with Q15 |
 | Q07 | Two rows above. In the prototype about 20 lines could go to an engine, and the rest stays ours | Not measured again. Cleaning up after a command at its process limit took 26 to 99 ms | Building stands. The next look is after Q08 |
 | Q15 | One loop in the service, no new part | PostgreSQL 1.2 % of a core with 1,000 schedules, 6.3 % with 20 starts per second | Building stands. The point about CPU from Q06 is settled |
+| Q08 | One module with pure rules, a few columns per schedule, and the times of the last restarts. No new process, no queue. The rules of the measured version take about 60 lines | Not measured in the product yet | Building stands. The findings that would reopen Q06 ([list](../DESIGN.md#when-we-would-decide-again)) did not come true: no second process, no queue with a state of its own, no coordinator outside the service. A pause is confirmed during a crash loop as long as the service lives long enough to save it. AR would have needed a decision over all schedules |
 
 ## Pending questions
 
@@ -675,12 +703,6 @@ Provisional titles in dependency order. Since entry 416, preliminary research ma
 
 | ID | Title |
 |---|---|
-| Q08 | Protection against crash loops. Decided so far: [Q08-1](#q08-1) and [Q08-2](#q08-2) |
 | Q14 | Final review, always the last one |
 
-The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
-
-- **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
-- **Q08:** pausing or deleting a problematic schedule during a crash loop, if recovery crashes the service before the request can be saved. The mechanism is open.
-- **Q08** (from Q06, `architect`): the prototype of Q06 read which start was not launched before its turn, and let decisions queue up in front of a pause. Both were mistakes.
-- **Q08** (from Q07, `architect`): commands can no longer end the service by a signal, but they can still use up memory. Raising the OOM score of commands, so that Linux ends them before the service, is measured and not decided.
+The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked.

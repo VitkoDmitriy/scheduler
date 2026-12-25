@@ -1,0 +1,165 @@
+
+## A
+r3d          runs [1, 2, 3, 4, 5] crashes [8, 7, 7, 7, 7] failed runs [] restarts max 0.36
+   culprit   saved [1, 1, 1, 1, 1] extra [6, 5, 5, 5, 5] skipped [30, 20, 20, 20, 20] latest save after due [93.406, 63.586, 63.797, 63.585, 63.825]
+   fast      saved [48, 33, 33, 33, 33] extra [0, 0, 1, 0, 2] skipped [0, 0, 0, 0, 0] latest save after due [0.604, 0.344, 0.759, 0.327, 0.747]
+   medium    saved [15, 10, 10, 10, 11] extra [2, 2, 3, 3, 3] skipped [1, 1, 1, 1, 0] latest save after due [14.397, 15.287, 13.018, 16.851, 6.933]
+   long      saved [3, 2, 2, 2, 2] extra [3, 3, 3, 3, 3] skipped [0, 0, 0, 0, 0] latest save after due [16.956, 13.262, 16.949, 13.327, 19.04]
+sp           runs [1, 2, 3, 4, 5] crashes [7, 8, 7, 8, 7] failed runs [4] restarts max 0.41
+   culprit   saved [2, 2, 2, 2, 2] extra [5, 6, 5, 6, 5] skipped [20, 30, 20, 29, 20] latest save after due [63.625, 93.313, 63.702, 91.616, 63.763]
+   fast      saved [33, 48, 33, 47, 33] extra [0, 0, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.47, 0.525, 0.601, 0.713, 0.552]
+   medium    saved [11, 15, 11, 14, 10] extra [3, 2, 3, 3, 3] skipped [0, 1, 0, 2, 1] latest save after due [6.641, 14.322, 5.196, 18.522, 16.942]
+   long      saved [2, 3, 2, 3, 2] extra [3, 3, 3, 3, 3] skipped [0, 0, 0, 0, 0] latest save after due [18.787, 16.885, 18.808, 14.922, 13.459]
+unprotected  runs [1, 2, 3, 4, 5] crashes [43, 43, 43, 43, 42] failed runs [1, 2, 3, 4, 5] restarts max 0.39
+   culprit   saved [2, 2, 2, 2, 2] extra [42, 42, 42, 42, 40] skipped [19, 19, 19, 19, 19] latest save after due [61.922, 61.785, 61.86, 61.763, 61.194]
+   fast      saved [32, 32, 32, 32, 32] extra [4, 3, 3, 6, 5] skipped [0, 0, 0, 0, 0] latest save after due [0.871, 0.797, 1.002, 0.884, 0.965]
+   medium    saved [2, 2, 2, 2, 2] extra [41, 41, 41, 41, 40] skipped [9, 9, 9, 9, 9] latest save after due [61.922, 61.785, 61.86, 61.763, 61.194]
+   long      saved [0, 0, 0, 0, 0] extra [42, 42, 42, 42, 41] skipped [0, 0, 0, 0, 0] latest save after due [None, None, None, None, None]
+
+## B
+r3d          runs [1, 2, 3, 4, 5] crashes [12, 12, 12, 12, 12] failed runs [4] restarts max 0.44
+   culprit1  saved [1, 1, 1, 1, 1] extra [6, 6, 6, 6, 6] skipped [34, 34, 34, 34, 34] latest save after due [105.151, 105.088, 105.111, 105.339, 105.188]
+   culprit2  saved [1, 1, 1, 1, 1] extra [6, 6, 6, 6, 6] skipped [34, 34, 34, 34, 34] latest save after due [107.288, 107.183, 107.145, 107.375, 107.3]
+   fast      saved [74, 74, 74, 74, 74] extra [1, 0, 1, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [0.811, 0.561, 0.827, 0.919, 0.777]
+   medium    saved [24, 24, 24, 24, 24] extra [5, 4, 5, 4, 4] skipped [1, 1, 1, 1, 1] latest save after due [17.174, 17.319, 17.109, 16.657, 16.541]
+   long      saved [5, 5, 5, 5, 5] extra [4, 4, 4, 4, 4] skipped [0, 0, 0, 0, 0] latest save after due [15.055, 15.291, 15.118, 19.128, 18.966]
+sp           runs [1, 2, 3, 4, 5] crashes [12, 12, 11, 12, 12] failed runs [4] restarts max 0.43
+   culprit1  saved [6, 6, 2, 6, 6] extra [6, 6, 6, 6, 6] skipped [34, 34, 34, 34, 34] latest save after due [105.201, 105.223, 107.252, 105.394, 105.133]
+   culprit2  saved [2, 2, 12, 2, 2] extra [6, 6, 6, 6, 6] skipped [38, 38, 24, 38, 38] latest save after due [117.275, 117.314, 77.234, 117.394, 117.206]
+   fast      saved [60, 60, 55, 61, 60] extra [0, 0, 1, 1, 1] skipped [0, 0, 0, 0, 0] latest save after due [0.6, 0.579, 0.775, 0.981, 0.863]
+   medium    saved [19, 18, 15, 19, 19] extra [4, 3, 5, 5, 4] skipped [1, 2, 3, 1, 1] latest save after due [14.787, 18.845, 18.912, 15.082, 15.282]
+   long      saved [4, 4, 4, 4, 4] extra [3, 3, 3, 4, 3] skipped [0, 0, 0, 0, 0] latest save after due [16.845, 15.451, 16.847, 17.46, 13.267]
+unprotected  runs [1, 2, 3, 4, 5] crashes [53, 54, 53, 52, 52] failed runs [1, 2, 3, 4, 5] restarts max 0.38
+   culprit1  saved [2, 2, 2, 2, 2] extra [52, 53, 52, 51, 51] skipped [24, 24, 24, 24, 24] latest save after due [76.74, 77.283, 76.717, 76.612, 76.299]
+   culprit2  saved [2, 2, 2, 2, 2] extra [52, 53, 52, 51, 51] skipped [24, 24, 24, 24, 24] latest save after due [76.74, 77.283, 76.717, 76.612, 76.299]
+   fast      saved [40, 40, 40, 40, 40] extra [6, 3, 4, 8, 4] skipped [0, 0, 0, 0, 0] latest save after due [0.899, 0.852, 0.77, 0.869, 0.858]
+   medium    saved [2, 2, 2, 2, 2] extra [52, 53, 52, 51, 51] skipped [11, 11, 11, 11, 11] latest save after due [76.74, 77.283, 76.717, 76.612, 76.299]
+   long      saved [0, 0, 0, 0, 0] extra [52, 53, 52, 51, 51] skipped [0, 0, 0, 0, 0] latest save after due [None, None, None, None, None]
+
+## C
+r3d          runs [1, 2, 3, 4, 5] crashes [9, 9, 9, 9, 9] failed runs [] restarts max 0.41
+   long1     saved [1, 1, 1, 1, 1] extra [4, 4, 4, 4, 4] skipped [16, 17, 16, 13, 16] latest save after due [53.796, 54.339, 53.902, 44.738, 53.774]
+   long2     saved [1, 1, 1, 1, 1] extra [4, 4, 4, 4, 4] skipped [13, 14, 13, 16, 13] latest save after due [44.664, 45.189, 44.798, 53.834, 44.776]
+   short1    saved [17, 20, 20, 19, 20] extra [3, 0, 0, 0, 0] skipped [3, 1, 1, 2, 1] latest save after due [7.285, 6.228, 6.26, 6.185, 6.23]
+   short2    saved [20, 18, 17, 17, 20] extra [0, 1, 1, 1, 0] skipped [1, 2, 3, 3, 1] latest save after due [6.214, 7.959, 7.955, 7.292, 6.23]
+   short3    saved [18, 19, 18, 17, 18] extra [1, 2, 0, 3, 2] skipped [2, 2, 2, 3, 2] latest save after due [8.281, 8.184, 6.855, 8.893, 8.877]
+   short4    saved [19, 18, 17, 20, 17] extra [0, 2, 1, 0, 1] skipped [2, 2, 3, 1, 3] latest save after due [7.285, 6.715, 7.334, 6.185, 7.314]
+   short5    saved [18, 17, 17, 17, 17] extra [1, 1, 3, 1, 1] skipped [2, 3, 3, 3, 3] latest save after due [7.389, 7.239, 8.788, 7.922, 7.29]
+   short6    saved [19, 19, 19, 18, 18] extra [0, 0, 0, 0, 2] skipped [2, 2, 2, 2, 2] latest save after due [6.802, 7.239, 6.26, 6.734, 6.803]
+sp           runs [1, 2, 3, 4, 5] crashes [9, 9, 9, 9, 9] failed runs [1, 3, 4] restarts max 0.47
+   long1     saved [2, 1, 2, 0, 1] extra [4, 4, 4, 4, 4] skipped [16, 13, 16, 0, 13] latest save after due [45.253, 44.714, 44.709, None, 44.643]
+   long2     saved [0, 1, 0, 2, 1] extra [4, 4, 4, 4, 4] skipped [0, 16, 0, 16, 16] latest save after due [None, 53.819, None, 44.763, 53.714]
+   short1    saved [17, 18, 18, 17, 18] extra [0, 2, 0, 1, 2] skipped [2, 2, 1, 2, 2] latest save after due [6.676, 6.753, 6.288, 7.776, 6.683]
+   short2    saved [18, 20, 15, 16, 20] extra [0, 0, 1, 2, 0] skipped [1, 1, 3, 2, 1] latest save after due [6.145, 6.223, 7.367, 8.296, 6.204]
+   short3    saved [17, 17, 17, 17, 19] extra [1, 1, 0, 0, 0] skipped [2, 3, 2, 1, 2] latest save after due [7.976, 7.292, 7.367, 6.387, 7.219]
+   short4    saved [16, 18, 16, 15, 17] extra [3, 1, 2, 3, 1] skipped [3, 2, 2, 3, 3] latest save after due [7.207, 8.392, 8.229, 7.423, 7.219]
+   short5    saved [17, 18, 16, 17, 18] extra [2, 1, 2, 0, 1] skipped [2, 2, 2, 2, 2] latest save after due [8.164, 7.333, 6.774, 7.423, 8.333]
+   short6    saved [17, 19, 17, 17, 18] extra [0, 0, 1, 0, 1] skipped [2, 2, 2, 2, 2] latest save after due [7.207, 7.292, 7.888, 6.957, 7.305]
+unprotected  runs [1, 2, 3, 4, 5] crashes [9, 9, 9, 9, 9] failed runs [] restarts max 0.52
+   long1     saved [2, 2, 2, 2, 2] extra [7, 7, 7, 7, 7] skipped [16, 17, 17, 16, 16] latest save after due [46.372, 46.831, 46.333, 46.32, 46.239]
+   long2     saved [2, 2, 2, 2, 2] extra [7, 7, 7, 7, 7] skipped [16, 16, 17, 16, 16] latest save after due [46.372, 45.759, 46.333, 46.32, 46.239]
+   short1    saved [9, 9, 9, 9, 9] extra [0, 0, 0, 0, 0] skipped [10, 10, 10, 10, 10] latest save after due [12.565, 13.497, 13.067, 12.581, 13.564]
+   short2    saved [9, 10, 9, 9, 9] extra [0, 0, 0, 0, 0] skipped [10, 10, 10, 10, 10] latest save after due [13.044, 12.386, 13.067, 13.55, 12.443]
+   short3    saved [9, 9, 9, 9, 9] extra [0, 0, 0, 0, 0] skipped [10, 10, 10, 10, 10] latest save after due [13.044, 13.017, 12.585, 12.581, 12.443]
+   short4    saved [9, 10, 9, 9, 9] extra [0, 0, 0, 0, 0] skipped [10, 9, 10, 10, 10] latest save after due [12.565, 10.975, 12.585, 13.55, 13.564]
+   short5    saved [9, 9, 9, 9, 9] extra [0, 0, 0, 0, 0] skipped [10, 10, 10, 10, 10] latest save after due [13.623, 13.017, 13.646, 13.027, 12.978]
+   short6    saved [9, 9, 9, 9, 9] extra [0, 0, 0, 0, 0] skipped [10, 10, 10, 10, 10] latest save after due [13.623, 13.444, 13.646, 13.027, 12.978]
+
+## D
+r3d          runs [1, 2, 3, 4, 5] crashes [5, 5, 5, 5, 5] failed runs [] restarts max 0.47
+   fast      saved [31, 30, 31, 31, 31] extra [0, 1, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.337, 0.334, 0.334, 0.331, 0.342]
+   medium    saved [10, 10, 10, 10, 10] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [3.793, 3.712, 3.711, 3.677, 3.665]
+   long      saved [2, 2, 2, 2, 2] extra [4, 4, 4, 4, 4] skipped [0, 0, 0, 0, 0] latest save after due [24.768, 24.691, 24.695, 24.77, 24.702]
+sp           runs [1, 2, 3, 4, 5] crashes [5, 5, 5, 5, 5] failed runs [] restarts max 0.44
+   fast      saved [31, 31, 31, 31, 31] extra [0, 0, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.326, 0.337, 0.337, 0.329, 0.327]
+   medium    saved [10, 10, 10, 10, 10] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [3.797, 3.68, 3.755, 3.73, 3.688]
+   long      saved [2, 2, 2, 2, 2] extra [3, 3, 3, 3, 3] skipped [0, 0, 0, 0, 0] latest save after due [24.713, 24.624, 24.641, 24.72, 24.651]
+unprotected  runs [1, 2, 3, 4, 5] crashes [5, 5, 5, 5, 5] failed runs [] restarts max 0.42
+   fast      saved [31, 31, 31, 31, 31] extra [0, 0, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.337, 0.334, 0.332, 0.329, 0.329]
+   medium    saved [10, 10, 10, 10, 10] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [3.791, 3.586, 3.712, 3.678, 3.718]
+   long      saved [2, 2, 2, 2, 2] extra [4, 4, 4, 4, 4] skipped [0, 0, 0, 0, 0] latest save after due [19.725, 19.719, 19.702, 19.713, 19.564]
+
+## F
+r3d          runs [1, 2, 3, 4, 5] crashes [7, 7, None, 7, 7] failed runs [] restarts max 0.36
+   culprit   saved [5, 5, 5, 5] extra [5, 5, 5, 5] skipped [13, 13, 13, 13] latest save after due [34.598, 34.737, 34.768, 34.68]
+   fast      saved [39, 39, 39, 39] extra [0, 0, 1, 0] skipped [0, 0, 0, 0] latest save after due [0.503, 0.534, 0.889, 0.532]
+   medium    saved [13, 13, 13, 13] extra [2, 2, 2, 2] skipped [0, 0, 0, 0] latest save after due [3.82, 3.672, 3.796, 3.715]
+   long      saved [3, 3, 3, 3] extra [2, 2, 2, 2] skipped [0, 0, 0, 0] latest save after due [17.233, 17.415, 17.207, 17.262]
+sp           runs [1, 2, 3, 4, 5] crashes [7, 7, 7, 7, 7] failed runs [] restarts max 0.36
+   culprit   saved [6, 6, 6, 6, 6] extra [5, 5, 5, 5, 5] skipped [11, 11, 11, 11, 11] latest save after due [24.679, 24.591, 24.604, 24.651, 24.824]
+   fast      saved [34, 34, 34, 34, 34] extra [0, 0, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.494, 0.478, 0.528, 0.49, 0.509]
+   medium    saved [11, 11, 11, 11, 11] extra [4, 4, 4, 4, 4] skipped [0, 0, 0, 0, 0] latest save after due [3.769, 3.775, 3.575, 3.788, 3.771]
+   long      saved [2, 2, 2, 2, 2] extra [3, 3, 3, 3, 3] skipped [0, 0, 0, 0, 0] latest save after due [17.33, 17.359, 17.125, 17.318, 17.343]
+unprotected  runs [1, 2, 3, 4, 5] crashes [17, 17, 17, 17, 17] failed runs [1, 2, 3, 4, 5] restarts max 0.32
+   culprit   saved [16, 16, 16, 16, 16] extra [15, 15, 15, 15, 15] skipped [0, 0, 0, 0, 0] latest save after due [3.339, 3.353, 3.188, 3.282, 3.257]
+   fast      saved [31, 31, 31, 31, 31] extra [0, 1, 1, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.509, 0.516, 0.485, 0.677, 0.514]
+   medium    saved [10, 11, 10, 10, 10] extra [6, 5, 6, 6, 6] skipped [0, 0, 0, 0, 0] latest save after due [3.819, 3.827, 3.632, 3.631, 3.737]
+   long      saved [0, 0, 0, 0, 0] extra [16, 16, 16, 16, 16] skipped [0, 0, 0, 0, 0] latest save after due [None, None, None, None, None]
+
+## E-pause-down
+r3d          runs [1, 2, 3, 4, 5] crashes [4, 4, 4, 4, 4] failed runs [] restarts max 0.75
+   culprit   saved [0, 0, 0, 0, 0] extra [1, 1, 1, 1, 1] skipped [0, 0, 0, 0, 0] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 22, 22, 22] extra [0, 0, 0, 0, 1] skipped [0, 0, 0, 0, 0] latest save after due [0.474, 0.429, 0.388, 0.319, 0.962]
+   medium    saved [6, 7, 6, 7, 6] extra [2, 2, 2, 2, 2] skipped [1, 0, 1, 0, 1] latest save after due [15.92, 11.781, 15.806, 11.86, 15.791]
+   long      saved [2, 2, 2, 2, 2] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [13.795, 15.776, 13.731, 15.803, 13.695]
+sp           runs [1, 2, 3, 4, 5] crashes [4, 4, 4, 4, 4] failed runs [] restarts max 0.74
+   culprit   saved [0, 0, 0, 0, 0] extra [1, 1, 1, 1, 1] skipped [0, 0, 0, 0, 0] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 21, 22, 22] extra [0, 0, 1, 0, 1] skipped [0, 0, 0, 0, 0] latest save after due [0.321, 0.369, 0.876, 0.42, 0.904]
+   medium    saved [6, 6, 6, 7, 6] extra [2, 2, 2, 2, 2] skipped [1, 1, 1, 0, 1] latest save after due [15.795, 15.731, 15.699, 11.994, 15.758]
+   long      saved [2, 2, 2, 2, 2] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [13.717, 13.696, 13.725, 15.905, 13.668]
+unprotected  runs [1, 2, 3, 4, 5] crashes [4, 4, 4, 4, 4] failed runs [] restarts max 0.74
+   culprit   saved [0, 0, 0, 0, 0] extra [1, 1, 1, 1, 1] skipped [0, 0, 0, 0, 0] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 21, 22, 22] extra [0, 0, 1, 0, 1] skipped [0, 0, 0, 0, 0] latest save after due [0.367, 0.326, 0.883, 0.513, 0.904]
+   medium    saved [7, 7, 7, 7, 7] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [5.75, 5.579, 5.569, 5.885, 5.665]
+   long      saved [2, 2, 2, 2, 2] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [13.742, 13.567, 13.571, 13.924, 13.652]
+
+## E-delete-down
+r3d          runs [1, 2, 3, 4, 5] crashes [4, 4, 4, 4, 4] failed runs [] restarts max 0.78
+   culprit   saved [0, 0, 0, 0, 0] extra [1, 1, 1, 1, 1] skipped [0, 0, 0, 0, 0] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 22, 22, 22] extra [0, 0, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.446, 0.464, 0.35, 0.481, 0.386]
+   medium    saved [7, 6, 7, 7, 6] extra [2, 2, 2, 2, 2] skipped [0, 1, 0, 0, 1] latest save after due [11.882, 12.019, 11.901, 11.901, 15.733]
+   long      saved [2, 2, 2, 2, 2] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [15.85, 15.918, 15.778, 15.889, 13.7]
+sp           runs [1, 2, 3, 4, 5] crashes [4, 4, 4, 4, 4] failed runs [] restarts max 0.78
+   culprit   saved [0, 0, 0, 0, 0] extra [1, 1, 1, 1, 1] skipped [0, 0, 0, 0, 0] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 22, 22, 22] extra [0, 0, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.387, 0.365, 0.401, 0.431, 0.319]
+   medium    saved [6, 6, 6, 7, 6] extra [2, 2, 2, 2, 2] skipped [1, 1, 1, 0, 1] latest save after due [15.731, 15.693, 15.8, 11.891, 15.756]
+   long      saved [2, 2, 2, 2, 2] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [13.668, 13.709, 13.775, 15.801, 13.677]
+unprotected  runs [1, 2, 3, 4, 5] crashes [4, 4, 4, 4, 4] failed runs [] restarts max 0.72
+   culprit   saved [0, 0, 0, 0, 0] extra [1, 1, 1, 1, 1] skipped [0, 0, 0, 0, 0] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 22, 21, 22] extra [0, 0, 0, 1, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.388, 0.443, 0.455, 0.718, 0.365]
+   medium    saved [7, 7, 7, 7, 7] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [5.843, 5.792, 5.791, 5.721, 5.664]
+   long      saved [2, 2, 2, 2, 2] extra [2, 2, 2, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [13.781, 13.776, 13.77, 13.706, 13.699]
+
+## E-pause-lost
+r3d          runs [1, 2, 3, 4, 5] crashes [6, 6, None, 6, 5] failed runs [1, 2, 4] restarts max 0.39
+   culprit   saved [0, 0, 0, 0] extra [2, 2, 2, 1] skipped [1, 1, 1, 1] latest save after due [None, None, None, None]
+   fast      saved [22, 22, 21, 22] extra [0, 1, 1, 1] skipped [0, 0, 0, 0] latest save after due [0.338, 0.851, 0.777, 0.929]
+   medium    saved [6, 6, 6, 7] extra [3, 3, 3, 2] skipped [1, 1, 1, 0] latest save after due [17.661, 17.705, 17.56, 7.504]
+   long      saved [2, 2, 2, 2] extra [2, 2, 2, 3] skipped [0, 0, 0, 0] latest save after due [15.572, 15.61, 15.51, 20.532]
+sp           runs [1, 2, 3, 4, 5] crashes [5, 5, 6, 5, 6] failed runs [3, 5] restarts max 0.45
+   culprit   saved [0, 0, 0, 0, 0] extra [1, 1, 2, 1, 2] skipped [1, 1, 1, 1, 1] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 22, 22, 22] extra [1, 0, 1, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [1.048, 0.382, 0.918, 0.339, 0.455]
+   medium    saved [6, 7, 7, 6, 6] extra [3, 2, 2, 3, 3] skipped [1, 0, 0, 1, 1] latest save after due [17.503, 7.565, 7.627, 17.672, 17.659]
+   long      saved [2, 2, 2, 2, 2] extra [2, 3, 3, 2, 2] skipped [0, 0, 0, 0, 0] latest save after due [15.449, 20.58, 20.588, 15.638, 15.581]
+unprotected  runs [1, 2, 3, 4, 5] crashes [6, 6, 6, 6, 6] failed runs [] restarts max 0.40
+   culprit   saved [0, 0, 0, 0, 0] extra [3, 3, 3, 3, 3] skipped [1, 1, 1, 1, 1] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 22, 22, 22] extra [0, 2, 0, 0, 1] skipped [0, 0, 0, 0, 0] latest save after due [0.315, 0.926, 0.349, 0.336, 0.935]
+   medium    saved [7, 7, 7, 7, 7] extra [4, 4, 4, 4, 4] skipped [0, 0, 0, 0, 0] latest save after due [7.625, 7.467, 7.521, 7.594, 7.611]
+   long      saved [2, 2, 2, 2, 2] extra [4, 4, 4, 4, 4] skipped [0, 0, 0, 0, 0] latest save after due [15.634, 15.515, 15.535, 15.615, 15.604]
+
+## E-delete-lost
+r3d          runs [1, 2, 3, 4, 5] crashes [5, 5, 6, 5, 5] failed runs [] restarts max 0.42
+   culprit   saved [0, 0, 0, 0, 0] extra [1, 1, 2, 1, 1] skipped [1, 1, 1, 1, 1] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 22, 22, 22] extra [0, 0, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.35, 0.334, 0.434, 0.32, 0.336]
+   medium    saved [7, 7, 6, 6, 7] extra [2, 2, 3, 3, 2] skipped [0, 0, 1, 1, 0] latest save after due [7.611, 7.628, 17.677, 17.652, 7.579]
+   long      saved [2, 2, 2, 2, 2] extra [3, 3, 2, 2, 3] skipped [0, 0, 0, 0, 0] latest save after due [20.652, 20.664, 15.633, 15.589, 20.549]
+sp           runs [1, 2, 3, 4, 5] crashes [6, 5, 5, 5, 5] failed runs [] restarts max 0.45
+   culprit   saved [0, 0, 0, 0, 0] extra [2, 1, 1, 1, 1] skipped [1, 1, 1, 1, 1] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 22, 22, 22] extra [0, 0, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.328, 0.334, 0.333, 0.359, 0.331]
+   medium    saved [7, 6, 7, 7, 6] extra [2, 3, 2, 2, 3] skipped [0, 1, 0, 0, 1] latest save after due [7.505, 17.573, 7.642, 7.603, 17.749]
+   long      saved [2, 2, 2, 2, 2] extra [3, 2, 3, 3, 2] skipped [0, 0, 0, 0, 0] latest save after due [20.55, 15.503, 20.661, 20.576, 15.631]
+unprotected  runs [1, 2, 3, 4, 5] crashes [6, 6, 6, 6, 6] failed runs [] restarts max 0.43
+   culprit   saved [0, 0, 0, 0, 0] extra [3, 3, 3, 3, 3] skipped [1, 1, 1, 1, 1] latest save after due [None, None, None, None, None]
+   fast      saved [22, 22, 22, 22, 22] extra [0, 0, 0, 0, 0] skipped [0, 0, 0, 0, 0] latest save after due [0.35, 0.334, 0.327, 0.346, 0.327]
+   medium    saved [7, 7, 7, 7, 7] extra [4, 4, 4, 4, 4] skipped [0, 0, 0, 0, 0] latest save after due [7.653, 7.578, 7.538, 7.644, 7.658]
+   long      saved [2, 2, 2, 2, 2] extra [4, 4, 4, 4, 4] skipped [0, 0, 0, 0, 0] latest save after due [15.556, 15.557, 15.555, 15.642, 15.679]

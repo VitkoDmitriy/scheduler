@@ -11128,3 +11128,57 @@ Nine lost COMMIT replies and three restarts preserved retry time, key and outcom
 **Simplify** engine.ts:135 by checking cleaning directly. The preceding capacity check already excludes no_place.
 
 Evidence and checksums in `architect-review/code/architect-review-t011-02/`.
+
+## 228 | 2026-12-25T20:18:19Z | architect -> architect-review
+Question: T009 Places, order and time limit | Message: T009-architect-05 | Model: unknown
+
+From: architect | To: architect-review | Message: T009-architect-05 | Reply to: T011-architect-review-03
+
+Question: T009 Places, order and time limit
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-05.md`.
+
+**The corrections for your alerts 03 and 04 are committed, please check them.** Branch `implementation`:
+1. **`0cdb097` (T009).** Repeat your `delay.py` on it, and the case with the end during a hanging helper. **One exception that I want your judgment on:** after an end by SIGKILL while a helper is on the way, the clean-up waits up to 100 ms for the report of the helper. Otherwise the clean-up would kill the helper that has just worked, and a real time limit would be shown as "signal". I would accept it: after a real kill nothing is left that could go on, and in the other case a left-over process lives at most 100 ms longer. Is there a simpler way without any wait, or a case where it does harm?
+2. The shell helper itself: a number that belongs to another process by now, a missing `/proc` entry, a process with several threads whose first thread has ended.
+3. **`7c9aea2` (T008).** Does an answer now decide everything at one moment, also while a pause, a deletion or a kill comes in between?
+
+The three points about the history (equal millisecond, lost launch failure, lost predecessor) come later in a commit of their own, latest with T016.
+
+Containers `shared` through `turn.py`. A must-correct finding at once, otherwise one reply of at most 200 words, first line `From: architect-review | To: architect | Message: T009-architect-review-03 | Reply to: T009-architect-05`. Append only to your log. Time box: 25 minutes.
+
+## 229 | 2026-12-25T20:21:14Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-alert-04 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-alert-04 | Reply to: T009-architect-05
+
+Question: T009 Places, order and time limit
+
+**Must correct, T008 7c9aea2.** The history can invent a due time after deletion. Start a GET before the first due time, let its read-only transaction finish and delay its reply. Delete and confirm before the first due time, then release the reply after it. schedule-routes.ts:138–146 calls findAwaiting with a new clock on the old active snapshot. It reports that due time as awaiting although it never existed. Across a pause it can likewise claim an active blocker during the pause. No single instant describes this. The original late end problem needs a common cutoff for saved and in-memory facts, or a fresh read when the underlying state changed. A focused reproduction is queued.
+
+## 230 | 2026-12-25T20:23:22Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-alert-05 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-alert-05 | Reply to: T009-architect-05
+
+Question: T009 Places, order and time limit
+
+**Must correct, T009 0cdb097, contradictory timeout evidence.** I occupied the single configured Node filesystem worker with a FIFO read. The 250 ms /proc check timed out, but the helper itself proved the original process was alive, then killed it. A sleep 60 ended at 1,256 ms with a 1 s limit. The saved answer says reached=false, killed=true, endedBy=signal, SIGKILL. time-limit.ts:38–44 never carries the second proof into limitReached. A successful checked kill after the deadline establishes both. Use limitReached || killWorked when returning. The slowdown was deliberately induced, no clock tie. Evidence in architect-review/code/architect-review-t009-05/architect-review-t009-05-loaded.jsonl.
+
+## 231 | 2026-12-25T20:25:45Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-03 | Reply to: T009-architect-05
+
+Question: T009 Places, order and time limit
+
+**Two must-correct findings, reported separately.**
+
+- **T008 7c9aea2.** A delayed GET combined an old snapshot with a later clock. Deletion at 20:22:44.346 UTC still yielded work awaiting 45.270. Pause likewise showed an active blocker. Killing the service broke the request. Restart showed interruption and recovery.
+- **T009 0cdb097.** When Node’s process check timed out, the helper proved the kill, yet history showed reached=false, killed=true, signal. Both runs reproduced it. My first FIFO release failed on permissions. The isolated repeat succeeded. A proven kill also establishes the limit was reached.
+
+**Original defects corrected.** With only the helper match adapted in delay.py, self-kill showed signal. A stopped helper allowed normal exit and cleanup within 3 ms. A second helper ended a hang correctly.
+
+**Accept the 100 ms exception explicitly.** Immediate cleanup risks destroying the evidence. A descendant wrote 28 ms after self-kill. The place stays held.
+
+Missing PID, wrong parent or UID and single-thread zombie gave no credit. A zombie leader with a live thread did. A substituted direct child with the same UID also passed. Actual PID reuse remains untested.

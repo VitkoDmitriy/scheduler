@@ -37,6 +37,30 @@ curl -X POST http://127.0.0.1:3000/schedules \
 
 This header protects your request to the service. `SCHEDULER_IDEMPOTENCY_KEY` protects what your command does.
 
+## When the service keeps crashing
+
+A command can bring down the whole service, for example by using up the memory. The interrupted work is repeated after the restart, so this can happen again and again. The service then makes schedules that were interrupted repeatedly wait longer and longer. **Once the crashes stop, everything that is owed runs by itself.** You don't have to do anything for that.
+
+**Step in if a run stays unfinished and is interrupted again and again.** As long as the crashes go on, even a healthy command can be interrupted forever.
+
+1. **Look who waits.** `GET /schedules` shows for each schedule whether it waits after interruptions, how often it was interrupted, and until when it waits, if that is known. `/metrics` has the age of the oldest interrupted run. If it is more than twice your longest time limit, don't wait any longer.
+2. **Find the suspects.** Compare in the history which schedules were interrupted at the same moments. One that was running every time *may* be the cause. **It can just as well be a victim:** a healthy command that takes long is also running at every crash. Look at the log of the service, and with `docker events` for the word `oom`, which means that the memory ran out.
+3. **Pause all that are likely,** with `POST /schedules/<id>/pause`. Leave the healthy command active. **A pause counts only after the answer with status 200.** If the service crashes before that, send it again. A command that is already running goes on to its end.
+4. **Let the healthy command finish.** Look in its history for the result. In our calculations, this took at most about twice the longest time limit. If the service crashes again meanwhile, pause the next likely one.
+5. **Repair the cause, and resume one schedule at a time,** with `POST /schedules/<id>/resume`, best while no long command is running. A resumed run starts at once. If it still brings the service down, it interrupts everyone who is running. Check first that repeating its work does no harm.
+
+If you paused a healthy schedule by mistake, nothing that was owed is lost. It goes on after the resume with the same key. Only the due times during the pause are skipped.
+
+**What the protection can't do**
+
+- **A healthy command can starve** while the crashes go on, even next to a single crashing schedule, and even a short one. Nobody knows how often that happens in practice.
+- **The service doesn't know who caused a crash.** "Waits after interruptions" is no accusation.
+- **It can take a while.** Other schedules can be late by some seconds after each crash. A schedule that was interrupted repeatedly can wait as long as its trouble has lasted, up to the longest time limit of your schedules, and longer if several keep crashing the service. A pause and a resume end the wait.
+- **Out of memory:** Linux is asked to end commands before the service. That makes crashes rarer, but it is no isolation. It can hit a healthy command, a command can switch it off for itself, and it doesn't help if the service itself needs too much.
+- **Tested with short commands** of up to 10 seconds, on a Mac with Docker Desktop, with a separate test service. For commands that take hours there are only calculations. One of the limits for delays was met only just, so on a slower machine delays can be longer.
+
+The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
+
 ## Access, health and metrics
 
 - **Anyone who can reach the port can run commands in the container.** There is no login. The port is therefore only open on the machine itself (`127.0.0.1`).

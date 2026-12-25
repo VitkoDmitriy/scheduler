@@ -19,6 +19,8 @@
 | `scheduler_waiting_occurrences` | Gauge | Accepted and could start, but have no place |
 | `scheduler_oldest_waiting_seconds` | Gauge | Age of the oldest of them, 0 if there is none |
 | `scheduler_blocked_schedules` | Gauge | Clean-up not confirmed |
+| `scheduler_suspects_waiting` | Gauge | Schedules that wait because they were interrupted repeatedly (T017) |
+| `scheduler_oldest_interrupted_seconds` | Gauge | Age of the oldest unfinished occurrence with an interrupted attempt, counted from its acceptance, 0 if there is none |
 | `scheduler_database_up` | Gauge | 1 or 0 |
 
 **Constraints**

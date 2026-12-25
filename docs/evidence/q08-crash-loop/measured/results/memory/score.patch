@@ -1,0 +1,11 @@
+--- app/service.mjs	2026-12-25 18:24:17
++++ score/service.mjs	2026-12-25 18:25:29
+@@ -30,7 +30,7 @@
+ process.umask(0o002)
+ 
+ const shell = (uid, command, env, stdio = 'ignore', limit = true) => new Promise((ok, no) => {
+-  const child = spawn('/bin/sh', limit ? ['-c', `${on ? 'echo 1000 > /proc/self/oom_score_adj; ' : ''}ulimit -p ${PROCESSES} && exec /bin/sh -c "$1"`, 'sh', command] : ['-c', command], {stdio, detached: true, uid, gid: GROUP, env: {PATH: process.env.PATH, HOME: `/tmp/home-${uid}`, ...env}})
++  const child = spawn('/bin/sh', limit ? ['-c', `${true ? 'echo 1000 > /proc/self/oom_score_adj; ' : ''}ulimit -p ${PROCESSES} && exec /bin/sh -c "$1"`, 'sh', command] : ['-c', command], {stdio, detached: true, uid, gid: GROUP, env: {PATH: process.env.PATH, HOME: `/tmp/home-${uid}`, ...env}})
+   child.on('error', no).on('spawn', () => ok(child))
+ })
+ const ended = child => new Promise(r => child.on('exit', (code, signal) => r(signal ?? code)))

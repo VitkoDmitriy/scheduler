@@ -1,6 +1,6 @@
 # T017 Crash loops: healthy schedules go on
 
-**PROVISIONAL.** Allowed by the lead engineer before the decision on Q08 (`llm-log/architect.md`, entry 655). **R3d is not approved,** and neither are its known limits or a change of Q02. Only on the branch `crash-loop`, never on `implementation`, until the decision is recorded in DESIGN.md.
+**Approved with [Q08](../../DESIGN.md#crash-loops-q08)** (`llm-log/architect.md`, entry 741, conditions included). It goes to `implementation` like every other ticket. The branch `crash-loop` is no longer needed.
 
 **Objective:** a command that brings the service down again and again doesn't keep the others from their results.
 
@@ -20,6 +20,8 @@
 | Boot times in a file, a sign of life every 250 ms | In the database, with the check of the lock every second (T018). An outage then counts up to a second too long |
 | Reasons as text | A fixed code, the end of the wait, and the number of interruptions |
 
+**Status in the API:** a waiting suspect has a fixed code, for example `waits_after_interruptions`, the number of interruptions and `until`, the end of the wait, or null if it isn't known because another suspect is running. The sentence says that the cause is unknown. `/metrics` gets the number of schedules that wait for this reason and the age of the oldest unfinished interrupted occurrence (T023, whoever comes second adds it).
+
 **Constraints**
 - **One module with the pure rules,** no database and no clock inside, and as few places as possible that call it. It must be easy to remove or replace. No interface for other mechanisms, no setting to switch it.
 - "May this run start now, and if not, why" stays in the one function that exists.
@@ -28,10 +30,12 @@
 
 **Acceptance criteria**
 1. Unit tests of the rules: the same input gives the same result as the measured version. Compare the two directly with random histories.
-2. On the real service, workload A of Q08 in short: one culprit that kills the service, healthy schedules with short and medium commands. The healthy ones get their results within the limits of `criterion-v7.1.md`, the culprit is never given up, and the same occurrence completes once the cause is gone.
-3. The kill test, V1 to V4 and O1 to O13 still pass.
-4. S5: every wait that is shown matches the next start in the ledger.
+2. C1 to C7 in [the mandatory checks](mandatory-checks.md#crash-loops), on the real service. **Extend existing tests** where they already do most of it.
+3. The healthy schedules of a short workload A get their results within the limits of `criterion-v7.1.md`. **No limit is relaxed.** If one is missed, keep the output and report the figures, the length of each restart and the machine.
+4. The kill test, V1 to V4 and O1 to O13 still pass.
+5. S5 and S6: every wait that is shown matches the next start in the ledger, and no text names a cause.
+6. The section "When the service keeps crashing" in the README uses the real names of the fields, and its commands have been tried once in this order.
 
-**Rules for the machine:** the measurements of Q08 go on. Use `turn.py` for every container.
+**Not included:** any other mechanism, another series of measurements, settings.
 
-**Definition of Done:** as in T002. The commit stays on `crash-loop`. `architect` merges it after the decision, or not at all.
+**Definition of Done:** as in T002. `architect-review` reviews it, `qa` tests it on its own. If something breaks a guarantee, stop and tell `architect` at once.

@@ -68,6 +68,14 @@ _Avoid_: Pending, failed
 A new **Attempt** after an **Interrupted** one. The guarantee requires it, and it has no limit.
 _Avoid_: Retry
 
+**Crash loop**:
+The service dies again and again, because work that brings it down is repeated after every restart.
+_Avoid_: Restart loop
+
+**Suspect**:
+Said of a **Schedule** whose attempts were **Interrupted** repeatedly, so that its next one may have to wait. It is not known to have caused anything, and can be healthy.
+_Avoid_: Culprit, faulty, bad
+
 **Time limit**:
 How long one **Attempt** may run. After that it is ended, which is a failure.
 _Avoid_: Timeout, deadline

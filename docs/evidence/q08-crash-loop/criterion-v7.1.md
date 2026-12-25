@@ -87,7 +87,7 @@ A short wait keeps the limit above, and long commands may still never complete. 
 1. one, two or three culprits that never recover,
 2. one, two or three culprits that crash the service again and again **across their due times**, while each recovery succeeds. Example: every 3 minutes, next to a healthy command of 10 minutes.
 
-A maximum wait alone does not achieve this. Each candidate shows the time without a crash that is really usable, **including healthy schedules that it holds back by mistake.** Whoever falls short of that does not pass, unless the lead engineer approves the exception.
+A maximum wait alone does not achieve this. Each candidate shows the time without a crash that is really usable, **including healthy schedules that it holds back by mistake.** Whoever falls short of that does not pass, unless the lead engineer approves the exception. **Approved for R3d** (entry 741): the requirement holds only once the crashes stop or the crashing schedules are paused.
 
 **Assumptions:** the causes are independent and their starts may fall at any moment, restarts are quick, places are free, and nobody resumes the same schedule again and again (as in Q07).
 

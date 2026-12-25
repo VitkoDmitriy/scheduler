@@ -1,0 +1,80 @@
+BATCH m2-a (['A.r3d.2', 'A.sp.2', 'A.unprotected.2'], rec=True) rc=0 109.5s
+  A.r3d.2: review open | F=[] | U=[] | R=13
+  A.sp.2: review open | F=[] | U=[] | R=15
+  A.unprotected.2: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=[] | R=2
+BATCH m2-b (['B.r3d.2', 'B.sp.2', 'B.unprotected.2'], rec=True) rc=0 161.0s
+  B.r3d.2: review open | F=[] | U=[] | R=22
+  B.sp.2: review open | F=[] | U=[] | R=18
+  B.unprotected.2: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=['Planned disturbance occurred'] | R=5
+BATCH m2-d (['D.r3d.2', 'D.sp.2', 'D.unprotected.2'], rec=True) rc=0 75.4s
+  D.r3d.2: review open | F=[] | U=[] | R=2
+  D.sp.2: review open | F=[] | U=[] | R=4
+  D.unprotected.2: review open | F=[] | U=[] | R=1
+BATCH m2-f (['F.r3d.2', 'F.sp.2', 'F.unprotected.2'], rec=True) rc=0 91.5s
+  F.r3d.2: review open | F=[] | U=[] | R=16
+  F.sp.2: review open | F=[] | U=[] | R=12
+  F.unprotected.2: failed | F=['Saved in time'] | U=[] | R=0
+BATCH m2-c (['C.r3d.2', 'C.sp.2', 'C.unprotected.2'], rec=True) rc=0 77.4s
+  C.r3d.2: review open | F=[] | U=[] | R=33
+  C.sp.2: review open | F=[] | U=[] | R=34
+  C.unprotected.2: review open | F=[] | U=[] | R=20
+BATCH m2-e-pause-down (['E-pause-down.r3d.2', 'E-pause-down.sp.2', 'E-pause-down.unprotected.2'], rec=True) rc=0 57.0s
+  E-pause-down.r3d.2: review open | F=[] | U=[] | R=2
+  E-pause-down.sp.2: review open | F=[] | U=[] | R=3
+  E-pause-down.unprotected.2: review open | F=[] | U=[] | R=2
+BATCH m2-e-delete-down (['E-delete-down.r3d.2', 'E-delete-down.sp.2', 'E-delete-down.unprotected.2'], rec=True) rc=0 57.1s
+  E-delete-down.r3d.2: review open | F=[] | U=[] | R=5
+  E-delete-down.sp.2: review open | F=[] | U=[] | R=5
+  E-delete-down.unprotected.2: review open | F=[] | U=[] | R=1
+BATCH m2-e-pause-lost (['E-pause-lost.r3d.2', 'E-pause-lost.sp.2', 'E-pause-lost.unprotected.2'], rec=True) rc=0 56.0s
+  E-pause-lost.r3d.2: failed | F=['A known end of the wait is shown'] | U=[] | R=8
+  E-pause-lost.sp.2: review open | F=[] | U=[] | R=3
+  E-pause-lost.unprotected.2: review open | F=[] | U=[] | R=3
+BATCH m2-e-delete-lost (['E-delete-lost.r3d.2', 'E-delete-lost.sp.2', 'E-delete-lost.unprotected.2'], rec=True) rc=0 57.4s
+  E-delete-lost.r3d.2: review open | F=[] | U=[] | R=6
+  E-delete-lost.sp.2: inconclusive | F=[] | U=['The duration is that of this attempt'] | R=7
+  E-delete-lost.unprotected.2: review open | F=[] | U=[] | R=2
+BATCH m3-a (['A.r3d.3', 'A.sp.3', 'A.unprotected.3'], rec=True) rc=0 81.0s
+  A.r3d.3: review open | F=[] | U=[] | R=11
+  A.sp.3: review open | F=[] | U=[] | R=11
+  A.unprotected.3: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=[] | R=2
+BATCH m3-b (['B.r3d.3', 'B.sp.3', 'B.unprotected.3'], rec=True) rc=0 161.5s
+  B.r3d.3: review open | F=[] | U=[] | R=19
+  B.sp.3: review open | F=[] | U=[] | R=19
+  B.unprotected.3: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=[] | R=4
+BATCH m3-d (['D.r3d.3', 'D.sp.3', 'D.unprotected.3'], rec=True) rc=0 75.8s
+  D.r3d.3: review open | F=[] | U=[] | R=2
+  D.sp.3: review open | F=[] | U=[] | R=3
+  D.unprotected.3: passed | F=[] | U=[] | R=0
+BATCH m3-f (['F.r3d.3', 'F.sp.3', 'F.unprotected.3'], rec=True) rc=0 81.5s
+  F.r3d.3: MISSING record.json
+  F.sp.3: review open | F=[] | U=[] | R=12
+  F.unprotected.3: failed | F=['Saved in time'] | U=[] | R=0
+BATCH m3-c (['C.r3d.3', 'C.sp.3', 'C.unprotected.3'], rec=True) rc=0 77.1s
+  C.r3d.3: review open | F=[] | U=[] | R=33
+  C.sp.3: failed | F=['C: everyone gets a result'] | U=[] | R=35
+  C.unprotected.3: review open | F=[] | U=[] | R=19
+BATCH m3-e-pause-down (['E-pause-down.r3d.3', 'E-pause-down.sp.3', 'E-pause-down.unprotected.3'], rec=True) rc=0 56.2s
+  E-pause-down.r3d.3: review open | F=[] | U=[] | R=3
+  E-pause-down.sp.3: review open | F=[] | U=[] | R=3
+  E-pause-down.unprotected.3: review open | F=[] | U=[] | R=2
+BATCH m3-e-delete-down (['E-delete-down.r3d.3', 'E-delete-down.sp.3', 'E-delete-down.unprotected.3'], rec=True) rc=0 57.0s
+  E-delete-down.r3d.3: review open | F=[] | U=[] | R=4
+  E-delete-down.sp.3: review open | F=[] | U=[] | R=4
+  E-delete-down.unprotected.3: review open | F=[] | U=[] | R=1
+BATCH m3-e-pause-lost (['E-pause-lost.r3d.3', 'E-pause-lost.sp.3', 'E-pause-lost.unprotected.3'], rec=True) rc=0 56.8s
+  E-pause-lost.r3d.3: MISSING record.json
+  E-pause-lost.sp.3: failed | F=['A known end of the wait is shown'] | U=[] | R=7
+  E-pause-lost.unprotected.3: review open | F=[] | U=[] | R=3
+BATCH m3-e-delete-lost (['E-delete-lost.r3d.3', 'E-delete-lost.sp.3', 'E-delete-lost.unprotected.3'], rec=True) rc=0 57.6s
+  E-delete-lost.r3d.3: review open | F=[] | U=[] | R=8
+  E-delete-lost.sp.3: review open | F=[] | U=[] | R=6
+  E-delete-lost.unprotected.3: review open | F=[] | U=[] | R=3
+BATCH m4-a (['A.r3d.4', 'A.sp.4', 'A.unprotected.4'], rec=True) rc=0 108.1s
+  A.r3d.4: review open | F=[] | U=[] | R=13
+  A.sp.4: failed | F=['Message contradicts observed state', 'Saved in time'] | U=[] | R=15
+  A.unprotected.4: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=[] | R=3
+BATCH m4-b (['B.r3d.4', 'B.sp.4', 'B.unprotected.4'], rec=True) rc=0 161.4s
+  B.r3d.4: failed | F=['Message contradicts observed state'] | U=[] | R=19
+  B.sp.4: failed | F=['Culprit: saved 5 s after the start', 'Culprit: next start in time'] | U=['Planned disturbance occurred'] | R=18
+  B.unprotected.4: failed | F=['Saved in time', 'Whole run: enough saved', 'Whole run: not too many missing in a row'] | U=[] | R=3
