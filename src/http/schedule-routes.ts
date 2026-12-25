@@ -171,19 +171,19 @@ function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
   const isWaiting =
     entry.outcome === null &&
     (last === undefined || last === 'interrupted' || last === 'waiting_to_start');
+  // An attempt that could not be launched yet does not change why it is there.
+  const wasInterrupted = attempts.some(({ state }) => state === 'interrupted');
   return {
     type: entry.type,
     dueAt: entry.dueAt.toISOString(),
     acceptedAt: entry.acceptedAt.toISOString(),
     state: entry.outcome ?? (isWaiting ? 'waiting' : last),
-    // What comes next and why it has not started. An unknown reason is never replaced by a guess.
+    // What comes next and why it has not started.
     waiting: isWaiting
       ? {
-          for: attempts.some(({ state }) => state === 'interrupted') ? 'recovery' : 'first_attempt',
-          reason:
-            last === 'waiting_to_start'
-              ? 'start_not_confirmed'
-              : (engine.findObstacle(scheduleId) ?? 'unknown'),
+          for: wasInterrupted ? 'recovery' : 'first_attempt',
+          detail: null,
+          ...engine.explainWaiting(scheduleId, last === 'waiting_to_start'),
         }
       : null,
     attempts,
@@ -191,7 +191,7 @@ function presentEntry(scheduleId: string, entry: HistoryEntry, engine: Engine) {
 }
 
 function presentAttempt(scheduleId: string, attempt: Attempt, engine: Engine) {
-  const { id, number, result } = attempt;
+  const { id, number, result, reason, detail } = attempt;
   // A saved attempt without a result says nothing about a process. Only the engine knows that.
   const current = result === null ? engine.findAttempt(scheduleId, id) : undefined;
   const startedAt = current ? current.launchedAt : attempt.startedAt;
@@ -199,17 +199,19 @@ function presentAttempt(scheduleId: string, attempt: Attempt, engine: Engine) {
   return {
     number,
     state: result ?? describeUnsaved(current),
-    startedAt: startedAt?.toISOString() ?? null,
+    startedAt: result === 'not_started' ? null : (startedAt?.toISOString() ?? null),
     endedAt: end?.endedAt.toISOString() ?? null,
     durationMs: end?.durationMs ?? null,
     exitCode: end?.exitCode ?? null,
     signal: end?.signal ?? null,
+    reason,
+    detail,
   };
 }
 
 function describeUnsaved(attempt: CurrentAttempt | undefined) {
-  // It has been saved since the history was read, and another attempt has followed already.
-  if (!attempt) return 'unknown';
+  // Its end was saved after the history was read, so this answer is older than what is known.
+  if (!attempt) return 'outdated';
   if (!attempt.launchedAt) return 'waiting_to_start';
   return attempt.end ? 'ended_not_saved' : 'running';
 }

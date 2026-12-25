@@ -65,7 +65,14 @@ describe('runs', () => {
           assert.equal(occurrence.state, state);
           assert.equal(occurrence.attempts.length, 1);
           const { startedAt, endedAt, durationMs, ...attempt } = occurrence.attempts[0];
-          assert.deepEqual(attempt, { number: 1, state, exitCode, signal });
+          assert.deepEqual(attempt, {
+            number: 1,
+            state,
+            exitCode,
+            signal,
+            reason: null,
+            detail: null,
+          });
           assert.ok(Date.parse(startedAt) >= due);
           assert.ok(Date.parse(startedAt) < due + TOLERANCE_MS);
           assert.ok(durationMs >= 500 && durationMs < 500 + TOLERANCE_MS, `${durationMs} ms`);
@@ -89,6 +96,8 @@ describe('runs', () => {
         durationMs: null,
         exitCode: null,
         signal: null,
+        reason: null,
+        detail: null,
       });
     });
 

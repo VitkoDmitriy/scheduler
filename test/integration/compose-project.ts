@@ -64,7 +64,6 @@ export class ComposeProject {
     return this.request('POST', path, body);
   }
 
-  /** Status and body of an answer. Status 0 means that nobody answered. */
   /** Status 0 stands for no usable answer, for example because the service was killed meanwhile. */
   async request(method: string, path: string, body?: unknown): Promise<Answer> {
     try {
@@ -191,6 +190,12 @@ export class ComposeProject {
     return Number(await this.#inspectService('{{.State.ExitCode}}'));
   }
 
+  /** Changes how many processes the running container of the service may have. */
+  async limitProcesses(limit: number): Promise<void> {
+    const id = (await this.compose('ps', '--quiet', 'scheduler')).trim();
+    await run('docker', ['update', '--pids-limit', String(limit), id]);
+  }
+
   async #inspectService(format: string): Promise<string> {
     const id = (await this.compose('ps', '--all', '--quiet', 'scheduler')).trim();
     return (await run('docker', ['inspect', '--format', format, id])).stdout.trim();
@@ -207,7 +212,7 @@ export class ComposeProject {
 
 /** Whether nothing follows for this occurrence any more. */
 export function hasEnded(entry: Json): boolean {
-  return ['succeeded', 'failed'].includes(entry?.state);
+  return ['succeeded', 'failed', 'not_started', 'unknown'].includes(entry?.state);
 }
 
 export async function waitUntil(

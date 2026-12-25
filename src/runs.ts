@@ -1,5 +1,6 @@
 import type { Database, Queries } from './db/database.ts';
 import { countDueTimes, latestDueTime, nextDueTime } from './due-times.ts';
+import type { LaunchFailureReason } from './launch-failures.ts';
 import { dueRule, lockSchedule, type Schedule } from './schedules.ts';
 
 /** How a command ended. */
@@ -16,9 +17,13 @@ export interface Launch {
   readonly dueAt: Date;
 }
 
-export type Outcome = 'succeeded' | 'failed';
-/** Interrupted: the service died before it could save how the command ended. */
-export type Result = Outcome | 'interrupted';
+/** How an occurrence ends. Unknown: its command may have run, and there is no further attempt. */
+export type Outcome = 'succeeded' | 'failed' | 'not_started' | 'unknown';
+/**
+ * How an attempt ends. Interrupted: the service died before it could save the end of the command.
+ * Not started: the operating system never created its process.
+ */
+export type Result = 'succeeded' | 'failed' | 'interrupted' | 'not_started';
 
 export interface Attempt {
   readonly id: string;
@@ -27,8 +32,11 @@ export interface Attempt {
   readonly startedAt: Date;
   /** Null while the command runs or waits to be launched. */
   readonly result: Result | null;
-  /** Null while the command runs, and after an interruption. */
+  /** Only if the command ended while the service was alive. */
   readonly end: CommandEnd | null;
+  /** Why the command was not started. */
+  readonly reason: LaunchFailureReason | null;
+  readonly detail: string | null;
 }
 
 export type HistoryEntry =
@@ -119,7 +127,7 @@ export class RunStore {
   ): Promise<void> {
     return this.#database.transaction(async (queries) => {
       await lockSchedule(queries, scheduleId);
-      const result: Outcome = end.exitCode === 0 ? 'succeeded' : 'failed';
+      const result = end.exitCode === 0 ? 'succeeded' : 'failed';
       const [saved] = await queries.query<{ dueAt: Date }>(
         `update attempts
          set result = $2, ended_at = $3, duration_ms = $4, exit_code = $5, signal = $6,
@@ -133,6 +141,28 @@ export class RunStore {
         'update occurrences set outcome = $3 where schedule_id = $1 and due_at = $2',
         [scheduleId, saved.dueAt, result],
       );
+    });
+  }
+
+  /**
+   * The command can never be started. Ends the occurrence according to what is known about its
+   * earlier attempts. Like a result, it can be saved again until it works.
+   */
+  saveNotStarted(
+    scheduleId: string,
+    attemptId: string,
+    reason: LaunchFailureReason,
+    detail: string,
+  ): Promise<void> {
+    return this.#database.transaction(async (queries) => {
+      await lockSchedule(queries, scheduleId);
+      const [saved] = await queries.query<{ dueAt: Date }>(
+        `update attempts set result = 'not_started', reason = $2, detail = $3
+         where id = $1 and result is null
+         returning due_at as "dueAt"`,
+        [attemptId, reason, detail],
+      );
+      if (saved) await endWithoutFurtherAttempt(queries, scheduleId, saved.dueAt);
     });
   }
 
@@ -158,8 +188,9 @@ export class RunStore {
        ) entry
        left join lateral (
          select json_agg(json_build_object(
-             'id', id, 'number', number, 'startedAt', started_at, 'result', result, 'endedAt', ended_at,
-             'durationMs', duration_ms, 'exitCode', exit_code, 'signal', signal
+             'id', id, 'number', number, 'reason', reason, 'detail', detail, 'startedAt', started_at,
+             'result', result, 'endedAt', ended_at, 'durationMs', duration_ms,
+             'exitCode', exit_code, 'signal', signal
            ) order by number) as list
          from attempts
          where entry.type = 'occurrence' and schedule_id = $1 and due_at = entry.position
@@ -222,6 +253,26 @@ async function acceptLatest(
   return latest;
 }
 
+/** How an occurrence ends that cannot get a further attempt, although none was successful. */
+async function endWithoutFurtherAttempt(
+  queries: Queries,
+  scheduleId: string,
+  dueAt: Date,
+): Promise<void> {
+  await queries.query(
+    `update occurrences
+     set outcome = case
+       when exists (select from attempts where schedule_id = $1 and due_at = $2
+                    and result = 'failed') then 'failed'
+       when exists (select from attempts where schedule_id = $1 and due_at = $2
+                    and result = 'interrupted') then 'unknown'
+       else 'not_started'
+     end
+     where schedule_id = $1 and due_at = $2`,
+    [scheduleId, dueAt],
+  );
+}
+
 /** Returns false if another attempt of this occurrence has no result, so nothing may be started. */
 async function saveStart(
   queries: Queries,
@@ -255,6 +306,8 @@ type HistoryRow = { position: Date; attempts: AttemptRow[] } & (
 interface AttemptRow {
   id: string;
   number: number;
+  reason: LaunchFailureReason | null;
+  detail: string | null;
   startedAt: string;
   result: Result | null;
   endedAt: string | null;
@@ -272,10 +325,13 @@ function toEntry(row: HistoryRow): HistoryEntry {
   return { type, dueAt: row.position, acceptedAt, outcome, attempts: row.attempts.map(toAttempt) };
 }
 
-function toAttempt({ id, number, startedAt, result, endedAt, ...end }: AttemptRow): Attempt {
+function toAttempt(row: AttemptRow): Attempt {
+  const { id, number, reason, detail, startedAt, result, endedAt, ...end } = row;
   return {
     id,
     number,
+    reason,
+    detail,
     startedAt: new Date(startedAt),
     result,
     end: endedAt === null ? null : { ...end, endedAt: new Date(endedAt) },

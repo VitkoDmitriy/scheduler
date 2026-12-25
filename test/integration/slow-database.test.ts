@@ -65,7 +65,11 @@ describe('a slow connection to the database', () => {
     const waiting = during.filter(({ state }) => state === 'waiting');
     assert.ok(waiting.length >= 5, `${during.map(({ state }) => state).join(', ')}`);
     for (const entry of waiting) {
-      assert.deepEqual(entry.waiting, { for: 'first_attempt', reason: 'start_not_confirmed' });
+      assert.deepEqual(entry.waiting, {
+        for: 'first_attempt',
+        reason: 'start_not_confirmed',
+        detail: null,
+      });
       assert.equal(entry.attempts[0].state, 'waiting_to_start');
       assert.equal(entry.attempts[0].startedAt, null);
     }
@@ -98,6 +102,8 @@ describe('a slow connection to the database', () => {
         state: 'ended_not_saved',
         exitCode: 0,
         signal: null,
+        reason: null,
+        detail: null,
       });
       assert.ok(durationMs >= 300 && durationMs < 1_000, `${durationMs} ms`);
       assert.ok(Date.parse(startedAt) < Date.parse(endedAt) && Date.parse(endedAt) < sent);

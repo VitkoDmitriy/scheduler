@@ -4,6 +4,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { cleanUp, type Blocked } from './clean-up.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
 import { DatabaseUnavailable } from './db/database.ts';
+import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
 import type { CommandEnd, Launch, RunStore } from './runs.ts';
 import type { Schedule } from './schedules.ts';
 import { Turns } from './turns.ts';
@@ -11,9 +12,19 @@ import { Turns } from './turns.ts';
 /** How often the service looks for due work. Provisional, until Q15. */
 const LOOK_EVERY_MS = 200;
 const SAVE_AGAIN_AFTER_MS = 250;
+/** After a launch that failed for lack of resources or for an unknown reason. */
+const LAUNCH_AGAIN_AFTER_MS = 1_000;
 
 /** What keeps an accepted occurrence from starting. */
 export type Obstacle = 'last_run_not_cleaned_up';
+
+/** Why an accepted occurrence is not running. An unknown reason is never replaced by a guess. */
+export interface WaitingReason {
+  readonly reason: Obstacle | 'cannot_be_started' | 'start_not_confirmed' | 'unknown';
+  readonly detail?: string;
+}
+
+type Started = { launch: Launch; command: RunningCommand };
 
 /** What only this process knows about an attempt, because it is not saved. */
 export interface CurrentAttempt {
@@ -36,6 +47,8 @@ export class Engine {
   readonly #cleaning = new Map<string, Blocked | null>();
   /** The latest attempt that this process has decided on, by schedule. */
   readonly #attempts = new Map<string, CurrentAttempt>();
+  /** Why the last launch of a schedule failed, until one works. */
+  readonly #launchProblems = new Map<string, string>();
 
   constructor(runs: RunStore, options: { processLimit: number; log: FastifyBaseLogger }) {
     this.#runs = runs;
@@ -88,6 +101,14 @@ export class Engine {
     return this.#cleaning.has(scheduleId) ? 'last_run_not_cleaned_up' : undefined;
   }
 
+  /** `isStartSaved`: there is an attempt for it, but its command has not been launched. */
+  explainWaiting(scheduleId: string, isStartSaved: boolean): WaitingReason {
+    const detail = this.#launchProblems.get(scheduleId);
+    if (detail !== undefined) return { reason: 'cannot_be_started', detail };
+    if (isStartSaved) return { reason: 'start_not_confirmed' };
+    return { reason: this.findObstacle(scheduleId) ?? 'unknown' };
+  }
+
   /** Undefined if this process knows nothing about the attempt. */
   findAttempt(scheduleId: string, attemptId: string): CurrentAttempt | undefined {
     const attempt = this.#attempts.get(scheduleId);
@@ -100,14 +121,21 @@ export class Engine {
     try {
       const current = this.#attempts.get(scheduleId);
       const attemptId = current?.launchedAt === null ? current.id : randomUUID();
-      const started = await this.#turns.take(scheduleId, () => this.#launch(scheduleId, attemptId));
-      if (!started) return;
-      const { startedAt } = started.command;
-      const end = await started.command.end;
+      const outcome = await this.#turns.take(scheduleId, () => this.#launch(scheduleId, attemptId));
+      if (!outcome) return;
+      if ('permanentReason' in outcome) {
+        await this.#handleLaunchFailure(scheduleId, attemptId, outcome);
+        return;
+      }
+      const { launch, command } = outcome;
+      const { startedAt } = command;
+      const end = await command.end;
       this.#attempts.set(scheduleId, { id: attemptId, launchedAt: startedAt, end });
       // Both begin at once and neither waits for the other.
-      void this.#cleanUp(started.launch.schedule);
-      await this.#saveUntilItWorks(scheduleId, attemptId, startedAt, end);
+      void this.#cleanUp(launch.schedule);
+      await this.#saveUntilItWorks(scheduleId, () =>
+        this.#runs.saveResult(scheduleId, attemptId, startedAt, end),
+      );
     } catch (error) {
       // Nothing was started. The next look decides again.
       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
@@ -123,7 +151,7 @@ export class Engine {
   async #launch(
     scheduleId: string,
     attemptId: string,
-  ): Promise<{ launch: Launch; command: RunningCommand } | undefined> {
+  ): Promise<Started | LaunchFailure | undefined> {
     if (this.findObstacle(scheduleId)) {
       await this.#runs.accept(scheduleId);
       return undefined;
@@ -132,9 +160,34 @@ export class Engine {
     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: null, end: null });
     const launch = await this.#runs.acceptAndStart(scheduleId, attemptId);
     if (!launch) return undefined;
-    const command = await startCommand(launch, this.#processLimit);
+    let command: RunningCommand;
+    try {
+      command = await startCommand(launch, this.#processLimit);
+    } catch (error) {
+      return describeLaunchFailure(error);
+    }
     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: command.startedAt, end: null });
+    this.#launchProblems.delete(scheduleId);
     return { launch, command };
+  }
+
+  async #handleLaunchFailure(
+    scheduleId: string,
+    attemptId: string,
+    { permanentReason, detail }: LaunchFailure,
+  ): Promise<void> {
+    this.#log.warn({ scheduleId, permanentReason, detail }, 'a command could not be started');
+    this.#launchProblems.set(scheduleId, detail);
+    if (permanentReason) {
+      await this.#saveUntilItWorks(scheduleId, () =>
+        this.#runs.saveNotStarted(scheduleId, attemptId, permanentReason, detail),
+      );
+      this.#attempts.delete(scheduleId);
+      this.#launchProblems.delete(scheduleId);
+    } else {
+      // The next decision reads the state again and finds the same attempt.
+      await sleep(LAUNCH_AGAIN_AFTER_MS);
+    }
   }
 
   async #cleanUp({ id, userNumber }: Schedule): Promise<void> {
@@ -148,18 +201,11 @@ export class Engine {
     this.#cleaning.delete(id);
   }
 
-  /** The end is known, so the command is never repeated, however long saving it takes. */
-  async #saveUntilItWorks(
-    scheduleId: string,
-    attemptId: string,
-    startedAt: Date,
-    end: CommandEnd,
-  ): Promise<void> {
+  /** What happened is known, so the command is never repeated, however long saving it takes. */
+  async #saveUntilItWorks(scheduleId: string, save: () => Promise<void>): Promise<void> {
     for (;;) {
       try {
-        return await this.#turns.take(scheduleId, () =>
-          this.#runs.saveResult(scheduleId, attemptId, startedAt, end),
-        );
+        return await this.#turns.take(scheduleId, save);
       } catch (error) {
         this.#log.warn({ err: error, scheduleId }, 'a result could not be saved yet');
         await sleep(SAVE_AGAIN_AFTER_MS);
