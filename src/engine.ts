@@ -23,7 +23,8 @@ export type Obstacle = 'last_run_not_cleaned_up' | 'no_place';
 
 /** Why an accepted occurrence is not running. An unknown reason is never replaced by a guess. */
 export interface WaitingReason {
-  readonly reason: Obstacle | 'cannot_be_started' | 'start_not_confirmed' | 'unknown';
+  readonly reason:
+    Obstacle | 'cannot_be_started' | 'decision_refused' | 'start_not_confirmed' | 'unknown';
   readonly detail?: string;
 }
 
@@ -57,6 +58,8 @@ export class Engine {
   readonly #attempts = new Map<string, CurrentAttempt>();
   /** Why the last launch of a schedule failed, until one works. */
   readonly #launchProblems = new Map<string, LaunchFailure>();
+  /** Since when the database refuses the next decision about a schedule, until one is saved. */
+  readonly #refusedSince = new Map<string, Date>();
 
   constructor(
     runs: RunStore,
@@ -71,6 +74,11 @@ export class Engine {
   /** Why the clean-up of a schedule cannot be confirmed. Nothing of it is started until then. */
   findBlocked(scheduleId: string): Blocked | null {
     return this.#cleaning.get(scheduleId) ?? null;
+  }
+
+  /** Since when the database refuses the next decision about a schedule. An outage is no refusal. */
+  findRefusedSince(scheduleId: string): Date | null {
+    return this.#refusedSince.get(scheduleId) ?? null;
   }
 
   /** Has to end before the service answers or starts anything. Waits for the database if needed. */
@@ -162,6 +170,7 @@ export class Engine {
   explainWaiting(scheduleId: string, isStartSaved: boolean): WaitingReason {
     const problem = this.#launchProblems.get(scheduleId);
     if (problem) return { reason: 'cannot_be_started', detail: problem.detail };
+    if (this.#refusedSince.has(scheduleId)) return { reason: 'decision_refused' };
     if (isStartSaved) return { reason: 'start_not_confirmed' };
     return { reason: this.findObstacle(scheduleId) ?? 'unknown' };
   }
@@ -188,12 +197,19 @@ export class Engine {
     this.#busy.add(scheduleId);
     try {
       await this.#turns.take(scheduleId, () => this.#runs.accept(scheduleId));
+      this.#refusedSince.delete(scheduleId);
       this.#change.resolve();
     } catch (error) {
+      this.#noteRefusal(scheduleId, error);
       this.#log.warn({ err: error, scheduleId }, 'a due time could not be accepted yet');
     } finally {
       this.#busy.delete(scheduleId);
     }
+  }
+
+  #noteRefusal(scheduleId: string, error: unknown): void {
+    if (error instanceof DatabaseUnavailable || this.#refusedSince.has(scheduleId)) return;
+    this.#refusedSince.set(scheduleId, new Date());
   }
 
   /** Takes a place, starts what the schedule owes and sees it to its end. */
@@ -204,6 +220,7 @@ export class Engine {
       const current = this.#attempts.get(scheduleId);
       const attemptId = current?.launchedAt === null ? current.id : randomUUID();
       const outcome = await this.#turns.take(scheduleId, () => this.#launch(scheduleId, attemptId));
+      this.#refusedSince.delete(scheduleId);
       if (!outcome) return;
       if ('permanentReason' in outcome) {
         this.#leavePlace(scheduleId);
@@ -230,6 +247,7 @@ export class Engine {
       this.#change.resolve();
     } catch (error) {
       // Nothing was started. The next look decides again.
+      this.#noteRefusal(scheduleId, error);
       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
     } finally {
       this.#busy.delete(scheduleId);

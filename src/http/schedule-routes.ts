@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Blocked } from '../clean-up.ts';
 import { findCronProblem, isTimeZone } from '../cron.ts';
 import type { CurrentAttempt, Engine } from '../engine.ts';
 import {
@@ -97,8 +96,7 @@ export function registerScheduleRoutes(
   app: FastifyInstance,
   { schedules, history, engine }: ScheduleServices,
 ): void {
-  const present = (schedule: Schedule) =>
-    presentSchedule(schedule, engine.findBlocked(schedule.id));
+  const present = (schedule: Schedule) => presentSchedule(schedule, engine);
   const findSchedule = async (id: string): Promise<Schedule> => {
     const schedule = await schedules.find(id);
     if (!schedule) throw unknownSchedule(id);
@@ -157,7 +155,7 @@ export function registerScheduleRoutes(
     const last = entries.length > limit ? shown.at(-1) : undefined;
     return {
       // Newer than all entries, so it belongs to the first page only.
-      awaiting: awaiting && presentAwaiting(awaiting, schedule),
+      awaiting: awaiting && presentAwaiting(awaiting, schedule, engine),
       entries: shown.map((entry) => presentEntry(entry, found, engine)),
       nextCursor: last
         ? (last.type === 'occurrence' ? last.dueAt : last.lastDueAt).toISOString()
@@ -200,7 +198,13 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   throw new RequestError(400, 'invalid_request', problems.join('; '));
 }
 
-function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
+/** The database refuses to save the next decision, so the schedule stands still. The log says why. */
+function presentRefusal({ id, state }: Schedule, engine: Engine) {
+  const since = state === 'active' ? engine.findRefusedSince(id) : null;
+  return since && { reason: 'decision_refused', since: since.toISOString() };
+}
+
+function presentSchedule(schedule: Schedule, engine: Engine) {
   const {
     userNumber: _user,
     undecidedFrom: _undecided,
@@ -209,6 +213,7 @@ function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
     deletedAt,
     ...shown
   } = schedule;
+  const blocked = engine.findBlocked(schedule.id);
   return {
     ...shown,
     createdAt: createdAt.toISOString(),
@@ -217,6 +222,7 @@ function presentSchedule(schedule: Schedule, blocked: Blocked | null) {
     nextDueAt:
       schedule.state === 'active' ? upcomingDueTime(schedule, new Date()).toISOString() : null,
     blocked: blocked && { reason: blocked.reason, since: blocked.since.toISOString() },
+    refusedDecision: presentRefusal(schedule, engine),
   };
 }
 
@@ -255,7 +261,8 @@ function presentRule(rule: SkipRule) {
 
 function presentAwaiting(
   { firstDueAt, lastDueAt, dueTimes, blockedBy }: Awaiting,
-  { pausedAt }: Schedule,
+  schedule: Schedule,
+  engine: Engine,
 ) {
   return {
     firstDueAt: firstDueAt.toISOString(),
@@ -263,7 +270,8 @@ function presentAwaiting(
     dueTimes,
     blockedBy: blockedBy?.toISOString() ?? null,
     // Then they are skipped by the resume.
-    pausedAt: pausedAt?.toISOString() ?? null,
+    pausedAt: schedule.pausedAt?.toISOString() ?? null,
+    refusedDecision: presentRefusal(schedule, engine),
   };
 }
 

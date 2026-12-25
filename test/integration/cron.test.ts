@@ -167,6 +167,7 @@ describe('cron', { concurrency: true }, () => {
       };
       const early = await Promise.all(['early-1', 'early-2', 'early-3'].map(create));
       const late = await Promise.all(['late-1', 'late-2', 'late-3'].map(create));
+      const between = await create('between');
       await project.compose('stop', '--timeout', '5', 'scheduler');
       // Only a preparation: as if the next due times came from other data.
       const save = (ids: string[], time: string) =>
@@ -175,6 +176,8 @@ describe('cron', { concurrency: true }, () => {
         );
       await save(early, 'now()');
       await save(late, `next_due_at + interval '3 minutes'`);
+      // With the old value, the next gap would end before it begins, and the schedule stands still.
+      await save([between], `next_due_at + interval '30 seconds'`);
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
 
@@ -188,7 +191,7 @@ describe('cron', { concurrency: true }, () => {
       assert.ok(Date.now() < due, 'inconclusive: the restart took too long');
 
       await sleep(due + 3_000 - Date.now());
-      for (const [index, id] of [...early, ...late].entries()) {
+      for (const [index, id] of [...early, ...late, between].entries()) {
         const isDeleted = index % 3 === 2;
         const entries = await project.history(id);
         assert.deepEqual(
@@ -197,12 +200,146 @@ describe('cron', { concurrency: true }, () => {
           `schedule ${index}`,
         );
       }
-      for (const ledger of ['early-1', 'early-2', 'late-1', 'late-2']) {
-        const starts = await readStarts(project, ledger);
-        assert.deepEqual(
-          starts.map(({ dueTime }) => dueTime),
-          [iso(due)],
-        );
+      const running = ['early-1', 'early-2', 'late-1', 'late-2', 'between'];
+      const assertStarts = async (dueTimes: number[]) => {
+        for (const ledger of running) {
+          const starts = await readStarts(project, ledger);
+          assert.deepEqual(
+            starts.map(({ dueTime }) => dueTime),
+            dueTimes.map(iso),
+            ledger,
+          );
+        }
+      };
+      await assertStarts([due]);
+
+      // After a second and a third restart, they go on with the next due time.
+      for (let restart = 0; restart < 2; restart += 1) {
+        await project.killService();
+        await project.waitForHealth(200);
+      }
+      assert.ok(Date.now() < due + MINUTE_MS, 'inconclusive: the restarts took too long');
+      await sleep(due + MINUTE_MS + 3_000 - Date.now());
+      await assertStarts([due, due + MINUTE_MS]);
+    });
+  });
+
+  // One after the other, because the first one stops the service.
+  describe('with the database of an old version', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    test('a due time that an old version saved an hour too late is not lost', async () => {
+      // British Columbia stays on summer time from November 2026 on. Data 2022g do not know that.
+      const DAY_MS = 24 * 60 * MINUTE_MS;
+      const completed = '2026-10-31T15:00:00.000Z';
+      const savedByOldVersion = '2026-11-01T16:00:00.000Z';
+      const right = '2026-11-01T15:00:00.000Z';
+      const days = Math.floor((Date.now() - Date.parse(right)) / DAY_MS);
+      assert.ok(days >= 2, 'the clock of this machine is wrong');
+      const latest = Date.parse(right) + days * DAY_MS;
+
+      const create = async (ledger: string): Promise<string> => {
+        const rule = { cron: '0 8 * * *', timezone: 'America/Vancouver' };
+        return (await project.createSchedule({ command: NOTE, ...rule, env: { LEDGER: ledger } }))
+          .id;
+      };
+      const [done, owed, resumed, deleted] = [
+        await create('done'),
+        await create('owed'),
+        await create('resumed'),
+        await create('deleted'),
+      ];
+      const ids = [done, owed, resumed, deleted].map((id) => `'${id}'`).join(', ');
+      await project.compose('stop', '--timeout', '5', 'scheduler');
+      // Only a preparation: what a version without the correction leaves behind with data 2022g.
+      const attempt = 'id, schedule_id, due_at, number, started_at, result, ended_at';
+      const end = 'duration_ms, exit_code, limit_reached, kill_worked';
+      for (const statement of [
+        `update schedules set created_at = '2026-10-30T18:00Z', next_due_at = '${savedByOldVersion}'
+         where id in (${ids})`,
+        `update schedules set state = 'paused', paused_at = '2026-10-31T20:00Z'
+         where id in ('${resumed}', '${deleted}')`,
+        `insert into occurrences (schedule_id, due_at, accepted_at, outcome, unfinished_until)
+         select id, '${completed}', '${completed}', 'succeeded', '2026-10-31T15:00:01Z'
+         from schedules where id in (${ids}) and id <> '${owed}'`,
+        `insert into occurrences (schedule_id, due_at, accepted_at)
+         values ('${owed}', '${completed}', '${completed}')`,
+        `insert into attempts (${attempt}, ${end})
+         select gen_random_uuid(), schedule_id, due_at, 1, due_at, 'succeeded', unfinished_until,
+           1000, 0, false, false
+         from occurrences where schedule_id in (${ids}) and outcome = 'succeeded'`,
+        `insert into attempts (id, schedule_id, due_at, number, started_at)
+         values (gen_random_uuid(), '${owed}', '${completed}', 1, '${completed}')`,
+        `alter table schedules drop column decided_until`,
+        `delete from schema_migrations where name like '009c%'`,
+      ]) {
+        await project.sql(statement);
+      }
+      await project.compose('start', 'scheduler');
+      await project.waitForHealth(200);
+
+      assert.equal((await project.request('POST', `/schedules/${resumed}/resume`)).status, 200);
+      assert.equal((await project.request('DELETE', `/schedules/${deleted}`)).status, 200);
+      const latestOf = async (id: string): Promise<Json> => (await project.history(id))[0];
+      for (const id of [done, owed]) {
+        await waitUntil('the latest due time', async () => {
+          const { dueAt, state } = await latestOf(id);
+          return dueAt === iso(latest) && state === 'succeeded';
+        });
+      }
+      // On a busy machine, the skipped ones are only counted later.
+      for (const id of [done, owed, resumed, deleted]) {
+        await waitUntil('all numbers', async () => {
+          return (await project.history(id)).every(({ dueTimes }) => dueTimes !== null);
+        });
+      }
+      const describe = (entry: Json) =>
+        entry.type === 'skipped'
+          ? [entry.firstDueAt, entry.lastDueAt, entry.dueTimes, entry.rule.reason]
+          : [entry.dueAt, ...entry.attempts.map(({ state }: Json) => state)];
+      const read = async (id: string) => (await project.history(id)).map(describe);
+      const beforeLatest = [right, iso(latest - DAY_MS), days, 'newer_due_time_accepted'];
+      const expected = new Map([
+        [done, [[iso(latest), 'succeeded'], beforeLatest, [completed, 'succeeded']]],
+        [owed, [[iso(latest), 'succeeded'], beforeLatest, [completed, 'interrupted', 'succeeded']]],
+        [
+          resumed,
+          [
+            [right, iso(latest), days + 1, 'paused'],
+            [completed, 'succeeded'],
+          ],
+        ],
+        [
+          deleted,
+          [
+            [right, iso(latest), days + 1, 'deleted'],
+            [completed, 'succeeded'],
+          ],
+        ],
+      ]);
+      const assertAll = async () => {
+        for (const [id, entries] of expected) assert.deepEqual(await read(id), entries);
+        const starts = async (ledger: string) =>
+          (await readStarts(project, ledger)).map(({ dueTime, key }) => [dueTime, key]);
+        const start = (id: string, dueTime: string) => [dueTime, `${id}/${dueTime}`];
+        assert.deepEqual(await starts('done'), [start(done, iso(latest))]);
+        assert.deepEqual(await starts('owed'), [start(owed, completed), start(owed, iso(latest))]);
+        for (const ledger of ['resumed', 'deleted']) assert.deepEqual(await starts(ledger), []);
+        for (const id of [done, owed, resumed]) {
+          const { body } = await project.get(`/schedules/${id}`);
+          assert.equal(body.nextDueAt, iso(latest + DAY_MS));
+        }
+      };
+      await assertAll();
+      for (let restart = 0; restart < 2; restart += 1) {
+        await project.killService();
+        await project.waitForHealth(200);
+        await sleep(1_000);
+        await assertAll();
       }
     });
 
