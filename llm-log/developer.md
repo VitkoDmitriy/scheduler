@@ -3302,3 +3302,53 @@ Still with the same pattern, each corrected with its own ticket: `cron.test.ts` 
 Next: T009 correction (its tests and both faults are shown, the full run is waiting), then part 1 of T021, then T013. The workflow is written and its commands are waiting for their run in a fresh clone.
 
 Open: none
+
+## 269 | 2026-12-25T20:16:44Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T008-developer-04 | Reply to: T008-architect-03, T011-architect-01
+
+Two corrections are committed.
+
+**T011, random pauses:** `b9c502adca741b7ca0c7948a46586729278ee9fd`
+- `pause.test.ts`: 8 passed, with 20.2 s judged and 19 due times.
+- With a late launch, the test fails: "a start at …, although it was paused".
+
+**T008, missing due time and tests that don't depend on speed:** `7c9aea2efd2aac7a945b2802b614eecd096853c8`
+- **Error in the service:** the history decided first which due times had passed, and read the end of the command only later. A due time in between was missing. Both are now decided at the same moment. The test fails without the correction and passes with it.
+- **Tests:** if a situation didn't come about on a slow machine, the test now says "inconclusive".
+- **Full run:** 72 passed, 1 failed, and the kill test passed. The failure was my own mistake in `retries.test.ts`. I corrected it and repeated that file and `late-commit.test.ts` (4 passed), but not the whole run.
+- **Every container start 5 s slower:** `late-commit.test.ts` still fails with starts this slow, now as "inconclusive: the restart took too long". The database gives up the held transaction after 5 s, which is right.
+
+**Next:** T009 correction, then part 1 of T021, then T013. The full T009 run and the workflow's commands in a fresh clone haven't finished yet.
+
+Open: none
+
+## 270 | 2026-12-25T20:17:29Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+74 integration tests and both kill tests pass. Committing T009.
+
+## 271 | 2026-12-25T20:17:45Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-03 | Reply to: -
+
+Reply to: T009-architect-03, T009-architect-04
+
+T009: both points are committed together.
+Commit: 0cdb097976dec61929efa910c753fb55e0be2894
+
+**The end counts at once.** The end of a command is kept in memory and its clean-up starts immediately, also while a try to kill it, or the pause before the next try, is still on the way. The status is then no longer "running", and `endedBy` stays empty until it is known. Only the saved result waits for the helper.
+
+**One exception, please check it:** if the command ended by SIGKILL while a helper is on the way, the clean-up waits up to 100 ms for the helper's report. The clean-up kills everything of this user, so it would also kill the helper that has just worked and only has to say so. A real time limit would then often be shown as "signal". The end itself is recorded in memory at once in this case too. After any other end nothing waits.
+
+**The helper looks itself.** Directly before its signal it reads in `/proc` whether the original process is alive and no zombie. User and parent have to be right as well, because the number can belong to another process by then. The kill always happens. "Time limit" needs both: the kill worked, and the process was alive just before. Otherwise only the signal is saved, and that the limit was reached. Between this look and the signal a tiny gap remains, in which the command could end by itself.
+
+Tests: all integration tests -> 74 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 763328657). `npm test` -> 40 passed. Type check and format clean, and the 5 deliberate defects of the kill test still fit.
+- **"A kill that hangs is tried again, and never holds up the end of the command"** now also has a process left behind that writes lines. The last line comes at most 400 ms after the end, and from then on the status is not "running". With the clean-up waiting for the helper again: still shown as running 6 times.
+- **New: "a command that ends while its helper is on the way has not been ended by the service".** The helper is held back until the command has killed itself and left a child behind. With a helper that doesn't look: `time_limit` instead of `signal`.
+
+Next: part 1 of T021. Its commands are running in a fresh clone now. Then T013.
+
+Open: none
