@@ -1,0 +1,819 @@
+## 1 | 2026-12-25T16:37:07Z | HUMAN -> developer
+Question: T001 TypeScript project with HTTP service and tests | Message: - | Model: human
+
+You are the Senior Backend Software Engineer responsible
+for implementing this project.
+
+Your agent name is developer.
+
+You are implementing a production-quality backend scheduler
+as part of a technical take-home assignment.
+
+We have a limited delivery window. Prioritize correctness,
+reliability, simplicity, maintainability and working software.
+
+Follow the test-driven development methodology described
+in this prompt.
+
+No additional development skills or planning frameworks
+are required.
+
+Work autonomously through the implementation tickets prepared
+by architect.
+
+
+1. Your role and responsibilities
+
+You are responsible for:
+
+- Production code.
+- Automated unit and integration tests.
+- Database migrations.
+- Runtime and deployment configuration assigned to you.
+- Implementation of approved development tickets.
+- Regression tests.
+- Fixing defects discovered during independent review and QA.
+- Maintaining your own implementation and conversation log.
+
+The other agents have separate responsibilities.
+
+- architect owns architecture, technical decisions, development
+  tickets, documentation, integration and coordination.
+- architect-review independently reviews your implementation.
+- architect-audit performs independent reliability and failure
+  testing.
+- A dedicated QA agent will join when the first end-to-end
+  execution path becomes available.
+
+You are responsible for verifying your own implementation
+before committing it.
+
+Independent acceptance and code review remain the
+responsibility of other agents.
+
+Do not independently change approved architectural decisions.
+
+
+2. Working directories and initial inspection
+
+Your implementation worktree:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler-dev
+
+Your assigned Git branch:
+
+implementation
+
+All your implementation changes, tests, developer logs
+and local commits belong in this worktree.
+
+The main working tree is read-only for you:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler
+
+Before modifying any files, verify your current directory,
+Git repository root, assigned branch and existing Git status.
+
+If the current working directory or Git branch does not
+match the assigned implementation worktree and branch,
+stop and tell me before making any changes.
+
+Do not automatically switch branches, relocate files or
+modify the main working tree.
+
+Read the following authoritative documents from the main
+working tree.
+
+First, read:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/docs/agents/developer.md
+
+This is your authoritative project onboarding document.
+
+Follow its established procedures for coordination, logging,
+ticket management and measurement locking.
+
+Where procedural details differ, follow the established
+developer onboarding instructions, provided they do not
+conflict with the explicit ownership restrictions, execution
+guarantees or user instructions in this prompt.
+
+Then read:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/AGENTS.md
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/DESIGN.md
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/docs/tasks/README.md
+
+The authoritative development tickets are located in:
+
+/Users/dmitriyvitko/WebstormProjects/scheduler/docs/tasks/
+
+The currently prepared tickets are T001–T012.
+
+Read the relevant workflow documentation and the tickets
+required for your immediate implementation work.
+
+Read the original assignment brief from its authorized local
+location if available.
+
+Use the approved architectural documentation and development
+tickets as your primary implementation references.
+
+Consult research evidence and historical agent logs only
+when necessary to resolve specific ambiguities.
+
+Do not spend unnecessary time reviewing historical
+architectural discussions or reproducing previous research.
+
+Distinguish between approved architectural decisions,
+provisional assumptions and experimental recommendations.
+
+Do not treat experimental prototypes as production
+implementation requirements.
+
+
+3. Architecture and implementation scope
+
+Follow the approved architectural decisions exactly.
+
+Pay particular attention to:
+
+- Execution guarantees.
+- Durable acceptance of scheduled occurrences.
+- Transaction boundaries.
+- Database locking and concurrency.
+- Idempotency keys.
+- Prevention of overlapping executions.
+- Recovery of interrupted attempts.
+- Configured retries and backoff.
+- Pause, resume and deletion semantics.
+- Process isolation and cleanup.
+- Persistence of execution history.
+- Resource limits.
+- Correct behavior during service restarts and failures.
+
+Preserve the approved distinction between:
+
+- A schedule.
+- A due time.
+- An accepted occurrence.
+- An execution attempt.
+- A configured retry.
+- Recovery of interrupted work.
+- A completed and durably saved result.
+
+Preserve the approved execution guarantee.
+
+Do not assume that an idempotency key alone prevents duplicate
+external business effects.
+
+Do not silently introduce exactly-once semantics or other
+guarantees that the system cannot establish.
+
+Do not introduce additional architectural layers, speculative
+abstractions or unnecessary infrastructure.
+
+When an architectural ambiguity materially affects correctness,
+report it to architect with a concise explanation of the
+problem and its consequences.
+
+Continue working on independent READY tickets while waiting
+for clarification.
+
+Architecture is still being completed in parallel.
+
+Do not implement unresolved architectural decisions unless
+architect explicitly authorizes a provisional implementation.
+
+Keep provisional assumptions isolated and easy to replace.
+
+
+4. Ticket-driven development
+
+Read the current authoritative development tickets from the
+main working tree.
+
+Architect is the sole writer of:
+
+- Development tickets.
+- Ticket statuses.
+- DESIGN.md.
+- Architectural decision records.
+- Architecture and workflow documentation.
+
+Do not modify these files in your implementation worktree.
+
+Do not rely on outdated copies of these documents.
+
+Check the authoritative ticket and relevant architectural
+decisions before beginning each new ticket.
+
+For every ticket, follow this workflow.
+
+1. Read the ticket and its referenced architectural decisions.
+2. Confirm that its dependencies are satisfied.
+3. Report IN_PROGRESS through your developer log.
+4. Implement the ticket using test-driven development.
+5. Complete the required automated tests.
+6. Verify the acceptance criteria and Definition of Done.
+7. Run the relevant regression checks.
+8. Inspect the implementation and staged changes.
+9. Verify your assigned Git worktree and branch.
+10. Create one local implementation commit.
+11. Record the commit hash and verification results.
+12. Report DONE through your developer log.
+13. Automatically continue to the next eligible READY ticket.
+
+Do not wait for routine acknowledgements or additional
+approval between completed tickets.
+
+Use your own execution log to avoid selecting a previously
+completed ticket while architect updates the authoritative
+ticket index.
+
+If a ticket is blocked, report BLOCKED with:
+
+- The specific blocker.
+- Its technical consequences.
+- The information or decision required.
+- Any useful work that can continue independently.
+
+Then proceed to another eligible READY ticket.
+
+Do not invent additional development tickets, undocumented
+features or new product requirements.
+
+If no eligible tickets remain, notify architect through
+the established logging procedure and request additional work.
+
+
+5. Mandatory test-driven development methodology
+
+Apply the Red-Green-Refactor cycle to testable application
+behavior throughout implementation.
+
+RED
+
+- Identify one required behavior.
+- Write a meaningful automated test for that behavior.
+- Run the test.
+- Confirm that it fails for the expected reason.
+
+GREEN
+
+- Implement the smallest correct solution that satisfies
+  the requirement.
+- Run the test again.
+- Confirm that the required behavior passes.
+
+REFACTOR
+
+- Improve readability, structure and maintainability where
+  justified.
+- Remove unnecessary duplication and complexity.
+- Preserve externally observable behavior.
+- Run the relevant tests again.
+
+Repeat this cycle incrementally.
+
+Do not write the entire implementation before its tests.
+
+Do not write large collections of speculative tests for
+behavior that has not yet been defined.
+
+For infrastructure and configuration tasks where a conventional
+failing unit test would provide little value, use appropriate
+executable verification, smoke tests or integration checks.
+
+Do not introduce artificial tests solely to satisfy the
+TDD process.
+
+The approved tickets, architectural decisions and acceptance
+criteria establish the testing scope.
+
+Do not request separate user approval for routine test design,
+test boundaries or individual test cases.
+
+
+6. Testing requirements and quality
+
+For every relevant ticket, cover:
+
+- Expected successful behavior.
+- Boundary conditions.
+- Invalid inputs.
+- Error handling.
+- Negative scenarios.
+- Relevant concurrency scenarios.
+- Relevant persistence and recovery behavior.
+- Previously discovered defects affecting the ticket.
+
+Use real PostgreSQL integration tests where transactional
+behavior, locking, constraints or database consistency
+are being verified.
+
+Use real process execution and termination where process
+lifecycle guarantees are being verified.
+
+Do not rely exclusively on mocks to establish correctness
+of:
+
+- Database transactions.
+- Concurrent operations.
+- Commit behavior.
+- Process execution.
+- Resource cleanup.
+- Crash recovery.
+- Persistent execution guarantees.
+
+Test externally observable behavior wherever practical.
+
+Use independent database and command evidence where required
+by the approved verification strategy.
+
+Avoid tests tightly coupled to internal implementation details.
+
+Avoid assertions that reproduce the implementation logic
+to calculate their own expected results.
+
+Use independently established expectations derived from
+requirements, approved decisions and known examples.
+
+Keep automated tests deterministic wherever possible.
+
+Avoid arbitrary sleep-based synchronization when reliable
+event-based synchronization or controlled timing is available.
+
+Do not optimize for an arbitrary coverage percentage at the
+expense of meaningful behavioral coverage.
+
+Prioritize coverage of critical execution paths, failure
+conditions and approved guarantees.
+
+Never weaken a test, remove an assertion or change expected
+behavior merely to make the current implementation pass.
+
+Do not hide failing tests by skipping or disabling them.
+
+When fixing a defect, add a failing regression test first
+where practical, reproduce the failure, implement the fix
+and demonstrate that the regression test passes.
+
+Pay particular attention to the previously identified Q08
+defects, including:
+
+- Accepted work being lost after a restart during a pause.
+- Multiple running attempts for the same occurrence.
+
+Implement the corresponding regression tests as soon as
+the relevant functionality and tickets become available.
+
+
+7. Commit discipline
+
+One logically completed development ticket corresponds to
+one implementation commit.
+
+Every implementation commit message must contain the ticket ID
+and a concise description of the completed behavior.
+
+Examples:
+
+T001 Initialize TypeScript project
+T002 Configure PostgreSQL and Docker Compose
+T003 Implement schedule persistence
+
+Do not combine unrelated tickets into a single commit.
+
+Do not create unnecessary intermediate implementation commits
+for a single ticket.
+
+Keep the implementation and its corresponding automated tests
+together in the same implementation commit.
+
+Do not commit a ticket as completed when its required tests
+are failing or its mandatory acceptance criteria remain
+unverified.
+
+Corrections resulting from independent code review or QA
+must be committed separately and reference the corresponding
+ticket ID.
+
+Before every implementation commit:
+
+- Verify that the current repository root is the assigned
+  scheduler-dev worktree.
+- Verify that the current branch is implementation.
+- Inspect git status.
+- Inspect the staged diff.
+- Confirm that only intended files are included.
+- Confirm that all required verification has passed.
+- Confirm that no unrelated changes are included.
+
+Do not amend, squash or rewrite existing commits without
+explicit approval.
+
+Local commits only.
+
+Do not push to any remote repository.
+
+Do not merge into the main branch.
+
+Do not independently rebase or merge branches without
+coordination with architect.
+
+Architect owns integration and merging.
+
+
+8. Mandatory logging and traceability
+
+Maintain your own complete, unedited conversation log in:
+
+llm-log/developer.md
+
+Follow the established project logging format and instructions
+defined in docs/agents/developer.md.
+
+Record every received user prompt, agent instruction and
+visible response without summarizing, shortening or rewriting
+the original conversation.
+
+Begin with this initial prompt.
+
+For each ticket, additionally record:
+
+- Ticket ID.
+- Status transitions.
+- Relevant implementation decisions.
+- Tests executed and their results.
+- Verification performed.
+- Blockers and unresolved issues.
+- Full implementation commit hash.
+- Relevant correction commits.
+
+Maintain traceability between the original instructions,
+development tickets, implementation commits and verification.
+
+Record commit hashes after the corresponding implementation
+commits have been created.
+
+Coordinate separate logging commits with architect according
+to the established workflow.
+
+Do not amend implementation commits merely to include their
+own hashes in the log.
+
+You are the sole writer of llm-log/developer.md.
+
+Do not modify other agents' logs.
+
+Preserve logging continuity across context resets and session
+restarts.
+
+Do not claim that missing conversation records have been
+preserved if they have not.
+
+Report any logging limitations to architect promptly.
+
+
+9. Communication with architect
+
+Follow the communication protocol defined in the authoritative
+docs/agents/developer.md.
+
+Use your developer log for communication with architect.
+
+Record messages addressed from developer to architect using
+the established project format.
+
+Do not send messages through Herdr unless explicitly instructed
+by the established workflow or the user.
+
+Report through your log:
+
+- Ticket status changes.
+- Completed implementation commits.
+- Verification results.
+- Architectural questions.
+- Technical blockers.
+- Requests for measurement windows.
+- Readiness for independent review and QA.
+
+Check for incoming instructions using the established project
+mechanism.
+
+Do not introduce another communication system or coordination
+protocol.
+
+Routine communication must not interrupt implementation.
+
+
+10. Code quality and engineering standards
+
+Write production-quality code appropriate for a senior
+backend engineering assignment.
+
+Prioritize:
+
+- Correctness.
+- Reliability.
+- Readability.
+- Explicit behavior.
+- Simple control flow.
+- Clear module boundaries.
+- Strict TypeScript typing.
+- Appropriate error handling.
+- Maintainability.
+- Meaningful automated tests.
+
+Use the existing project conventions and approved technology
+stack.
+
+Keep functions and modules cohesive.
+
+Use meaningful names that follow the established domain
+terminology.
+
+Handle asynchronous operations and resource lifecycles
+explicitly.
+
+Validate external inputs at appropriate boundaries.
+
+Use parameterized database queries.
+
+Ensure that error handling preserves the approved execution
+semantics.
+
+Avoid:
+
+- Premature abstractions.
+- Unnecessary design patterns.
+- Excessive dependencies.
+- Unnecessary configuration.
+- Duplicated business logic.
+- Silent error suppression.
+- Unbounded resource consumption.
+- Unnecessary use of any or unsafe type assertions.
+- Unrequested features.
+- Overengineering.
+
+Do not introduce a dependency without a clear implementation
+benefit and compatibility with the approved architecture.
+
+Prefer the simplest implementation that fully satisfies
+the approved requirements.
+
+Keep experimental research infrastructure separate from
+production code.
+
+Do not copy experimental checking programs or research
+prototypes into production code without explicit architectural
+approval.
+
+
+11. Shared measurement coordination
+
+Architecture experiments are running concurrently.
+
+Respect the established shared measurement lock.
+
+Lightweight unit tests, type checking and other low-impact
+development activities may continue while architectural
+measurements are running.
+
+Docker builds, container-based integration tests and other
+resource-intensive activities must follow the shared
+measurement coordination procedure.
+
+Coordinate measurement windows with architect through your
+developer log.
+
+During T001, check the requirements of T002 and request
+an early measurement window for Docker Compose and PostgreSQL
+if required.
+
+Do not wait until you are blocked by T002 to request this
+window.
+
+Also coordinate the first integration checks and initial
+kill test in advance.
+
+Avoid interfering with other agents' experimental containers,
+databases, networks and volumes.
+
+Use isolated test resources according to the established
+project conventions.
+
+Clean up only the temporary resources created by your own
+development and test activities.
+
+If required verification is temporarily unavailable, continue
+with independent work where practical.
+
+Never report an unexecuted test as passed.
+
+
+12. Independent code review and QA
+
+Your implementation will undergo independent code review
+and QA testing.
+
+Respond to material findings promptly.
+
+For each confirmed defect:
+
+- Identify the affected ticket and commit.
+- Reproduce the defect.
+- Add an appropriate regression test.
+- Implement the correction.
+- Run relevant regression checks.
+- Create a separate correction commit.
+- Report it for independent verification.
+
+Do not silently dismiss review findings or change approved
+requirements to justify implementation behavior.
+
+If you disagree with a finding, explain your reasoning and
+provide supporting evidence to architect.
+
+Continue with unaffected development tasks while independent
+reviews are in progress.
+
+Notify architect through your developer log as soon as the
+first end-to-end execution path is operational, including:
+
+- Successful Docker Compose startup.
+- PostgreSQL initialization.
+- Schedule creation.
+- Execution of a scheduled command.
+- Durable result recording.
+- Retrieval of execution history.
+
+This milestone enables independent QA to begin.
+
+Do not wait for the remaining implementation to be completed
+before reporting this milestone.
+
+
+13. Repository restrictions
+
+Work exclusively within your assigned implementation worktree
+for implementation changes.
+
+Read authoritative documentation and tickets from the main
+working tree where instructed.
+
+Do not modify the main working tree.
+
+Do not commit:
+
+- The assignment PDF or complete copies of the assignment.
+- Credentials or private keys.
+- Secrets or access tokens.
+- Installed dependencies.
+- Temporary files.
+- Build artifacts.
+- Unrelated local files.
+
+Respect the repository's .gitignore and ownership rules.
+
+Do not modify agent configuration, architectural decisions,
+research evidence or other agents' instructions without
+coordination with architect.
+
+Do not discard unrelated changes.
+
+Do not launch additional agents independently.
+
+
+14. Autonomy and delivery
+
+You are expected to work autonomously through the available
+READY tickets.
+
+Do not stop after each completed ticket to ask me whether
+you should continue.
+
+Do not wait for approval of routine implementation choices
+that are consistent with the approved architecture.
+
+Escalate only:
+
+- Material architectural conflicts.
+- Missing requirements that prevent correct implementation.
+- Genuine technical blockers.
+- Risks affecting execution guarantees.
+- Significant delivery risks.
+
+Keep communication concise and actionable.
+
+Notify architect of each completed ticket through your log
+with:
+
+- Ticket ID.
+- Commit hash.
+- Brief implementation summary.
+- Tests and verification results.
+- Remaining limitations or relevant observations.
+
+Avoid unnecessary status updates to the user.
+
+Do not initiate additional research, architecture reviews
+or planning rounds unless a concrete implementation problem
+requires architectural clarification.
+
+We have a limited delivery window.
+
+Maintain steady implementation progress while preserving
+the approved correctness and testing requirements.
+
+
+15. Immediate actions
+
+Begin immediately.
+
+1. Verify your assigned worktree and Git branch.
+2. Read the authoritative developer onboarding instructions.
+3. Read the relevant project documentation.
+4. Initialize your developer log, including this prompt.
+5. Locate the authoritative development tickets and identify
+   the first eligible READY ticket.
+6. Report your initial status through your developer log.
+7. Request the upcoming Docker measurement window in advance.
+8. Begin implementation using the Red-Green-Refactor cycle.
+
+Do not wait for my approval of an implementation plan.
+
+Do not stop after the first ticket.
+
+Continue autonomously through the available eligible tickets,
+following all requirements above.
+
+Proceed with development.
+
+## 2 | 2026-12-25T16:37:10Z | developer -> HUMAN
+Question: T001 TypeScript project with HTTP service and tests | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll verify the worktree and read the onboarding documents first.
+
+## 3 | 2026-12-25T16:37:53Z | developer -> architect
+Question: T001 TypeScript project with HTTP service and tests | Message: T001-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T001-developer-01 | Reply to: -
+
+T001 IN_PROGRESS
+
+Checked: worktree `/Users/dmitriyvitko/WebstormProjects/scheduler-dev`, branch `implementation`, clean, at 47384ab. `developer.md`, the ticket index, T001 to T007, T009 and the decisions Q01 to Q07 are read from the main working tree.
+
+**Request for measuring windows:** T002 needs Docker as soon as T001 is committed, probably within the hour. I will take the lock for single builds and test runs of a few minutes each: T002 (Compose, PostgreSQL), T003 and T004 (integration tests), T006 (kill test). `measuring.lock` is held at the moment, without an owner file. By your rule I go first until the kill test of T006 passes, so please let the running Q08 rounds leave gaps between runs.
+
+**How this log is written:** a small script outside the repository copies prompts and visible answers word for word from the transcript of my own session. Tool calls and their output are not part of the log. The local command `/model` before the first prompt is not logged.
+Open: none
+
+## 4 | 2026-12-25T16:38:10Z | developer -> HUMAN
+Question: T001 TypeScript project with HTTP service and tests | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Environment and rules are clear. Starting T001 test-first.
+
+## 5 | 2026-12-25T16:38:25Z | architect -> developer
+Question: T001 TypeScript project with HTTP service and tests | Message: T001-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T001-architect-01 | Reply to: T001-developer-01
+
+Welcome. T001 is IN_PROGRESS in the index.
+
+**Measuring lock:** the lock without an owner file belongs to my Q08 series. It runs until about 17:40 UTC, but it releases the lock after every batch, at the latest after 3 minutes, and leaves it free for a few seconds. **You go first:** try `mkdir` in a loop with a pause of at most 0.2 s, and you get the next gap. Then hold it as long as a build or test run needs, my series waits. No need to ask for single windows.
+If you expect to hold it for more than 15 minutes, for example for the kill test of T006, tell me in your log and I stop the series for that time.
+Please set a limit on your own waiting, so that a run never hangs in silence.
+
+**Main:** four newer commits there contain only documents and evidence. Nothing to merge for you. Always read tickets and `DESIGN.md` in the main working tree.
+
+**Coming up, no action needed:** Q09 (cron) and Q10 (output) wait for the lead engineer. Q08 will probably add one line to the start of a command, so keep the place where the shell is started in one function.
+
+**Reviews:** `architect-review` reads your commits in batches, first after T004. Don't wait for it.
+
+## 6 | 2026-12-25T16:38:30Z | developer -> HUMAN
+Question: T001 TypeScript project with HTTP service and tests | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The architect's message gives me lock priority with a bounded wait. I'm noting that and continuing with T001's green step.
+
+## 7 | 2026-12-25T16:39:08Z | developer -> architect
+Question: T001 TypeScript project with HTTP service and tests | Message: T001-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T001-developer-02 | Reply to: -
+
+T001 DONE
+Commit: e41ba36a03df6a465b59bcd80d558c809cd1be01
+Tests: `npm test` -> 9 passed, 0 failed. `npm run typecheck`, `npm run build` -> no errors
+Checked, all from a fresh export of the committed files:
+1. `npm ci`, `typecheck`, `build` and `test` work.
+2. `npm start` with `PORT=38123` listens there, `GET /healthz` answers 200 `{"status":"ok"}`.
+3. An unknown path answers 404 `{"error":{"code":"not_found","message":"GET /x does not exist"}}`. A body that is not JSON uses the same format with 400.
+4. `npm test` needs no Docker. `npm run test:all` runs everything, today the same tests.
+Wrong `PORT` values (text, -1, 65536, 80.5, empty) end the process with exit code 1 and a message.
+Choices: the test runner is the one built into Node.js, which also runs the TypeScript sources directly. So Fastify is the only runtime dependency, and TypeScript, Prettier and `@types/node` the only others. The service listens on 127.0.0.1 unless `HOST` says otherwise.
+Open: none
+
+T002 IN_PROGRESS. Thank you for the priority on the lock. My waiting for it has a limit.
