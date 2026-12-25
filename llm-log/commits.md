@@ -492,6 +492,28 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Evidence:** [overview](../docs/evidence/q08-crash-loop/README.md), [criterion](../docs/evidence/q08-crash-loop/criterion-v7.1.md), [scenario C](../docs/evidence/q08-crash-loop/c-limit/README.md), [checking](../docs/evidence/q08-crash-loop/checking/README.md), [research](../docs/evidence/q08-crash-loop/research/README.md).
 - **Recorded in:** [DESIGN.md](../DESIGN.md#requirements-for-later-decisions).
 
+## Q09
+
+**Cron, intervals, time zones and daylight saving.** Decision ID: Q09. Approved version: v2, with the conditions of entry 538. Status: approved.
+
+| Prompt or message | Log entry | Outcome |
+|---|---|---|
+| Q09-architect-01 and 02, preliminary research | [architect.md](architect.md) 418, 428, [architect-audit.md](architect-audit.md) 138, 139 | Answered |
+| First position of `architect`, before the research was read | [architect.md](architect.md) 420 | Input to v1 |
+| Comparison of four libraries | [architect.md](architect.md) 430, [architect-audit.md](architect-audit.md) 140 | Croner recommended |
+| Q09-architect-03, independent expected times, and the reply | [architect.md](architect.md) 431, 433, [architect-review.md](architect-review.md) 151, 152 | Croner recommended, with a narrower syntax. Its `match()` is not reliable |
+| Review of v1, together with Q10 | [architect.md](architect.md) 498, 499, [architect-audit.md](architect-audit.md) 150, 151 | Approve with small corrections, included in v2 |
+| Version v2 | [architect.md](architect.md) 502 | |
+| Question for the lead engineer, and its correction | [architect.md](architect.md) 503, 507 | 507 corrects what 503 said about the reviewers and about 144 checks |
+| Lead engineer's decision | [architect.md](architect.md) 538 | **Approved,** with conditions |
+
+- **Decision:** Croner 11.2.1, five numeric fields, IANA names, fixed times once a day, steps follow the clock, intervals counted from the creation.
+- **Conditions of the lead engineer:** keep fixed times and steps apart and never rewrite an expression. Decide with the calculation of the library, never with `match()`. Tests for spring gaps, repeated hours, changes that aren't an hour, exact due times and recovery across a change. Long counts off the critical path.
+- **Disagreement:** `architect-audit` first wanted to accept more syntax and to check time zones against the list of Node.js. That list lacks valid names such as `Europe/Kyiv`. It accepted both changes.
+- **Found while recording:** a fixed time in a gap that ends at midnight has no run on that day (Nuuk). `architect-review` had measured it, and `architect` had not mentioned it to the lead engineer before the decision.
+- **Evidence:** [overview](../docs/evidence/q09-cron/README.md).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#cron-intervals-and-time-zones-q09), [README.md](../README.md#when-a-schedule-is-due), [T013](../docs/tasks/T013-cron.md).
+
 ## Delivery
 
 **How the rest of the assignment is built in less than 24 hours.** Decided in [architect.md](architect.md) 488, after the request in 480 and the plan. No decision ID, because it changes no behavior of the service.
@@ -513,6 +535,7 @@ What we have to build, and which engine could take it over. Looked at again afte
 | No launch after a confirmed pause | Q05 | None |
 | Starting commands | Q02 | None |
 | User numbers and rights, clean-up, blocked state, process limit, cause of an end, check at the start | Q07 | None. The worker of an engine would need them too |
+| Refusing unwanted cron syntax, counting long gaps in pieces. The library does the rest | Q09 | None |
 | Number of places, who is next, timer of the limit | Q07 | pg-boss, DBOS, Temporal, each with its own order |
 
 | After | Added | Measured cost | Result |
@@ -527,15 +550,14 @@ Provisional titles in dependency order. Since entry 416, preliminary research ma
 | ID | Title |
 |---|---|
 | Q08 | Crash recovery, shutdown and database outage, for both restart scopes. Step 1 is decided, see [Q08-1](#q08-1) |
-| Q09 | Cron dialect, intervals, timezones and daylight saving |
 | Q10 | Run evidence: recorded fields, captured output, retention |
 | Q11 | HTTP contract, exposure, health and metrics |
 | Q12 | Export and import |
-| Q15 | Finding due work: polling, notifications or timers. Added with Q06, to be decided after Q09 and before Q13 |
+| Q15 | Finding due work: polling, notifications or timers. Added with Q06, to be decided before Q13 |
 | Q13 | Failure checks: kill test, Compose restart, chaos mode, CI |
 | Q14 | Final review, always the last one |
 
-The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q09, Q11, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
+The level of each question is in [the workflow](../docs/agents/workflow.md). Points to cover when a question is reached. Added by the lead engineer unless marked. The requirements for Q08, Q11, Q13 and Q15 are in [DESIGN.md](../DESIGN.md#requirements-for-later-decisions) and are not repeated here.
 
 - **Q08** (from Q02, `architect`): options measured so far for crash-loop protection are a growing delay with a queue, and isolation with suspension. The queue failed when the crashing schedule was itself due every 3 s, unless its later due times waited. Under the Q03 rule they wait.
 - **Q08:** whether to guard against a second service container started by accident on the same database (first raised by `architect` in Q02). Lock first relies on a single instance. What it does and does not protect is in [DESIGN.md](../DESIGN.md#when-a-commit-is-in-doubt).
@@ -543,13 +565,8 @@ The level of each question is in [the workflow](../docs/agents/workflow.md). Poi
 - **Q08** (from Q06, `architect`): the prototype of Q06 read which start was not launched before its turn, and let decisions queue up in front of a pause. Both were mistakes.
 - **Q08:** the final limits for transactions and checks, with their justification. The 5 s in the Q04 experiment are only a parameter.
 - **Q08** (from Q07, `architect`): the service can be ready before the database, for example after `docker compose restart`. The first prototype gave up, so it has to wait. Commands can no longer end the service by a signal, but they can still use up memory. Raising the OOM score of commands, so that Linux ends them before the service, was noted for Q07 and is not decided.
-- **Q10** (from Q07, `architect`): the history keeps due time, acceptance and launch apart, and shows limit, duration, kill and end of a command as separate facts.
 - **Q13** (from Q07, `architect`): the named volume for the evidence of the kill test, and a second installation next to a running one, for example the test next to normal use. Both share the process limit.
 - **Q08** (from Q04, `architect`): a command that the service itself ends at shutdown is not a failure of the command.
-- **Q09** (from Q03, `architect`): `cron-parser` and `croner` count differently when summer time ends. The count of skipped due times must come from the library that decides when a schedule is due. An update of the library or its time zone data can change how an old gap is read.
-- **Q10** (from Q03, `architect`): how the history shows skipped gaps, an unfinished count, and possibly when the service last started.
-- **Q10** (from Q04, `architect`): failures and their times must be kept as long as an occurrence is unfinished. How the history shows a planned retry and a schedule that waits for the outcome of a transaction.
-- **Q09** (from Q05, `architect`): where the rhythm of an interval schedule begins. Q05 only says that a pause does not move it.
 - **Q12** (from Q02, `architect`): importing schedules with their old IDs would produce equal idempotency keys in two environments.
 - **Q11** (from Q08, preferred by `architect-audit`): a structured reason next to the free text of a status, for example a fixed code for "interrupted, cause unknown". Benefit: a program can then check whether a status claims more than is known, and a false statement no longer needs a person to find it. Until then a person reviews the messages. No API change without approval.
 - **Q11:** safe repetition of schedule creation over HTTP after a lost response. Compare the available approaches and their complexity before proposing an API change.

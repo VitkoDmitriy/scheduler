@@ -831,6 +831,69 @@ The command writes its start, key and due time to a file in a named volume. The 
 
 A blocked clean-up can be caused from outside, by a container that forbids kill signals, as in the experiment. Q13 decides whether this becomes a test of the product.
 
+## Cron, intervals and time zones (Q09)
+
+### What was proposed
+
+- **Library:** Croner (chosen), cron-parser, cron-schedule, or cron, which cannot search backwards.
+- **Accepted expressions:** everything the library knows, or five numeric fields with a clear error for the rest (chosen).
+- **When the clocks change:** follow the clock in every case, or run fixed times once a day (chosen).
+
+### What we will do
+
+**The library is Croner 11.2.1,** pinned to this exact version, with `mode: '5-part'` and `fixedTimeRule: 'no-wildcard'`. It reads the expressions and calculates the due times. We only refuse what we don't want to support.
+
+**Accepted:** five fields with numbers, `*`, lists, ranges and steps. Sunday is 0 or 7. Refused when the schedule is created, with a message that says what is allowed:
+
+- names such as `MON`, macros such as `@daily`, seconds, and `L`, `W`, `#`, `?`,
+- restricting day of month **and** day of week, because cron implementations disagree on its meaning,
+- an expression that never fires, such as 31 February.
+
+**Time zone:** `UTC`, which is the default, or an IANA name of the form Area/Place that Node.js knows. `+02:00`, `EST` and `Etc/GMT+2` are refused, although Node.js accepts them. The name is stored as given.
+
+**When the clocks change**
+
+| Minute and hour contain | Example, Berlin | Spring, 02:00 to 03:00 is missing | Autumn, 02:00 to 03:00 comes twice |
+|---|---|---|---|
+| Only numbers, lists and ranges: **fixed times** | `30 2 * * *` | Runs at 03:00, the first moment after the gap | Runs once, the first time |
+| | `0,30 2 * * *` | Both fall on 03:00, one run | Two runs, not four |
+| `*` or a step: **follows the clock** | `*/30 2 * * *` | No run | Four runs |
+
+- **The text decides,** so `0,30` and `*/30` behave differently. The expression is stored and evaluated exactly as given, never rewritten.
+- **Known exception:** a fixed time moves only within its date. In Nuuk the gap ends at midnight, so a daily 23:15 job has no run on that one day. This due time never exists, so it isn't in the history either.
+
+**Due times are moments in UTC.** The two 02:30 of an autumn night therefore have different keys.
+
+**One calculation decides.** Next due time, latest due time and the count of a gap come from the same sequence of the library, also in a recovery. The latest one up to a moment is searched backwards from one millisecond after it. `match()` is never used: it says "no" to a run that was moved to 03:00.
+
+**Counting never holds anything up.** Finding the latest due time takes about a millisecond, counting a year of a schedule that runs every minute about 15 seconds. So acceptance and start don't wait for the count. It runs afterwards in short pieces, and the history says "still counting" until then, also across a restart.
+
+**Intervals** are whole seconds, at least 1. The rhythm starts at the creation, and the first run comes one interval later. Pause, restart and clock changes don't move it, and a time zone has no effect.
+
+**What is saved stays.** Accepted due times and gaps are never calculated again. New time zone data affects only what isn't decided yet.
+
+### Why
+
+The lead engineer approved the library, the syntax, the rules for clock changes and the anchored intervals, and asked to keep fixed times and steps apart, to decide with the calculation of the library instead of `match()`, and to keep long counts off the critical path.
+
+The team's analysis:
+
+| In 72 checks around clock changes | Croner | cron-parser | cron-schedule |
+|---|---|---|---|
+| Wrong or contradictory | **0** | 15 | 0 |
+| Accepts `1foo` | No | – | Yes, as Monday |
+
+- A fixed time is an appointment: a nightly report should come once. A step is a rhythm that should go on.
+- Croner has no dependencies and its own types.
+
+**Limitations we accept:** existing cron jobs with names have to be rewritten. Croner 11 is recent, so an update needs the tests below. `architect-audit` first preferred to accept more syntax.
+
+Evidence: [comparison and edge cases](docs/evidence/q09-cron/README.md).
+
+### How it will be checked
+
+The expected times are written into the tests by hand, not calculated with Croner: spring gap, repeated hour, Lord Howe with its 30 minutes, the exact millisecond of a due time and the ones next to it, and an outage across a clock change, where forwards and backwards must agree. On the real service: what is refused, and that a long count delays no start.
+
 ## Project constraints
 
 Set by the lead engineer, not by the brief: strict TypeScript, Node.js, Fastify, PostgreSQL and Docker Compose, as one local application instance. An existing engine may add its own services; their operating cost then counts in the comparison.
@@ -852,6 +915,7 @@ Things the brief does not say, and how we read them.
 | Whoever pauses a schedule wants the time of the pause to be left out, and unfinished work to be kept. | Q05 |
 | Callers are trusted. Commands are protected from each other's mistakes, not from attacks. | Q07 |
 | One installation runs on a machine, and nobody else there uses the numbers 30000 to 59999. | Q07 |
+| Callers can write cron expressions with numbers instead of names. | Q09 |
 
 ## Requirements for later decisions
 
@@ -876,8 +940,6 @@ Set by the lead engineer. The mechanisms are open.
 - When candidates are otherwise comparable, fewer repeated starts of healthy work decide, because each one can repeat side effects.
 - The order "longest waiting first" from Q07 stays. With started work first, six healthy schedules got [no result at all](docs/evidence/q07-places/README.md).
 - The provisional limits of Q02-R1 are part of v7.1, unchanged. They apply to the first 40 s with one crashing schedule.
-
-**Q09, cron library:** the choice is justified by documentation and practical experiments: time zones, both changes of daylight saving time, local times that do not exist or occur twice, and what they mean for keys made from due times in UTC.
 
 **Q11, blocked places:** health and metrics show places in total and taken, and which schedules block them, why and since when.
 

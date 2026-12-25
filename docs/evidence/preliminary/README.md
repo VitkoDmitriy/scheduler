@@ -1,6 +1,6 @@
 # Preliminary research
 
-**Nothing here is approved.** These are findings for questions that have not been opened yet. They can be overtaken by later decisions.
+**Nothing here is approved.** These are findings from before the questions were opened. They can be overtaken by later decisions. Q09 is decided since: [Q09](../../../DESIGN.md#cron-intervals-and-time-zones-q09).
 
 | Question | Material | By |
 |---|---|---|

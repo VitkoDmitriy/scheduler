@@ -26,7 +26,7 @@ The answer also has `id`, `state`, `createdAt` and `nextDueAt`. Times are UTC in
 **Constraints**
 - The service creates the ID (UUID). It is never used again.
 - Every schedule gets its own user number from 30000 to 59998, in order, never again. If none is left, creating one is refused with a clear error, and the others carry on.
-- **Provisional, until Q09:** the interval counts from the creation, and the first due time is one interval after it. Keep the calculation of due times in one module with a small public interface: next due time after a moment, latest one up to a moment, number in a range. Cron will use the same questions.
+- The interval counts from the creation, and the first due time is one interval after it (confirmed by Q09). Keep the calculation of due times in one module with a small public interface: next due time after a moment, latest one up to a moment, number in a range. Cron will use the same questions.
 - `cron` is refused with a message that it isn't supported yet.
 - Unknown fields are refused, so a typing error doesn't go unnoticed.
 

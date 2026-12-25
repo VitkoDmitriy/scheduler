@@ -2,7 +2,7 @@
 
 Register a command and when it should run. The service runs it and keeps a record of every run.
 
-**Status:** design phase, there is no code yet. This file describes what callers can rely on, as far as it is decided. The reasons are in [DESIGN.md](DESIGN.md), the terms in [GLOSSARY.md](GLOSSARY.md).
+**Status:** under construction on the branch `implementation`. This file describes what callers can rely on, as far as it is decided. Not everything exists yet. The reasons are in [DESIGN.md](DESIGN.md), the terms in [GLOSSARY.md](GLOSSARY.md).
 
 ## What a command can rely on
 
@@ -17,6 +17,13 @@ A command runs in a shell, as its own operating system user without special righ
 - **Time limit:** 1 hour, or 1 second to 24 hours if the schedule says so. After that the command is killed at once, without a warning. It can leave half-done work behind. This counts as a failure.
 - **Background processes are ended when the command ends.** If the service cannot confirm that all are gone, it shows the schedule as blocked and does not start its next run.
 - **Up to 8 commands run at the same time,** and one can have up to 512 processes and threads. The operator can change both.
+
+## When a schedule is due
+
+- **Interval:** whole seconds, counted from the creation. The first run comes one interval later.
+- **Cron:** five fields with numbers, `*`, lists, ranges and steps, for example `*/15 8-17 * * 1-5`. Names such as `MON`, `@daily` and seconds are refused, and only one of the two day fields can be restricted. The time zone is `UTC` or a name such as `Europe/Berlin`.
+
+**When the clocks change,** a fixed time such as `30 2 * * *` still runs once that day. If 02:30 doesn't exist, it runs at 03:00. Expressions with `*` or a step in minute or hour follow the clock: they skip the missing hour and run in both copies of a repeated one. So `0,30 2 * * *` and `*/30 2 * * *` are not the same on those days. One exception: if the missing hour ends at midnight, as in Nuuk, a fixed time in it has no run on that day.
 
 ## Pause, resume and delete
 
