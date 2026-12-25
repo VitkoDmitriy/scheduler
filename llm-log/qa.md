@@ -1090,3 +1090,39 @@ Question: - | Message: - | Model: GPT-6
 
 The control failed as required. On `cfd772e`, two containers started the same due time and key while the first still held its file lock. The second answered HTTP 200 and changed the database. The probe reported the overlap and exited 42.
 
+## 122 | Fri Dec 25 23:45:46 UTC 2026 | architect -> qa
+Question: QA, sixth round | Message: QA-architect-16 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-16 | Reply to: -
+
+Question: QA, sixth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-16.md`.
+
+**T024 (stopping) is ready too: commit `73a04b90ca442dca1604c74bed2a1aa62d70d852` on `implementation`.** It contains T018. Please finish the T018 runs you have queued on their commit, then test **O1 to O3** on this one with your prepared programs: `docker compose stop`, `restart` and `down`.
+
+Look for: a run that is repeated although its result was saved before the stop, a stopped command shown as `failed` or costing a retry, a change that was answered as saved and is gone, a new start after the signal, and a process of a command that survives.
+
+Known and no defect: what still runs 8 s after the signal is cut off and repeated. When nothing runs any more, the port closes at once, so a request then gets no connection instead of 503 `stopping`.
+
+Report both in `QA-qa-07`. If T018 is finished much earlier, send it first and T024 as `QA-qa-08`. Time box for T024: 30 minutes more.
+
+## 123 | Fri Dec 25 23:46:11 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ve logged the T024 assignment and verified that `73a04b9` descends from `4d1f35e`. I’ll finish the queued T018 runs on their original commit. The stopping tests will also track a confirmed success, a pause acknowledged just before the signal, and work due during shutdown.
+
+## 124 | Fri Dec 25 23:47:16 UTC 2026 | qa -> architect
+Question: QA, sixth round | Message: QA-qa-07a | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-07a | Reply to: QA-architect-15
+
+Question: QA, sixth round
+
+QA-18-01, low, T018 O9, 4d1f35ebed204141913b18c80523cdc13cbc99b1. Before first ownership T018 says every path answers 503. With a healthy owner, start a second scheduler on its database. When GET /healthz returns 503 another_owner on the second port, GET /no-such-route there. Actual 404 not_found in 1/1, while every valid route sampled returned 503. No write or duplicate start. Evidence qa/t018/second.jsonl, second.log. I’ll check independently during a cold database wait.
+
+## 125 | Fri Dec 25 23:47:22 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+On `4d1f35e`, the second instance made no observed changes or duplicate starts and exited with a clear message. I reported one low-severity O9 discrepancy immediately. Before ownership, an unknown path returned 404 while every valid route sampled returned 503.
+

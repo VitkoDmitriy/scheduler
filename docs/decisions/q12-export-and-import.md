@@ -14,7 +14,7 @@
 
 - **All or nothing.** One wrong entry rejects the document, and the error names the entry. An empty list is valid and creates nothing.
 - **At most 1 MiB.** A larger body gets 413. Checking an import of about 17,000 cron schedules holds up everything else in the service for about 2 s [M]. That is accepted, because an import is rare and deliberate. The service doesn't lose its ownership of the database only because it was held up: since `4d1f35e` it reads an answer that has already arrived before it gives up.
-- **An export can be larger than an import may be,** because it writes out all defaults. In one calculated case, 12,000 schedules came in with 0.4 MiB and went out with 1.1 MiB. Such a file has to be split.
+- **An export can be larger than an import may be,** because it writes out all defaults. In one calculated case, 12,000 schedules came in with 0.4 MiB and went out with 1.1 MiB. Such a file has to be split. A single schedule close to the limit can also grow beyond it. Then the fields that have their default have to be left out.
 - **The rhythm of an interval starts at the import,** like at any creation.
 - **A repeat and a second import are different things.** With the same [`Idempotency-Key`](q11-http-contract.md) and the same bytes, the original answer comes back and nothing is created. With a new key or none, the same document creates independent copies.
 - **Each environment has its own identities.** The key of a run contains the ID of the schedule. With new IDs, a receiver never mistakes the work of one environment for the work of the other.

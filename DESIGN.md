@@ -13,14 +13,14 @@ A scheduling service: callers register commands over HTTP, the service runs them
 | The service promises | It does not promise |
 |---|---|
 | **At least once.** A run that was cut off by a crash starts again, as often as needed | That a command runs only once |
-| **No repeat after a result.** Once a result is saved, only a configured retry can run the work again | That a side effect happens only once |
+| **No repeat after a result.** Once a result is saved, only a configured retry can run the work again. If that retry is cut off, it is recovered too | That a side effect happens only once |
 | **One key per due time.** Every attempt gets the same `SCHEDULER_IDEMPOTENCY_KEY`, no other due time ever does | That every due time runs. After downtime only the latest one does, the others are recorded as skipped |
 | **No overlap.** A new attempt starts only when no process of the last one is left in the container | That it starts at an exact moment. It is typically 0.1 s late, and waits if all places are taken |
 | **Nothing hidden.** Every attempt and every skipped range is in the history, with the reason as far as it is known | A cause that it can't know. It says "unknown" then |
 
 **The price: a command can run twice.** If the service dies after the work is done and before the result is saved, the work is repeated. The service can't save its record and cause the effect of the command in one step, so no design here can promise exactly once. **Commands, or whatever receives their effects, have to recognize the key or tolerate a repeat.**
 
-**Where the promise ends:** the schedule is deleted, or the command can never be launched, for example because its working directory is missing. While a schedule is paused, the promise waits. It needs a service and a database that come back, stored data that survives, and only one instance.
+**Where the promise ends:** the schedule is deleted, or the command can never be launched, for example because its working directory is missing. While a schedule is paused, the promise waits. It needs a service and a database that come back, stored data that survives, free places, a confirmed clean-up of the last attempt, and only one instance. "No overlap" also needs the container to start as in `compose.yaml`, with the init process of Docker.
 
 ## How it works
 
@@ -58,7 +58,7 @@ At least once, as above. Losing a nightly run in silence is worse than a repeat 
 
 ### Pause, resume and delete (Q05)
 
-Once a pause or deletion is confirmed, no command of this schedule is launched any more. A running one may finish. A pause keeps owed work, a deletion ends it, and due times during a pause are skipped. [Details](docs/decisions/q05-pause-resume-delete.md), [ADR 0005](docs/adr/0005-pause-holds-owed-work-delete-ends-it.md)
+Once a pause or deletion is confirmed, no command of this schedule is launched any more, after a pause until someone resumes it. A running one may finish. A pause keeps owed work, a deletion ends it, and due times during a pause are skipped. [Details](docs/decisions/q05-pause-resume-delete.md), [ADR 0005](docs/adr/0005-pause-holds-owed-work-delete-ends-it.md)
 
 ### Build or reuse the engine (Q06)
 
@@ -66,11 +66,11 @@ Once a pause or deletion is confirmed, no command of this schedule is launched a
 
 ### Running commands (Q07)
 
-**Each schedule has its own user number,** so one call ends everything it has started, also processes that detached themselves, and nothing else. At most 8 commands run at the same time, whoever has waited longest is next, and a command ends after 1 h unless the schedule says otherwise. This protects schedules from each other's mistakes, not from attacks. [Details](docs/decisions/q07-running-commands.md), [ADR 0007](docs/adr/0007-one-user-number-per-schedule.md)
+**Each schedule has its own user number,** so one call ends everything it has started, also processes that detached themselves, and nothing else. There are 29,999 numbers for each installation, and none is used twice. At most 8 commands run at the same time by default, whoever has waited longest is next, and a command ends after 1 h unless the schedule says otherwise. This protects schedules from each other's mistakes, not from attacks. [Details](docs/decisions/q07-running-commands.md), [ADR 0007](docs/adr/0007-one-user-number-per-schedule.md)
 
 ### Stopping, database outage and a second instance (Q08-2)
 
-- **Stop:** running commands get 8 s. What is cut off is interrupted, not failed.
+- **Stop:** running commands get 8 s, including clean-up and saving. What is cut off is interrupted, not failed.
 - **Database away:** running commands finish, nothing new starts, and known results are saved later.
 - **Second instance:** a lock in the database keeps it from doing anything. This protects against a start by mistake. It doesn't make several instances safe.
 
@@ -81,7 +81,7 @@ Once a pause or deletion is confirmed, no command of this schedule is launched a
 A command can take down the service each time it runs, for example by using up the memory. Without protection, healthy commands that need longer than the time between two crashes never finish.
 
 - **Commands run out of memory before the service does,** as far as Linux follows our hint. This is best effort and isolates nothing.
-- **Whoever is interrupted repeatedly waits longer and longer,** 5, 10, 20 s and so on, and such schedules take turns. In the test workload, that made 5 or 6 crashes out of 40 or 41 [M].
+- **Whoever is interrupted repeatedly waits longer and longer,** 5, 10, 20 s and so on, and such schedules take turns, with a few exceptions so that nobody waits forever for others. In the test workload, that made 5 or 6 crashes out of 40 or 41 [M].
 - **A suspect is not the culprit.** The service says who was interrupted, never who caused it.
 
 **Known exception, approved by the lead engineer:** while the crashes go on and nobody steps in, a healthy command can starve. Once they stop, everything that is owed runs by itself. The [README](README.md#when-the-service-keeps-crashing) says what an operator can do.
@@ -90,11 +90,11 @@ A command can take down the service each time it runs, for example by using up t
 
 ### Cron, intervals and time zones (Q09)
 
-Croner reads the expressions: five fields with numbers, `*`, lists, ranges and steps. When the clocks change, a fixed time such as `30 2 * * *` runs once a day, and a step such as `*/30 2 * * *` follows the clock. The number of due times in a skipped range can be unknown, and is `null` then. [Details](docs/decisions/q09-cron.md)
+Croner reads the expressions: five fields with numbers, `*`, lists, ranges and steps. When the clocks change, a fixed time such as `30 2 * * *` runs once a day, except where the missing hour ends at midnight, and a step such as `*/30 2 * * *` follows the clock. The number of due times in a skipped range can be unknown, and is `null` then. [Details](docs/decisions/q09-cron.md)
 
 ### History and output (Q10)
 
-The history is kept for good. Of the output, the last 8 KiB of stdout and of stderr are kept for the latest 100 completed attempts of a schedule. A schedule that runs every second needs up to 9.3 GiB a year [C]. [Details](docs/decisions/q10-history-and-output.md)
+The history is kept for good. Of the output, the last 8 KiB of stdout and of stderr are kept for the latest 100 completed attempts of a schedule. A schedule that runs every second needs roughly 9 GiB a year by estimate [C], without a fixed ceiling. [Details](docs/decisions/q10-history-and-output.md)
 
 ### HTTP contract, health and metrics (Q11)
 
@@ -106,7 +106,7 @@ Definitions only, without history. An import is all or nothing, and creates new,
 
 ### Failure checks (Q13)
 
-**Fixed tests carry the guarantee, chance only adds to them.** The kill test judges by a file that only the commands write, so a wrong history can't hide a broken promise. Each fixed test has failed once with its defect built in, or has to. The chaos mode is a separate program outside the service. [Details](docs/decisions/q13-failure-checks.md), [mandatory checks](docs/tasks/mandatory-checks.md)
+**Fixed tests carry the guarantee, chance only adds to them.** The kill test judges by a file that only the commands write, so a wrong history can't hide a broken promise. It does rely on the key that the service gives each command. Each fixed test has failed once with its defect built in, or has to. The chaos mode is a separate program outside the service. [Details](docs/decisions/q13-failure-checks.md), [mandatory checks](docs/tasks/mandatory-checks.md)
 
 ### Finding due work (Q15)
 

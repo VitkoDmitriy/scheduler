@@ -25,7 +25,7 @@ You need Docker with Compose. **Port 3000 has to be free.**
 
 ## The API
 
-All requests and answers are JSON. All times are in UTC, with milliseconds.
+All requests and answers are JSON, except `/metrics`, which is text for Prometheus. All times are in UTC, with milliseconds.
 
 | Request | What it does |
 |---|---|
@@ -43,12 +43,12 @@ All requests and answers are JSON. All times are in UTC, with milliseconds.
 
 | Field | Value | If it is missing |
 |---|---|---|
-| `command` | Text for `/bin/sh` | Required |
+| `command` | Text for `/bin/sh`, not blank | Required |
 | `intervalSeconds` | 1 to 1,000,000,000 | |
 | `cron` | [Five fields](#when-a-schedule-is-due) | |
 | `timezone` | `UTC` or a name such as `Europe/Berlin`, for `cron` | `UTC` |
 | `name` | Any text, only to be shown | None |
-| `env` | Variables for the command, for example `{"REGION":"eu"}`. Names that begin with `SCHEDULER_` belong to the service | `{}` |
+| `env` | Variables for the command, for example `{"REGION":"eu"}`. Names have letters, digits and `_`, and don't begin with a digit. Those that begin with `SCHEDULER_` belong to the service | `{}` |
 | `workingDirectory` | An absolute path in the container | `/data` |
 | `retries` | 0 to 5 | 0 |
 | `timeLimitSeconds` | 1 to 86,400 | 3,600 |
@@ -59,20 +59,20 @@ All requests and answers are JSON. All times are in UTC, with milliseconds.
 |---|---|
 | `succeeded` | An attempt ended with exit code 0 |
 | `failed` | At least one attempt failed, and no other one follows |
-| `unknown` | Only interrupted attempts, and there will be no other. The command may have run |
+| `unknown` | At least one attempt was interrupted, none is known to have succeeded or failed, and no other one follows. The command may have run |
 | `not_started` | The command never ran, for example because its working directory is missing |
 | `running`, `ended_not_saved` | The command runs, or its result is just being saved. In rare cases it is `outdated`: the answer was overtaken while it was read, so ask again |
 | `waiting` | Not finished. `waiting` says what comes next (a first attempt, a retry or a recovery) and what it waits for |
 
 **Errors** look like `{"error":{"code":"invalid_request","message":"...","field":"cron"}}`. Programs should use `code`, not the text.
 
-| Status | `code` | Was something changed? |
+| Status | `code` | Was a schedule changed? |
 |---|---|---|
 | 400, 413, 415 | `invalid_request` | No |
 | 404 | `not_found` | No |
 | 409 | `schedule_deleted`, `request_key_reused`, `no_user_number_left` | No |
 | 503 | `starting`, `stopping`, `another_owner`, `ownership_uncertain` | No |
-| 503 | `database_unavailable` | **Unknown.** Repeat the request |
+| 503 | `database_unavailable` | **Unknown.** Repeat the request. A creation or an import only [with the same key](#creating-a-schedule-safely) and the same body, otherwise there can be two |
 | 500 | `internal_error` | Unknown |
 
 ## What a command can rely on
@@ -92,7 +92,7 @@ A command runs in a shell, as its own operating system user without special righ
 
 ## Creating a schedule safely
 
-If the answer to a creation gets lost, you don't know whether the schedule exists. Send a key of your own with every creation and import, and repeat the same request until an answer arrives:
+If the answer to a creation gets lost, you don't know whether the schedule exists. Send a key of your own with every creation and import, 1 to 255 visible ASCII characters without spaces, and repeat the same request until an answer arrives:
 
 ```
 curl -X POST http://127.0.0.1:3000/schedules \
@@ -101,7 +101,7 @@ curl -X POST http://127.0.0.1:3000/schedules \
   --data-binary '{"command":"echo done","intervalSeconds":60}'
 ```
 
-- **Same key, same body:** you get the original answer with the same ID, and nothing is created or changed. That also holds after a restart, and if the schedule has been paused or deleted since. `GET /schedules/<id>` shows its current state.
+- **Same key, same body:** you get the original answer with the same ID and the header `Idempotency-Replayed: true`, and nothing is created or changed. That also holds after a restart, and if the schedule has been paused or deleted since. `GET /schedules/<id>` shows its current state.
 - **Same key, other body:** 409, or 400 or 413 if the new body is not valid. **Only the exact bytes count.** Other spaces, another order of the fields or a new serialization of the same data are another body. So keep the body and send it again unchanged.
 - A key for a creation and the same key for an import have nothing to do with each other. Keys never expire.
 - **Without the header, every request creates a schedule.** After a lost answer, a repeat can leave you with two schedules that both run your command, and their `SCHEDULER_IDEMPOTENCY_KEY` values differ. Look at the list of schedules before you repeat such a request. **That is no proof:** the lost one may still be on its way.
@@ -163,7 +163,7 @@ curl -X POST http://127.0.0.1:3000/import \
 ```
 
 - **The file can contain secrets.** The environment variables of your schedules are in it in plain text. Treat it like a password.
-- **An import creates new schedules with new IDs, all paused.** Nothing runs until you resume each one. One mistake in the file, and nothing is imported. The file can have up to 1 MiB. **An export has no such limit.** If yours is larger, split its list of schedules into several files, each with the same `version`, and import each with its own key.
+- **An import creates new schedules with new IDs, all paused.** Nothing runs until you resume each one. One mistake in the file, and nothing is imported. The file can have up to 1 MiB. **An export has no such limit.** If yours is larger, split its list of schedules into several files, each with the same `version`, and import each with its own key. The export writes out every default. If a single schedule is too large because of that, leave out the fields that have their default.
 - **Repeat or second copy:** if the answer gets lost, send the same file with the same key, and you get the original answer. With a new key or without one, every import creates another set of schedules.
 - **Don't let original and copy run at the same time,** unless you want the work done twice. Their `SCHEDULER_IDEMPOTENCY_KEY` values differ, so no receiver can tell that they belong together.
 - **Only definitions are in the file.** Programs, files in `/data`, working directories and settings of the service have to exist at the destination. History and unfinished work stay behind. Intervals count from the import.
@@ -172,9 +172,11 @@ curl -X POST http://127.0.0.1:3000/import \
 
 1. **Pause** them at the source.
 2. **Wait until nothing is unfinished.** Look at the newest run in the history of each schedule. It is finished only if its `state` is `succeeded`, `failed`, `unknown` or `not_started`. Anything else is still owed or not saved yet: a running command, a run that waits for its first start, a retry, or an interrupted run.
-3. **A paused schedule starts nothing,** so work that still waits doesn't finish by itself. Resume the schedule until it is done and pause it again. Or give the work up: the deletion in step 5 ends it.
+3. **A paused schedule starts nothing,** so work that still waits doesn't finish by itself. Resume the schedule until it is done, pause it again and **repeat step 2,** because new work can have been accepted meanwhile. Or give the work up: the deletion in step 5 ends it.
 4. **Export,** and import at the destination. Only definitions move.
-5. **Delete at the source, and wait for the answer. Only then resume at the destination.** Due times in between are skipped.
+5. **Delete at the source, and wait for the answer.** A deletion doesn't end a command that is already running.
+6. **Look once more at the history at the source,** which stays readable. The newest run has to be finished as in step 2. `GET /schedules/<id>` must not show the schedule as blocked, otherwise processes of it may still be running.
+7. **Only then resume at the destination.** Due times in between are skipped.
 
 ## Pause, resume and delete
 

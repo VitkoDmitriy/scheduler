@@ -27,7 +27,7 @@ We also considered two settings per schedule: a maximum lateness, and running ev
 - Schedules are independent: one that is not free does not hold up the others, except by the [place](q07-running-commands.md#places) it takes. Since Q08, schedules that keep being interrupted also wait for each other.
 - There are no settings per schedule. A maximum lateness can be added later without changing the rule.
 
-**Accepting a due time.** The service takes responsibility for a due time by accepting it. One database transaction saves the occurrence and the skipped due times before it. The first attempt is saved later, directly before its command is launched ([Q03-R2](#accepted-but-not-started-yet-q03-r2)). If nothing stands in the way, both happen in the same transaction.
+**Accepting a due time.** The service takes responsibility for a due time by accepting it. One database transaction saves the occurrence and the skipped due times before it. The first attempt is saved later, directly before its command is launched ([Q03-R2](#accepted-but-not-started-yet-q03-r2)). These are always two transactions, also if nothing stands in the way. (Corrected after a comparison with the code: this first said that both happen in one. The promise is the same, because an accepted due time is never lost.)
 
 | | Before acceptance | After acceptance |
 |---|---|---|

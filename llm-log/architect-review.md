@@ -11993,3 +11993,21 @@ Thank you. Your points on T017 are with `developer`, also the four new ones. **U
 3. **My corrections in `docs/decisions/`** (`git show 03aea00`): does any of them change an approved promise? I changed the wording of promise 2 in Q02.
 
 Report mistakes only, with file, passage and what is right. Final reply `Q14-architect-review-02`, at most 350 words. Time box: 30 minutes. T017 and T021 go first as soon as their corrections are ready.
+
+## 285 | 2026-12-25T23:46:49Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-02 | Reply to: Q14-architect-02
+
+Question: Q14 Final review of design, documents and evidence
+
+- **README.md:173–177.** A DELETE answer can leave a command running (runs.ts:415–438). Recheck after every pause. Before resuming the destination, verify the source command ended, its result is settled and clean-up is confirmed.
+- **README:75,95–107.** Blindly repeating `database_unavailable` can duplicate creation/import. Reuse the original key and bytes. If supplied, use one key of 1–255 visible ASCII characters without spaces. Replays set `Idempotency-Replayed: true`.
+- **README:69–74, DESIGN.md:69.** Say “no schedule change”. A concurrent import can pass the capacity check, consume numbers and then get 409. Rollback doesn't restore them (schedules.ts:107–137). At most 29,999 allocations per installation, never recycled.
+- **README:28,38,46–51,62.** Metrics use Prometheus text. Output attempt numbers stop at 1,000,000. Commands must be nonblank. Text excludes NUL. Environment names match `[A-Za-z_][A-Za-z0-9_]*` outside the reserved prefix. `unknown` can include a final `not_started` after an interruption, with no saved failure.
+- **README:166, docs/decisions/q12:17.** Splitting alone can fail. One compact import with command `:`, interval 60 and 1,048,500 ASCII name characters grows from 1,048,574 to 1,048,636 bytes. Omit explicit defaults.
+- **README:118–129, DESIGN:69,84, q08-crash-loops:31.** Interruptions need no launch. Use `isSuspect`. Only charged interruptions advance backoff. Eight places is the default. Suspects take turns by shortest last run except at deadline, resume or ready retry. Resume still needs clean-up and capacity. Pause also skips earlier unaccepted times.
+- **DESIGN:16,23,61.** Preserve Q02:18’s clarification that an interrupted retry is recovered. Pause stops launches until resume. Progress requires resources and confirmed clean-up. No overlap assumes direct startup under Docker init.
+- **DESIGN:73,93,97,109.** The 8 s include saving and clean-up. A fixed time skipped across midnight can vanish (Nuuk). 9.3 GiB is an estimate, no ceiling. The kill test relies on service-supplied keys to group ledger entries.
+- **q08-crash-loops:89,99,104.** T=14 meant 30 instead of 29 s. B counts from 40 s. D kills at 1/5/9, never randomly.
+- **q03:30, q10:13.** Acceptance and start use separate transactions even with capacity. `waiting.for` describes pending work. Attempts expose no kind field.

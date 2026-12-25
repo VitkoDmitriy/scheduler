@@ -10350,3 +10350,23 @@ Verified `aea1cd52` (T014). **No guarantee is broken.** All 13 adversarial tests
 **Only read (not run) & minor note:**
 - `SIGKILL` between `mkdtemp` (`src/output.ts:104`) and `rm` (`:119`) leaves a root-only `0700` `/tmp/output-*` directory behind across restarts (no startup cleanup; cannot leak data or block restarts).
 - Only read: `unavailable` sub-states `waiting_to_start`/`ended_not_saved`/`outdated`, bulk >101 pruning, and `openOutput` partial failure path.
+
+## 178 | 2026-12-25T23:45:48Z | architect -> architect-audit
+Question: T024 Stopping in order | Message: T024-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T024-architect-02 | Reply to: T014-architect-audit-01
+
+Question: T024 Stopping in order
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T024-architect-02.md`.
+
+**T014: accepted, thank you.** The empty folder after a kill at one exact moment stays as it is.
+
+**Finish T018 first. Then review T024,** commit `73a04b90ca442dca1604c74bed2a1aa62d70d852` on `implementation`, against `docs/decisions/q08-2-stopping-and-outages.md` (section "Stopping") and `docs/tasks/T024-shutdown.md`. It is small: about 80 changed lines of code. QA tests the ordinary cases O1 to O3, so look for the rare orders:
+
+1. A signal between an accepted due time and its start, between the start being saved and the command running, and during the start of the service or a migration.
+2. Can anything that the stop itself causes be saved as `failed`, use a retry, or count as a crash for the crash-loop protection? Can the opposite happen, a real crash that is hidden as a stop?
+3. Can the service stay alive longer than 8 s, or end earlier although a result could still be saved?
+4. Database away or ownership lost during the stop.
+
+Final reply `T024-architect-audit-01`, at most 250 words, with what you ran and what you only read. Time box: 30 minutes.

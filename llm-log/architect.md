@@ -41095,3 +41095,55 @@ First append this message to `llm-log/architect-audit.md`. An exact copy is at `
 
 Final reply `T024-architect-audit-01`, at most 250 words, with what you ran and what you only read. Time box: 30 minutes.
 
+
+## 943 | 2026-12-25T23:45:57Z | architect -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Stopping in order (T024) is implemented and committed as `73a04b9`.** `docker compose stop`, `restart` and `down` now give running commands 8 seconds to finish. Whatever is cut off runs again after the next start, and never counts as a failure, a used retry or a crash.
+
+- **Tests:** all 7 tests for stopping passed, also with Docker artificially slowed down. The complete integration and kill tests on this exact commit are still to come.
+- **Independent checks:** QA and `architect-audit` have the assignment.
+
+**The two gaps in the corrected CI tests are closed** (`ff8e373`). A pause that ends too early now fails the test, and slow container access no longer makes a correct service look faulty. `architect-review` still has to confirm this version.
+
+**One recorded cause was wrong, and I've corrected it** (`b41a8d4`). For failure E, our evidence file said that no kill had hit a running command. In fact, two of the three kills each interrupted two attempts. The old test didn't notice, because it only looked at runs that had already ended. It was still a mistake in the test, and I still see no fault of the service there.
+
+**Still to be built or committed:**
+
+| Part | State |
+|---|---|
+| Prompt starts without a busy loop (T019) | Built, commit open |
+| Health and metrics (T023) | Open |
+| Development databases (T027) | Open |
+| Fixed failure tests and full Compose restart (T026) | Open |
+| Chaos mode (T020) | First runs are in progress |
+| Corrections to the crash-loop tests (T017) | Runs are queued |
+
+After that come the merge into `main`, a complete run in a fresh clone and the audit of the next push candidate.
+
+## 944 | 2026-12-25T23:47:15Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The merge into `main` is prepared: Git reports no conflicts between the two branches.** I only simulated it, so neither branch has changed. I'll merge once the corrected crash-loop tests (T017) and the remaining parts have been committed and checked.
+
+**`developer` is further along than the commits show.** Prompt starts (T019), health and metrics (T023), the full Compose restart (T026) and the chaos mode (T020) are already written, and the first 60-second chaos run has just finished. I don't know its result yet.
+
+**What's holding things up is the shared test queue, not the development.** Twelve runs are waiting, and five of them need the Mac to themselves. I'm leaving that rule in place, because parallel load would distort the timing measurements. All agents are working, and the Mac is on power.
+
+## 945 | 2026-12-25T23:47:16Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-02 | Reply to: Q14-architect-02
+
+Question: Q14 Final review of design, documents and evidence
+
+- **README.md:173–177.** A DELETE answer can leave a command running (runs.ts:415–438). Recheck after every pause. Before resuming the destination, verify the source command ended, its result is settled and clean-up is confirmed.
+- **README:75,95–107.** Blindly repeating `database_unavailable` can duplicate creation/import. Reuse the original key and bytes. If supplied, use one key of 1–255 visible ASCII characters without spaces. Replays set `Idempotency-Replayed: true`.
+- **README:69–74, DESIGN.md:69.** Say “no schedule change”. A concurrent import can pass the capacity check, consume numbers and then get 409. Rollback doesn't restore them (schedules.ts:107–137). At most 29,999 allocations per installation, never recycled.
+- **README:28,38,46–51,62.** Metrics use Prometheus text. Output attempt numbers stop at 1,000,000. Commands must be nonblank. Text excludes NUL. Environment names match `[A-Za-z_][A-Za-z0-9_]*` outside the reserved prefix. `unknown` can include a final `not_started` after an interruption, with no saved failure.
+- **README:166, docs/decisions/q12:17.** Splitting alone can fail. One compact import with command `:`, interval 60 and 1,048,500 ASCII name characters grows from 1,048,574 to 1,048,636 bytes. Omit explicit defaults.
+- **README:118–129, DESIGN:69,84, q08-crash-loops:31.** Interruptions need no launch. Use `isSuspect`. Only charged interruptions advance backoff. Eight places is the default. Suspects take turns by shortest last run except at deadline, resume or ready retry. Resume still needs clean-up and capacity. Pause also skips earlier unaccepted times.
+- **DESIGN:16,23,61.** Preserve Q02:18’s clarification that an interrupted retry is recovered. Pause stops launches until resume. Progress requires resources and confirmed clean-up. No overlap assumes direct startup under Docker init.
+- **DESIGN:73,93,97,109.** The 8 s include saving and clean-up. A fixed time skipped across midnight can vanish (Nuuk). 9.3 GiB is an estimate, no ceiling. The kill test relies on service-supplied keys to group ledger entries.
+- **q08-crash-loops:89,99,104.** T=14 meant 30 instead of 29 s. B counts from 40 s. D kills at 1/5/9, never randomly.
+- **q03:30, q10:13.** Acceptance and start use separate transactions even with capacity. `waiting.for` describes pending work. Attempts expose no kind field.

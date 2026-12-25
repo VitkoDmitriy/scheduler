@@ -86,7 +86,7 @@ The team's analysis:
 - Measured were commands of 0.2 to 10 s on one Mac with Docker Desktop. For commands of hours there are only calculations.
 - An outage can count as up to a second of trouble too much. If the database is slow, it can be more, because the sign of life comes late.
 - If the clock of the machine is moved back, a wait can begin again, also after a resume. It still ends.
-- **The measured version allowed up to 5 s too much** if one schedule caused the crashes and every active time limit was under 15 s: 30 s instead of 25 s. `architect-review` found it by calculation in the finished code [C]. The measured runs had a limit of 3,600 s, and 20 s in workload F. From 15 s on, the corrected formula gives the same figure, so their results stay valid. The correction is part of [T017](../tasks/T017-crash-loop.md).
+- **The measured version allowed up to 5 s too much** if one schedule caused the crashes and every active time limit was under 15 s: 30 s instead of 25 to 29 s. `architect-review` found it by calculation in the finished code [C]. The measured runs had a limit of 3,600 s, and 20 s in workload F. From 15 s on, the corrected formula gives the same figure, so their results stay valid. The correction is part of [T017](../tasks/T017-crash-loop.md).
 
 Evidence: [comparison of the last three options](../evidence/q08-crash-loop/decision/README.md), [measured version and results](../evidence/q08-crash-loop/measured/README.md), [starvation](../evidence/q08-crash-loop/starvation/README.md), [everything else](../evidence/q08-crash-loop/README.md).
 
@@ -96,12 +96,12 @@ The limits were fixed before the candidates were measured. One limit of workload
 
 | Who | What must hold next to commands that crash the service again and again |
 |---|---|
-| Healthy schedules | A result is saved at most 15 s after the due time plus the running time (30 s with two crashing schedules). After the first 25 s, about 80 % of the due times are saved and never two in a row are missing |
+| Healthy schedules | A result is saved at most 15 s after the due time plus the running time (30 s with two crashing schedules). After the first 25 s (40 s with two crashing schedules), about 80 % of the due times are saved and never two in a row are missing |
 | Long healthy commands | Every command that fits its own time limit completes at some point. **With the exception above** |
 | The crashing schedule | It is never abandoned, and its wait is limited. Once the cause is gone, the same occurrence completes by itself |
 | Everyone | Nobody is paused by the service, given up or failed because of a crash. The history says why something waits and does not claim to know the cause |
 
-- **Six workloads:** one or two crashing schedules, few places, random kills, recurring crashes, and a pause or deletion during a crash loop.
+- **Six workloads:** one or two crashing schedules, few places, three kills at fixed moments among healthy schedules only, recurring crashes, and a pause or deletion during a crash loop.
 - **Figures only.** The program that was meant to judge the runs [missed four realistic defects](../evidence/q08-crash-loop/checking/fallback-assessment.md). So its "passed" is ignored, and every "failed" was examined by hand. **Meeting all numbers doesn't show that the guarantees hold.** The real service has to show that.
 
 ## How it will be checked
