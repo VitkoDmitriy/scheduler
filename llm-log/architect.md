@@ -40746,3 +40746,87 @@ Question: T021 One command for all tests, and CI
 
 Evidence with the defects: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-08/`. One commit `T021 …`, before T024 is finished if possible.
 
+
+## 922 | 2026-12-25T23:33:45Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found no violation behind the six CI failures, but two of the corrected tests need another correction.** It read the original GitHub logs on its own.
+
+- **Causes:** I called the cause of A and F "proven" earlier, and that was too strong. The logs don't show exactly when those commands ended, so it's now recorded as "likely". They also can't exclude every violation by themselves. That's why QA's 12 separate cases matter, and all of them held.
+- **The corrected tests catch real faults:** with faults built in on purpose, the tests for A and C noticed a missing recovery and a retry after a deletion.
+- **Gap in F:** a pause that ended by itself went unnoticed in one variant. The test must also require that nothing starts before the resume was sent.
+- **Gap in D:** with slow container access, the test could report a correct service as faulty.
+
+`developer` has both gaps and four smaller points. They will be corrected before I prepare the next push.
+
+**A correction to my last message:** I called the chaos mode "optional". For the brief it is a nice-to-have, but it's part of the scope you approved. It comes last in the order, and I won't drop it without asking you.
+
+**Running now:** the independent checks of the crash-loop corrections, the command output, and database outages.
+
+## 923 | 2026-12-25T23:33:45Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-06 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-06 | Reply to: T017-architect-15
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Must correct, cfd772e test/kill/workload.test.ts:229–237, 337–338.** Alert 03 remains open in two places. At 60 s medium has 30, 36 and 42 saved, 48 skipped, 54 saved at 61. The final history gives four and one isolated miss. At 60 there were only three and two consecutive misses. The polls continue past 60. Count only seenAt <= WINDOW_S for both checks, as for the first 40. Compare criterion v7.1 “Counting and deadlines”, measured/check.py:542.
+
+The culprit's last attempt can exit after 2 s, then wait 4 s for a lock before saving. endedAt − startedAt still passes. The first history read can be much later. Poll that occurrence too and require API success by start + 5 s (v7.1 “Completed”). An undecided bound must fail under entry 860. No change of limits.
+
+## 924 | 2026-12-25T23:33:53Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-16 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-16 | Reply to: T017-developer-06
+
+Question: T017 Crash loops: healthy schedules go on
+
+`architect-review` found two places in `test/kill/workload.test.ts` (`cfd772e`) where a miss could still pass. Both are must-correct, before the next push. **No limit changes.**
+
+1. **Lines 229 to 237 and 337 to 338:** the quota and "never two in a row missing" at the end of the window use results that were seen after second 60. Count only what an answer of the API showed at second 60 at the latest, as you already do for the first 40 s. Its example: 30, 36 and 42 saved, 48 skipped, 54 saved at 61. That has to fail.
+2. **The last attempt of the crashing schedule** counts as completed by `endedAt - startedAt`. It can end after 2 s and be saved 4 s later. Watch this occurrence too, and require an answer with its success at most 5 s after its start (criterion v7.1, "Completed"). If it can't be decided, the test fails.
+
+Show each with a case that passed before and fails now. If you find a third place that uses `endedAt` or a later read as proof of "in time", correct it too.
+
+
+## 925 | 2026-12-25T23:36:27Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found two more places where the crash-loop test (T017) could let a miss pass.** Both are in the test, not in the service, and no limits change.
+
+- **Results seen too late:** at the end of the 60-second window, the test still counted results that only became visible after second 60. Two missing results in a row could therefore look like one.
+- **Late save:** for the crashing schedule's last attempt, the test looked at when the command ended, not at when its result was saved.
+
+`developer` will correct both, show for each a case that passed before and fails now, and look for other places with the same mistake.
+
+`architect-audit` is finishing the check of command output (T014). It has already found a possible weak point in the database outage handling (T018): a delayed answer could make the service believe it still holds a lock it has already lost. That's a suspicion so far, and it will be tested next.
+
+## 926 | 2026-12-25T23:36:27Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-07 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-07 | Reply to: T017-architect-15
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Must correct, A can pass missing or contradictory evidence.** I ran the actual cfd772e workload.test.ts body with a virtual clock, ledger, HTTP and Docker replies. Medium 48 succeeded and was visible at 50.20. After the kill at 50.90 another 48 line at 51.52 passed. Removing medium 54's only line while keeping its success passed too. Lines 281–301 use healthy files only for exemptions. Compare each success to a start, reject a second line after a confirmed success, and retain the due time on every culprit recovery. Replacing its still owed 0 by 27 after crash five passed because lines 153–160 follow the latest line.
+
+Line 311 also skips next >= until after charge five. I showed until 91.3 for the sixth, started at 71.5 and got PASS. Check every shown until before leaving that branch. The same replay confirms alert 06 including the quota miss with only a 17 s warning. See architect-review/code/architect-review-t017-15/virtual.mjs and virtual.log. These are test defects, not observed product failures.
+
+## 927 | 2026-12-25T23:36:37Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-17 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-17 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**More from `architect-review` on `workload.test.ts`, please correct together with T017-architect-16.** It ran your test with a virtual clock and invented answers. Four wrong histories passed. A test for a guarantee has to notice them:
+
+1. **A start after a confirmed success** of the same due time (`medium` 48, second line after the kill): has to fail.
+2. **A success without any start in the ledger** (`medium` 54): has to fail. Compare every success of the healthy schedules with their files. Today the files only excuse, they don't prove.
+3. **The crashing schedule changes its due time:** after crash five it goes on with 27 although 0 is still owed. Every recovery has to keep the due time until it is completed.
+4. **A shown `until` is not checked after charge six:** "until 91.3" was shown and the start came at 71.5. Check every shown `until`.
+
+The replay is `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-15/virtual.mjs`, with `virtual.log`. **Use it, or something like it, as a quick test of the judging part:** put the judgement into a function that gets the recorded evidence, and give it these cases and those of message 16 as unit tests. Then each correction needs seconds instead of a run of three minutes. Afterwards one real run and the defect.
+
+No defect of the service was seen. No limits change.
+

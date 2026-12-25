@@ -11909,3 +11909,25 @@ Question: T021 One command for all tests, and CI
 No automatic repeats or skips. 3291761 touches nine tests including reservation. Clean-up polling allows 60 s instead of 5 but still asserts under 3 s. output.test.ts:301–311 should observe the end marker before restarting PostgreSQL.
 
 All five live calls ran alone once. Evidence in architect-review/code/architect-review-t021-08/.
+
+## 279 | 2026-12-25T23:33:21Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-06 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-06 | Reply to: T017-architect-15
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Must correct, cfd772e test/kill/workload.test.ts:229–237, 337–338.** Alert 03 remains open in two places. At 60 s medium has 30, 36 and 42 saved, 48 skipped, 54 saved at 61. The final history gives four and one isolated miss. At 60 there were only three and two consecutive misses. The polls continue past 60. Count only seenAt <= WINDOW_S for both checks, as for the first 40. Compare criterion v7.1 “Counting and deadlines”, measured/check.py:542.
+
+The culprit's last attempt can exit after 2 s, then wait 4 s for a lock before saving. endedAt − startedAt still passes. The first history read can be much later. Poll that occurrence too and require API success by start + 5 s (v7.1 “Completed”). An undecided bound must fail under entry 860. No change of limits.
+
+## 280 | 2026-12-25T23:35:57Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-07 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-07 | Reply to: T017-architect-15
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Must correct, A can pass missing or contradictory evidence.** I ran the actual cfd772e workload.test.ts body with a virtual clock, ledger, HTTP and Docker replies. Medium 48 succeeded and was visible at 50.20. After the kill at 50.90 another 48 line at 51.52 passed. Removing medium 54's only line while keeping its success passed too. Lines 281–301 use healthy files only for exemptions. Compare each success to a start, reject a second line after a confirmed success, and retain the due time on every culprit recovery. Replacing its still owed 0 by 27 after crash five passed because lines 153–160 follow the latest line.
+
+Line 311 also skips next >= until after charge five. I showed until 91.3 for the sixth, started at 71.5 and got PASS. Check every shown until before leaving that branch. The same replay confirms alert 06 including the quota miss with only a 17 s warning. See architect-review/code/architect-review-t017-15/virtual.mjs and virtual.log. These are test defects, not observed product failures.

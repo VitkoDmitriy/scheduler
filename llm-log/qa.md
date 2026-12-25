@@ -1065,3 +1065,23 @@ Look above all for a run that starts twice, a result that is lost although the s
 
 Final report `QA-qa-07`, at most 500 words. New time box: 75 minutes in total.
 
+## 117 | Fri Dec 25 23:30:02 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ve logged the expanded scope and verified both commits. I’ll first require a real duplicate start on the unprotected commit, then run O4–O10 and O13 on `4d1f35e`. I’ll prepare the stopping probes and leave them unrun until T024.
+
+## 118 | Fri Dec 25 23:31:21 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The two-instance probe is queued. It checks the command’s key and container identity, attempts an exclusive file lock, and compares database snapshots. That lets it detect a second launch even if history later shows only one success.
+
+## 119 | Fri Dec 25 23:33:50 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The outage and takeover programs are written. They record command heartbeats and check whether a detached child still holds its file lock after the old owner exits. I’ll use those observations to measure permitted overlap separately from duplicate starts under an intact lock.
+
+## 120 | Fri Dec 25 23:34:48 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The O1–O3 programs are saved for T024 and haven’t been run. The result-saving case requires a database writer to be visibly blocked on the attempt row before the stop. The control build is still waiting in the measurement queue.
+
