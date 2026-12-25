@@ -329,7 +329,7 @@ describe('pause and resume', { concurrency: true }, () => {
       assert.deepEqual(gap.circumstances, { previousOccurrence: null });
     });
 
-    test('200 pauses and resumes at random moments: no start after a confirmation', async () => {
+    test('200 pauses and resumes at random moments: no start after a confirmation', async (context) => {
       const { id, createdAt } = await project.createSchedule({
         command: `${NOTE} note start`,
         intervalSeconds: 1,
@@ -337,20 +337,35 @@ describe('pause and resume', { concurrency: true }, () => {
       });
       const pauses: { confirmedAt: number; resumedAt: number }[] = [];
       for (let count = 0; count < 100; count += 1) {
-        await sleep(Math.random() * 300);
+        // Most are short, to hit many moments. A due time comes in each long one: while the schedule
+        // is active, it leads to a start, and while it is paused, a late launch would be seen.
+        const wait = (isLong: boolean) =>
+          sleep(isLong ? 1_300 + Math.random() * 1_000 : Math.random() * 300);
+        await wait(count % 8 === 4);
         const { confirmedAt } = await request(project, id, 'pause');
-        await sleep(Math.random() * 300);
+        await wait(count % 8 === 0);
         pauses.push({ confirmedAt, resumedAt: Date.now() });
         await request(project, id, 'resume');
       }
       await sleep(1_500);
       const starts = await readStarts(project, 'random');
       assert.ok(starts.length >= 5, `inconclusive: only ${starts.length} starts`);
+      // Only this part of each pause says something. Without a due time in it, nothing would start
+      // there anyway.
+      const judged = pauses
+        .map(({ confirmedAt, resumedAt }) => ({ from: confirmedAt + FIRST_LINE_MS, to: resumedAt }))
+        .filter(({ from, to }) => from < to);
+      const dueTimes = judged.map(({ from, to }) => {
+        const count = (time: number) => Math.floor((time - Date.parse(createdAt)) / 1_000);
+        return count(to) - count(from);
+      });
+      const judgedDueTimes = dueTimes.reduce((sum, count) => sum + count, 0);
+      const judgedMs = judged.reduce((sum, { from, to }) => sum + to - from, 0);
+      context.diagnostic(`judged: ${judgedMs} ms with ${judgedDueTimes} due times`);
+      assert.ok(judgedMs >= 10_000 && judgedDueTimes >= 8, 'inconclusive: too little was judged');
       for (const { time } of starts) {
-        const violated = pauses.find(
-          ({ confirmedAt, resumedAt }) => time > confirmedAt + FIRST_LINE_MS && time < resumedAt,
-        );
-        assert.equal(violated, undefined, `a start at ${iso(time)}`);
+        const violated = judged.find(({ from, to }) => time > from && time < to);
+        assert.equal(violated, undefined, `a start at ${iso(time)}, although it was paused`);
       }
       assert.equal(new Set(starts.map(({ key }) => key)).size, starts.length, 'never twice');
 
