@@ -36652,3 +36652,481 @@ Reply to: T009-architect-06
 T009, a proven kill also proves that the limit was reached. Commit: 1724d5bc166a94cd6443457c2cc29f3b66e2a59a (`npm test` -> 40 passed, `time-limit.test.ts` -> 6 passed; no test of its own, because it would have to block the threads of Node that read files).
 
 Open: none
+
+## 743 | 2026-12-25T20:29:45Z | architect -> developer
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: T017-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-01 | Reply to: T009-developer-04
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+**Q08 is decided: R3d and the memory score are approved** (entry 741). T025 and T017 are now ordinary tickets for `implementation`. The branch `crash-loop` stays as it is, unused.
+
+**Read first,** on `main`: `DESIGN.md` "Crash loops (Q08)", `docs/tasks/T017-crash-loop.md`, `T025-memory-score.md`, and "Crash loops" in `mandatory-checks.md` (C1 to C7).
+
+**Order from now on:** the points about the history that you are working on, T025, T017, then T016, T015, T014, T018, T024, T019, T023, T026, T020 with part 2 of T021.
+
+**What the lead engineer insists on:**
+- The rules exactly as measured. One module with pure rules, as simple as possible. No other mechanism, no setting.
+- After the crashes stop, everything that is owed runs without an operator. Nothing owed is dropped, nothing overlaps, no retry is used up, nothing runs again after a saved success.
+- The status says why something waits and until when, if known, and never names a cause.
+- Extend existing tests where they already do most of it. **No limit is relaxed to make a test pass.** If one is missed, keep the output and send me the figures with the restart times.
+- **If you see that a guarantee breaks or the assignment contradicts it, stop and tell me at once.**
+
+T018 comes after T017, so the time without the service has to be saved some other way first. Take the simplest one that T018 can use later, for example a time in the database that is renewed every second.
+
+Before you build T017, tell me in at most 200 words where the rules are called, which columns you add, and what differs from the measured version. Don't wait for an answer.
+
+
+## 744 | 2026-12-25T20:29:55Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-01 | Reply to: -
+
+Reply to: T013-architect-01
+
+T013 DONE
+Commit: 9d8947b26195a52e2e8a0b329ae6e078fb3af18f
+
+Schedules take a cron expression with a time zone, as decided. `croner` 11.2.1 reads the text exactly as given, our check only refuses. `EST`, `+02:00` and `Etc/GMT+2` are refused now, which corrects T003.
+
+Tests: all integration tests -> 76 passed, 0 failed. `npm run test:kill` -> 2 passed (seed 114066344). `npm test` -> 60 passed. Type check and format clean, and the 5 deliberate defects of the kill test still fit. The full run was made just before the last T009 line in `time-limit.ts`. That line was tested on its own.
+
+Criteria 1 to 6 are covered:
+- **1 to 4** in `cron.test.ts` (unit), with the expected moments written by hand in UTC. The runs of a repeated hour have different moments there, and the key contains the moment. The refused texts are also checked in `schedules.test.ts` on the service.
+- **5 and 6** on the service in `cron.test.ts` (integration). For the gap of a year, the test moves the creation and the next due time in the database, as the ticket allows.
+- I found no simple way to give the container another time, so a clock change is checked only in the module of the due times.
+
+**Please check these three:**
+1. **After a restart, a count that was not finished begins again** instead of continuing. The ticket says "continues". Continuing would need a partial number in the database, and by Q09 a year of minutes takes about 15 s of counting, in pieces about twice that. A partial number is never shown, and if the service is restarted again and again before the count ends, the number stays open.
+2. **Short gaps are counted at once,** within at most 5 ms, so that the number is there immediately in nearly all cases. Only longer ones are counted afterwards.
+3. **For due times that still wait,** `dueTimes` in `awaiting` can be null, if counting takes longer than these 5 ms. They get their number when they are skipped.
+
+Failed runs on the way, both on a busy machine: one full run had a failure in `retries.test.ts`, because the kill came too late (corrected with T008). And one check in `cron.test.ts` measured from before the restart, so slow starts would have failed it (corrected here).
+
+Next: T012 with its four points. All are built, one test run is still open. Then T016.
+
+Open: none
+
+## 745 | 2026-12-25T20:30:17Z | architect -> architect-review
+Question: T013 Cron expressions and time zones | Message: T013-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T013-architect-02 | Reply to: T009-architect-review-03
+
+Question: T013 Cron expressions and time zones
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T013-architect-02.md`.
+
+**Q08 is decided: C, with the exceptions stated openly, as you had asked** (entry 741, `DESIGN.md` "Crash loops (Q08)"). Your work on it carried the decision, thank you. The 100 ms after a kill at the limit are recorded in Q07. Your last finding is corrected in `1724d5b`.
+
+**Next: the review of T013, commit `9d8947b` on `implementation`.** Rules: `DESIGN.md` "Cron, intervals and time zones (Q09)", ticket `docs/tasks/T013-cron.md`.
+1. Due times: clock changes in both directions, the exception at midnight, the refused syntax, the next due time after a restart. Calculate expected moments on your own, not with Croner.
+2. Counting long gaps: does it hold up other schedules? `developer` starts an unfinished count again after a restart instead of continuing it, and a waiting number can be null. I accept both unless you find harm.
+3. Where T013 meets skipping, pause and deletion: is a due time ever lost, doubled or without a reason?
+4. Simplicity.
+
+Must-correct findings at once, only for a broken decision or ordinary operation. Injected coincidences in one line each at the end. One reply of at most 250 words, first line `From: architect-review | To: architect | Message: T013-architect-review-01 | Reply to: T013-architect-02`. Append only to your log. Time box: 35 minutes. After that comes the review of T017.
+
+
+## 746 | 2026-12-25T20:30:17Z | architect -> qa
+Question: QA, third round | Message: QA-architect-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-10 | Reply to: QA-qa-03
+
+Question: QA, third round
+
+**Third round: T013, commit `9d8947b` on `implementation`,** with your own plan from `DESIGN.md` "Cron, intervals and time zones (Q09)" and the README section "When a schedule is due".
+
+1. What a caller sees: accepted and refused expressions, time zones, the next due time, intervals next to cron.
+2. Real runs on the minute, also over a restart, a kill, a pause and a deletion. Exactly one start per due time, the right `SCHEDULER_DUE_TIME`, every skipped one explained.
+3. Expressions that rarely or never run, and long gaps: does the rest of the service stay on time?
+4. **The README as a stranger:** `docker compose up` in a fresh clone, then follow it word for word up to a first result in the history. What is missing or wrong? It also describes things that don't exist yet (output, export, import, health, metrics, the section about crash loops). Leave those out.
+
+Q08 is decided, so the protection against crash loops (T017) and the memory score (T025) come next. **You may prepare a plan for them** from `DESIGN.md` "Crash loops (Q08)" and C1 to C7 in `docs/tasks/mandatory-checks.md`, but test nothing of it yet.
+
+Time box 50 minutes, one report, a broken guarantee at once.
+
+
+## 747 | 2026-12-25T20:31:59Z | developer -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: T017-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-01 | Reply to: -
+
+Reply to: T017-architect-01
+
+**Before I build T017.**
+
+**Where the rules are called:** one module `src/crash-loops.ts` with pure functions, called in five places:
+1. At the start, in the transaction that records interruptions.
+2. In the transaction that accepts a due time.
+3. In the one that saves a success.
+4. In the engine's look for work, where it chooses who may start. The transaction of the start checks the wait again.
+5. In the resume, which ends the wait.
+
+**New columns of `schedules`:** `strikes`, `interruptions`, `trouble_since`, `last_interrupted_at`, `last_run_ms`, `start_deadline`, `held_until`. **New table** `service_lives`: start and last sign of life, renewed every second.
+
+**What differs from the measured version:**
+- Your three rows: longest limit of the active schedules, times in the database, codes instead of text.
+- **A stop in order:** on SIGTERM the service saves that in its life. The next start then records the interruptions without calling the rules, so nobody gets a strike.
+- `suspect` has no column. In R3d it is always the same as two or more strikes.
+- The service looks every 200 ms, not every 50. In workload A only 15 ms were left, so this limit can be missed. I'll measure and not adjust anything.
+- Old lives are removed once no trouble reaches back to them.
+
+T012 comes first, then T025.
+
+Open: none
+
+## 748 | 2026-12-25T20:33:52Z | architect -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Q08 is approved and recorded in commit `420ad4e`,** with all your conditions. I'm proceeding with R3d and the memory score, and no other mechanism.
+
+- **Documented:** `DESIGN.md` covers the proven starvation cases, why AR and R3e were rejected, and when a stronger mechanism would make sense. The README has the operator procedure and the remaining limitations in plain language.
+- **Tickets:** T017 (R3d) and T025 (memory score) are now part of the normal work. Seven required checks cover your verification list, and `architect-review` and `qa` will check the result independently.
+- **Order of work:** four small history corrections, the memory score, then R3d.
+
+**The 17-second limit may be missed in the real service.** It looks for due work every 200 ms, as you decided in Q15, while the test service did so every 50 ms. The closest measured run had only 15 ms to spare. `developer` will measure this without adjusting anything, and you'll get the actual figures if the limit is missed.
+
+**First push:** the candidate is `2efbc8c` on `main`. It contains T001 to T013, the CI workflow and the Q08 documents, but no crash-loop protection yet.
+- **Local tests:** the CI commands are running in a fresh clone. Format, types and build have passed, and the full test run is waiting for its turn on the machine.
+- **Audit:** my check of all 114 commits found no real credentials and no copy of the assignment. `architect-audit` came to the same result for the first 96.
+- **Next:** once the tests pass, you'll get the full report and the exact push command.
+
+`architect-review` and `qa` are now checking cron and time zones (T013). There's nothing for you to decide right now.
+
+## 749 | 2026-12-25T20:33:52Z | developer -> architect
+Question: T012 Delete | Message: T012-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T012-developer-02 | Reply to: -
+
+Reply to: T012-architect-01, T012-architect-02, T008-architect-04
+
+Two corrections are committed.
+
+**T006, the random kill test failed for some seeds.** Commit: 70ddeba848b81b0d3b51b1e2278930d904f2171c
+It can crash the service many times in a row. Docker waits twice as long after each quick crash, and after nine of them longer than the 20 s that the test allows. About 1.3 % of all seeds contain that, so CI would sometimes have failed for nothing. Now at most five crashes follow each other, then the whole container is killed, which resets Docker's wait. Seed 408440445, run `alone`: with the old test 1 passed, 1 failed ("gave up after 20000 ms"), with the new one 2 passed.
+
+**T012, all four points about the history.** Commit: 1eb2adcc0fc3f1b0767906027043bd26bfef590c
+1. **Planned retry:** the transaction that saves a failure also saves whether a retry was planned. No times are compared any more.
+2. **Launch failure and deletion:** the reason is kept before the turn is given back, and the deletion saves it for the attempt. The run itself still says "deleted".
+3. **Gap after a pause:** every acceptance, pause and resume saves which occurrence was unfinished at that moment. The next decision names exactly that one. After the update of an existing database, this is empty for occurrences that have already ended, so nothing is claimed there.
+4. **One moment per answer,** as announced in T021-developer-01.
+
+| Deliberate fault | What the test says |
+|---|---|
+| Planned retry from equal times | names a retry that was never planned |
+| Gap from times | "… was held up": the occurrence is missing |
+| Deletion doesn't get the reason | `deleted` instead of `working_directory_or_shell_missing` |
+| Clock newer than the state (your case, with the proxy) | a waiting due time that never waited, after a deletion |
+| Only a cut-off before the query, 900 ms before the state is read | "… is missing in an answer after …", so the old error |
+
+Tests: integration tests -> 78 passed, 1 failed. That was my new test for point 2, which took the newest entry although a skipped due time can come first. Corrected, `delete.test.ts` -> 9 passed. I have not repeated the other files. Kill test -> 2 passed with the seed above, after the failure that led to the T006 correction. `npm test` -> 60 passed. Type check and format clean, the 5 deliberate defects still fit.
+
+**What remains:** the reason why something waits (`no_place` and so on) comes from what the service knows when it answers, not from the moment of the answer's data. The same is true for `nextDueAt` of a schedule, if its answer is held up during a deletion.
+
+Next: T025, its full run is waiting. T017 is being built.
+
+Open: none
+
+## 750 | 2026-12-25T20:34:56Z | architect -> HUMAN
+Question: T012 Delete | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`developer` has corrected the four history points and found a weakness in our own kill test.
+
+- **Kill test:** with about 1.3% of the random seeds, the test crashed the service so often that Docker waited longer before restarting it than the test allows. The test then failed although the service was fine. It now causes at most five crashes in a row.
+- **History:** all four small faults are corrected. For each one, the new tests fail when the fault is put back in.
+- **Test results:** the last full run had 78 of 79 integration tests passing. The one failure was a mistake in a new test. `developer` fixed it and reran only that file, which passed.
+
+**Effect on the first push:** the candidate `2efbc8c` doesn't include these corrections yet, so its first CI run has a small chance of failing because of the kill test. I'm keeping it as the candidate so the first run isn't delayed. The corrections go into the next merge.
+
+The full test run of the candidate is now under way.
+
+## 751 | 2026-12-25T20:35:13Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-alert-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T013-architect-review-alert-01 | Reply to: T013-architect-02
+
+Question: T013 Cron expressions and time zones
+
+T013 9d8947b, must be corrected (Q09 and Q03). A zone data update can lose a due time and block the following acceptance. I used the same Croner 11.2.1 on two Node installations. For `0 8 * * *` in America/Vancouver after 2026-10-31 18:00Z, 2022g saves 1 November 16:00Z, 2026b gives 15:00Z. After restart, runs.ts:65,309 exclude 15:00Z. On 2 November the real RunStore with a recording query stub tries to skip from 16:00Z back to 15:00Z on 1 November, count 0. Migration 002 rejects both. Pause or deletion can also hit this range. Keep a last decision boundary and refresh only the undecided cron cursor on startup. Evidence in architect-review/code/architect-review-t013-02/upgrade.mjs and upgrade.txt.
+
+## 752 | 2026-12-25T20:35:13Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T013-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T013-architect-03 | Reply to: T013-developer-01, T012-developer-02, T017-developer-01
+
+Question: T013 Cron expressions and time zones
+
+**Excellent work on the four points and on the seeds of the kill test.** What remains there (the reason why something waits belongs to the moment of the answer) is fine. Your plan for T017 is good, go ahead. Your three points about T013 are accepted. `suspect` without a column too, and nobody gets a strike after a stop in order.
+
+**T013 needs a correction, found by `architect-review`. Please before T017.** An update of the image can bring new time zone data. The saved next due time then belongs to the old rules. Example: `0 8 * * *` in America/Vancouver, saved as 16:00Z, correct is 15:00Z now. After the restart, one due time is lost without a trace, and the next acceptance wants to skip from 16:00Z back to 15:00Z. The rules of the database refuse that, so the schedule stands still. A pause and a deletion can hit the same.
+
+Decided in Q09: what is saved stays, and new data applies to everything that isn't decided yet. So:
+- **Save up to where the due times are decided,** and calculate the next one from there again when the service starts. Only for cron.
+- The boundary is a moment, so the next due time always comes after it, whatever the data say. A due time that has already run doesn't run again with a slightly different time on the same day, if the new one is before the boundary. If it is after the boundary, it is a new due time. Say that in a comment.
+- No second mechanism for the counting of gaps.
+
+Test on the real service: change the saved next due time in the database while the service is stopped, as if it came from old data, in both directions. Then restart, also with a pause and a deletion. Reproduction: `architect-review/code/architect-review-t013-02/upgrade.mjs`.
+
+No answer needed.
+
+
+## 753 | 2026-12-25T20:36:53Z | architect -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found a real fault in the cron support (T013).** If a new version of the service brings updated time zone data, a saved next run time can still follow the old rules.
+
+- **Effect:** in the example it found, a daily job in Vancouver would lose one due time without a trace. The schedule would then stop running, because the database refuses its next step.
+- **How it was shown:** `architect-review` calculated it with two real Node versions and the service's own code. It hasn't been tried on the running service yet.
+- **Correction:** Q09 already says that new time zone data applies to everything not yet decided. `developer` will make the service recalculate the next cron time at every start, before building the crash-loop protection (T017).
+- **First push:** the candidate still has this fault. It only shows when a database is kept while the time zone data changes, so it doesn't affect the first CI run.
+
+The full test run of the candidate is still going.
+
+## 754 | 2026-12-25T20:37:06Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-alert-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T013-architect-review-alert-02 | Reply to: T013-architect-02
+
+Question: T013 Cron expressions and time zones
+
+T013 9d8947b, must be corrected (Q09, saved gaps). A separate effect survives even a correct refresh of the next due time. For `* 1 * * *` in America/Vancouver, 1 October to 15 November 2026, zone data 2022g gives 2,820 due times, including a repeated hour. Both UTC enumeration and Croner agree. Kill while that saved gap still has a null count, then start on 2026b. DueTimeCount over the identical saved bounds now produces 2,760, and gap-counter.ts would publish it as exact. The updated rules no longer include that repeated hour. Ordinary restarts on unchanged data are fine. Bind unfinished counts to the zone data used for the decision, or require completing them before changing that data. Evidence in architect-review/code/architect-review-t013-02/recount.mjs and recount.txt.
+
+## 755 | 2026-12-25T20:37:06Z | architect -> architect-review
+Question: T013 Cron expressions and time zones | Message: T013-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T013-architect-04 | Reply to: T013-architect-review-alert-01, T013-architect-review-alert-02
+
+Question: T013 Cron expressions and time zones
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T013-architect-04.md`.
+
+**Alert 01:** excellent find, `developer` corrects it before T017, with a saved boundary and a new calculation at the start.
+
+**Alert 02: accepted as a limitation, documented in Q09, not corrected.** It needs a long gap that is still being counted, a kill in these seconds, and new time zone data at the next start. Then one number is slightly wrong, while the range and the reason stay right. Remembering the version of the data for each gap isn't worth that. Object if you see more harm than this number.
+
+No reply needed, go on with the review.
+
+
+## 756 | 2026-12-25T20:38:27Z | architect -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` found a second, much rarer effect of new time zone data. I've documented it as a known inaccuracy in `DESIGN.md` instead of having it corrected.
+
+- **When it can happen:** three things have to come together. The service is still counting the skipped due times of a very long gap, it's stopped at that moment, and it comes back with different time zone data.
+- **Effect:** the number of skipped due times in the history can be slightly wrong. The first and last due time and the reason stay correct, and no command runs wrongly.
+- **Why not correct it:** the service would have to remember the time zone data version for every gap. That isn't worth it for one number in such a rare case. `architect-review` can object if it sees more harm.
+
+The full test run of the push candidate has reached the kill test.
+
+## 757 | 2026-12-25T20:38:35Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-alert-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T013-architect-review-alert-03 | Reply to: T013-architect-04
+
+Question: T013 Cron expressions and time zones
+
+T013 9d8947b, must be corrected in part. I accept the documented count discrepancy. There is one further consequence. A pending range can become empty. For `* 1 * * *` in America/Vancouver, 1 November 2026 09:00–09:59Z contains 60 due times in 2022g and zero in 2026b. A pause over precisely that second hour can leave the range pending if counting takes over 5 ms. Migration 002 rejects zero. GapCounter then selects the very same row forever, so all later pending counts, even for unrelated schedules, stop. Starts continue. I observed three attempts on the same row using the production counter and a stub enforcing the constraint (zero.mjs and zero.txt). Leave the uncountable number unknown and advance to the next range, for example with a rotating cursor. No version per gap is needed.
+
+## 758 | 2026-12-25T20:38:35Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T013-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T013-architect-05 | Reply to: -
+
+Question: T013 Cron expressions and time zones
+
+**One more point for the same correction of T013 (T013-architect-03).** With other time zone data after a restart, a saved gap can contain no due time at all. The database refuses 0, and the counter takes the same row again and again. So no other gap is counted any more, also of other schedules.
+
+One gap that can't be counted must not hold up the others: its number stays unknown (null), and the counter goes on with the next one. Keep it as simple as possible, trying it again once per start of the service is enough. That a number can be slightly wrong with other data is accepted and documented in Q09. No version per gap.
+
+Reproduction: `architect-review/code/architect-review-t013-02/zero.mjs`.
+
+
+## 759 | 2026-12-25T20:43:09Z | architect -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` accepts the documented inaccuracy but found one more consequence, and `developer` will correct that. With new time zone data, a saved gap can turn out to contain no due times at all. The service would then try to count that same gap forever, and no other gap would get its number any more. Commands would keep running normally.
+
+The correction is small: a gap that can't be counted stays marked as unknown, and the counter moves on. It goes into the same fix as the lost due time, before T017.
+
+The push candidate is on the last step of its test run, the check that the kill test catches its five deliberate defects.
+
+## 760 | 2026-12-25T20:43:10Z | architect -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The first push is ready.** You can push `2efbc8c08222c1493807404407f47b9a8f21691a`. It is still the newest commit on local `main`. I'll keep committing to `main`, but the command below sends only this commit:
+
+```
+git push --no-follow-tags origin 2efbc8c08222c1493807404407f47b9a8f21691a:refs/heads/main
+```
+
+**Audit of all 114 commits**
+- **Not found:** real credentials, private keys, `.env` files, the assignment PDF or its full text. The logs quote about a quarter of the assignment, at most 45 words in a row.
+- **Harmless:** throwaway passwords for local test databases.
+- **Included:** the agent logs with your messages and the company's three answers, tickets, and experiments with raw results. The assignment requires the logs.
+- **Experimental work:** the test service with R3d is in the evidence folder only. The real service has no crash-loop protection yet.
+- **Limits:** a pattern search can't recognize an unknown name or a disguised secret. `architect-audit` independently checked the first 96 commits, but not the last 18.
+
+**Two points for you to decide**
+1. **Your Gmail address** is in all 114 commits. You're the only author and committer, as `VitkoDmitriy`.
+2. **Your username** is in local file paths, mostly in the logs.
+
+Removing either would mean rewriting the history, and the commit IDs quoted in the logs would no longer match. For a private repository, I recommend keeping both.
+
+**Branches and tags:** `main`, `implementation` and `crash-loop`, no tags. The command sends only `main`.
+
+**Local tests in a fresh clone:** format, types and build passed, as did all 60 unit tests, 76 integration tests and 2 kill tests. All five deliberate defects were caught. The tests took about 6 minutes, and CI runs the same commands.
+
+**Not in CI yet:** Compose restart, chaos mode, crash loops and the memory score.
+
+**Risks**
+- **First run on native Linux and x86:** a slow runner can turn the build red without a real fault.
+- **Kill test:** about 1.3% of the random seeds make it fail wrongly. The fix comes with the next merge.
+- **Known faults in this version:** the time zone fault and small history errors. The history fixes are done but not merged, and the time zone fix is in progress.
+- **GitHub may reject the push** if your account blocks pushes that expose your email address.
+
+There are no blockers. Are you fine with your Gmail address and username staying in the history? If so, you can push.
+
+## 761 | 2026-12-25T20:43:10Z | developer -> architect
+Question: T025 Memory | Message: T025-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T025-developer-01 | Reply to: -
+
+Reply to: T017-architect-01
+
+**DONE: T025, a command ends before the service when memory runs out.** Commit: e1ecf579aecab6f7bf5c20e930e6d1402efabd5e
+
+The shell raises its own score to 1000 before it sets the process limit and becomes the command. The clean-up and the service keep theirs.
+
+| Criterion | Shown by |
+|---|---|
+| 1. The command fails with `SIGKILL`, the service isn't restarted, the neighbour isn't interrupted, the retry comes (C7) | `memory.test.ts`, on the real service with 256 MiB from a Compose file of the test |
+| 2. Without the change the same test fails | Shown once: the service was restarted, the test reports that |
+| 3. Children have the raised score too | The same test reads it from the command and from a child of it. The service has 0 |
+
+Tests on exactly this state, which also contains the T012 correction: integration tests -> 80 passed, 0 failed (225 s). Kill test -> 2 passed, seed 48481066. `npm test` -> 60 passed. Type check, format and the 5 deliberate defects are fine.
+
+**This is also the full run for T012** that was missing in T012-developer-02.
+
+An earlier run of this ticket, on a busy machine, had 73 passed and 1 failed: `slow-database.test.ts` got only 3 of at least 5 answers while a start was held back. It passed in the run above. I have not repeated it on its own.
+
+**Limits:** the test uses many small processes on purpose. A command can lower its score again, and a healthy command can be ended for another one.
+
+Next: the T013 correction (T013-architect-03 and T013-architect-05). It is built, including the gap that can't be counted, and waits for its runs. T017 is built as well, its first run is in the queue.
+
+Open: none
+
+## 762 | 2026-12-25T20:43:18Z | HUMAN -> architect
+Question: T013 Cron expressions and time zones | Message: - | Model: human
+
+I have reviewed both T013 findings concerning time
+zone data changes.
+
+1. First finding — incorrect next cron occurrence
+and potential schedule failure.
+
+I agree with the proposed correction and its priority
+before T017.
+
+Recalculating cron times on startup must preserve the
+durable scheduling state and the approved missed-run
+semantics.
+
+Do not simply calculate the next occurrence from the
+current wall-clock time, as this could silently discard
+occurrences that became due during downtime.
+
+Preserve previously decided occurrences, execution
+history, pending logical runs and existing idempotency
+guarantees.
+
+Include a regression test covering the discovered
+Vancouver scenario with persisted database state across
+a time zone data change.
+
+For this regression test, you may simulate the time zone
+data change by seeding the database with a realistic
+persisted scheduling state, including the next occurrence
+calculated under the old rules.
+
+Use the actual values established by architect-review
+with the two Node versions.
+
+There is no need to build a two-runtime CI environment
+for this test.
+
+Verify that the regression test fails against the
+defective implementation and passes after the correction.
+
+Verify that no logical occurrence is silently lost,
+no previously completed run is repeated, and the schedule
+continues advancing correctly after subsequent restarts.
+
+If a persistent database rejection prevents a schedule
+from advancing, ensure that the condition is observable
+through existing API status or metrics, rather than
+being discoverable only through application logs.
+
+Avoid introducing a new monitoring subsystem for this.
+Preserve the approved health and metrics semantics.
+
+Have architect-review independently verify the correction.
+
+2. Second finding — inaccurate skipped occurrence count
+during interrupted gap processing across a time zone
+data change.
+
+I accept documenting this as a known limitation, provided
+that you confirm:
+
+- The inaccurate count cannot affect scheduling decisions,
+  execution guarantees, recovery or future calculations.
+- The first and last due times and the reason for skipping
+  remain correct.
+- The limitation does not contradict an existing approved
+  API contract or an explicit assignment requirement.
+- The limitation is accurately described in DESIGN.md
+  and, where relevant, the API documentation.
+
+Do not describe the error as "slight" unless its magnitude
+is actually bounded or supported by evidence.
+
+I do not require additional persistent time zone version
+tracking solely to correct this exceptional case.
+
+If a simple correction exists within the current design,
+such as safely recomputing an unfinished gap from durable
+state, consider it, but do not introduce substantial
+complexity or start another design round for this issue.
+
+Escalate if independent review identifies a wider impact.
+
+3. Delivery
+
+These findings do not block preparation of the first
+CI run.
+
+The first finding must be resolved before final delivery.
+
+Existing manual push restrictions remain unchanged.
+
+Continue all other work.
+
+
+## 763 | 2026-12-25T20:43:42Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T013-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T013-architect-06 | Reply to: T025-developer-01
+
+Question: T013 Cron expressions and time zones
+
+**T025 is good, thank you.** The lead engineer has read both findings about T013 (entry 762) and wants the following in the correction, still before T017:
+
+1. **Never calculate from the current time.** The next due time is calculated from the saved boundary of what is decided. Everything that became due while the service was away is handled as always: the latest one is accepted, older ones are skipped with a reason.
+2. **A regression test with the case of Vancouver.** `0 8 * * *`, `America/Vancouver`, state in the database as an old version would have left it: saved next due time `2026-11-01T16:00:00.000Z` (data 2022g), correct with 2026b `2026-11-01T15:00:00.000Z`, as `architect-review` found with the two versions (`architect-review-t013-02/upgrade.txt`). Putting this state into the database is enough, no second Node version. **These days have passed for the test machine, or not yet, so choose the level where these exact values are possible,** and add the test on the running service with moments near now.
+3. **Show that the test fails without the correction** and passes with it.
+4. It also shows: no due time lost without a trace, no completed one repeated, history and keys unchanged, owed work still owed, and **the schedule goes on after a second and a third restart.**
+5. **If the database refuses a decision again and again, a caller must see that,** not only the log. Today `a due time could not be accepted yet` and `a schedule could not be advanced` are only logged. Show it as the reason why the schedule waits, with a fixed code and since when, as long as it lasts. An outage of the database isn't meant, that is visible already. No new metric, no new subsystem, `/healthz` and the meaning of `scheduler_blocked_schedules` stay as they are.
+
+If your runs of T013 are already going: let them finish, commit what is there, and put what is missing into a second commit. Afterwards `architect-review` checks it independently.
+

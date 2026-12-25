@@ -1090,7 +1090,7 @@ On the real service, with the ledger of the commands as the independent evidence
 
 **Intervals** are whole seconds, at least 1. The rhythm starts at the creation, and the first run comes one interval later. Pause, restart and clock changes don't move it, and a time zone has no effect.
 
-**What is saved stays.** Accepted due times and gaps are never calculated again. New time zone data affects only what isn't decided yet.
+**What is saved stays.** Accepted due times and gaps are never calculated again. New time zone data affects only what isn't decided yet. For that, the next due time is calculated again at every start. **One known limitation, accepted by the lead engineer:** if a long gap is still being counted when the service is ended, and it comes back with other time zone data, `dueTimes` of this gap is counted by the new data and can be wrong. **How far off is not bounded.** In the calculated examples it was 2,760 instead of 2,820, and in another one no due time was left at all, so the number stays unknown (null). First and last due time and the reason were saved before and stay right. The number is only shown, in the history and in the total of `/metrics`. No decision about a start, a retry or a recovery uses it.
 
 ### Why
 

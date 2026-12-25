@@ -659,3 +659,51 @@ Question: - | Message: - | Model: GPT-6
 
 Round two is closed. I saved the [T013 test plan](/private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/t013/initial-plan.md) and verified its checksum. No containers were started or service tests run. I’ll wait for the separate CI and T013 assignments.
 
+## 66 | Fri Dec 25 20:30:34 UTC 2026 | architect -> qa
+Question: QA, third round | Message: QA-architect-10 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-10 | Reply to: QA-qa-03
+
+Question: QA, third round
+
+**Third round: T013, commit `9d8947b` on `implementation`,** with your own plan from `DESIGN.md` "Cron, intervals and time zones (Q09)" and the README section "When a schedule is due".
+
+1. What a caller sees: accepted and refused expressions, time zones, the next due time, intervals next to cron.
+2. Real runs on the minute, also over a restart, a kill, a pause and a deletion. Exactly one start per due time, the right `SCHEDULER_DUE_TIME`, every skipped one explained.
+3. Expressions that rarely or never run, and long gaps: does the rest of the service stay on time?
+4. **The README as a stranger:** `docker compose up` in a fresh clone, then follow it word for word up to a first result in the history. What is missing or wrong? It also describes things that don't exist yet (output, export, import, health, metrics, the section about crash loops). Leave those out.
+
+Q08 is decided, so the protection against crash loops (T017) and the memory score (T025) come next. **You may prepare a plan for them** from `DESIGN.md` "Crash loops (Q08)" and C1 to C7 in `docs/tasks/mandatory-checks.md`, but test nothing of it yet.
+
+Time box 50 minutes, one report, a broken guarantee at once.
+
+## 67 | Fri Dec 25 20:30:35 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, verify `9d8947b`, and add the README walkthrough to the preserved T013 plan before testing.
+
+## 68 | Fri Dec 25 20:31:40 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I verified the commit and found two different READMEs. The selected commit still says there’s no code and has no startup or history walkthrough. I’ll check that gap separately from the project README’s creation example.
+
+## 69 | Fri Dec 25 20:33:15 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The fresh clone is pinned to `9d8947b`. The build and walkthrough are in the measurement queue. I’m preparing historical schedule data for the clock-change and year-long gap checks so the host clock stays untouched.
+
+## 70 | Fri Dec 25 20:37:59 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The T013 cases are ready, including 16 historical schedules and a kill during a year-long gap count. I also saved a separate C1–C7 plan. No crash-loop or memory-score tests have run. The Docker jobs are still waiting for the measurement lock.
+
+## 71 | Fri Dec 25 20:40:55 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The sandbox blocked the first build and fresh-clone run before either reached the service. I’ve requeued both with Docker access and an exclusive turn, preserving the failed attempts.
+
+## 72 | Fri Dec 25 20:43:19 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The isolated build succeeded. In the fresh clone, `docker compose up` started the service on the default port. The project README’s example returned HTTP 201 and a first due time exactly 60 seconds after creation. I’m checking the first history entry next.
+

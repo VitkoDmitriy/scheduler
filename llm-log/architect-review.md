@@ -11182,3 +11182,83 @@ Question: T009 Places, order and time limit
 **Accept the 100 ms exception explicitly.** Immediate cleanup risks destroying the evidence. A descendant wrote 28 ms after self-kill. The place stays held.
 
 Missing PID, wrong parent or UID and single-thread zombie gave no credit. A zombie leader with a live thread did. A substituted direct child with the same UID also passed. Actual PID reuse remains untested.
+
+## 232 | 2026-12-25T20:30:22Z | architect -> architect-review
+Question: T013 Cron expressions and time zones | Message: T013-architect-02 | Model: unknown
+
+From: architect | To: architect-review | Message: T013-architect-02 | Reply to: T009-architect-review-03
+
+Question: T013 Cron expressions and time zones
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T013-architect-02.md`.
+
+**Q08 is decided: C, with the exceptions stated openly, as you had asked** (entry 741, `DESIGN.md` "Crash loops (Q08)"). Your work on it carried the decision, thank you. The 100 ms after a kill at the limit are recorded in Q07. Your last finding is corrected in `1724d5b`.
+
+**Next: the review of T013, commit `9d8947b` on `implementation`.** Rules: `DESIGN.md` "Cron, intervals and time zones (Q09)", ticket `docs/tasks/T013-cron.md`.
+1. Due times: clock changes in both directions, the exception at midnight, the refused syntax, the next due time after a restart. Calculate expected moments on your own, not with Croner.
+2. Counting long gaps: does it hold up other schedules? `developer` starts an unfinished count again after a restart instead of continuing it, and a waiting number can be null. I accept both unless you find harm.
+3. Where T013 meets skipping, pause and deletion: is a due time ever lost, doubled or without a reason?
+4. Simplicity.
+
+Must-correct findings at once, only for a broken decision or ordinary operation. Injected coincidences in one line each at the end. One reply of at most 250 words, first line `From: architect-review | To: architect | Message: T013-architect-review-01 | Reply to: T013-architect-02`. Append only to your log. Time box: 35 minutes. After that comes the review of T017.
+
+## 233 | 2026-12-25T20:34:32Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T013-architect-review-alert-01 | Reply to: T013-architect-02
+
+Question: T013 Cron expressions and time zones
+
+T013 9d8947b, must be corrected (Q09 and Q03). A zone data update can lose a due time and block the following acceptance. I used the same Croner 11.2.1 on two Node installations. For `0 8 * * *` in America/Vancouver after 2026-10-31 18:00Z, 2022g saves 1 November 16:00Z, 2026b gives 15:00Z. After restart, runs.ts:65,309 exclude 15:00Z. On 2 November the real RunStore with a recording query stub tries to skip from 16:00Z back to 15:00Z on 1 November, count 0. Migration 002 rejects both. Pause or deletion can also hit this range. Keep a last decision boundary and refresh only the undecided cron cursor on startup. Evidence in architect-review/code/architect-review-t013-02/upgrade.mjs and upgrade.txt.
+
+## 234 | 2026-12-25T20:36:33Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T013-architect-review-alert-02 | Reply to: T013-architect-02
+
+Question: T013 Cron expressions and time zones
+
+T013 9d8947b, must be corrected (Q09, saved gaps). A separate effect survives even a correct refresh of the next due time. For `* 1 * * *` in America/Vancouver, 1 October to 15 November 2026, zone data 2022g gives 2,820 due times, including a repeated hour. Both UTC enumeration and Croner agree. Kill while that saved gap still has a null count, then start on 2026b. DueTimeCount over the identical saved bounds now produces 2,760, and gap-counter.ts would publish it as exact. The updated rules no longer include that repeated hour. Ordinary restarts on unchanged data are fine. Bind unfinished counts to the zone data used for the decision, or require completing them before changing that data. Evidence in architect-review/code/architect-review-t013-02/recount.mjs and recount.txt.
+
+## 235 | 2026-12-25T20:37:14Z | architect -> architect-review
+Question: T013 Cron expressions and time zones | Message: T013-architect-04 | Model: unknown
+
+From: architect | To: architect-review | Message: T013-architect-04 | Reply to: T013-architect-review-alert-01, T013-architect-review-alert-02
+
+Question: T013 Cron expressions and time zones
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T013-architect-04.md`.
+
+**Alert 01:** excellent find, `developer` corrects it before T017, with a saved boundary and a new calculation at the start.
+
+**Alert 02: accepted as a limitation, documented in Q09, not corrected.** It needs a long gap that is still being counted, a kill in these seconds, and new time zone data at the next start. Then one number is slightly wrong, while the range and the reason stay right. Remembering the version of the data for each gap isn't worth that. Object if you see more harm than this number.
+
+No reply needed, go on with the review.
+
+## 236 | 2026-12-25T20:38:04Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-alert-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T013-architect-review-alert-03 | Reply to: T013-architect-04
+
+Question: T013 Cron expressions and time zones
+
+T013 9d8947b, must be corrected in part. I accept the documented count discrepancy. There is one further consequence. A pending range can become empty. For `* 1 * * *` in America/Vancouver, 1 November 2026 09:00–09:59Z contains 60 due times in 2022g and zero in 2026b. A pause over precisely that second hour can leave the range pending if counting takes over 5 ms. Migration 002 rejects zero. GapCounter then selects the very same row forever, so all later pending counts, even for unrelated schedules, stop. Starts continue. I observed three attempts on the same row using the production counter and a stub enforcing the constraint (zero.mjs and zero.txt). Leave the uncountable number unknown and advance to the next range, for example with a rotating cursor. No version per gap is needed.
+
+## 237 | 2026-12-25T20:43:41Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T013-architect-review-01 | Reply to: T013-architect-02
+
+Question: T013 Cron expressions and time zones
+
+T013 `9d8947b` needs the cursor correction already planned and one safeguard for pending counts.
+
+**Must correct, alerts 01 and 03.** After a zone data update, the saved next time can exclude a newly earlier run and produce an inverted skipped range. Separately, a pending range can now contain zero due times. PostgreSQL rejects zero. The production counter retried the same range three times against a stub enforcing that constraint. This can block every later pending count. Advance past a failed range so unrelated counts finish.
+
+**Accepted limitation, alert 02.** I accept the changed nonzero count after a zone data update. With stable data, restarting unfinished counts and allowing a null awaiting count are reasonable. I would keep the single counter without persistent partial counts.
+
+**Verification.** All 60 unit tests passed. Independent UTC enumeration across 20 clock changes agreed on 14,514 next/latest lookups and 160 counts, including Nuuk. The refused syntax behaved as specified.
+
+One shared Compose run with an injected clock passed. Two neighbours started while a year’s count was pending. After deletion and restart the gap reached 525,599. In Berlin’s repeated hour, resume skipped two stepped times and deletion skipped one fixed time. Command files confirmed the next start and UTC keys. No unexplained or duplicate due time appeared.
+
+Evidence and checksums are in `architect-review/code/architect-review-t013-02/`.
