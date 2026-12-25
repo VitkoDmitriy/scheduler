@@ -1,0 +1,27 @@
+{
+  "name": "scheduler",
+  "version": "0.1.0",
+  "description": "Runs registered commands when they are due and keeps a record of every run",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "format": "prettier --write src test",
+    "format:check": "prettier --check src test",
+    "start": "node dist/main.js",
+    "test": "node --test 'test/unit/**/*.test.ts'",
+    "test:all": "npm test"
+  },
+  "dependencies": {
+    "fastify": "5.12.10"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
+}
