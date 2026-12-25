@@ -5218,3 +5218,46 @@ All runs, also the failed ones, are in `docs/evidence/q08-crash-loop/integrated/
 **For you:** the README on `main` has its own version of "When the service keeps crashing", so the merge will conflict there. The section in this commit has the real field names.
 
 Next: T016 to T019, one commit each.
+
+## 437 | 2026-12-25T22:19:23Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Every row has a test. Now the report:
+
+## 438 | 2026-12-25T22:19:53Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Nothing has changed in the tickets, and both states are clean. I'll commit and report T016, then T015:
+
+## 439 | 2026-12-25T22:20:10Z | developer -> architect
+Question: T016 Request keys and the final form of answers | Message: T016-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T016-developer-01 | Reply to: -
+
+Reply to: T017-architect-04 (point 2)
+
+**T016 DONE.** Commit: c05a1b81cc72c768a63c4542e58b23a56d63d422
+
+**Tests:**
+- **Integration tests** -> 96 passed, 1 failed. The failure is one of the two known limits: the shown wait after interruptions, 6,717 ms instead of at most 6,500 ms, with other load. Those tests passed alone (3 passed).
+- **Kill test** -> 2 passed, seed 615802175. That was before the corrections of the kill test (7ae3371, f1ab743).
+- **`npm test`** on this commit -> 66 passed. Type check, format and the fit of the 6 defects are clean.
+- **The full run on the state of T019,** which contains this commit, is going. Its result comes with the later tickets.
+
+**Checked,** all in `request-keys.test.ts` on the real service:
+1. 20 equal requests at the same moment: one schedule, 20 answers with the same bytes, 19 of them marked as repeated.
+2. A lost answer after the COMMIT: the repeat gets the original bytes. A kill before the COMMIT: the repeat creates one.
+3. Same key with another content, other spaces, another order of the fields or `3.6e3` for `3600`: 409, nothing created.
+4. After a restart, a pause and a deletion: the original answer, the state stays, nothing starts.
+5. A refused creation leaves the key free. Empty, malformed, too long or two headers: 400.
+6. Without the header: two schedules.
+7. All user numbers taken: the repeat still gets its answer.
+8. Every kind of error has the same form, with a fixed code and the field if there is one. The codes of the errors are in `src/http/errors.ts`, those of the reasons in `src/http/reasons.ts`.
+
+A second request that has to wait too long gets 503, and repeating it is safe.
+
+**Shown once:** if the key is looked up before the transaction instead of being claimed in it, the test for number 1 fails. The 20 requests then got 14 different answers.
+
+**Two places still say "provisional",** but not about the API: the output of commands (T014) and the 200 ms of the loop (T019). Both go away with those tickets.
+
+Open: none, apart from the known limit
