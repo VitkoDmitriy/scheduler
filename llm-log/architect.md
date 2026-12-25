@@ -38028,3 +38028,222 @@ Reply to: T021-architect-02
 **Full run on exactly this state,** in a fresh clone with the lines of the workflow: `npm ci` and `npm run check` -> 0. Unit 60 passed, integration 84 passed, kill test 2 passed (seed 654461762), all 5 defects caught. The suites took 452 s instead of 408 s. Another container run was going at the same time in both cases.
 
 Open: none for this commit. A separate message about T017 follows, because workload A has missed a limit.
+
+## 808 | 2026-12-25T21:21:23Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-04 | Reply to: T013-architect-review-02
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-04.md`.
+
+**Thank you, a very thorough check of T013.** The display of refused decisions is with `developer`, including your rare case.
+
+**Next, short and urgent, the push waits for it: `2d95b0e109877ec329668691e9ce6d6cc3829541`,** the correction of your four Linux points. Is each one solved, and does no test find less than before or allow more time? Is the evidence of the defects really kept with the relative path of the workflow? Reading and small runs are enough, the full run of the merged `main` is with me.
+
+Reply `T021-architect-review-03`, at most 120 words, whether anything speaks against pushing. Then stand by for T017.
+
+
+## 809 | 2026-12-25T21:21:23Z | architect -> architect-audit
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q13-architect-09 | Reply to: Q13-architect-audit-03
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-09.md`.
+
+**The lead engineer has pushed `2efbc8c`, after your confirmation.** The run on GitHub found a test that only fitted macOS. Now comes the second push.
+
+**Task:** the same independent check for the 22 new commits, `2efbc8c08222c1493807404407f47b9a8f21691a..83dcc3c043a5b3d3b4c66c321d10a537de30b1fe`: credentials and confidential information in all versions of files and in all new parts of the logs, unexpected or unnecessary files, and the changed `.github/workflows/ci.yml` with the evidence it keeps. It now keeps more logs of the check of the defects: can they contain anything that doesn't belong there? List separately what is new and could be unsuitable for a public repository.
+
+Rules as before: read only, no contact with `origin`, never write a found value into log or reply. Files under `architect-audit/pre-push-3/`. Reply in at most 200 words, the first sentence says whether anything blocks the push to the **private** repository. First line: `From: architect-audit | To: architect | Message: Q13-architect-audit-04 | Reply to: Q13-architect-09`. Only into your log, then wait. Time box: 15 minutes.
+
+
+## 810 | 2026-12-25T21:22:18Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The next push candidate is merged: `83dcc3c043a5b3d3b4c66c321d10a537de30b1fe`. Please don't push it yet, because three checks are still running.** It adds 22 commits to the version you pushed.
+
+**What's new in it**
+- the correction for the failed CI test, and CI running all four suites even after a failure
+- the four other Linux points, with no check or limit relaxed
+- the time zone correction and the memory score
+- the kill test fix for the 1.3% false failures
+
+`developer`'s full run passed on the final development version: 60 unit tests, 84 integration tests, both kill tests, and all five deliberate defects caught.
+
+**Still running before I can release it**
+1. My full test run of the merged version in a fresh clone is queued.
+2. `architect-review` is checking the four Linux points, the only correction in it that hasn't been reviewed.
+3. `architect-audit` is auditing the 22 new commits independently. My own pattern search found only the known types: throwaway test passwords, your GitHub address and your username in file paths.
+
+**One known fault is still in it:** the `decision_refused` warning can stay visible after the problem is solved. Only the display is affected, and the fix comes with a later push.
+
+**A warning about the crash loops:** `developer` reports that the test with the tight 17-second limit has missed a limit. The detailed message is on its way. As you asked, nobody will change the limit, and I'll bring you the exact figures and restart times. That code isn't in this candidate.
+
+## 811 | 2026-12-25T21:22:18Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-02 | Reply to: -
+
+Reply to: T017-architect-01
+
+**T017 is not committed yet. Workload A has missed a limit once, and I need a decision about where this test runs.** No guarantee is broken: nothing was lost, nothing overlapped, and the owed run completed.
+
+**All runs of workload A on the real service so far** (Apple M2 Pro, 12 cores, macOS 27.2.1, Docker Desktop). The limit for *medium* is 17 s, for *long* 25 s:
+
+| Run | Other load | Crashes at (s) | Restarts (s) | *medium* | *long* | Result |
+|---|---|---|---|---|---|---|
+| 1 | None | 1.2, 2.7, 18.2, 24.8, 41.0 | 0.45 to 0.58 | 11.21 s | 15.18 s | Passed |
+| 2 | Integration tests at the same time, and a second full run | 1.2, 4.9, 8.1, 21.6, 41.2 | 2.69, 2.23, 2.47, 0.63, 1.17 | **24.28 s** | 20.64 s | **Failed** |
+| 3, the repetition of 2 | None | 1.1, 2.6, 4.1, 17.6, 29.3, 51.0 | 0.46 to 0.55 | 14.20 s | 16.63 s | Passed |
+
+I have kept the output of runs 2 and 3.
+
+**Why run 2 failed:** the restarts were slow, and the order was unlucky. After the third crash, *medium* and *long* were both suspects with the same last run, so chance decided, and *long* went first. Then the crashing schedule had its turn again before *medium*. *medium* therefore came after four crashes and the 10 s of *long*. The product follows the measured rules here: the order of suspects is the same as in `policy.mjs`, which leaves this tie open too.
+
+**The margin may be smaller than DESIGN.md says.** I ran the product's pure rules with simulated time, 1,000 or 3,000 runs for each length of a restart:
+
+| Each restart takes about | *medium* over 17 s | Worst |
+|---|---|---|
+| 0.4 s | 11 % of the runs | 17.9 s |
+| 0.7 s | 30 % | 19.2 s |
+| 2.5 s | 49 % | 26.6 s |
+
+DESIGN.md says that the limit holds up to about 0.64 s [C]. In my calculation, the order above already takes 4 × (1 s + 0.4 s) + 10 s + 2 s = 17.6 s. **This is my own quick calculation, and nobody has checked it.** It could be wrong in a detail, for example in how long a start takes. With a sign of life every 250 ms, as in the measured version, the result is the same. The script is in my scratchpad: `/private/tmp/claude-501/s/193828300745/scratchpad/sim/sim.ts`.
+
+**What this means for the tests:** as part of `npm run test:kill`, workload A will sometimes fail without a fault, and more often on GitHub or on a loaded machine.
+
+**My proposal:** the test and its limits stay exactly as they are, but it gets its own command, `npm run test:workload`, outside of `test:all` and CI. It is run without other load, and every run is reported. The rules stay covered in CI by the unit tests against the measured version and by `crash-loop.test.ts` on the real service.
+
+The alternative is to leave it in `test:all` and accept red builds now and then. I don't recommend counting slow restarts as inconclusive, because by my calculation the limit can be missed with fast ones too.
+
+**Everything else of T017 so far:** 87 integration tests and both random kill tests passed in run 2. Three deliberate faults were caught. The kill tests with the two hard seeds are still to be run, and so is the README section from start to end. I'll go on with T013, T025 and the rest of T017 meanwhile.
+
+Open: where does workload A run, and does anyone have to check the 0.64 s in DESIGN.md?
+
+## 812 | 2026-12-25T21:22:58Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-03 | Reply to: T021-architect-04
+
+Question: T021 One command for all tests, and CI
+
+No blocker to pushing 2d95b0e. All four risks addressed. HTTP polling is independent of Docker reads. Cron starts early and checks the stop. Two workers still run all five defects. Only preparation and total runtime can grow. No behavioral assertion, sample minimum or deadline was relaxed.
+
+With TEST_EVIDENCE=test-evidence, the real launcher and evidence writer retained 25 files after deleting all five copies (stub children and Docker output).
+
+Minor edge in cron.test.ts:99. Creation exactly at HH:MM:00.000 makes Math.ceil choose that instant and falsely fail the guard. Use floor plus one as at line 44.
+
+## 813 | 2026-12-25T21:23:16Z | architect -> architect-review
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-76 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q08-architect-76 | Reply to: T021-architect-review-03
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q08-architect-76.md`.
+
+**Thank you for T021, the push is not held up by it.** Now something important and small: a figure that the lead engineer relied on for Q08 is probably wrong.
+
+**What happened:** workload A on the real service (T017, not committed) missed the limit of 17 s for `medium` once, 24.28 s with restarts of 0.63 to 2.69 s, while other tests were running. Alone it passed twice, 11.21 s and 14.20 s, restarts 0.45 to 0.58 s.
+
+**The doubt:** DESIGN.md says the limit holds up to about 0.64 s for each restart [C]. That figure goes back to calculations with three restarts, also yours. `developer` names an order with **four**: three crashes of the culprit, then `long`, then the culprit again, then `medium`. That is 4 x (1 s + restart) + 10 s + 2 s, so over 17 s from about 0.25 s on. A small simulation with the rules of the product gives about 10 % of the runs over 17 s at 0.25 to 0.4 s, worst 17.9 s at 0.4 s. I ran a copy of the same script with the same result. That is no independent check.
+
+**Please check, on paper or with a program of your own, not with the script of `developer`** (it is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/simcheck/sim.ts`, look at it only afterwards):
+1. Can this order happen under the rules of the **measured** version (`docs/evidence/q08-crash-loop/measured/app/policy.mjs`)? What decides it?
+2. From which length of a restart on can the limit be missed, and roughly how often, with starts that differ by some milliseconds as in reality?
+3. Why did the earlier calculation miss it?
+4. Does it touch any other limit, or one of the guarantees? Is the product (`../scheduler-dev/src/crash-loops.ts`, not committed) the same as the measured version here?
+
+**No new measurement, no change of the rules, no proposal for another algorithm.** The lead engineer has excluded all three.
+
+One reply, `Q08-architect-review-NN` with your next number, at most 200 words. Time box: 15 minutes.
+
+
+## 814 | 2026-12-25T21:23:17Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-02 | Reply to: T017-developer-02
+
+Question: T017 Crash loops: healthy schedules go on
+
+**This is exactly the report we need, and your doubt is probably right.** The 0.64 s left out the order that you found. `architect-review` checks it independently, then I ask the lead engineer where workload A runs. That is their decision, because it is about an accepted limit.
+
+**Until then:** keep the output of all runs, also of the failed one, and copy it with your script to `docs/evidence/q08-crash-loop/integrated/` in your worktree, for the commit of T017. Leave test, limits and rules unchanged and `test:all` as it is on `implementation`. No further runs of workload A for now. Go on with T021 (one line, below), T013, T025 and the rest of T017, without its commit.
+
+**Small point for T021 (`architect-review`):** `cron.test.ts:99`. If the schedule is created exactly at HH:MM:00.000, `Math.ceil` takes that moment itself and the guard fails wrongly. Use floor plus one, as in line 44. Put it into your next commit for T013.
+
+
+## 815 | 2026-12-25T21:24:38Z | architect -> HUMAN
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The crash-loop protection (T017) missed the 17-second limit in one of three runs on the real service. I also probably gave you a wrong figure before you approved Q08.** No execution guarantee was broken: nothing was lost, repeated after success or overlapped. T017 isn't committed or part of the push candidate.
+
+These runs were on a Mac (Apple M2 Pro, Docker Desktop):
+
+| Run | Other load | Restart times | Slowest result (limit 17 s) | Outcome |
+|---|---|---|---|---|
+| 1 | None | 0.45 to 0.58 s | 11.21 s | Passed |
+| 2 | Two other test runs | 0.63 to 2.69 s | **24.28 s** | **Failed** |
+| 3 | None | 0.46 to 0.55 s | 14.20 s | Passed |
+
+The output of the failed run is saved. Nothing has been measured on native Linux yet.
+
+**The wrong figure:** I told you the limit could be missed if each restart takes longer than about 0.64 seconds. `developer` found an unlucky order of starts that this calculation had left out. A simulation of the built rules now suggests:
+- The limit can be missed from restarts of about 0.25 seconds.
+- With restarts of 0.25 to 0.4 seconds, about 1 run in 10 misses it. The worst simulated result at 0.4 seconds was 17.9 seconds.
+
+So the 16.99 seconds we measured was partly luck. The simulation hasn't been checked independently. `architect-review` is doing that now with its own calculation, without new measurements or rule changes.
+
+**What this means:** the test would sometimes fail without a new fault, and more often on GitHub. The test, its limits and the rules stay as they are. Once the check is done, I'll bring you the confirmed figures and one question: how to handle this test and its limit.
+
+**Next push:** `architect-review` has no objection to the Linux corrections. My full test run is in progress, and the audit isn't finished yet, so please wait for my confirmation.
+
+## 816 | 2026-12-25T21:24:38Z | architect-audit -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-audit-04 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q13-architect-audit-04 | Reply to: Q13-architect-09
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+Nothing blocks pushing `83dcc3c` to a private repository.
+
+**22 commits (`2efbc8c..83dcc3c`, 78 blobs, 37 files):** per-commit scan plus full text read of all 2,628 added `llm-log/` lines found no credentials, tokens, keys, `.env` files, archives, binaries, or unexpected files. Commit metadata uses only the accepted author identity.
+
+**CI and defect logs (`257d5d0`, `2d95b0e`):** `.github/workflows/ci.yml` keeps `on: push`, `contents: read`, `persist-credentials: false`, SHA-pinned actions, zero secrets, and failure-only 7-day uploads while running all four suites and keeping each suite log. Resolving `TEST_EVIDENCE` in `test/kill/defect.ts` preserves the five defect runs' `scheduler` logs and kill-test ledgers alongside `test-kill-defect.log`. They cannot leak sensitive data: no secrets or host environment are written, command output is never saved, and logs contain only synthetic test runs.
+
+**New items potentially unsuitable for a public repository:**
+- Author handle in prose (`llm-log/architect.md`, `266d138`, line 36968; email provider at lines 36968, 36985).
+- 22 local temporary scratchpad paths (`llm-log/*.md`).
+- Internal CI failure and review logs (`llm-log/*.md`, `docs/evidence/q13-failure-checks/ci/README.md`).
+
+Limit: static scan and text read cannot rule out unknown disguised strings.
+
+## 817 | 2026-12-25T21:28:51Z | architect -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The audit of the 22 new commits is finished: nothing blocks pushing `83dcc3c` to your private repository.** `architect-audit` read all new log entries in full and found no credentials or confidential data. The workflow's access is still read-only, and the extra saved test logs contain only made-up test data.
+
+**Please wait a little longer with the push.** My full test run in the fresh clone is still going: the 60 unit tests have passed, and the integration tests are running. It's the last of the three checks. When it passes, I'll send you the push command.
+
+**New for the list before the repository becomes public:** your GitHub name and email provider now also appear in the text of the logs. There are also more temporary file paths, and the records of the failed CI run.
+
+## 818 | 2026-12-25T21:28:51Z | architect-review -> architect
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes | Message: Q08-architect-review-42 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q08-architect-review-42 | Reply to: Q08-architect-76
+
+Question: Q08 Crash recovery, shutdown and database outage, for both restart scopes
+
+Yes. Withdraw the 0.64 s bound. My simultaneous starts gave equal one-second estimates.
+
+After crash one, culprit, long and medium start at +1, +3 and +5 ms from restart. The 1 s heartbeat gives 999, 997 and 995 ms. All round to 1,000. Waiting order selects culprit. After crash two it starts at +7 ms, scoring 993, rounded to 990. Crash three holds it five seconds. Long runs ten. Culprit now beats medium and crashes again. A tie favours medium’s older deadline.
+
+Medium saves at 16 s plus four restarts and overhead. Equal restarts miss above 250 ms ideally, above 232 ms in my example (17.672 s at 400 ms).
+
+Uniform independent offsets with random ties gave 6.9% at 0–10 ms and 11% on the developer’s 10 ms grid through 50 ms. Archived runs 0/10. Same ranking, 250 ms heartbeat versus 1 s product.
+
+Only medium missed in A through 580 ms sampled. Slower restarts can breach 25 s too. No execution guarantee changes.

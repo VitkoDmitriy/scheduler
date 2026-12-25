@@ -75,6 +75,8 @@ Every run that is owed keeps its key and due time. Due times during a pause are 
 
 ## The 17.7 s next to the limit of 17.0 s
 
+> **Corrected on 2026-12-25, after the decision.** The bound of 0.64 s below is wrong. `developer` found an order that the calculation had left out, and `architect-review` confirmed it with a calculation of its own (`llm-log/architect.md`, entries 811 and 818): crash, crash, crash, `long`, crash, `medium`. It takes 16 s plus four restarts, so the limit can be missed from about 0.25 s for each restart on. This is about 7 to 11 % of the simulated runs [C]. The text below stays as the lead engineer read it.
+
 If a restart takes 0.5 to 1.2 s, one of the healthy schedules in A gets its first result after up to 17.7 s, in 5 of 20 calculated orders. The limit holds as long as each restart takes at most about 0.64 s [C]. In the measured runs of R3d the longest restart in A took 0.36 s, and the latest result of this schedule came after 16.85 s, in the repetition after 16.99 s [M]. **So the margin is small.** 17.7 s is the highest of those samples, with 1.2 s each it can be 18.7 s [C]. **In practice** one result of a 2-second command comes one or two seconds later, and nothing is lost. On a slower machine this limit would be missed. It is a limit for the experiment, not a promise of the service, but C accepts this too. R3e has the same problem, AR doesn't [C].
 
 ## Did the change of the queue affect the measurements?

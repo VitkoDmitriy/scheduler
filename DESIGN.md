@@ -1020,7 +1020,7 @@ The team's analysis:
 **Limitations we accept**
 
 - Starvation, as described above.
-- **The margin in workload A is almost nothing:** 16.99 s against a limit of 17 s. That is a result under the tested conditions, no promise. If each restart takes longer than about 0.64 s, the limit can be missed [C].
+- **The margin in workload A is almost nothing:** 16.99 s against a limit of 17 s. That is a result under the tested conditions, no promise. **The limit is not always met.** An earlier version of this document said that it holds up to about 0.64 s for each restart. That was wrong, because the calculation left out one order: three crashes of the culprit, then the 10 s command, then the culprit again, and only then the 2 s command. It takes 16 s plus four restarts, so the limit can be missed from about 0.25 s for each restart on [C]. Milliseconds between the starts decide about the order. In simulations, about 7 to 11 % of the runs missed the limit with restarts up to 0.4 s, the worst with 17.9 s [C]. On the real service it was missed once in three runs, with 24.28 s, while other tests ran and restarts took up to 2.69 s [M]. No guarantee is affected: the run comes later, nothing is lost.
 - Measured were commands of 0.2 to 10 s on one Mac with Docker Desktop. For commands of hours there are only calculations.
 - An outage can count as up to a second of trouble too much.
 
