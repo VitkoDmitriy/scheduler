@@ -6664,3 +6664,131 @@ Commit: 0918d64fba8973d5df618bfdffda590781416c57
 **The order is clear:** T017, T023, T027, T026, T020 with part 2 of T021, then one complete run. The three runs of T017 are in the queue.
 
 Open: none.
+
+## 580 | 2026-12-25T23:49:54Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Workload A is now running. The conflict sits next to a test for `/metrics` in the same unit test file:
+
+## 581 | 2026-12-25T23:50:27Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The chain is clean again in the new order. I'm using the new check for `/metrics` too, and from now on I run the checks of the states side by side:
+
+## 582 | 2026-12-25T23:50:44Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While workload A runs, I'm preparing the next reports. First, what is already shown for T023, T026 and T027:
+
+## 583 | 2026-12-25T23:50:53Z | architect -> developer
+Question: T019 Finding due work | Message: T019-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T019-architect-03 | Reply to: T019-developer-01
+
+Question: T019 Finding due work
+
+**T018 (`0918d64`): accepted.** One small gap in T019 from `architect-review`, not urgent, after the commit of T017:
+
+**A permanent launch failure wakes nobody when it is saved.** The place is released before and wakes the loop, but the schedule is still busy at that moment, and still counts as the running suspect. When `not_started` is saved, both end without a wake-up. Then a second suspect, or a due time of the same schedule that has already passed, waits up to 200 ms although everything is free.
+
+Wake the others once after it is saved, as after a normal result. Keep the early release of the place. A failed attempt to save must not wake anyone, otherwise this becomes a busy loop. A test of its own isn't needed if an existing one can show it with little effort. Otherwise say so, the effect is 0.2 s at most.
+
+## 584 | 2026-12-25T23:51:50Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The defect run holds the machine now. Meanwhile the drafts for T023, T027 and T026, checked against the tests themselves:
+
+## 585 | 2026-12-25T23:51:57Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The tests cover their criteria and the table for F1, F3 and F4. The three report drafts, with the results still open:
+
+## 586 | 2026-12-25T23:52:14Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Since the last status, five commits have been added and reported:**
+
+| Commit | Content |
+|---|---|
+| `0231cfe` | T019: a place that is given back wakes the others at once |
+| `02d762e` | T014: each attempt shows why it exists (`first`, `retry`, `recovery`) |
+| `95c565c` | T006: the kill test remembers every acceptance it has seen |
+| `0918d64` | T018, found by QA: before the first ownership, an unknown address also gets 503 |
+| log commits | Also contain a correction of my T024 report: its container tests ran on a state that already included the T017 corrections |
+
+**T017 comes next.** With the corrections from messages 16, 17, 18 and 20, workload A passed in a real run alone: 6 crashes, `medium` at 16.64 s, everything else within its limits. The run with the deliberate defect is next, then the crash loop tests. If both turn out as expected, I commit it.
+
+**Ready after that, in this order:**
+1. **T019, the gap from the review:** a saved launch failure now wakes the others, but a failed attempt to save doesn't. I'm not adding a test, because the effect is 0.2 s at most.
+2. **T023, T027 and T026:** the code and report drafts are done. A complete integration run is queued. It began before the last two small changes (503 for unknown addresses, the wake-up), so the final run has to cover those.
+3. **T020 with the CI job:** the first chaos run of 60 s passed, with 134 starts, 11 kills and one database outage. The chaos rules now have 20 unit tests with wrong histories. Runs with two product defects, a removed ledger and a run of only one second are queued. The ten seeds follow.
+
+At the end comes one complete run on the last commit, which I'll name.
+
+## 587 | 2026-12-25T23:52:42Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One claim in it isn't covered yet: "each check was removed once" dates from before the new `startedAt` check. Quick test:
+
+## 588 | 2026-12-25T23:52:53Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T017 is almost ready to commit. Only the crash loop tests are missing, and they are running or next in line.**
+
+- **The defect without waits was caught for the right reason:** 39 crashes instead of 5 to 10, and `medium` needed 61.28 s. As `architect` asked, only too many crashes count now, no longer too few.
+- **The new check for a launch that comes too early works:** without it, exactly its own unit test fails.
+- **The report is written** and covers all points of messages 16, 17, 18 and 20. It also says which state was tested: the corrections on top of `ff8e373`, without the commits that came in between. The complete run on the last commit covers those.
+
+If the crash loop tests pass, I commit T017 at once. The wake-up for T019 follows, then T023, T027, T026 and T020.
+
+## 589 | 2026-12-25T23:54:41Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop tests are finished, and T017 comes first:
+
+## 590 | 2026-12-25T23:54:44Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Three of three pass, and again with slow `docker` commands. Now the commits for T017 and the small wake-up for T019:
+
+## 591 | 2026-12-25T23:54:55Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-07 | Reply to: -
+
+Reply to: T017-architect-16, T017-architect-17, T017-architect-18, T017-architect-20
+
+**T017, corrections of the tests: DONE**
+Commit: f0c829a446f35c500f5cf81b4272d4d760b651d9
+
+**The judgement of workload A is now a function** that gets the recorded evidence (`test/kill/workload-judgement.ts`). 11 unit tests give it a good run and the wrong ones, in less than a second. **No limit has changed.**
+
+| Message | Case | Before | Now |
+|---|---|---|---|
+| 16.1 | 48 skipped, 54 saved at 61 s | Passed | "missing 48, 54", "two in a row are missing" |
+| 16.2 | The last command ends after 2 s, its result is seen after 6 s | Passed | "saved between 5.93 and 6.00 s after it, the limit is 5 s". If it can't be decided, it fails as inconclusive |
+| 17.1 | Another start after a visible success | Passed | Fails. The file is read again after the first answer with each success, so the order decides, not two clocks |
+| 17.2 | A success without a start in the file | Passed | Fails, for all four schedules |
+| 17.3 | 27 instead of the owed 0 after crash five | Passed | "it goes on with 27 s, but 0 s is still owed" |
+| 17.4 | Shown "until 91.3", start at 71.5 | Passed | Fails. Every shown wait of all four schedules is checked, until the next crash |
+| 18.1 | A start of 16.15 s at the first two recoveries | Passed | All five are printed and limited to 15 s |
+| 18.2 | A wait of 4,600 or 5,100 ms | Passed | Fails, in both tests. `until` has to be exactly `decidedAt` + 5, 10 or 20 s |
+| 20.1 | The defect counts as caught with fewer than five crashes | Accepted | Only more than ten count |
+| 20.2 | The ledger can't be read | Taken for "no start yet" | The test fails, in the crash loop tests too. Only before the very first start there is no file yet |
+| 20.3 | Launched before `until`, first line after it | Passed | Fails in both tests. `startedAt` of the attempt is compared as well |
+| 20.4 | README, `until: null` | "another interrupted one is running" | "another suspect has its turn", which includes the start and the saving of the result |
+
+- **`decidedAt`** is in the line "an earlier process was interrupted". That is the only change of the product.
+- **A third place, as you asked in message 16:** I found none that uses `endedAt` or a later read. The nearest was the ledger error of 20.2.
+- **Each check was removed once.** Then exactly the test that belongs to it fails. One exception: without the limit of 25 s in its general form, 25.2 s is still caught, because the limit for early results also says so.
+- **What stays invisible:** a launch some milliseconds too early that also reports a later `startedAt`.
+
+**Tests**
+- Unit tests: 81 passed.
+- **Workload A, alone: passed.** 6 crashes, restarts of 0.45 to 0.52 s, waits of 0, 0, 5, 10 and 20 s. `medium` needed 16.64 s at most (target 17 s), `long` 14.65 s, `fast` 0.84 s.
+- **The defect without waits, alone: caught** with "39 crashes, not 5 to 10". `medium` needed 61.28 s.
+- Crash loop tests: 3 of 3 passed, and 3 of 3 with every `docker` command 1.5 s late and the containers on two processors. All ten starts of the service: at most 0.36 s until the line is logged. All six waits exact, launches 56 to 180 ms after them.
+
+**Which state was tested:** the three runs used these corrections on top of `ff8e373`. T024, T019, `kind`, T006 and the correction of T018 came in between, so this commit itself has only had unit tests and the type check. The complete run on the last commit covers it.
+
+Open: none.
