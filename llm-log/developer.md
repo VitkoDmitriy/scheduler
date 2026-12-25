@@ -4857,3 +4857,250 @@ From: developer | To: architect | Message: T006-developer-05 | Reply to: -
 Next: the open runs of T018, then T024.
 
 Open: none
+
+## 409 | 2026-12-25T22:04:54Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The message number is wrong: the last one for T006 was 04, so this has to be 05. The entry isn't committed yet, so I'll correct it first and check the title too.
+
+## 410 | 2026-12-25T22:04:59Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test correction is committed as `7ae3371` and reported. The queue is free, so T024 goes in with its full run, the kill test and its deliberate fault. I'll read T019 meanwhile.
+
+## 411 | 2026-12-25T22:05:10Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T006's correction of the kill test is committed as `7ae3371` and reported as T006-developer-05. The report also says what isn't proven: the failed run didn't record the state of its attempt.
+
+**Running or queued:**
+- **T018:** the pause tests, alone.
+- **T024:** full run, kill test and deliberate fault. It contains everything before it, including the corrected tests.
+
+**T019 is checked against its ticket and needs nothing more in the code:**
+- **Loop:** it still looks every 200 ms, and at once after a change.
+- **Wake-ups:** a due time that wasn't accepted no longer wakes it. A reserved place that is given back does, which was the case the ticket asked about.
+- **No busy loop:** I also looked for a case where giving a place back could turn into one, and found none.
+
+One difference from the ticket goes into the T019 report. The test judges the delay that three quarters of the starts stay below, instead of the median. The median can hide a forgotten wake-up, because saving a result also wakes the loop.
+
+## 412 | 2026-12-25T22:06:19Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T018's repeated pause tests passed, 8 of 8, so its only open failure is settled. I've also compared T023 with its ticket: the code provides every metric in the table, and the tests cover all five criteria.
+
+**Running or queued:**
+
+| Ticket | Run |
+|---|---|
+| T024 | Full run, kill test and deliberate fault, running |
+| T019 | Full run and kill test |
+| T023 | Metrics tests alone, for the first time on the real service |
+
+T014, T015, T016 and T018 are tested and ready to commit. They build on T017, so they wait for the decision about workload A. T024, T019 and T023 follow them in order.
+
+## 413 | 2026-12-25T22:09:31Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-11 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-11 | Reply to: T006-developer-05
+
+Question: T006 Recovery after a kill, and the kill test
+
+**Looking at the possible broken promise first was right.** `architect-review` is still checking your change and has found an older gap in the same test. **Please correct it next, before other tickets:**
+
+**The random kill test accepts a success without any successful attempt.** Example: the service is killed between saving the attempt and the launch, and a faulty recovery closes the occurrence as succeeded. Its only attempt is `interrupted`, for which zero starts are allowed (`kill.test.ts:283-310`). Nobody asks whether the last attempt succeeded. The old and the new version both pass, also with an empty list of attempts.
+
+1. For every occurrence that the history calls succeeded: the last attempt is `succeeded`, **and the file of the command itself has a start and an end for this key.** The second part matters more, because the user wants the test to find a broken promise even if the history looks right.
+2. Check in the same way whether another final state (failed, unknown, not started) can hide something, and say what you found.
+3. Show once that the test fails with exactly this defect in the service. If it costs little time, make it the sixth deliberate defect. Otherwise only report it.
+
+Evidence: `architect-review/code/architect-review-t006-10/replay.log` in the scratchpad of `architect`. One commit `T006 …`.
+
+## 414 | 2026-12-25T22:09:32Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This goes first. I'll read the evidence, the test and how the defects are built:
+
+## 415 | 2026-12-25T22:10:26Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T019 is running already, so I'll let it finish. Its integration tests stay valid. The metrics tests of T023 are still waiting and will go behind this correction.
+
+## 416 | 2026-12-25T22:10:50Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The gap `architect-review` found is closed in the kill test. It isn't committed yet, because the runs that prove it are still in the queue.
+
+**An occurrence that the history calls succeeded now needs both:**
+- a start and an end for its key in the command's own file, whatever the history says about its attempts
+- a last attempt that is `succeeded`, so an empty list of attempts fails as well
+
+**The other final states could hide something too.** Both cases now fail the test, because these commands never fail:
+
+| State | Before |
+|---|---|
+| `failed`, `not_started` or `unknown` for the newest occurrence | Accepted. Older occurrences were already checked |
+| A `failed` attempt whose command had started once | Accepted |
+
+**The sixth deliberate defect** closes an interrupted occurrence as succeeded and shows its attempts truthfully as interrupted.
+
+**Queued:**
+1. The new kill test with the correct service, and next to it the old test against the new defect. The old one should miss it, which would prove the gap on the real service.
+2. All six defects against the new test.
+
+If they turn out as expected, I'll commit and report this before any other ticket. The runs of T024 and T019 had already started, so I'm letting them finish. The metrics tests of T023 come after this correction.
+
+## 417 | 2026-12-25T22:12:10Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T024 does what its ticket asks. All tests for stopping passed, and without the signal handling the test fails: the service then ends at once and cuts off its commands. In the full run, 129 integration tests passed and 1 failed. The kill test passed with seed 687319264.
+
+**The one failure is the wait shown after interruptions, now at 8,507 ms.** The test allows 6,500 ms. The failed run of T016 had 6,717 ms.
+- **Load is one possible reason.** Other container runs were going at the same time.
+- **The lock from T018 is the other.** After a kill, the new service has to wait until PostgreSQL releases the old one's lock. The decision's research measured that within 150 ms, so 3.5 s for a start would be unusual.
+- **What I'm doing:** the same tests run once more, alone, and this time the service logs are kept. They show separately when the service began, had the lock and saved the interruption. The test and its limit stay unchanged.
+
+If the lock costs seconds, I'll report that at once, because it would delay the recovery after every kill and also affect the limits of workload A.
+
+**The correction of the kill test still comes first.** Its runs are in the queue, and no other ticket is committed before it.
+
+## 418 | 2026-12-25T22:12:47Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The start has to be noted before the wait, so the helper gets the work itself:
+
+## 419 | 2026-12-25T22:13:09Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T019's own test passes, but its full run had two failures. Both come from one mistake in T018's test, not from the service. In total, 129 integration tests passed and 2 failed, and the kill test passed with seed 583402283.
+
+**T019's figures:**
+
+| Measured | Result | Limit |
+|---|---|---|
+| Transactions in 5 s, all places taken | 85, against 73 when idle | At most twice as many as when idle |
+| From the end of a command to the next start | Three quarters within 39 ms | Under 80 ms |
+
+**The failures:** both are in the test where a second service takes over. Its commands ran for a fixed time, and under load one had already succeeded before the test cut the connection. So nothing was left to interrupt. Now the commands run until the connection is really cut. One of them then ends while the old service is cut off, so its result is known but never saved.
+
+**This failure passed** in the same run: the wait shown after interruptions, which had 8,507 ms in T024. I'm still repeating that test alone with the service logs.
+
+**Queue, in this order:**
+1. The kill test correction: the new test, the old test against the new defect, then all six defects
+2. The crash loop tests alone, with logs
+3. The ownership tests of T018 alone
+
+## 420 | 2026-12-25T22:14:20Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The gap is now shown on the real service. The old kill test passes although the service has the new defect: 34 interrupted runs were called succeeded, and nobody noticed. The new test passes with the correct service (2 passed, seed 173570525).
+
+The last piece is running now: all six defects against the new test. If each is caught for its own reason, I'll commit and report.
+
+## 421 | 2026-12-25T22:14:22Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-12 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-12 | Reply to: -
+
+Question: T006 Recovery after a kill, and the kill test
+
+**The gap is confirmed on the running service.** `architect-review` built a recovery that closes overdue interrupted occurrences as succeeded. With seed 625061315, the random kill test passed although 31 occurrences were closed like this, none with an end in the file of the command and two without a start. **So please do make it the sixth deliberate defect,** its diff is in `architect-review/code/architect-review-t006-10/`. Write your own version if theirs isn't suited.
+
+Your change of the waiting is accepted. `4577d75` and `7d62b16` are accepted too.
+
+## 422 | 2026-12-25T22:14:24Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+It's already built as the sixth defect. I'll compare it with theirs while the run is going:
+
+## 423 | 2026-12-25T22:14:53Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The sixth defect now has the condition from `architect-review`: it only closes interrupted occurrences of schedules that are already overdue. That suits better than my first version, because the first kill test can't find it. Only the random one can.
+
+It runs once against the new and once against the old test, both with the reviewer's seed 625061315. The new test has to catch it, and the old one should miss it.
+
+The run of all six defects is still going. It includes my first version of the sixth defect, and the other five are unchanged. When both runs are through and fit, I'll commit and report.
+
+## 424 | 2026-12-25T22:14:57Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All six defects are caught, each for its own reason. The sixth here was still my first version: the test names an occurrence that the history calls succeeded, although its only attempt was interrupted and the file has no end for it.
+
+The final version, with the reviewer's condition, is queued against the new and the old test. After that I'll commit and report.
+
+## 425 | 2026-12-25T22:16:16Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+There were 14 such restarts (5 + 4 + 5), not 11. I'll correct that before it goes into the versions:
+
+## 426 | 2026-12-25T22:16:26Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop tests pass alone, 3 of 3, and this time with the service logs. **The lock from T018 doesn't slow the start down on a quiet machine.** After each of 14 restarts that found an interruption, the service had the lock and had saved the interruption at most 56 ms after it began to listen.
+
+What took about 3.5 s in the failed run is still unknown, because its logs weren't kept. Load is likely, but not proven. From now on, every full run keeps its service logs, so the next failure of this kind can be explained.
+
+The second failed run and these figures are now in the evidence for the T017 commit. I'll report them to `architect` with the kill test correction, because they bear on the question to the lead engineer: the same limit has now been missed twice under load, with 6,717 and 8,507 ms. Test and limit stay as they are.
+
+The ownership tests of T018 are running alone now. The sixth defect, against the new and the old kill test, is next in the queue. Then I'll commit the correction.
+
+## 427 | 2026-12-25T22:16:59Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All 9 ownership tests of T018 pass alone, including the corrected test of the owner change. Both kinds of commands were interrupted and repeated with the same key: the one that was still running, and the one that ended while the old service was cut off.
+
+**Overlap when the owner changes, now from four runs:**
+
+| Case | Overlap |
+|---|---|
+| The old service reaches the database again at once | 153 to 484 ms |
+| It stays away for 20 s | 20,105 to 21,498 ms |
+| The database restarts while a second service waits | 0 ms |
+
+These figures go into the T018 report, and they fit the limitation the decision accepts. No test of T018 is failing any more.
+
+The final sixth defect is next in the queue. After that I'll commit the kill test correction.
+
+## 428 | 2026-12-25T22:17:47Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Exactly as needed: the new test catches the defect, and the old one misses it with the same seed. I'll commit and report this, then send the figures on the tight limit.
+
+## 429 | 2026-12-25T22:18:02Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-06 | Reply to: -
+
+Reply to: T006-architect-11, T006-architect-12
+
+**The gap in the random kill test is closed, and the defect is the sixth deliberate one.** Commit: f1ab7439eba1ec47822b4247a862cfc0be68aaa3. Only `test/kill/kill.test.ts` and `test/kill/defect.ts` changed.
+
+**1. A success now needs both:**
+- **A start and an end for its key in the file of the command.** This is checked first and does not use what the history says about the attempts.
+- **A last attempt that is `succeeded`.** An empty list of attempts fails as well.
+
+**2. Yes, other final states could hide something.** The commands of this test never fail, so now only `succeeded` is accepted:
+
+| State | Before |
+|---|---|
+| `failed`, `not_started`, `unknown` of an older occurrence | Already failed the test |
+| The same for the newest occurrence | Accepted |
+| A `failed` attempt whose command had started once | Accepted |
+| A `not_started` attempt | Already failed, because it has no start |
+
+**What the test still can't see:** an accepted occurrence without any start that disappears from the history or is turned into a skipped one. There is then nothing in the file that contradicts it. I did not build this defect or try it.
+
+**3. The sixth defect** closes interrupted occurrences of overdue schedules as succeeded. The condition "overdue" is from the version of `architect-review`: the first kill test can't find it then, only the random one. Both with seed 625061315:
+
+| Kill test | Result |
+|---|---|
+| Old (7ae3371) | Passed. The defect was not caught, with 36 interrupted attempts |
+| New | Failed with `a success without a complete run in the file`. The defect was caught |
+
+**Runs:**
+- Kill test with the correct service: 2 passed, seed 173570525.
+- All defects: the other five are caught, each for its own reason. The sixth ran there in my first version (without "overdue") and was caught too. The final version is the one in the table.
+- `npm test` -> 60 passed. I did not repeat the integration tests, because no file of theirs changed.
+
+Open: none
