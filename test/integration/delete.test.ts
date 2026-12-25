@@ -139,6 +139,31 @@ describe('delete', { concurrency: true }, () => {
       assert.equal(await countStarts(project, 'retry'), 1);
     });
 
+    test('an ID in capital letters is the same schedule, also for a command that runs', async () => {
+      const { id } = await project.createSchedule({
+        command: `${NOTE} sleep 3`,
+        intervalSeconds: 1,
+        env: { LEDGER: 'capitals' },
+      });
+      const capitals = id.toUpperCase();
+      assert.notEqual(capitals, id);
+      await waitUntil('the start', async () => (await countStarts(project, 'capitals')) === 1);
+      await waitUntil('it is shown as running', async () => {
+        return (await findOldest(project, id)).state === 'running';
+      });
+      assert.equal((await requestDeletion(project, capitals)).id, id);
+      assert.equal((await findOldest(project, id)).state, 'running', 'its command has started');
+      assert.equal((await findOldest(project, capitals)).state, 'running');
+
+      await waitUntil('its end', async () => (await findOldest(project, id)).state !== 'running');
+      const entry = await findOldest(project, id);
+      assert.deepEqual([entry.state, states(entry)], ['succeeded', ['succeeded']]);
+      const schedule = await project.get(`/schedules/${id}`);
+      assert.deepEqual(await project.get(`/schedules/${capitals}`), schedule);
+      await sleep(2_500);
+      assert.equal(await countStarts(project, 'capitals'), 1);
+    });
+
     test('deletion and resume at the same moment: always deleted', async () => {
       const schedules = await Promise.all(
         Array.from({ length: 20 }, () =>

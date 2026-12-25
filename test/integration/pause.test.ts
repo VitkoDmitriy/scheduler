@@ -231,6 +231,38 @@ describe('pause and resume', { concurrency: true }, () => {
   });
 
   // One after the other: a test changes the database or the limits that the others need.
+  describe('while the answer to a saved start is on its way', () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject('test/integration/compose.delaying-proxy.yaml');
+    });
+    after(() => project.remove());
+
+    test('the pause waits for the launch, also if its ID has capital letters', async () => {
+      const { id } = await project.createSchedule({
+        command: `${NOTE} note start`,
+        intervalSeconds: 1,
+        env: { LEDGER: 'late-answer' },
+      });
+      // The proxy holds back the answer to the second start for 2.5 s.
+      await waitUntil('a start that is not confirmed yet', async () => {
+        if ((await readStarts(project, 'late-answer')).length !== 1) return false;
+        const [entry] = (await readHistory(project, id)).entries;
+        return entry?.waiting?.reason === 'start_not_confirmed';
+      });
+      const sentAt = Date.now();
+      const { schedule, confirmedAt } = await request(project, id.toUpperCase(), 'pause');
+      assert.equal(schedule.id, id);
+
+      await sleep(4_000);
+      const starts = await readStarts(project, 'late-answer');
+      assert.equal(starts.length, 2, 'the start that was saved, and nothing after the pause');
+      const late = (starts[1]?.time ?? NaN) - confirmedAt;
+      assert.ok(late < FIRST_LINE_MS, `launched ${late} ms after the confirmation of the pause`);
+      assert.ok(confirmedAt - sentAt > 500, 'inconclusive: the answer was already there');
+    });
+  });
+
   describe('of a busy schedule', { concurrency: false }, () => {
     let project: ComposeProject;
     before(async () => {

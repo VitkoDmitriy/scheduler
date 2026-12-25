@@ -85,7 +85,7 @@ export function registerScheduleRoutes(
   const present = (schedule: Schedule) =>
     presentSchedule(schedule, engine.findBlocked(schedule.id));
   const findSchedule = async (id: string): Promise<Schedule> => {
-    const schedule = isScheduleId(id) ? await schedules.find(id) : undefined;
+    const schedule = await schedules.find(id);
     if (!schedule) throw unknownSchedule(id);
     return schedule;
   };
@@ -105,37 +105,36 @@ export function registerScheduleRoutes(
   app.get('/schedules', async () => ({ schedules: (await schedules.list()).map(present) }));
 
   app.get<{ Params: { id: string } }>('/schedules/:id', async (request) =>
-    present(await findSchedule(request.params.id)),
+    present(await findSchedule(readScheduleId(request.params.id))),
   );
 
   // These are answered only after the change is saved. Repeating them changes nothing.
   for (const request of ['pause', 'resume'] as const) {
-    app.post<{ Params: { id: string } }>(
-      `/schedules/:id/${request}`,
-      async ({ params: { id } }) => {
-        const schedule = isScheduleId(id) ? await engine[request](id) : undefined;
-        if (!schedule) throw unknownSchedule(id);
-        if (schedule.state === 'deleted') {
-          throw new RequestError(409, 'schedule_deleted', `The schedule ${id} was deleted`);
-        }
-        return present(schedule);
-      },
-    );
+    app.post<{ Params: { id: string } }>(`/schedules/:id/${request}`, async ({ params }) => {
+      const id = readScheduleId(params.id);
+      const schedule = await engine[request](id);
+      if (!schedule) throw unknownSchedule(id);
+      if (schedule.state === 'deleted') {
+        throw new RequestError(409, 'schedule_deleted', `The schedule ${id} was deleted`);
+      }
+      return present(schedule);
+    });
   }
 
-  app.delete<{ Params: { id: string } }>('/schedules/:id', async ({ params: { id } }) => {
-    const schedule = isScheduleId(id) ? await engine.delete(id) : undefined;
+  app.delete<{ Params: { id: string } }>('/schedules/:id', async ({ params }) => {
+    const id = readScheduleId(params.id);
+    const schedule = await engine.delete(id);
     if (!schedule) throw unknownSchedule(id);
     return present(schedule);
   });
 
   app.get<{ Params: { id: string } }>('/schedules/:id/history', async (request) => {
     const { limit, cursor } = parse(historyPage, request.query);
-    const { id } = request.params;
+    const id = readScheduleId(request.params.id);
     const before = cursor === undefined ? null : new Date(cursor);
     // One more than asked for shows whether there is another page.
     const page = { limit: limit + 1, before };
-    const found = isScheduleId(id) ? await history.read(id, page) : undefined;
+    const found = await history.read(id, page);
     if (!found) throw unknownSchedule(id);
     const { schedule, entries, awaiting } = found;
     const shown = entries.slice(0, limit);
@@ -151,8 +150,13 @@ export function registerScheduleRoutes(
   });
 }
 
-function isScheduleId(id: string): boolean {
-  return z.guid().safeParse(id).success;
+/**
+ * Every ID in a path goes through here before it is used. PostgreSQL takes capital letters for the
+ * same ID, but turns and attempts in memory are found by the exact text. So there is only one form.
+ */
+function readScheduleId(text: string): string {
+  if (!z.guid().safeParse(text).success) throw unknownSchedule(text);
+  return text.toLowerCase();
 }
 
 function unknownSchedule(id: string): RequestError {
