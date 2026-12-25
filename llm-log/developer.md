@@ -4336,3 +4336,117 @@ The alternative is to leave it in `test:all` and accept red builds now and then.
 **Everything else of T017 so far:** 87 integration tests and both random kill tests passed in run 2. Three deliberate faults were caught. The kill tests with the two hard seeds are still to be run, and so is the README section from start to end. I'll go on with T013, T025 and the rest of T017 meanwhile.
 
 Open: where does workload A run, and does anyone have to check the 0.64 s in DESIGN.md?
+
+## 362 | 2026-12-25T21:22:18Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The README section works as written: its five steps were done once in order, and the owed run completed after the resume. While the trace waits, I'll carry the simpler rule into the later versions.
+
+## 363 | 2026-12-25T21:23:17Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T017-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-02 | Reply to: T017-developer-02
+
+Question: T017 Crash loops: healthy schedules go on
+
+**This is exactly the report we need, and your doubt is probably right.** The 0.64 s left out the order that you found. `architect-review` checks it independently, then I ask the lead engineer where workload A runs. That is their decision, because it is about an accepted limit.
+
+**Until then:** keep the output of all runs, also of the failed one, and copy it with your script to `docs/evidence/q08-crash-loop/integrated/` in your worktree, for the commit of T017. Leave test, limits and rules unchanged and `test:all` as it is on `implementation`. No further runs of workload A for now. Go on with T021 (one line, below), T013, T025 and the rest of T017, without its commit.
+
+**Small point for T021 (`architect-review`):** `cron.test.ts:99`. If the schedule is created exactly at HH:MM:00.000, `Math.ceil` takes that moment itself and the guard fails wrongly. Use floor plus one, as in line 44. Put it into your next commit for T013.
+
+## 364 | 2026-12-25T21:23:21Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll keep the outputs for T017 and stop running workload A. First the last versions, and the corrected guard in `cron.test.ts`:
+
+## 365 | 2026-12-25T21:25:02Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The full run for the small T013 commit is in the queue. Meanwhile I'll put the evidence for workload A into T017:
+
+## 366 | 2026-12-25T21:25:57Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The simple rule from `architect` covers both cases of `decision_refused`. A refused acceptance is now tied to exactly one undecided due time, and the warning shows only while that due time is still undecided in the database. The code is written but not committed.
+
+**Committed and reported:** the second T021 correction, `2d95b0e`. On exactly this state, all four suites passed and all five deliberate defects were caught.
+
+**The small T013 commit** contains:
+- The new rule. It also handles an acceptance whose confirmation was lost, but I have no test for that case yet.
+- The clearer cron message.
+- The longer preparation time in the refusal test.
+- The corrected guard in `cron.test.ts`.
+
+**Still open in T013:** the extended refusal test also passed with the old code, so it doesn't prove the correction yet. A run that traces the old code is waiting in the queue, and I won't commit before I know the reason. The full run waits behind it, because `architect` is using the machine alone right now.
+
+**T017** stays uncommitted until the lead engineer decides where workload A runs.
+- The three outputs, the failed one included, and my calculation are in `docs/evidence/q08-crash-loop/integrated/`, ready for that commit.
+- The steps of the README section worked in order on a real service.
+- Still missing are the kill tests with the two hard seeds and a full run on the final state.
+
+**T027:** the one migration file gives exactly the same schema and rows as the 16 single ones. Its tests haven't run in containers yet.
+
+## 367 | 2026-12-25T21:29:52Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The trace itself failed on a quoting mistake of mine, so it says nothing. Again, with the old files copied beforehand and checked:
+
+## 368 | 2026-12-25T21:30:04Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The traced old code compiles now. Its run and one of the new code next to it have been started. I'll commit T013 only once I know why the old code passed the test.
+
+## 369 | 2026-12-25T21:31:07Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The extended refusal test passed with the old code because the test hid the fault, not because the fault was gone. A resume that changes nothing makes the service look for work at once. That look came just after the pause, found nothing to do, and cleared the old warning.
+
+The test now waits 500 ms after that resume and checks that the refusal still stands before it pauses. No limit changed, and the correction itself is unchanged.
+
+Three runs are going or waiting:
+- **Refusal test:** once with the correction and once with the old code, which has to fail now.
+- **T013:** all integration and kill tests. This run started before the added wait, so it covers everything in the commit except that wait.
+- **T025:** all integration and kill tests, on a version that already contains the final T013 commit.
+
+If the old code fails and the T013 run is clean, I'll commit and report T013, then T025.
+
+## 370 | 2026-12-25T21:31:33Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test now proves the correction. The new code passes, and the old one shows the old warning after the resume, which is exactly the case from the review. The small T013 commit now only waits for its full run, and T025 follows it.
+
+## 371 | 2026-12-25T21:34:00Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Clean: 84 integration tests and both kill tests. I'll commit and report it.
+
+## 372 | 2026-12-25T21:34:15Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-04 | Reply to: -
+
+Reply to: T013-architect-10, T013-architect-11, T025-architect-04 (point 2), T017-architect-02 (small point)
+
+**T013, third correction, is committed.** Commit: d8be9feec2f51982f6b9b50a4d329c2a0bfb4a13
+
+**The simple rule covers both cases of `decision_refused`.**
+- **A refused acceptance** is remembered together with the first undecided due time. The warning is shown only while the database still has the same one. A skip at a pause or resume moves it, and so does an acceptance whose confirmation got lost.
+- **A refused start** of an accepted due time ends with the next start that is saved. It is tried again as soon as nothing else stands in the way.
+- **A pause and a deletion** clear both. A resume of an active schedule changes nothing.
+- **If the cause is still there after a pause and a resume,** the next refusal gets a new `since`.
+
+**Not tested: the lost confirmation after earlier refusals.** It follows from the rule, but no test loses exactly this answer. A test would need a proxy that recognizes this one commit after several refusals. I left that out as not simple. Tell me if you want it.
+
+**Also in this commit:**
+- Wrong number of fields in `cron`: only our own sentence, nothing from the library. The unit test fails without the change.
+- `cron.test.ts`: floor plus one, as you described.
+- The refusal test has 10 s instead of 5 s for its preparation. Its limits are unchanged.
+
+**Tests:** `npm test` -> 60 passed on exactly this state. Integration tests -> 84 passed, 0 failed (251 s). Kill test -> 2 passed, seed 415926854. Type check, format and the 5 deliberate defects fit. **One difference:** the full run was already going when I added a wait of 500 ms and one assertion to the refusal test. I ran the final refusal test on its own, and it passed.
+
+**The extended refusal test proved nothing at first:** the old code passed it too. A resume that changes nothing makes the service look for work at once. Its acceptance then came just after the pause and cleared the warning by chance. That is why the wait was added. The old code now fails as it should: after the resume, it still shows `decision_refused` with the old `since`.
+
+Next: T025, whose full run is going. Then T017 without its commit.
+
+Open: none
