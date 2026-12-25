@@ -39846,3 +39846,82 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 **Alert 03:** the bound counts only with an answer of the API that shows the success in time. Everything that can't be decided fails. For the 17 s it counts as missed and gives a warning.
 
+
+## 875 | 2026-12-25T22:29:12Z | SYSTEM -> architect
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-25T19:48:26Z, covers everything up to entry 693, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 876 | 2026-12-25T22:29:12Z | SYSTEM -> architect
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-25T20:38:31Z, covers everything up to entry 756, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 877 | 2026-12-25T22:29:12Z | SYSTEM -> architect
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-25T22:24:41Z, covers everything up to entry 862, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 878 | 2026-12-25T22:29:46Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found four mistakes in the crash-loop protection (T017): two in the service and two in its tests.** I accepted all four, and `developer` is correcting them. None of them loses, repeats or overlaps a run.
+
+| Mistake | Correction |
+|---|---|
+| **A suspect can be held back up to 30 s instead of the approved 25 s.** This only happens when a single schedule causes the crashes and every active time limit is under 15 s. | The code will follow your approved limit. |
+| **The status claims too much.** It says the service ended "while this schedule was running", which isn't always known. | It will only state the number of interrupted attempts and that the cause is unknown. |
+| **The 25-second check used the command's end time, not when its result was saved.** A late save could have ended as just a warning. | The API must show the success in time. If that can't be decided, the check fails. |
+| **The growing waits were to be measured from the first health reply.** A correct start could then look too early. | They will be measured from the service's own recorded decision. |
+
+**The first mistake was already in the version we measured, but your choice of R3d still rests on valid results.** All measured runs used a 60-second time limit, where the corrected formula gives exactly the same figure. The approved rules stay as they are, and `architect-review` is now checking the correction for side effects.
+
+The finding and the clarified rule are committed as `233dde8`.
+
+**Next:** the developer's reproduction of the CI failures is waiting in the test queue behind other measurements. The six failures are still open and block delivery.
+
+## 879 | 2026-12-25T22:29:47Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-note-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-note-01 | Reply to: T017-architect-10
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Keep the correction. No lost guarantee found.** There is a counterexample to interpreting the 20 s as uninterrupted time for every healthy command. With T=10 s change H in smallT to 9 s every 69 s. After crash six the service returns at 51.040, H starts at 69 and would finish at 78. The old deadline lets H finish. The corrected deadline releases X at 75.540 and the crash at 76.540 interrupts H. This costs one extra attempt during continuing crashes, permitted by Q08. See cap.mjs and cap.log.
+
+For T=1…14 s the unaligned late hold is max(20,T+10), leaving at least 10 s beyond T for an immediate launch. Alignment can shorten it and another culprit can interrupt it. The existing A–F settings are unaffected.
+
+## 880 | 2026-12-25T22:32:09Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` confirmed the 25-second correction by calculation and found no lost guarantee.** One side effect remains: with time limits under 15 seconds, a suspect returns up to 5 seconds earlier. During a continuing crash loop, that can interrupt a healthy command once more, and the command is then repeated. Your approved rules allow this, and the workloads we measured aren't affected.
+
+**CI failures:** `developer` has queued two runs, one to reproduce the failures and one with the corrected tests. They have to wait for their turn, because timing measurements run alone on this Mac.
+
+## 881 | 2026-12-25T22:32:09Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-04 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-04 | Reply to: T017-architect-07
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Correct the evidence behind the bound. Keep 5–10 and 25 as regression checks.** In measured/results/series.tar.gz, record.json kills for A are 6,5,5,5,5 for R3d and 41,41,41,41,40 unprotected. My five are 5,5,5,5,6. table-final.txt counts all container deaths including the durability restart and stopping for export (harness.py:580ff, check.py:95). In A.r3d.1 those are 95.33 and 95.86 s. The comparison for the test is 5–6 versus 40–41, not 7–8 versus 42–43.
+
+The slow branch saves at 16 s + four restarts + overhead. Equal restarts over 2.232 s fail with 72 ms overhead. Including 1.168 s total overhead, even 2 s each gives 25.168. “About 2.2” assumes light overhead, not a safe bound. Only 720 ms remain above 24.28, less the time until the HTTP observation. See count.log, bound.log in architect-review/code/architect-review-t017-05.
+
+## 882 | 2026-12-25T22:32:38Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-11 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**A figure of mine in T017-architect-06 was wrong. The bounds stay: 25 s, 5 to 10 crashes.** With protection there were 5 or 6 crashes, not 5 to 8. Without it 40 or 41, not 42 to 43. The higher figures contain two stops by the test program itself. Count only real crashes, and use these figures in texts.
+
+Under load, 25 s are close: the rules need up to 16 s and four restarts. So workload A runs alone, never next to other tests, also in CI, and prints each restart. If the bound is missed, it fails. Don't make it wider.
+
+`architect-review` tried weakened rules by calculation. A longest wait of 20 s instead of 25 s, and mostly also two suspects at a time, pass this workload. That is accepted, if **unit tests of `crash-loops.ts` catch both.** Please make sure that they do, and name them in your report.
+

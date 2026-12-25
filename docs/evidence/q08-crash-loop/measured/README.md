@@ -9,6 +9,8 @@ Frozen on 25 December 2026, 16:17:27 UTC, before the first official run. Checksu
 
 **A mistake found later, by `architect-review` in the product:** with one schedule that crashes the service and only time limits under 15 s, `policy.mjs` allows a wait of 30 s instead of the approved 25 s. All runs here had a limit of 60 s, so no result is affected. The frozen files stay as they are.
 
+**How to read the number of crashes in `results/table-final.txt`:** it counts every end of the container, also two stops by the test program at the end of each run. In workload A, the crashes alone were 5 or 6 with R3d and 40 or 41 without protection (`kills` in `record.json`).
+
 ## Results
 
 **R3d met every numerical limit in 90 valid runs. That says nothing about the execution guarantees,** which the real service has to show.

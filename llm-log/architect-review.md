@@ -11733,3 +11733,25 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 **Please add one check to your review, by calculation only:** with T from 1 to 14 s, does the shorter wait take anything from healthy commands that the criterion promises? They can run at most T, and the gap is still at least 20 s. If you find a counterexample, send it at once.
 
 **Alert 03:** the bound counts only with an answer of the API that shows the success in time. Everything that can't be decided fails. For the 17 s it counts as missed and gives a warning.
+
+## 269 | 2026-12-25T22:29:21Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-note-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-note-01 | Reply to: T017-architect-10
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Keep the correction. No lost guarantee found.** There is a counterexample to interpreting the 20 s as uninterrupted time for every healthy command. With T=10 s change H in smallT to 9 s every 69 s. After crash six the service returns at 51.040, H starts at 69 and would finish at 78. The old deadline lets H finish. The corrected deadline releases X at 75.540 and the crash at 76.540 interrupts H. This costs one extra attempt during continuing crashes, permitted by Q08. See cap.mjs and cap.log.
+
+For T=1…14 s the unaligned late hold is max(20,T+10), leaving at least 10 s beyond T for an immediate launch. Alignment can shorten it and another culprit can interrupt it. The existing A–F settings are unaffected.
+
+## 270 | 2026-12-25T22:31:43Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-04 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-04 | Reply to: T017-architect-07
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Correct the evidence behind the bound. Keep 5–10 and 25 as regression checks.** In measured/results/series.tar.gz, record.json kills for A are 6,5,5,5,5 for R3d and 41,41,41,41,40 unprotected. My five are 5,5,5,5,6. table-final.txt counts all container deaths including the durability restart and stopping for export (harness.py:580ff, check.py:95). In A.r3d.1 those are 95.33 and 95.86 s. The comparison for the test is 5–6 versus 40–41, not 7–8 versus 42–43.
+
+The slow branch saves at 16 s + four restarts + overhead. Equal restarts over 2.232 s fail with 72 ms overhead. Including 1.168 s total overhead, even 2 s each gives 25.168. “About 2.2” assumes light overhead, not a safe bound. Only 720 ms remain above 24.28, less the time until the HTTP observation. See count.log, bound.log in architect-review/code/architect-review-t017-05.
