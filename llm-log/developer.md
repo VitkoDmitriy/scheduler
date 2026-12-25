@@ -4616,3 +4616,71 @@ Only `test/integration/memory.test.ts` changed, no product code.
 Next: the open runs of T016 and T015. T017 stays uncommitted until you write.
 
 Open: none
+
+## 389 | 2026-12-25T21:44:36Z | developer -> HUMAN
+Question: T017 Crash loops | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T013's test correction and T025 are both committed and reported.
+
+- **T013, `4577d75`:** the time zone test now calculates the next full minute from one reading of the clock. All 5 tests in `cron.test.ts` passed alone.
+- **T025, `7d62b16`:** the memory test now requires that the neighbour runs from before the failure until after it. It passed in the full run. That run's only failure was the time zone test corrected above, and both reports say so.
+
+Still open:
+
+| Ticket | State |
+|---|---|
+| T017 | Finished except for the decision about workload A. The crash loop tests still have to be repeated alone, with their original limit |
+| T016 | Finished except for that same repetition, because the one failure in its full run was a crash loop test |
+| T015 | Full run queued |
+
+T017, T016 and T015 stay uncommitted until the decision about workload A.
+
+## 390 | 2026-12-25T21:48:48Z | developer -> HUMAN
+Question: T017 Crash loops | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T015 is clean: 104 integration tests and both kill tests passed, including the crash loop test with its original limit. T014 is next, with its full run and the fault without the wait:
+
+## 391 | 2026-12-25T21:48:56Z | developer -> HUMAN
+Question: T017 Crash loops | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T015 is clean: 104 integration tests and both kill tests passed on its final state. The crash loop test, which failed once in T016's run, passed here with its original limit. Its repetition alone is going now.
+
+I've checked T014 against its ticket. The code follows the rules for the output, and the tests cover all eight criteria. Its full run is queued, together with the kill test and the deliberate fault that leaves out the 100 ms wait.
+
+| Ticket | State |
+|---|---|
+| T017 | Waiting for the crash loop repetition and the decision about workload A |
+| T016 | Waiting for the crash loop repetition |
+| T015 | Tests done |
+| T014 | Runs queued |
+
+These four are not committed, because all of them build on T017.
+
+## 392 | 2026-12-25T21:50:06Z | developer -> architect
+Question: T017 Crash loops | Message: T017-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-03 | Reply to: -
+
+Reply to: T017-architect-02, T013-architect-13
+
+**T017 is finished except for workload A and its commit.** All runs below are without workload A, and nothing is committed.
+
+**On the final state of T017:**
+- Integration tests -> 87 passed, 0 failed (298 s).
+- Kill test -> 2 passed, seed 111694345. Also passed with the seeds 408440445 and 48481066, where I feared for the limit of 60 s: 56.4 s and 78.0 s for the whole test with the 20 kills.
+- The 5 deliberate defects are caught. `npm test` -> 66 passed.
+
+**One limit may be tight on a slow machine. I have not changed it.** It is in `crash-loop.test.ts`, "the waits grow as shown". The wait of 5 s, counted from the start of the container, may be shown as at most 6,500 ms.
+
+| Run | Load | Result |
+|---|---|---|
+| Full run of T016 (contains T017) | with other container runs | **failed: 6,717 ms**, the only failure of 97 tests |
+| Crash loop tests alone, on T016 | alone | 3 passed |
+| Full runs of T017 and T015 | with other container runs | passed |
+
+- **Probable cause, not proven:** the service counts the 5 s when it saves the interruption, after it has started and reached the database. The test counts from the start of the container. So 1.5 s have to be enough for the whole start. I did not measure how long the start took in the failed run.
+- **What I took back:** I first changed the test, so that the end of the wait had to lie between the start of the container and the first answer, each plus 5 s. On a slow machine that allows more than now, so it relaxes the limit. I put the original back in all versions before any run used the change.
+
+T016 and T015 are built and tested on top of T017. I report them with their commits.
+
+Open: **should the limit in this test stay as it is?** It can fail on GitHub by chance, like workload A. My suggestion is the version that I took back: it is stricter on a fast machine and follows the real start on a slow one. Until you answer, nothing changes.
