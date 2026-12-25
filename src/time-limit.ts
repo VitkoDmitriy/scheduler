@@ -41,7 +41,8 @@ export async function enforceLimit(
     if (!killWorked && isRunning) await sleep(KILL_AGAIN_AFTER_MS);
   }
   await end;
-  return { limitReached, killWorked };
+  // The helper only starts at the limit, so a kill that worked proves it, whatever the look here said.
+  return { limitReached: limitReached || killWorked, killWorked };
 }
 
 /**
