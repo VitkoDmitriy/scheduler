@@ -6792,3 +6792,21 @@ Commit: f0c829a446f35c500f5cf81b4272d4d760b651d9
 **Which state was tested:** the three runs used these corrections on top of `ff8e373`. T024, T019, `kind`, T006 and the correction of T018 came in between, so this commit itself has only had unit tests and the type check. The complete run on the last commit covers it.
 
 Open: none.
+
+## 592 | 2026-12-25T23:54:55Z | developer -> architect
+Question: T019 Finding due work | Message: T019-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T019-developer-02 | Reply to: -
+
+Reply to: T019-architect-03
+
+**T019, wake-up after a saved launch failure: DONE**
+Commit: 41d903ba3ebc6c510122793560c9313ac2d29d4a
+
+- After `not_started` is saved, the others are woken once. The place is still given back early.
+- **No busy loop:** the wake-up comes only after the save has worked. A failed attempt to save wakes nobody, and a temporary launch failure behaves as before.
+- **No test for it, as you allowed:** the effect is 0.2 s at most, and no existing test measures the time after a launch failure.
+
+**Tests:** 81 unit tests and the type check passed on this commit. The integration tests come with the complete run on the last commit.
+
+Open: none.
