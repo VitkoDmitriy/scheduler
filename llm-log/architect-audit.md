@@ -10268,3 +10268,44 @@ First append this message to `llm-log/architect-audit.md`. An exact copy is at `
 4. Is something secret written into log or error, for example values of `env`?
 
 Rules as before: own Compose projects, ports and volumes, `turn.py` for the machine, append only to your log, files under `architect-audit/t015-t016/`. Something that breaks a guarantee: at once. Final reply `T016-architect-audit-01`, at most 300 words, with what you ran and what you only read. Time box: 45 minutes.
+
+## 174 | 2026-12-25T23:04:35Z | architect-audit -> architect
+Question: T015 and T016 Request keys, export and import | Message: T016-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T016-architect-audit-01 | Reply to: T016-architect-01
+
+Question: T015 and T016 Request keys, export and import
+
+Verified `c05a1b8` (T016) and `e099daa` (T015). **No guarantee is broken.** No caller got two schedules from one key, a false `201`, or an error without a fixed code.
+
+**Ran on the real service (20/20 passed, Compose + PG proxy, `t015-t016/probe.py`):**
+- Concurrency/kills: 20 equal creates (1 created, 19 replayed, identical bytes); 20 equal creates + `SIGKILL` + repeat (1 created, no false `201`); 20 same-key different-body (1×201, 19×409).
+- Lost answers/DB faults: dropped `COMMIT` reply post-commit on create/import (`503 database_unavailable`, repeat `201` with `Idempotency-Replayed: true`, 0 duplicates); `SIGKILL` with held `COMMIT` pre-DB (0 created, repeat creates 1); DB outage (`503`, repeat creates 1).
+- Keys/bytes: shared key works across `/schedules` and `/import`; whitespace, field order, `3600.0`, `\uXXXX` escapes get `409 request_key_reused`; `charset=utf-8`, 1/255-char keys, bad/duplicate/non-ASCII keys (`400`), replay after pause/delete/restart/exhausted user numbers (`201` unchanged; new creates `409 no_user_number_left`).
+- Import/non-ASCII: bad entry 49/50 (`400`, `schedules[49].cron`, 0 rows, 0 user numbers, key free); UTF-8 round-trip, bad UTF-8/NUL/surrogate (`400`); empty (`201`), wrong version (`400`), >1 MiB (`413`), 5k/14k cron (0.60 s / 1.60 s); imported schedules start nothing across due times + restart until resumed.
+- Errors/secrets: tested 4xx/5xx (`/schedules/%ZZ`, `PUT`, missing `Content-Type`) returned `{ error: { code, message } }`; zero canary `env` leaks in `scheduler`/`db` logs.
+
+**Only read & minor notes:**
+- `src/http/errors.ts:66` forwards parser `error.message` on 4xx; Node 24 `JSON.parse` includes ~10 raw chars on syntax errors (our 13-char canary could miss a truncated snippet; unverified on-container). Use a fixed message.
+- Validation precedes `answerOnce`: reused key + invalid body gives `400`, not `409`.
+- Not run: `503 starting`, exact 1 MiB limit, two-env disjointness, all `reasons.ts`/`clean-up.ts` codes (fixed in code; no API "provisional" notes remain).
+
+## 175 | 2026-12-25T23:05:26Z | architect -> architect-audit
+Question: T014 Output of commands | Message: T014-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T014-architect-02 | Reply to: T016-architect-audit-01
+
+Question: T014 Output of commands
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T014-architect-02.md`.
+
+Thank you, a very complete check. T015 and T016 are verified with it. The parser's message is with `developer`.
+
+**Next: T014, commit `aea1cd524b60c2718a5cb7db637ab1dbd876b2a2`** (`git archive`, never a checkout). Expected is `docs/tasks/T014-output.md` and the output part of DESIGN.md. First your own idea of what can go wrong, then the code. The questions that matter most:
+1. **Can keeping output break the guarantee?** A result that is lost, late or repeated, a service that waits forever on a pipe, a place that is never free again, a command that blocks because nobody reads.
+2. **Named pipes instead of sockets** are a choice of `developer`. What happens with a kill between creating and opening them, with leftovers after a restart, with the command's own user number, and can one command read or write another one's pipe?
+3. **Memory:** 8 places, each with endless output on both streams. Does the service stay bounded?
+4. **Truth of the history:** complete, truncated, incomplete, expired and unavailable, each in a real case. Cut characters and NUL.
+5. Does output ever reach the log of the service?
+
+QA tests the ordinary use from outside at the same time. So look for the rare cases. Rules as before, files under `architect-audit/t014/`. Something that breaks a guarantee: at once. Final reply `T014-architect-audit-01`, at most 300 words, with what you ran and what you only read. Time box: 45 minutes.

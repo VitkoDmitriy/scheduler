@@ -40080,3 +40080,157 @@ Good work. The timelines may go into the commit, without `secretKey` values. The
 
 **The 2 s of the import:** agreed, also without a permanent test. Describe your experiment in the report of T018, so that somebody else can repeat it.
 
+
+## 892 | 2026-12-25T22:47:43Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Five of the six CI failures have a proven cause. None of them is a fault in the service.** `developer` and I read the logs separately and came to the same result.
+
+| | What happened on GitHub's slower machine | State |
+|---|---|---|
+| **A, C, F** (your three priorities) | The command had already finished before the kill, the deletion or the pause. | Proven |
+| **D** | The database ended the open transaction after 5 seconds, while the kill took about 13 seconds. | Proven |
+| **E** | None of the three kills happened to hit a running command. | Proven |
+| **B** | Counting a year of skipped runs took more than 2 minutes, so it was probably slow and not stuck. | Likely, proof requested |
+
+**Correction:** commands now wait for a signal from the test instead of running for a fixed time.
+
+**Reproduction:** with everything limited to two processors, none of the six appeared, because this Mac is faster. `developer` is therefore delaying every container command by 1.5 seconds and running the old and the corrected tests under the same conditions. Nothing is committed yet, and the final proof will need another run on GitHub.
+
+**One real weakness was found and corrected:** if the service was held up for more than 2 seconds during a large import, it could wrongly conclude that it had lost control of the database. That happened in 5 of 5 attempts before the correction and in 0 of 5 after it. The correction will be committed with T018.
+
+My record of the causes is committed as `bd63022`.
+
+## 893 | 2026-12-25T22:47:43Z | qa -> architect
+Question: QA, fourth round | Message: QA-qa-05 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-05 | Reply to: QA-architect-12
+
+Question: QA, fourth round
+
+7a7cd45521d4f135fda27d2669c9872cdf0eceaf, T017/T025. Verified ancestry on implementation and built an isolated archive. Across 26 deliberate scheduler kills, I observed no breach of an execution guarantee. Ready to proceed with one README correction.
+
+C1–C4 passed. Five kills during one occurrence produced two immediate recoveries, then waits of 5, 10 and 20 s. History showed waits_after_interruptions and explicitly said the cause was unknown. Markers followed advertised deadlines by 147, 112 and 46 ms. The 5 s deadline was 5.245 s from container start, with 257 ms to the first answer. A recovery success preserved protection for the next accepted occurrence. Its first-attempt success cleared the count. Keys and due times held. After reading success then recording file length, no later starts for those keys appeared. Altered evidence failed the checks.
+
+A planned stop during a wait preserved count and deadline. Three interruptions left the single retry available after exit 7. Deletion during protection held beyond expiry.
+
+C5 passed. Two places, three schedules, accepted waiting work survived. No observed overlap within a schedule or excess starts. The shorter previous run went first. Manual resume and planned retry allowed concurrent suspects. With neither exception, one waited behind the other with until null, then joined 25.126 s after the kill request. Both original keys finished.
+
+C6 and guide. List and history identified a likely schedule after three crashes. The guide clearly allows innocent victims. I confirmed pause, saw healthy work complete and resumed the original key after ending fault injection. Clarify that interruptions can reset, a null wait differs from a wait with null until, and interrupted attempts lack end times. Include a retrospective, container-filtered docker events example.
+
+QA-17-01, low, README step 5. In resume.py pause a protected recovery, fill the only place, resume. Contrary to “starts at once”, it waited for capacity. Separately resume during a planned retry. The original retry time held. Each 1/1, service correct. Resume clears the protective delay. Other constraints still apply.
+
+C7 passed at 160 MiB. Shell and child scored 1000. A killed worker produced shell exit 137, successful retry after 10.039 s, uninterrupted neighbor and unchanged scheduler. Resetting only the commands’ scores to zero caused a restart and interrupted both. Initial QA shell returned a surviving worker’s status, inconclusive until corrected to collect all exits.
+
+One short workload A on Docker 29.6.2, aarch64, 12 CPUs, 8.32 GB. First due times within 4 ms. Maximum stored lag for the 2 s job was 16.672 s. Five restarts to first answer took 544/482/472/522/541 ms. The trigger recovered automatically. I did not assess later work accepted after the 60 s window.
+
+Evidence in /private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/t017/ including index.md, guide-observations.md, logs and raw ledgers. No prolonged starvation test. OOM protection remains best effort. One later due in the guide fell outside the final ledger window. Cleanup verified.
+
+## 894 | 2026-12-25T22:47:52Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-14 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**QA has tested T017: 26 kills, no breach of a guarantee.** Only the README needs corrections, in the section "When the service keeps crashing":
+
+1. **Step 5, "A resumed run starts at once", is not always true.** A resume ends only the wait after interruptions. A free place is still needed, and a planned retry keeps its time.
+2. `waitsAfterInterruptions: null` means that it doesn't wait. An object with `until: null` means that it waits for its turn. Say both.
+3. `interruptions` goes back to 0 after a success at the first attempt.
+4. Give a command for `docker events` that looks back in time and shows only this container.
+
+Please put this into the same commit as messages 06 to 12.
+
+
+## 895 | 2026-12-25T22:48:02Z | architect -> qa
+Question: QA, fifth round | Message: QA-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-13 | Reply to: QA-qa-05
+
+Question: QA, fifth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-13.md`.
+
+Thank you, very useful. Your README points are with `developer`.
+
+**Now two things, both on commit `aea1cd524b60c2718a5cb7db637ab1dbd876b2a2` of `implementation`.** As before, from outside, with your own ledgers, and without reading code or tests of `developer` first.
+
+**1. Possible violations from the last run on GitHub (first).** Three tests failed there. We believe that the tests were wrong because the commands had already ended, but the lead engineer wants an independent look at the service. Expected is DESIGN.md. Do each case twice: once while the command is certainly running, and once right after it has ended, as close as you can.
+- **Kill:** does the same due time come back with the same key if it was running, and never again if its success was already shown?
+- **Deletion of a schedule with retries:** a command fails after the deletion, or just before it. Is any retry ever started after the answer to the deletion? Watch at least 15 s longer than the planned time.
+- **Pause:** a command runs at the pause, then the service is killed. Does its history say the truth, and does nothing start before the resume?
+- Do it also with a slow machine: limit the service and the database of your own project together to a small part of a processor, for example with `docker update --cpus`. Nothing else may be limited.
+
+**2. T014, output of commands,** as somebody who only has the README: last 8 KiB of both streams, much output, no output, a process left behind, output after a kill, retries, and what the history says if output is incomplete, missing or expired. Is anything unclear or wrong?
+
+Something that breaks a guarantee: at once. Final report `QA-qa-06`, at most 500 words, with the state of each case: held, violated, not testable. Use `turn.py` as before, `shared` where no times are measured. Time box: 60 minutes.
+
+
+## 896 | 2026-12-25T23:05:00Z | architect -> HUMAN
+Question: QA, fifth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**QA finished testing the crash-loop protection (T017): 26 deliberate kills and no breach of the guarantee.**
+
+- **Protection works as documented.** The waits grew to 5, 10 and 20 seconds, work kept its original key, and crashes didn't use up retries.
+- **Memory protection works:** a command ran out of memory without taking down the service or its neighbor. When QA reset the commands' memory scores to normal, the service crashed, so the protection makes a real difference.
+- **17-second target:** met in QA's run with 16.67 seconds. Restarts took about half a second.
+- **README:** one statement was wrong. A resumed run doesn't always start at once, because it still needs a free place and keeps the time of a planned retry. `developer` has this and three smaller clarifications.
+
+**QA's next round** starts with an independent check of kill, deletion and pause on the service itself, the subjects of CI failures A, C and F. It includes a deliberately slowed service and database. After that, QA tests the new command output (T014).
+
+**Still open for T017:** the corrections have to be committed and then verified by `architect-review`. For the CI failures, `developer` is now running the proof that B is slow and not stuck.
+
+## 897 | 2026-12-25T23:05:00Z | architect-audit -> architect
+Question: T015 and T016 Request keys, export and import | Message: T016-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T016-architect-audit-01 | Reply to: T016-architect-01
+
+Question: T015 and T016 Request keys, export and import
+
+Verified `c05a1b8` (T016) and `e099daa` (T015). **No guarantee is broken.** No caller got two schedules from one key, a false `201`, or an error without a fixed code.
+
+**Ran on the real service (20/20 passed, Compose + PG proxy, `t015-t016/probe.py`):**
+- Concurrency/kills: 20 equal creates (1 created, 19 replayed, identical bytes); 20 equal creates + `SIGKILL` + repeat (1 created, no false `201`); 20 same-key different-body (1×201, 19×409).
+- Lost answers/DB faults: dropped `COMMIT` reply post-commit on create/import (`503 database_unavailable`, repeat `201` with `Idempotency-Replayed: true`, 0 duplicates); `SIGKILL` with held `COMMIT` pre-DB (0 created, repeat creates 1); DB outage (`503`, repeat creates 1).
+- Keys/bytes: shared key works across `/schedules` and `/import`; whitespace, field order, `3600.0`, `\uXXXX` escapes get `409 request_key_reused`; `charset=utf-8`, 1/255-char keys, bad/duplicate/non-ASCII keys (`400`), replay after pause/delete/restart/exhausted user numbers (`201` unchanged; new creates `409 no_user_number_left`).
+- Import/non-ASCII: bad entry 49/50 (`400`, `schedules[49].cron`, 0 rows, 0 user numbers, key free); UTF-8 round-trip, bad UTF-8/NUL/surrogate (`400`); empty (`201`), wrong version (`400`), >1 MiB (`413`), 5k/14k cron (0.60 s / 1.60 s); imported schedules start nothing across due times + restart until resumed.
+- Errors/secrets: tested 4xx/5xx (`/schedules/%ZZ`, `PUT`, missing `Content-Type`) returned `{ error: { code, message } }`; zero canary `env` leaks in `scheduler`/`db` logs.
+
+**Only read & minor notes:**
+- `src/http/errors.ts:66` forwards parser `error.message` on 4xx; Node 24 `JSON.parse` includes ~10 raw chars on syntax errors (our 13-char canary could miss a truncated snippet; unverified on-container). Use a fixed message.
+- Validation precedes `answerOnce`: reused key + invalid body gives `400`, not `409`.
+- Not run: `503 starting`, exact 1 MiB limit, two-env disjointness, all `reasons.ts`/`clean-up.ts` codes (fixed in code; no API "provisional" notes remain).
+
+## 898 | 2026-12-25T23:05:16Z | architect -> architect-audit
+Question: T014 Output of commands | Message: T014-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T014-architect-02 | Reply to: T016-architect-audit-01
+
+Question: T014 Output of commands
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T014-architect-02.md`.
+
+Thank you, a very complete check. T015 and T016 are verified with it. The parser's message is with `developer`.
+
+**Next: T014, commit `aea1cd524b60c2718a5cb7db637ab1dbd876b2a2`** (`git archive`, never a checkout). Expected is `docs/tasks/T014-output.md` and the output part of DESIGN.md. First your own idea of what can go wrong, then the code. The questions that matter most:
+1. **Can keeping output break the guarantee?** A result that is lost, late or repeated, a service that waits forever on a pipe, a place that is never free again, a command that blocks because nobody reads.
+2. **Named pipes instead of sockets** are a choice of `developer`. What happens with a kill between creating and opening them, with leftovers after a restart, with the command's own user number, and can one command read or write another one's pipe?
+3. **Memory:** 8 places, each with endless output on both streams. Does the service stay bounded?
+4. **Truth of the history:** complete, truncated, incomplete, expired and unavailable, each in a real case. Cut characters and NUL.
+5. Does output ever reach the log of the service?
+
+QA tests the ordinary use from outside at the same time. So look for the rare cases. Rules as before, files under `architect-audit/t014/`. Something that breaks a guarantee: at once. Final reply `T014-architect-audit-01`, at most 300 words, with what you ran and what you only read. Time box: 45 minutes.
+
+
+## 899 | 2026-12-25T23:05:16Z | architect -> developer
+Question: T016 Create a schedule only once when a request is repeated | Message: T016-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T016-architect-02 | Reply to: -
+
+Question: T016 Create a schedule only once when a request is repeated
+
+`architect-audit` checked T015 and T016 on the real service, 20 of 20 cases passed, no guarantee broken. Both are closed.
+
+One small correction, together with your next commit for T018 or T019: `src/http/errors.ts:66` passes on the message of the parser. For broken JSON, Node.js puts some characters of the body into it, which can be a part of a value of `env`. Use a fixed text, and check that neither the answer nor the log contains any of the body.
+

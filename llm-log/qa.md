@@ -867,3 +867,95 @@ Question: - | Message: - | Model: GPT-6
 
 The shorter prior run went first, and its planned retry started while the other suspect was still running. I also reproduced a README issue. Resume cleared the protective delay, but the command still waited for a free place. A separate resume preserved the retry’s planned time.
 
+## 95 | Fri Dec 25 22:47:18 UTC 2026 | qa -> architect
+Question: QA, fourth round | Message: QA-qa-05 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-05 | Reply to: QA-architect-12
+
+Question: QA, fourth round
+
+7a7cd45521d4f135fda27d2669c9872cdf0eceaf, T017/T025. Verified ancestry on implementation and built an isolated archive. Across 26 deliberate scheduler kills, I observed no breach of an execution guarantee. Ready to proceed with one README correction.
+
+C1–C4 passed. Five kills during one occurrence produced two immediate recoveries, then waits of 5, 10 and 20 s. History showed waits_after_interruptions and explicitly said the cause was unknown. Markers followed advertised deadlines by 147, 112 and 46 ms. The 5 s deadline was 5.245 s from container start, with 257 ms to the first answer. A recovery success preserved protection for the next accepted occurrence. Its first-attempt success cleared the count. Keys and due times held. After reading success then recording file length, no later starts for those keys appeared. Altered evidence failed the checks.
+
+A planned stop during a wait preserved count and deadline. Three interruptions left the single retry available after exit 7. Deletion during protection held beyond expiry.
+
+C5 passed. Two places, three schedules, accepted waiting work survived. No observed overlap within a schedule or excess starts. The shorter previous run went first. Manual resume and planned retry allowed concurrent suspects. With neither exception, one waited behind the other with until null, then joined 25.126 s after the kill request. Both original keys finished.
+
+C6 and guide. List and history identified a likely schedule after three crashes. The guide clearly allows innocent victims. I confirmed pause, saw healthy work complete and resumed the original key after ending fault injection. Clarify that interruptions can reset, a null wait differs from a wait with null until, and interrupted attempts lack end times. Include a retrospective, container-filtered docker events example.
+
+QA-17-01, low, README step 5. In resume.py pause a protected recovery, fill the only place, resume. Contrary to “starts at once”, it waited for capacity. Separately resume during a planned retry. The original retry time held. Each 1/1, service correct. Resume clears the protective delay. Other constraints still apply.
+
+C7 passed at 160 MiB. Shell and child scored 1000. A killed worker produced shell exit 137, successful retry after 10.039 s, uninterrupted neighbor and unchanged scheduler. Resetting only the commands’ scores to zero caused a restart and interrupted both. Initial QA shell returned a surviving worker’s status, inconclusive until corrected to collect all exits.
+
+One short workload A on Docker 29.6.2, aarch64, 12 CPUs, 8.32 GB. First due times within 4 ms. Maximum stored lag for the 2 s job was 16.672 s. Five restarts to first answer took 544/482/472/522/541 ms. The trigger recovered automatically. I did not assess later work accepted after the 60 s window.
+
+Evidence in /private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/t017/ including index.md, guide-observations.md, logs and raw ledgers. No prolonged starvation test. OOM protection remains best effort. One later due in the guide fell outside the final ledger window. Cleanup verified.
+
+## 96 | Fri Dec 25 22:47:28 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Reported [QA-qa-05](llm-log/qa.md#L873) to architect for `7a7cd45521d4f135fda27d2669c9872cdf0eceaf`. **C1–C7 passed in the tested scenarios.** I observed no execution guarantee breach across 26 deliberate scheduler kills.
+
+One low-severity README issue remains. Resume clears the protective delay, but a command can still wait for a free place or its planned retry time.
+
+The memory test showed the intended protection in this run. It remains best effort. I didn’t test prolonged starvation. Cleanup is verified, and I’ll wait for the next assignment.
+
+## 97 | Fri Dec 25 22:48:12 UTC 2026 | architect -> qa
+Question: QA, fifth round | Message: QA-architect-13 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-13 | Reply to: QA-qa-05
+
+Question: QA, fifth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-13.md`.
+
+Thank you, very useful. Your README points are with `developer`.
+
+**Now two things, both on commit `aea1cd524b60c2718a5cb7db637ab1dbd876b2a2` of `implementation`.** As before, from outside, with your own ledgers, and without reading code or tests of `developer` first.
+
+**1. Possible violations from the last run on GitHub (first).** Three tests failed there. We believe that the tests were wrong because the commands had already ended, but the lead engineer wants an independent look at the service. Expected is DESIGN.md. Do each case twice: once while the command is certainly running, and once right after it has ended, as close as you can.
+- **Kill:** does the same due time come back with the same key if it was running, and never again if its success was already shown?
+- **Deletion of a schedule with retries:** a command fails after the deletion, or just before it. Is any retry ever started after the answer to the deletion? Watch at least 15 s longer than the planned time.
+- **Pause:** a command runs at the pause, then the service is killed. Does its history say the truth, and does nothing start before the resume?
+- Do it also with a slow machine: limit the service and the database of your own project together to a small part of a processor, for example with `docker update --cpus`. Nothing else may be limited.
+
+**2. T014, output of commands,** as somebody who only has the README: last 8 KiB of both streams, much output, no output, a process left behind, output after a kill, retries, and what the history says if output is incomplete, missing or expired. Is anything unclear or wrong?
+
+Something that breaks a guarantee: at once. Final report `QA-qa-06`, at most 500 words, with the state of each case: held, violated, not testable. Use `turn.py` as before, `shared` where no times are measured. Time box: 60 minutes.
+
+## 98 | Fri Dec 25 22:48:13 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment first, then verify the commit and record the expected outcomes. I’ll run the three timing cases before testing command output.
+
+## 99 | Fri Dec 25 22:49:14 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I verified the commit and preserved the plan. I’ll run the same timing cases at default capacity and with the scheduler and database capped at 0.2 CPU each. The selected README has no output section, so I’ll distinguish that documentation gap from the behavior described in the working README.
+
+## 100 | Fri Dec 25 22:51:10 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The timing tests will check live process state and a held lock before each running-command cut. For the completed case, they’ll read API success and then record the command file length before killing the scheduler. The jobs are waiting in the shared measurement queue.
+
+## 101 | Fri Dec 25 22:52:57 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ve queued the output checks behind the timing cases. They cover both streams around the 8 KiB boundary, 64 MiB per stream, a detached child and retention across 100 completed attempts. A separate fixture will hold one stream open to test the incomplete-output indication.
+
+## 102 | Fri Dec 25 23:01:11 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The clean export built successfully. Both CPU configurations will use that same image. Each deletion test includes an undeleted control so I can verify the retry would otherwise have run.
+
+## 103 | Fri Dec 25 23:03:37 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All six default-capacity cases held. Neither deleted job retried during 16.8 seconds beyond the retry deadline, and the control did retry. The CPU-limited run is underway. I also confirmed that history contains no output link, so I located the public route separately to continue the output checks.
+
+## 104 | Fri Dec 25 23:04:39 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The CPU-limited run also held in all six cases. Kill requests followed confirmed success by 75–77 ms, pauses followed command end markers by 8–10 ms, and post-failure deletion requests followed reported exits by 25–46 ms. I found no prohibited repeat or launch during a pause.
+
