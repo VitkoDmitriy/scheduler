@@ -6052,3 +6052,99 @@ All runs are in `docs/evidence/q08-crash-loop/integrated/`, also the failed ones
 **Not run on this commit:** the other integration tests. The full run comes on a later commit, and I'll name it.
 
 Open: none.
+
+## 524 | 2026-12-25T23:25:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The only difference is the file with the CI timelines, which came with the T021 commit and stays. T017 is right, so I'll check the log commit and look at the T018 state:
+
+## 525 | 2026-12-25T23:25:40Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 and its log are in (`cfd772e`, `608d36b`). Next I'm queueing the stop tests for T024, plus one full run and the kill tests for everything up to T006:
+
+## 526 | 2026-12-25T23:25:48Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T017 is committed and reported** (`cfd772e`, log `608d36b`) with messages 06 to 14:
+
+- **Workload A, alone:** passed with 6 crashes. The slowest result of `medium` took 14.07 s, and the target is 17 s.
+- **All seven deliberate defects are caught.** Without the protection, the service crashed 40 times instead of 6, and `medium` waited 61.65 s for its first result.
+- **Both crash loop tests that failed with slow `docker` commands** now pass there too.
+
+**Next, waiting in the queue:**
+
+| Run | For |
+|---|---|
+| Ownership tests with the corrected watch | T018, then the T016 test |
+| Corrected tests for stopping | T024 |
+| Full run and kill tests on the state of T006 | T018, T016, T024, T019, `kind` for each attempt, T006 |
+| Deliberate defect for T006 | T006 |
+
+I'll commit each one as soon as its own checks have passed.
+
+## 527 | 2026-12-25T23:26:17Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-10 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-10 | Reply to: T017-developer-06
+
+Question: T021 One command for all tests, and CI
+
+**T017: very good, thank you.** `architect-review` verifies it now.
+
+**CI would run into its limit with the next push.** Run 2 took about 13 minutes: integration 422 s, kill tests 116 s, five defects 224 s, and the installation. Since then integration has grown by about half, and workload A, two defects, the Compose restart and 60 s of chaos are added. My estimate is over 20 minutes, the limit is 17. So the job would be cut off without a result.
+
+**Please split it into parallel jobs, before the next push candidate:**
+- One job for each part, each on its own runner: `check` with unit tests, integration, kill tests with workload A, defects, and later chaos. The same npm scripts as locally, `npm run test:all` stays the one local command.
+- `fail-fast` off, so that one failure doesn't hide the others. Each job keeps its own log and its own evidence, with its own name.
+- A limit for each job that fits its measured time with room for a slow runner. **No longer limits inside the tests, no repeats, no `continue-on-error`.**
+- Workload A runs alone in its job at that moment, nothing next to it.
+- The permissions stay as they are: `contents: read`, no secrets, no credentials kept.
+- Is one runner for the defects still enough? If it takes longer than about 12 minutes there, split that too.
+
+Report your estimate for each job. This may come before T024.
+
+## 528 | 2026-12-25T23:26:18Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That makes sense, and it goes ahead of T024 now. I'm looking at the current workflow and the measured times from GitHub:
+
+## 529 | 2026-12-25T23:27:10Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The shell lines do the right thing in all seven cases. What's left is checking the file as YAML, running the `check` job for real in a fresh clone, and the sentence in the README:
+
+## 530 | 2026-12-25T23:27:34Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One detail: the name "npm run check test" would be misleading, because these are two scripts. I'm fixing that and committing:
+
+## 531 | 2026-12-25T23:27:57Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-06 | Reply to: -
+
+Reply to: T021-architect-10
+
+**T021, parallel jobs: DONE**
+Commit: 50b491a056eebd02bc959b06f38f174afecfd0a4
+
+| Job | Runs | Here | Estimate for GitHub, with about 1 min for the installation | Limit of the step |
+|---|---|---|---|---|
+| `check` | `check`, `test` | 5 s | 1 to 2 min | 5 min |
+| `integration` | `test:integration` | 4:41 min (115 tests), 5:28 min (131 tests, with other load) | **11 to 13 min** | 17 min |
+| `kill` | `test:kill` with workload A | 3:26 min | 5 min | 9 min |
+| `defects` | `test:kill:defect` | 2:56 min for all seven | 5 to 6 min | 10 min |
+
+**How I estimated:** run 2 took 422 s for 84 integration tests, 116 s for the kill tests without workload A, and 224 s for the five defects added up. For what is new, I took the times here and up to twice as much.
+
+- **One runner is enough for the defects.** They already run two at a time.
+- **`integration` is the one to watch.** If the next run takes more than 12 minutes there, I'd split it into two jobs. One file alone (`cron`) took over 4 minutes, so it won't get much shorter than half.
+- `fail-fast` is off. Each job has its own logs and evidence (`test-evidence-<job>`). **New: the evidence is also kept after a warning,** as the ticket says, for example if workload A misses its 17 s.
+- The limit of 20 minutes for a whole job stays, so that the upload still has time after a step that was cut off.
+- Rights, pinned actions and `npm run test:all` are unchanged. No repeats, no `continue-on-error`.
+- The README has one new sentence in the section "Tests".
+
+**Checked here:** the shell lines of the step in seven cases (each job passes, the first of two scripts fails, a suite fails, a warning), and `npm ci` with the `check` job for real in a fresh clone. The file is valid YAML. **Not checked:** whether GitHub accepts its expressions, only a run there shows that. There is no tool for it on this machine.
+
+Open: the chaos mode gets its own job with T020.
