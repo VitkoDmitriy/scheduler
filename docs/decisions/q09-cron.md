@@ -33,7 +33,7 @@
 
 **One calculation decides.** Next due time, latest due time and the count of a gap come from the same sequence of the library, also in a recovery. The latest one up to a moment is searched backwards from one millisecond after it. `match()` is never used: it says "no" to a run that was moved to 03:00.
 
-**Counting never holds anything up.** Finding the latest due time takes about a millisecond, counting a year of a schedule that runs every minute about 15 seconds. So acceptance and start don't wait for the count. It runs afterwards in short pieces, and until then the history shows `dueTimes: null`, also across a restart.
+**Counting never holds anything up.** Finding the latest due time takes about a millisecond, counting a year of a schedule that runs every minute about 15 seconds. The counter pauses as long as it works, so that is about half a minute, and longer on a busy or slower machine: 184.5 s with a fifth of a processor [M]. So acceptance and start don't wait for the count. It runs afterwards in short pieces, and until then the history shows `dueTimes: null`, also across a restart.
 
 **`dueTimes: null` means "not known", never zero and never "about".** Two cases look the same to a caller:
 - **Not known yet:** the usual case. The number follows as soon as the gap is counted.
