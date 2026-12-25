@@ -39,6 +39,7 @@ You implement the scheduler: product code, automated tests, and the files they n
 - **An unreadable or missing evidence file fails the test.** It is never proof that nothing happened.
 - No setting exists only to make a test faster, unless the ticket says so.
 - Where a ticket names a deliberate defect, show once that the test catches it, and report the output. The defect itself is not committed as product code.
+- **Migrations** have to work on an empty database. Nothing is released yet, so a database made by an earlier commit of this branch doesn't have to keep a correct history. After the first delivery, every migration has to.
 
 ## Reports and messages
 
@@ -75,7 +76,7 @@ Question: <ticket ID and title, or -> | Message: <ID or -> | Model: <your model,
 
 ## Git
 
-Commit only on `implementation`, only locally. **Commit a ticket as soon as it is finished and checked,** without waiting for others. Provisional work for Q08 (T025, T017) goes only to the branch `crash-loop`, in a worktree of its own: `git worktree add ../scheduler-crash-loop -b crash-loop implementation`. You may merge `implementation` into it, never the other way round. No push, amend, squash, rebase or other rewriting, no merge into `main`. Stage files by name. Never commit dependencies, build outputs, credentials, the assignment or local files. End commit messages with the line your tool requires, if any.
+Commit only on `implementation`, only locally. **Commit a ticket as soon as it is finished and checked,** without waiting for others. Provisional work for Q08 (T025, T017) goes only to the branch `crash-loop`, in a worktree of its own: `git worktree add ../scheduler-crash-loop -b crash-loop implementation`. You may merge `implementation` into it, never the other way round. The remote `origin` exists, but only the lead engineer pushes. No push, amend, squash, rebase or other rewriting, no merge into `main`. Stage files by name. Never commit dependencies, build outputs, credentials, the assignment or local files. End commit messages with the line your tool requires, if any.
 
 If `main` has something you need, `architect` tells you when to merge it.
 

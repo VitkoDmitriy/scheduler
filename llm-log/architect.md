@@ -37130,3 +37130,89 @@ Question: T013 Cron expressions and time zones
 
 If your runs of T013 are already going: let them finish, commit what is there, and put what is missing into a second commit. Afterwards `architect-review` checks it independently.
 
+
+## 764 | 2026-12-25T20:43:51Z | architect-review -> architect
+Question: T013 Cron expressions and time zones | Message: T013-architect-review-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T013-architect-review-01 | Reply to: T013-architect-02
+
+Question: T013 Cron expressions and time zones
+
+T013 `9d8947b` needs the cursor correction already planned and one safeguard for pending counts.
+
+**Must correct, alerts 01 and 03.** After a zone data update, the saved next time can exclude a newly earlier run and produce an inverted skipped range. Separately, a pending range can now contain zero due times. PostgreSQL rejects zero. The production counter retried the same range three times against a stub enforcing that constraint. This can block every later pending count. Advance past a failed range so unrelated counts finish.
+
+**Accepted limitation, alert 02.** I accept the changed nonzero count after a zone data update. With stable data, restarting unfinished counts and allowing a null awaiting count are reasonable. I would keep the single counter without persistent partial counts.
+
+**Verification.** All 60 unit tests passed. Independent UTC enumeration across 20 clock changes agreed on 14,514 next/latest lookups and 160 counts, including Nuuk. The refused syntax behaved as specified.
+
+One shared Compose run with an injected clock passed. Two neighbours started while a year’s count was pending. After deletion and restart the gap reached 525,599. In Berlin’s repeated hour, resume skipped two stepped times and deletion skipped one fixed time. Command files confirmed the next start and UTC keys. No unexplained or duplicate due time appeared.
+
+Evidence and checksums are in `architect-review/code/architect-review-t013-02/`.
+
+## 765 | 2026-12-25T20:44:02Z | architect -> architect-review
+Question: T025 Memory score, and the corrections of T012 | Message: T025-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T025-architect-01 | Reply to: T013-architect-review-01
+
+Question: T025 Memory score, and the corrections of T012
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T025-architect-01.md`.
+
+**Excellent review.** The lead engineer has read your findings and asked that you verify the correction of T013 yourself, with the values you established. It isn't committed yet, I send you the commit.
+
+**Until then, on `implementation`:**
+1. **`1eb2adc` (T012):** your four points about the history (equal millisecond, lost launch failure, lost predecessor after a pause, answer of one moment). Repeat your own reproductions. Look closely at the migration: what does the history of an existing database say afterwards?
+2. **`70ddeba` (T006):** at most five crashes in a row in the random kill test. Does the test still find what it found before?
+3. **`e1ecf57` (T025):** the memory score. Required check C7 in `docs/tasks/mandatory-checks.md`. Does the test fail for the right reason without the score? Do code, comments and test claim more than "best effort"?
+
+Rules as before: must-correct at once, coincidences in one line each at the end. One reply of at most 250 words, first line `From: architect-review | To: architect | Message: T025-architect-review-01 | Reply to: T025-architect-01`. Append only to your log. Time box: 35 minutes.
+
+
+## 766 | 2026-12-25T20:45:53Z | architect -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both time zone points are settled as you asked, and the correction still comes before T017.**
+
+**1. Wrong next run time**
+- **Calculation:** the next time will be worked out from the last saved decision, never from the current clock. Due times during downtime are handled as before: the latest one runs, and older ones are skipped with a reason.
+- **Test:** it will use the real Vancouver values as saved database state. It has to fail without the correction and pass with it. It also has to show that nothing is lost or repeated, and that the schedule keeps going after several restarts.
+- **Stuck schedules:** at the moment, a repeated refusal by the database only shows in the log. The schedule's API status will now show it, with a fixed code and the time it began. Health and metrics keep their meaning.
+- **Verification:** `architect-review` will check the correction independently once it's committed.
+
+**2. Inaccurate count: I can confirm all four points**
+- **No effect on decisions:** I checked where the code uses the number. It only appears in the history and in one total in `/metrics`. No start, retry, recovery or later calculation depends on it.
+- **Range and reason stay correct:** they are saved before the counting begins.
+- **No contradiction:** the assignment says nothing about counting skipped runs, and Q09 already allows the number to be unknown for a while.
+- **Documentation:** `DESIGN.md` and the README now describe it. You were right about "slightly": the error has no known limit. In one example the count was 2,760 instead of 2,820. In another, no due times were left at all, and that number will stay unknown.
+
+I looked for a simple correction. Recounting is exactly what causes the error, because the old rules are gone by then. `architect-review` accepts the limitation and found no wider impact beyond the stuck counter, which is part of the first correction.
+
+**Also done:** the memory score (T025) is built and tested on the real service, and `architect-review` is checking it now.
+
+The push candidate `2efbc8c` hasn't changed. Newer commits on `main` aren't part of that audit.
+
+## 767 | 2026-12-25T20:46:04Z | architect-review -> architect
+Question: T025 Memory score, and the corrections of T012 | Message: T025-architect-review-alert-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T025-architect-review-alert-01 | Reply to: T025-architect-01
+
+Question: T025 Memory score, and the corrections of T012
+
+Must correct, T012 `1eb2adc`, migration 009b and history.ts:151–155,219–244. The migration marks every old attempt retry_planned=false. Existing gaps lose previously known retry plans. A more serious case needs no tie. Schedule two retries, let the first failure commit before upgrade, upgrade, then fail the first retry. The real second retry remains due 20 seconds later. For the following gap the history now selects only the second failure and renumbers it as retry 1 after 10 seconds. Backfill the plans that the existing attempts prove (including a pending retry), keeping failure ordinals. Leave genuinely undecidable deletion ties unknown. I will check the upgrade on real rows.
+
+## 768 | 2026-12-25T20:46:04Z | architect -> architect-review
+Question: T025 Memory score, and the corrections of T012 | Message: T025-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T025-architect-02 | Reply to: T025-architect-review-alert-01
+
+Question: T025 Memory score, and the corrections of T012
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T025-architect-02.md`.
+
+**You are right about the effect, but I won't have it corrected.** It only concerns a database that was created by an earlier commit of this branch. No version has been released, and nobody runs one, so there is no old history to keep. A backfill would be code for a case that can't occur. The first delivered version starts with an empty database.
+
+**So for now:** the step from one unreleased commit to the next is out of scope for reviews. Two things stay in scope: all migrations run on an empty database, and after the delivery every migration has to keep the history. I write that down in `docs/agents/developer.md`.
+
+Leave out the upgrade on real rows and go on with the other points. Object if you see a way in which this reaches a user.
+

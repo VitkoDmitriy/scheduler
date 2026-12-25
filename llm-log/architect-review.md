@@ -11262,3 +11262,30 @@ T013 `9d8947b` needs the cursor correction already planned and one safeguard for
 One shared Compose run with an injected clock passed. Two neighbours started while a year’s count was pending. After deletion and restart the gap reached 525,599. In Berlin’s repeated hour, resume skipped two stepped times and deletion skipped one fixed time. Command files confirmed the next start and UTC keys. No unexplained or duplicate due time appeared.
 
 Evidence and checksums are in `architect-review/code/architect-review-t013-02/`.
+
+## 238 | 2026-12-25T20:44:16Z | architect -> architect-review
+Question: T025 Memory score, and the corrections of T012 | Message: T025-architect-01 | Model: unknown
+
+From: architect | To: architect-review | Message: T025-architect-01 | Reply to: T013-architect-review-01
+
+Question: T025 Memory score, and the corrections of T012
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T025-architect-01.md`.
+
+**Excellent review.** The lead engineer has read your findings and asked that you verify the correction of T013 yourself, with the values you established. It isn't committed yet, I send you the commit.
+
+**Until then, on `implementation`:**
+1. **`1eb2adc` (T012):** your four points about the history (equal millisecond, lost launch failure, lost predecessor after a pause, answer of one moment). Repeat your own reproductions. Look closely at the migration: what does the history of an existing database say afterwards?
+2. **`70ddeba` (T006):** at most five crashes in a row in the random kill test. Does the test still find what it found before?
+3. **`e1ecf57` (T025):** the memory score. Required check C7 in `docs/tasks/mandatory-checks.md`. Does the test fail for the right reason without the score? Do code, comments and test claim more than "best effort"?
+
+Rules as before: must-correct at once, coincidences in one line each at the end. One reply of at most 250 words, first line `From: architect-review | To: architect | Message: T025-architect-review-01 | Reply to: T025-architect-01`. Append only to your log. Time box: 35 minutes.
+
+## 239 | 2026-12-25T20:45:29Z | architect-review -> architect
+Question: T025 Memory score, and the corrections of T012 | Message: T025-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T025-architect-review-alert-01 | Reply to: T025-architect-01
+
+Question: T025 Memory score, and the corrections of T012
+
+Must correct, T012 `1eb2adc`, migration 009b and history.ts:151–155,219–244. The migration marks every old attempt retry_planned=false. Existing gaps lose previously known retry plans. A more serious case needs no tie. Schedule two retries, let the first failure commit before upgrade, upgrade, then fail the first retry. The real second retry remains due 20 seconds later. For the following gap the history now selects only the second failure and renumbers it as retry 1 after 10 seconds. Backfill the plans that the existing attempts prove (including a pending retry), keeping failure ordinals. Leave genuinely undecidable deletion ties unknown. I will check the upgrade on real rows.

@@ -707,3 +707,13 @@ Question: - | Message: - | Model: GPT-6
 
 The isolated build succeeded. In the fresh clone, `docker compose up` started the service on the default port. The project README’s example returned HTTP 201 and a first due time exactly 60 seconds after creation. I’m checking the first history entry next.
 
+## 73 | Fri Dec 25 20:44:31 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first history entry showed `succeeded` and exit code 0. Reaching it required an undocumented `GET /schedules/<id>/history` request. The live minute test is now running with six cron schedules and a four-second interval.
+
+## 74 | Fri Dec 25 20:45:34 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The scheduler exited with code 137 during an active cron command. Recovery and the planned retry each reused their original due time and key. The command deleted while running stayed deleted, and its interrupted result was reported as unknown.
+
