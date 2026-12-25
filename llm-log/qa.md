@@ -717,3 +717,18 @@ Question: - | Message: - | Model: GPT-6
 
 The scheduler exited with code 137 during an active cron command. Recovery and the planned retry each reused their original due time and key. The command deleted while running stayed deleted, and its interrupted result was reported as unknown.
 
+## 75 | Fri Dec 25 20:47:48 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All 14 planned valid cron cases returned the expected next due time, and all 60 invalid requests returned 400. I found contradictory guidance in the four-field error message and will reproduce it separately. The live run matched 15 cron starts and 40 interval starts to their recorded attempts.
+
+## 76 | Fri Dec 25 20:51:54 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+While I submitted 24 impossible schedules and eight leap-day schedules, the one-second neighbor made 12 consecutive starts. All 47 status reads succeeded. The year-long gap test has also started work before the count finished, and I’ve killed the scheduler during counting.
+
+## 77 | Fri Dec 25 20:53:12 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+After restart, the count went from `null` to exactly 525,600 skipped minutes. The neighboring schedule made 42 consecutive starts, and the slowest successful history read took 20.3 ms. All 16 historical cases matched their expected UTC times and gap counts.
+

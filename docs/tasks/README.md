@@ -29,6 +29,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T019](T019-finding-work.md) | Finding due work: prompt, and no busy loop | T018 | READY |
 | [T023](T023-health-metrics.md) | Health and metrics | T011 | READY |
 | [T024](T024-shutdown.md) | Stopping in order | T014, T018 | READY |
+| [T027](T027-development-databases.md) | Refuse the database of a development version | T013 to T019, T023 to T025 | READY |
 | [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | READY |
 | [T020](T020-chaos.md) | Chaos mode | T012, T014, T018, T026 | READY |
 
@@ -38,7 +39,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 |---|---|---|
 | T022 | README: run, test, API, "What I did not finish", time spent. Known details to mention: `startedAt` can move 1 to 5 ms earlier after a kill. A time limit can be exceeded by some seconds if the kill itself hangs. Stop a running installation before the tests | All |
 
-**Order** (entries 668 and 741): the points about the history (T012-architect-01, -02, T008-architect-04), T025, T017, T016, T015, T014, T018, T024, T019, T023, T026, T020 with part 2 of T021. If something is blocked, the next one that isn't.
+**Order** (entries 668 and 741): the points about the history (T012-architect-01, -02, T008-architect-04), T025, T017, T016, T015, T014, T018, T024, T019, T023, T027, T026, T020 with part 2 of T021. If something is blocked, the next one that isn't.
 
 **First milestone:** T002 to T004. `docker compose up` starts, a schedule can be created, its command runs, and the saved result can be read. From then on, an independent QA agent can start.
 

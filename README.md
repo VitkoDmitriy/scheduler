@@ -76,7 +76,7 @@ The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 
 ## History and output
 
-- **Skipped due times** are shown as a range with the first and the last one, the reason and their number, `dueTimes`. The number is null until it is counted. If an update brings new time zone data while a long gap is still being counted, the number can be wrong or stay null. The range and the reason are right in any case.
+- **Skipped due times** are shown as a range with the first and the last one, the reason and their number, `dueTimes`. **`null` means "not known", not zero.** Usually the number follows soon, because long gaps are counted in the background. In a rare case it stays null for good, so don't wait for it: when the service is stopped while it counts a long gap and comes back with new time zone data. Then the number can also be wrong, by an amount without a fixed limit. The range and the reason are right in any case. `scheduler_skipped_due_times_total` contains only gaps that were counted.
 - **The history is never deleted.** An hourly schedule needs roughly 3 MiB a year, one that runs every second roughly 9 GiB, plus the overhead and backups of PostgreSQL. **Watch the disk.** When it is full, nothing new starts until there is space again.
 - **Output:** the last 8 KiB each of stdout and stderr, for the latest 100 completed runs of a schedule. The service says whether output was cut off, may be incomplete, is no longer kept or is unavailable, for example after a crash.
 - **Don't print secrets.** Whoever can use the API can read the output.
@@ -118,6 +118,8 @@ curl -X POST http://127.0.0.1:3000/import \
 
 ## Stopping, updates and outages
 
+- **The first installation needs an empty database,** which `docker compose up` creates by itself. A database made by a development version from before the first delivery isn't supported, because its history can be incomplete. The service never deletes or resets data by itself. If you have such a database and still need its content, keep its volume and start the delivered version with a new one.
+- **This is only about development versions.** Restarts, `docker compose down` followed by `up`, and a restart of the machine keep the volume with all schedules, the history and owed work. **Only `docker compose down --volumes` deletes them.**
 - **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off and runs again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`. That isn't a failure and uses up no retry.
 - **Before planned maintenance with long commands:** pause their schedules, wait until the history shows no running command, stop the service, start it again and resume. Due times during the pause are skipped.
 - **When the database is away,** the service stays alive, lets running commands finish and starts nothing new. It saves the results as soon as the database is back. **If the service also dies in that time, these results are lost,** and the commands run again although they had finished.

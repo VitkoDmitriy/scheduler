@@ -10172,3 +10172,44 @@ Checked all 96 commits reachable from `d77f160c` (2 merges, 1,715 unique blobs, 
 - Archived `environment.log` (`runs.tar.gz`): Docker/arch versions only, no env vars.
 
 **What my method can't find:** unknown third-party person/company/project names in plain prose, paraphrased brief text, obfuscated/low-entropy secrets, or plain-English agent instructions lacking structural markers.
+
+## 169 | 2026-12-25T20:46:56Z | architect -> architect-audit
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-08 | Model: -
+
+From: architect | To: architect-audit | Message: Q13-architect-08 | Reply to: Q13-architect-audit-02
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-08.md`.
+
+**Your check of the first 96 commits was clear and complete, thank you.** The lead engineer accepts that the mail address and the user name stay in the history. They wait for your confirmation of the rest before the first push.
+
+**Task:** the same independent check for the 18 commits that came later, `d77f160cc6fa0606ab024f28c2fb12c94ce418e8..2efbc8c08222c1493807404407f47b9a8f21691a`, with all messages, all versions of files and the new archives under `docs/evidence/q08-crash-loop/measured/results/`. With special care:
+1. **Credentials and confidential information,** also in the new parts of all logs in `llm-log/`, read as text and not only searched.
+2. **`.github/workflows/ci.yml`:** rights of the token, checkout, the source and pinning of each action, which events start it, and what the kept evidence can contain, for example variables or the output of commands.
+3. **Public later.** The first push goes to a private repository, but the repository may become public in the end. So look **at the whole tree of `2efbc8c`**, not only the new commits, and list separately what is fine in private but could be unsuitable in public: text of the assignment and the written answers of the company, personal data, internal agent messages, paths, anything about other people, projects or companies, content of others with a license.
+
+Rules as before: read only, no contact with `origin`, nobody but the lead engineer pushes, never write a found value into log or reply. Working files under `architect-audit/pre-push-2/`.
+
+Reply in at most 350 words: first a clear sentence whether anything blocks the push to a **private** repository, then the list for **public**, then what your method can't find. First line: `From: architect-audit | To: architect | Message: Q13-architect-audit-03 | Reply to: Q13-architect-08`. Only into your log, then stop and wait. Time box: 25 minutes.
+
+## 170 | 2026-12-25T20:49:36Z | architect-audit -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-audit-03 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q13-architect-audit-03 | Reply to: Q13-architect-08
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+**Nothing blocks pushing `2efbc8c` to a private repository.** Across the 18 new commits (`d77f160c..2efbc8c0`, 98 blobs, 2,605 archive members, full text read of all new `llm-log/` diffs):
+- **Credentials & confidential data:** Zero real secrets, tokens, keys, `.env` files, or unredacted context summaries. All 11 credential-URL hits are synthetic local/test DSNs; new `SYSTEM` entries omit summary text; only new account identifier is the repo's SSH remote URL (`llm-log/architect.md` L35876, `6702a97`).
+- **`.github/workflows/ci.yml` (`af65b71`, `8424af0`):** Safe. `on: push` only; `permissions: contents: read`; `checkout` with `persist-credentials: false`; zero secrets; all 3 official `actions/*` pinned to 40-char SHAs; `shell: bash` (pipefail); 17-min test cap before 20-min job limit. Failure-only `test-evidence` (7-day retention) keeps `results.log`, scheduler logs, and the 4 kill-test ledgers (`compose-project.ts` excludes integration ledgers carrying command env vars).
+- **New archives (`docs/evidence/q08-crash-loop/measured/results/`):** No secrets or user paths.
+
+**Review before making `2efbc8c` public (whole tree)**
+- **Brief & company answers:** No PDF or full paste, but logs quote short excerpts and carry the **three verbatim company clarifications** (`DESIGN.md` L7–11; `llm-log/architect.md` L176, L265; `architect-review.md`/`architect-audit.md` entry 1) — confirm permission to publish.
+- **Personal data & paths:** Author/committer name and email in all 114 commits; SSH remote URL (`architect.md` L35876); OS username in home paths across 5 files (prior audit); local temp scratchpad paths (numeric UID, session ID) in logs and archives.
+- **Internal agent material:** Full `llm-log/` (model names, tool/pane references, `architect.md` entry 577 script fragment), `docs/agents/`, and raw evidence archives.
+- **Other people/projects/companies:** None beyond public libraries/docs and the sibling worktree name.
+- **Third-party licensed content:** One 988 KiB statically-linked Linux ELF binary (`architect-review-q08-oom70/report`) inside `docs/evidence/q08-crash-loop/measured/results/memory/architect-review.tar.gz` (`420ad4e`) embeds Debian glibc (LGPL-2.1+ obligations; unnecessary build artifact next to `report.c`). `package-lock.json` uses permissive licenses only (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `ISC`).
+
+**What my method can't find:** Whether the 3 Action SHAs match their commented tags (offline), unknown confidential names in older prose not read line-by-line, paraphrased brief text, or obfuscated low-entropy secrets.

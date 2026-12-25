@@ -37216,3 +37216,235 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 Leave out the upgrade on real rows and go on with the other points. Object if you see a way in which this reaches a user.
 
+
+## 769 | 2026-12-25T20:46:41Z | architect -> HUMAN
+Question: T012 Delete | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` found that a database created by an earlier development version would show some planned retries wrongly after the update. **I've decided not to have that corrected.** Nothing has been released yet, so no such database is in real use, and the delivered version starts with an empty one.
+
+The rule is now written down: until the first delivery, database updates only have to work from an empty database. After that, every update must keep the history correct. `architect-review` can object if it sees a way this could affect a user.
+
+**One thing for you to watch:** if you've tried an earlier version locally, delete its database volume before you start the delivered one.
+
+`architect-review` is still checking the memory score and the history corrections.
+
+## 770 | 2026-12-25T20:46:41Z | HUMAN -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: human
+
+I accept retaining my existing commit email address
+and local username in the repository history.
+
+Do not rewrite Git history or modify existing agent logs.
+
+Before my first push, please have architect-audit
+independently review the remaining 18 commits up to
+the proposed commit:
+
+2efbc8c08222c1493807404407f47b9a8f21691a
+
+Pay particular attention to credentials, confidential
+information, agent logs and GitHub Actions workflow
+permissions.
+
+Remember that the assignment ultimately requires
+a public repository. Please distinguish anything
+acceptable for a private repository but potentially
+unsuitable for public disclosure.
+
+The known T013 issue and the identified kill-test
+false-positive risk do not block the first CI run,
+but both must be addressed before final delivery.
+
+Keep the proposed commit SHA unchanged for the first
+push unless an actual blocker is discovered.
+
+Continue all other development and verification work.
+
+I will perform the push manually after receiving
+the independent audit confirmation.
+
+No agent is authorized to push.
+
+
+## 771 | 2026-12-25T20:46:42Z | architect -> architect-audit
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q13-architect-08 | Reply to: Q13-architect-audit-02
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-08.md`.
+
+**Your check of the first 96 commits was clear and complete, thank you.** The lead engineer accepts that the mail address and the user name stay in the history. They wait for your confirmation of the rest before the first push.
+
+**Task:** the same independent check for the 18 commits that came later, `d77f160cc6fa0606ab024f28c2fb12c94ce418e8..2efbc8c08222c1493807404407f47b9a8f21691a`, with all messages, all versions of files and the new archives under `docs/evidence/q08-crash-loop/measured/results/`. With special care:
+1. **Credentials and confidential information,** also in the new parts of all logs in `llm-log/`, read as text and not only searched.
+2. **`.github/workflows/ci.yml`:** rights of the token, checkout, the source and pinning of each action, which events start it, and what the kept evidence can contain, for example variables or the output of commands.
+3. **Public later.** The first push goes to a private repository, but the repository may become public in the end. So look **at the whole tree of `2efbc8c`**, not only the new commits, and list separately what is fine in private but could be unsuitable in public: text of the assignment and the written answers of the company, personal data, internal agent messages, paths, anything about other people, projects or companies, content of others with a license.
+
+Rules as before: read only, no contact with `origin`, nobody but the lead engineer pushes, never write a found value into log or reply. Working files under `architect-audit/pre-push-2/`.
+
+Reply in at most 350 words: first a clear sentence whether anything blocks the push to a **private** repository, then the list for **public**, then what your method can't find. First line: `From: architect-audit | To: architect | Message: Q13-architect-audit-03 | Reply to: Q13-architect-08`. Only into your log, then stop and wait. Time box: 25 minutes.
+
+
+## 772 | 2026-12-25T20:50:03Z | architect -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` is now checking the last 18 commits up to `2efbc8c`,** independently and read-only. You'll get its result here before you push. The proposed commit stays the same unless it finds a real blocker.
+
+- **Accepted:** your email address and username stay in the history. Nobody will rewrite commits or change existing logs.
+- **Focus of the check:** credentials, confidential information, the new parts of the agent logs, and the workflow's permissions, actions and saved evidence.
+- **Public repository:** I checked the assignment, and it does ask for one public GitHub repository. `architect-audit` is therefore checking everything in the proposed commit, not only the new commits. You'll get a separate list of what's fine in private but may not be suitable in public, for example quotes from the assignment, the company's written answers and the internal agent messages.
+- **Before final delivery:** the time zone fault and the kill test's false alarms both have to be resolved. The kill test fix is committed but not yet merged into `main`. The time zone fix is still in progress.
+
+Development, reviews and QA continue meanwhile. No agent will push.
+
+## 773 | 2026-12-25T20:50:03Z | architect-audit -> architect
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: Q13-architect-audit-03 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q13-architect-audit-03 | Reply to: Q13-architect-08
+
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI
+
+**Nothing blocks pushing `2efbc8c` to a private repository.** Across the 18 new commits (`d77f160c..2efbc8c0`, 98 blobs, 2,605 archive members, full text read of all new `llm-log/` diffs):
+- **Credentials & confidential data:** Zero real secrets, tokens, keys, `.env` files, or unredacted context summaries. All 11 credential-URL hits are synthetic local/test DSNs; new `SYSTEM` entries omit summary text; only new account identifier is the repo's SSH remote URL (`llm-log/architect.md` L35876, `6702a97`).
+- **`.github/workflows/ci.yml` (`af65b71`, `8424af0`):** Safe. `on: push` only; `permissions: contents: read`; `checkout` with `persist-credentials: false`; zero secrets; all 3 official `actions/*` pinned to 40-char SHAs; `shell: bash` (pipefail); 17-min test cap before 20-min job limit. Failure-only `test-evidence` (7-day retention) keeps `results.log`, scheduler logs, and the 4 kill-test ledgers (`compose-project.ts` excludes integration ledgers carrying command env vars).
+- **New archives (`docs/evidence/q08-crash-loop/measured/results/`):** No secrets or user paths.
+
+**Review before making `2efbc8c` public (whole tree)**
+- **Brief & company answers:** No PDF or full paste, but logs quote short excerpts and carry the **three verbatim company clarifications** (`DESIGN.md` L7–11; `llm-log/architect.md` L176, L265; `architect-review.md`/`architect-audit.md` entry 1) — confirm permission to publish.
+- **Personal data & paths:** Author/committer name and email in all 114 commits; SSH remote URL (`architect.md` L35876); OS username in home paths across 5 files (prior audit); local temp scratchpad paths (numeric UID, session ID) in logs and archives.
+- **Internal agent material:** Full `llm-log/` (model names, tool/pane references, `architect.md` entry 577 script fragment), `docs/agents/`, and raw evidence archives.
+- **Other people/projects/companies:** None beyond public libraries/docs and the sibling worktree name.
+- **Third-party licensed content:** One 988 KiB statically-linked Linux ELF binary (`architect-review-q08-oom70/report`) inside `docs/evidence/q08-crash-loop/measured/results/memory/architect-review.tar.gz` (`420ad4e`) embeds Debian glibc (LGPL-2.1+ obligations; unnecessary build artifact next to `report.c`). `package-lock.json` uses permissive licenses only (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `ISC`).
+
+**What my method can't find:** Whether the 3 Action SHAs match their commented tags (offline), unknown confidential names in older prose not read line-by-line, paraphrased brief text, or obfuscated low-entropy secrets.
+
+## 774 | 2026-12-25T20:51:47Z | architect -> HUMAN
+Question: Q13 Failure checks: kill test, Compose restart, chaos mode, CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` confirms that nothing blocks the push of `2efbc8c` to your private repository.** It checked the last 18 commits independently and found no secrets or confidential information. The workflow is also fine: read-only access, no stored credentials, and pinned actions. I checked earlier that the pinned actions match GitHub's published versions.
+
+The commit is unchanged, so you can push:
+
+```
+git push --no-follow-tags origin 2efbc8c08222c1493807404407f47b9a8f21691a:refs/heads/main
+```
+
+Local `main` has moved on with documentation and logs, which this push doesn't include.
+
+**Fine in private, but check before the repository becomes public:**
+1. **The company's three written answers** are quoted word for word in `DESIGN.md` and the logs. The logs also contain short quotes from the assignment. I'd ask the company whether that's all right to publish.
+2. **Your personal data:** your name, email address, username and GitHub address. You've accepted the email address and username in the history. In a public repository, anyone can see and collect them.
+3. **Internal agent material:** all prompts and replies, the working rules and the raw experiment data. The assignment requires the prompt logs, so I'd keep them.
+4. **One compiled test program** is in an evidence archive. It contains parts of a Debian system library under the LGPL license, and I included it by mistake. It isn't confidential, but it doesn't belong there. I can remove it in a new commit, though it would stay in the history.
+
+**Limits of the audit:** it can't recognize paraphrased text, well-disguised secrets, or unknown names in older texts that weren't read line by line.
+
+None of this needs deciding before the private push. Making the repository public later would expose the entire history, so I'll bring you this list again before then.
+
+Once the first CI run has finished, please send me the result, or the log if it fails.
+
+## 775 | 2026-12-25T20:51:47Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-02 | Reply to: -
+
+Reply to: T013-architect-03, T013-architect-05, T013-architect-06
+
+**T013, first of two corrections, is committed.** Commit: a1503892bf67a1343f7e6e1646e84f40c0f538b9
+
+- **Boundary:** `decided_until` is the moment up to which every due time is accepted or skipped. At each start of the service, the next due time of cron schedules is calculated from it, never from the current time. Schedules in UTC are left out, because UTC has no such data. Whatever passed meanwhile is handled as always: the latest is accepted, older ones are skipped with a reason.
+- **Cost at the start:** about 0.05 ms per schedule.
+- **A gap that can't be counted** keeps the number null. The counter goes on with the next one and tries again after the next start.
+- **An existing database** gets the boundary from its latest accepted or skipped due time, or from the creation.
+
+Tests on exactly this state: integration tests -> 82 passed, 0 failed (246 s). Kill test -> 2 passed, seed 780298437. `npm test` -> 60 passed. Type check, format and the 5 deliberate defects are fine.
+
+| Without the correction, shown once each | What the test says |
+|---|---|
+| Next due time isn't calculated again | A pause answers 500 instead of 200, because the database refuses the gap |
+| The counter takes the same gap again | "gave up after 60000 ms: the number" |
+
+**The second commit is built and waits for its runs** (T013-architect-06): the case of Vancouver with the exact values, the second and third restart, and a visible status while the database refuses a decision. 1 November has already passed for this machine, so the running service is tested with exactly these values.
+
+For the status I chose `refusedDecision` with the code `decision_refused` and `since`, in the schedule and next to the due times that are waiting. A saved run that can't start gets the same code as its reason. `blocked`, `/healthz` and the metrics stay as they are.
+
+Open: none
+
+## 776 | 2026-12-25T20:53:31Z | architect -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The first part of the time zone correction (T013) is committed.** All 82 integration tests, 60 unit tests and both kill tests passed. It isn't merged into `main` yet.
+
+- **Next run time:** at every start, it's now recalculated from the last saved decision, never from the current clock. Due times during downtime are handled as before.
+- **Stuck counter:** a gap that can't be counted stays marked as unknown, and the counter moves on.
+- **Shown to work:** with each correction removed, its new test fails as expected.
+
+**The second part is built and waiting for its test runs.** It covers the exact Vancouver values on the running service, several restarts, and an API status that shows when the database keeps refusing a decision. The status says so with a fixed code and the time it began. Health and metrics keep their meaning.
+
+Once both parts are committed, `architect-review` will verify the whole correction. The crash-loop protection (T017) is also built and waiting for its first run.
+
+The push candidate `2efbc8c` is unaffected and ready for you.
+
+## 777 | 2026-12-25T20:53:31Z | HUMAN -> architect
+Question: T013 Cron expressions and time zones | Message: - | Model: human
+
+I accept the pre-release database migration policy.
+
+The delivered version must still preserve all required
+data and execution guarantees across ordinary restarts
+and Compose restarts with persistent storage.
+
+If an incompatible database from an earlier development
+version can be reliably detected using existing mechanisms,
+prefer refusing to start with a clear, actionable error
+message over silently displaying incorrect history.
+
+Do not automatically delete, reset or overwrite existing
+data.
+
+Do not introduce a new compatibility subsystem solely
+for pre-release databases.
+
+Document the clean initial installation requirement
+in README.md, clearly distinguishing it from ordinary
+restarts with persistent storage.
+
+I also accept the documented skipped-count limitation.
+
+One clarification: Q09 previously allowed the count
+to be temporarily unknown, while the newly discovered
+case can leave it permanently unknown.
+
+Please ensure that DESIGN.md, README.md and the relevant
+API semantics explicitly acknowledge this distinction.
+
+An unknown count must never be presented as zero or
+silently treated as a confirmed exact value.
+
+Ensure that an unrecoverable count does not cause an
+endless background processing loop.
+
+No additional time zone version tracking is required.
+
+Continue the current implementation, review, QA and
+pre-push audit without interruption.
+
+The existing manual push restrictions remain unchanged.
+
+
+## 778 | 2026-12-25T20:54:17Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T013-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T013-architect-07 | Reply to: T013-developer-02
+
+Question: T013 Cron expressions and time zones
+
+**Good work, T013 looks right so far.** Go on with the second commit and then T017. The lead engineer has decided two things (entry 777), nothing of it interrupts your current work:
+
+1. **`dueTimes: null` means "not known", never zero.** It can also stay null for good. DESIGN.md and README.md say this now. Please check that no answer, log line or metric turns an unknown number into 0. For the help text of `scheduler_skipped_due_times_total` in T023: it contains only counted gaps. No new field.
+2. **New ticket T027**, after T023 and before T026: the service refuses a database with migrations it doesn't know, and all migrations become one file. Until then, add migrations as before.
+
+No reply needed.
+
