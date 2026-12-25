@@ -27,9 +27,23 @@ export function createApp(options: AppOptions): FastifyInstance {
     ...(logger && { loggerInstance: logger }),
     // What is refused during a stop is decided here, and answered like every other error.
     return503OnClosing: false,
-    frameworkErrors: (error, request, reply) => void answerError(error, request, reply),
+    // An address that cannot be read never reaches a hook.
+    frameworkErrors: (error, request, reply) =>
+      void answerError(findStartRefusal() ?? error, request, reply),
   });
   registerErrorAnswers(app);
+
+  const findStartRefusal = () => {
+    const obstacle = findStartObstacle();
+    return obstacle && new RequestError(503, obstacle.code, obstacle.message);
+  };
+  const refuseBeforeStart = () => {
+    const refusal = findStartRefusal();
+    if (refusal) throw refusal;
+  };
+  app.addHook('onRequest', async ({ is404 }) => {
+    if (is404) refuseBeforeStart();
+  });
 
   // Otherwise a client that keeps its connection open would hold up the stop.
   app.addHook('onSend', async (_request, reply) => {
@@ -54,8 +68,7 @@ export function createApp(options: AppOptions): FastifyInstance {
   app.register(async (routes) => {
     keepRawBodies(routes);
     routes.addHook('onRequest', async ({ method }) => {
-      const obstacle = findStartObstacle();
-      if (obstacle) throw new RequestError(503, obstacle.code, obstacle.message);
+      refuseBeforeStart();
       if (isStopping() && method !== 'GET' && method !== 'HEAD') {
         throw new RequestError(503, 'stopping', STOPPING);
       }

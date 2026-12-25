@@ -90,6 +90,7 @@ test('during a stop, changes are refused, and requests that only read are still 
     assert.deepEqual(await ask('POST', '/schedules'), [503, 'stopping']);
     assert.deepEqual(await ask('DELETE', '/schedules/1'), [503, 'stopping']);
     assert.deepEqual(await ask('GET', '/schedules'), [503, 'database_unavailable'], 'it was asked');
+    assert.deepEqual(await ask('GET', '/nothing-here'), [404, 'not_found']);
   } finally {
     isStopping = false;
   }
@@ -98,10 +99,11 @@ test('during a stop, changes are refused, and requests that only read are still 
 test('until the service is ready, only the reason is answered', async () => {
   isReady = false;
   try {
-    for (const path of ['/healthz', '/schedules']) {
+    // The last ones have no route, and one of them is not even a valid address.
+    for (const path of ['/healthz', '/schedules', '/nothing-here', '/%zz']) {
       const response = await fetch(`${baseUrl}${path}`);
 
-      assert.equal(response.status, 503);
+      assert.equal(response.status, 503, path);
       assert.deepEqual(await response.json(), {
         error: { code: 'starting', message: 'The service is still starting' },
       });
