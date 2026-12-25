@@ -100,6 +100,11 @@ describe('retries', { concurrency: true }, () => {
         occurrence.attempts.map(({ state }: Json) => state),
         ['failed', 'interrupted', 'failed', 'failed'],
       );
+      assert.deepEqual(
+        occurrence.attempts.map(({ kind }: Json) => kind),
+        ['first', 'retry', 'recovery', 'retry'],
+        'why each of them exists',
+      );
 
       const starts = await events('start');
       const ends = await events('end');

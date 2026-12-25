@@ -319,7 +319,7 @@ function presentWaiting(
 }
 
 function presentAttempt(attempt: Attempt, { moment, schedule }: History, engine: Engine) {
-  const { id, number, result } = attempt;
+  const { id, number, kind, result } = attempt;
   // A saved attempt without a result says nothing about a process. Only the engine knows that.
   const current =
     result === null
@@ -329,6 +329,7 @@ function presentAttempt(attempt: Attempt, { moment, schedule }: History, engine:
   const end = current?.end ?? attempt.end;
   return {
     number,
+    kind,
     state: result ?? describeUnsaved(current),
     startedAt: result === 'not_started' ? null : (startedAt?.toISOString() ?? null),
     endedAt: end?.endedAt.toISOString() ?? null,

@@ -112,6 +112,7 @@ describe('a slow connection to the database', () => {
       const [{ startedAt, endedAt, durationMs, ...attempt }] = attempts;
       assert.deepEqual(attempt, {
         number: 1,
+        kind: 'first',
         state: 'ended_not_saved',
         exitCode: 0,
         signal: null,

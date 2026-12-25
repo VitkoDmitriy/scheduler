@@ -7,9 +7,13 @@ import type { CommandEnd, Outcome, Result } from './runs.ts';
 import { dueRule, readSchedule, type Schedule } from './schedules.ts';
 import { findOpenOccurrence, type PreviousOccurrence, type SkipRule } from './skipped.ts';
 
+/** Why an attempt exists: nothing before it, a failure, or an interruption. */
+export type AttemptKind = 'first' | 'retry' | 'recovery';
+
 export interface Attempt {
   readonly id: string;
   readonly number: number;
+  readonly kind: AttemptKind;
   /** When the command was launched. After an interruption, only the decision before it is known. */
   readonly startedAt: Date;
   /** Null while the command runs or waits to be launched. */
@@ -238,7 +242,7 @@ function toEntry(row: HistoryRow): HistoryEntry {
     return { type, firstDueAt, lastDueAt: position, dueTimes, decidedAt, rule: row, previous };
   }
   const { type, acceptedAt, outcome, reason } = row;
-  const attempts = row.attempts.map(toAttempt);
+  const attempts = row.attempts.map((attempt, index, all) => toAttempt(attempt, all[index - 1]));
   const isRetryNext =
     outcome === null && attempts.findLast(({ result }) => result !== null)?.result === 'failed';
   const failures = attempts.flatMap(({ result, end }) =>
@@ -252,11 +256,16 @@ function planRetries(failedAt: readonly (string | Date)[]): PlannedRetry[] {
   return failedAt.map((time, index) => planRetry(new Date(time), index + 1));
 }
 
-function toAttempt(row: AttemptRow): Attempt {
+/**
+ * Another attempt follows only a failure or an interruption. A start that is saved again or given up
+ * is still the same attempt, so its kind stays.
+ */
+function toAttempt(row: AttemptRow, previous: AttemptRow | undefined): Attempt {
   const { id, number, reason, detail, startedAt, result, endedAt, ...end } = row;
   return {
     id,
     number,
+    kind: !previous ? 'first' : previous.result === 'failed' ? 'retry' : 'recovery',
     reason,
     detail,
     startedAt: new Date(startedAt),

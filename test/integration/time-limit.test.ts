@@ -50,6 +50,7 @@ describe('time limit', () => {
     for (const [index, { startedAt, endedAt, durationMs, ...attempt }] of attempts.entries()) {
       assert.deepEqual(attempt, {
         number: index + 1,
+        kind: index === 0 ? 'first' : 'retry',
         state: 'failed',
         exitCode: null,
         signal: 'SIGKILL',

@@ -88,6 +88,7 @@ describe('runs', () => {
           const { startedAt, endedAt, durationMs, ...attempt } = occurrence.attempts[0];
           assert.deepEqual(attempt, {
             number: 1,
+            kind: 'first',
             state,
             exitCode,
             signal,
@@ -113,6 +114,7 @@ describe('runs', () => {
       assert.ok(startedAt);
       assert.deepEqual(attempt, {
         number: 1,
+        kind: 'first',
         state: 'running',
         endedAt: null,
         durationMs: null,

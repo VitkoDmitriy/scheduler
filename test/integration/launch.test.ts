@@ -91,6 +91,7 @@ describe('commands that cannot be started', () => {
             assert.match(shownDetail, detail);
             assert.deepEqual(attempt, {
               number: 1,
+              kind: 'first',
               state: 'not_started',
               startedAt: null,
               endedAt: null,
