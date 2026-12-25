@@ -16,7 +16,7 @@ A command runs in a shell, as its own operating system user without special righ
 - **Use the due time, not the clock.** A command can start much later than planned, after downtime, a pause or when all places are taken. The due time stays the same for every attempt, so a report for 11:00 covers the right hour even at 13:10. If the work is no longer useful, the command can end with exit code 0.
 - **Time limit:** 1 hour, or 1 second to 24 hours if the schedule says so. After that the command is killed at once, without a warning. It can leave half-done work behind. This counts as a failure.
 - **Background processes are ended when the command ends.** If the service cannot confirm that all are gone, it shows the schedule as blocked and does not start its next run.
-- **Working directory:** `/data`, a folder that all schedules share, or an absolute path of your choice. A folder that only the user of the schedule may enter doesn't work, because the service enters it first.
+- **Working directory:** `/data`, a folder that all schedules share, or an absolute path of your choice. The service enters it with its own rights before it switches to the user of the schedule. So a folder that only this user or the group of the commands may enter doesn't work, and the command can find itself in a folder that it may not enter on its own.
 - **Up to 8 commands run at the same time,** and one can have up to 512 processes and threads. The operator can change both.
 
 ## Creating a schedule safely
