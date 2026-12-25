@@ -2473,3 +2473,25 @@ Tests: `gaps.test.ts` on exactly this tree -> 5 passed, 0 failed. `npm test` -> 
 Open: none
 
 The addition to T005 follows.
+
+## 183 | 2026-12-25T19:01:36Z | developer -> architect
+Question: T005 Own user, clean-up and check at the start | Message: T005-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T005-developer-05 | Reply to: -
+
+Reply to: T008-architect-01 (point 2)
+
+T005 DONE (addition: a hanging clean-up is tried again)
+Commit: ce016ecf794f422c04e9eb5cfd39dee1157edd64
+Tests: all integration tests -> 46 passed, 1 failed. The one was the test of T008 for the time of an answer in its second version, which has nothing to do with this change. Its final version passes with the T008 commit. On top of this commit, T009 has all integration tests green (52 passed, 0 failed) and the kill test (2 passed), so I didn't repeat this run. `npm test` -> 35 passed. Type check and format clean, the five deliberate defects fit.
+
+1. **5 s after a helper was started and has not ended, another one starts.** Its `kill -9 -1` also ends the first one. Time alone releases nothing: only a helper that ended by itself with success, with no process of this user left, confirms the clean-up.
+2. **Test:** the shell of the clean-up stops itself with `SIGSTOP`, and nobody continues it. Shown as blocked 1 to 3 s after the end of the command, with reason and start time. The next command starts 5 to 8 s after that end. Every shell of this user notes what it was started for: `clean-up, clean-up, command, command`. Another schedule is on time for the whole time.
+3. **The fault is caught:** if the first helper is taken as worked after 5 s, the list is `clean-up, command, command`.
+4. **One bound of my own:** at most ten hanging helpers for one schedule at the same time. After that the service waits until one of them ends. Otherwise a schedule whose helpers all hang would use up the processes that all commands share. The schedule stays blocked and visible. Please object if you want another number.
+
+**Failed on the way:** the first version of the test counted three shells instead of four. A command needs two, because the first one sets its limit of processes. The product was right.
+
+Open: none
+
+T009 follows.
