@@ -4143,3 +4143,54 @@ Tests on exactly this state: integration tests -> 84 passed, 0 failed (258 s). K
 Next: T021-architect-01, then T021-architect-02 as a second commit.
 
 Open: none
+
+## 346 | 2026-12-25T21:12:55Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll prepare the one trial of the README section: its steps in order, on a real service.
+
+## 347 | 2026-12-25T21:13:05Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The second part of T013 is committed as `485a8a4` and reported. On exactly this state, 84 integration tests, both kill tests and 60 unit tests passed.
+
+**Waiting for results:**
+- **T021:** the full runs of the first and the second commit are both going. Each gets committed as soon as its run is clean.
+- **T017:** the full run with the corrected tests is queued. So is one trial of the README section "When the service keeps crashing", with its steps in order on a real service.
+- **T027:** the comparison of the two schemas is queued.
+
+After T021 come the two small points from the review of T025, then T017.
+
+## 348 | 2026-12-25T21:13:38Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Every suite is clean. I'll commit the first part of T021.
+
+## 349 | 2026-12-25T21:13:56Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-02 | Reply to: -
+
+Reply to: T021-architect-01
+
+**T021, first correction, is committed.** Commit: 257d5d0e93305de5c14a60eb9a83972cd103b467
+
+- **Reproduced:** `npm test` of `2efbc8c` in a Linux container (node:24-bookworm-slim), started by the test and not by Docker's init: 59 passed, 1 failed. It is the known test, with the message "it has to be started directly by Docker's init". No other unit test fails there.
+- **Message:** `it has to be started directly by Docker's init, inside its container`. The checks are unchanged.
+- **Test:** the old assertion and code 1 stay. In addition, it expects the exact reason: on Linux Docker's init, elsewhere the Linux container. Nothing is skipped.
+- **Workflow:** `test`, `test:integration`, `test:kill` and `test:kill:defect` run one after the other, also after a failure, and each has its own log in the evidence. The job is red if one failed. If `npm ci` or `npm run check` fails, no suite starts. Time limits are as before. The README says so in one sentence.
+- **`isolation.test.ts`** is unchanged and passes. I saw no gap there.
+- **Other tests:** I read them for things that only Docker Desktop or macOS does, and found nothing. I missed the four places of T021-architect-02, which are about slow machines and lost logs. They follow as a second commit, because this run was already going.
+
+| Unit tests | Before (`2efbc8c`) | After |
+|---|---|---|
+| Linux container on this Mac (aarch64) | 59 passed, 1 failed | 60 passed |
+| macOS | 60 passed | 60 passed |
+
+This container is not native Linux and not x86. Whether it works on GitHub is only shown by the next run there.
+
+**Full run on exactly this state,** in a fresh clone with the lines of the workflow and the shell of GitHub: `npm ci` and `npm run check` -> 0. Unit 60 passed. Integration 84 passed (252 s), including the start with `docker compose up`. Kill test 2 passed, seed 940510800 (104 s). All 5 defects were caught. The suites together took 408 s.
+
+**A failing suite,** tried with the same shell lines and stand-ins for the suites: with unit tests, integration or defects broken, one at a time, all four still ran, the exit code was 1, and the last line named the failed one. With nothing broken, the exit code was 0. I didn't try a broken `test:kill` on its own.
+
+Open: none
