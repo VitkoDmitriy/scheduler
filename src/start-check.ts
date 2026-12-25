@@ -1,12 +1,14 @@
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { listProcesses } from './clean-up.ts';
+import { cleanUp, listProcesses } from './clean-up.ts';
 import { startShell } from './commands.ts';
 
 /** Never given to a schedule. If this number works, all lower ones do. */
 const TRIAL_USER = 59_999;
 /** Out of reach for commands: the service, Docker's init and the clean-up. */
 const RESERVED_PROCESSES = 100;
+/** SETUID and SETGID, as the bits 7 and 6 of a set in /proc. */
+const OWN_RIGHTS = 0xc0;
 
 export interface Limits {
   readonly places: number;
@@ -21,7 +23,12 @@ export class UnsupportedEnvironment extends Error {}
  * It has to run before anything else starts a process.
  */
 export async function checkEnvironment(limits: Limits): Promise<void> {
-  const problem = checkPosition() ?? checkRoom(limits) ?? (await checkRights(limits));
+  const problem =
+    checkPosition() ??
+    checkRoom(limits) ??
+    (await checkRights(limits)) ??
+    checkOwnRights() ??
+    (await checkCleanUp());
   if (problem !== undefined) throw new UnsupportedEnvironment(problem);
 }
 
@@ -78,4 +85,25 @@ async function checkRights({ processesPerCommand }: Limits): Promise<string | un
     return 'the number of processes of a command is not limited';
   }
   return undefined;
+}
+
+function checkOwnRights(): string | undefined {
+  const status = readFileSync('/proc/self/status', 'utf8');
+  const hasOnlyThese = ['CapPrm', 'CapEff', 'CapBnd'].every((set) => {
+    const rights = new RegExp(`^${set}:\\t([0-9a-f]+)$`, 'm').exec(status)?.[1];
+    return rights !== undefined && Number.parseInt(rights, 16) === OWN_RIGHTS;
+  });
+  return hasOnlyThese ? undefined : 'it has to have exactly the rights SETUID and SETGID';
+}
+
+/** Something can forbid signals. Then no clean-up would ever be confirmed, so one is tried here. */
+async function checkCleanUp(): Promise<string | undefined> {
+  await startShell('sleep 60', { userNumber: TRIAL_USER, processLimit: null });
+  return new Promise((resolve, reject) => {
+    // A clean-up that is blocked goes on trying. It ends with the process, which stops now.
+    cleanUp(TRIAL_USER, ({ reason }) => resolve(`commands cannot be cleaned up: ${reason}`)).then(
+      () => resolve(undefined),
+      reject,
+    );
+  });
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, waitUntil } from './compose-project.ts';
 
 const TOLERANCE_MS = 1_000;
@@ -86,6 +87,40 @@ describe('commands are kept apart', () => {
     assert.equal((await project.get(`/schedules/${id}`)).body.blocked, null);
   });
 
+  test('a clean-up that cannot be confirmed is shown, and goes on by itself later', async () => {
+    const { id } = await project.createSchedule({
+      command: 'echo "$SCHEDULER_DUE_TIME" >> /data/blocked; sleep 1.5',
+      intervalSeconds: 1,
+    });
+    const readBlocked = async () => (await project.get(`/schedules/${id}`)).body.blocked;
+    await waitForLines('blocked', 1);
+    // Fewer than there are, so that the clean-up cannot start a process of its own.
+    await project.limitProcesses(5);
+    let starts: number;
+    try {
+      await waitUntil(
+        'the clean-up is shown as blocked',
+        async () => (await readBlocked()) !== null,
+      );
+      const { reason, since } = await readBlocked();
+      assert.match(reason, /the clean-up could not be started: .*EAGAIN/);
+      starts = (await project.readLedger('blocked')).length;
+      await sleep(2_500);
+      assert.equal(
+        (await project.readLedger('blocked')).length,
+        starts,
+        'nothing starts meanwhile',
+      );
+      assert.equal((await readBlocked()).since, since);
+      const [newest] = await project.history(id);
+      assert.equal(newest.waiting.reason, 'last_run_not_cleaned_up');
+    } finally {
+      await project.limitProcesses(4_196);
+    }
+    await waitUntil('the clean-up is confirmed', async () => (await readBlocked()) === null);
+    await waitForLines('blocked', starts + 2);
+  });
+
   test('a command that kills everything it can reach harms nobody else', async () => {
     const started = await project.serviceStart();
     const [neighbour, killer] = await Promise.all([
@@ -150,6 +185,17 @@ describe('commands are kept apart', () => {
       ],
       [/another user/, ['--init', '--cap-drop=ALL', '--cap-add=SETGID', noNew], service],
       [/more rights/, ['--init', ...rights], service],
+      [/exactly the rights/, ['--init', noNew], service],
+      [
+        /cannot be cleaned up: the processes could not be ended/,
+        [
+          '--init',
+          ...rights,
+          noNew,
+          '--security-opt=seccomp=test/integration/seccomp.no-signals.json',
+        ],
+        service,
+      ],
     ];
     await Promise.all(
       cases.map(async ([reason, options, command]) => {
