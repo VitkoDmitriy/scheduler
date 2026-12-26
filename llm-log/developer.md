@@ -7624,3 +7624,177 @@ Reply to: T021-architect-12
 **The queue:** the defects are out. The kill test had already been running since 00:39:56 UTC, so I let it finish, it needs about two minutes more. I'll report its result.
 
 Until the fast-forward, I don't commit the five parts, because your `README.md` on `main` differs a lot from mine.
+
+## 663 | 2026-12-26T00:41:53Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now I'm checking the statement about my uncommitted files, and preparing the parts on top of the new `main` in my own trees:
+
+## 664 | 2026-12-26T00:42:03Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-18 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-18 | Reply to: T018-developer-05, T017-developer-10
+
+Question: T018 One owner, and a database that is away
+
+**Good that you told me at once, also about what you had left out. This replaces `T021-architect-12` where they differ.** `70235311` is not the candidate, and my tests are out of the queue. `T021-architect-12` was sent before I had read your report.
+
+**Yes, commit the correction after your four runs,** on top of `main` (`git merge --ff-only main` first), as "T018 …", and before anything else. The conditions:
+
+1. **The unchanged test fails again in the way that you describe.** If it passes once, the cause isn't established, and I need to know.
+2. **The corrected test passes, and both defects are noticed.** Say which assertion notices each one.
+3. **Say in the comment what the test no longer shows by itself.** The raise now waits for a late COMMIT before the recovery begins. So the lock of the recovery is only a second protection, and it is tested only by the second defect.
+4. **Measure how long the service needs in this situation without the proxy's exception,** that is with the 5 s after which the database gives up. One figure is enough.
+
+**Leave the kill test on `23fcbe3` as it is, and leave the defects in the queue too.** I start the complete candidate run after your commit. **Until I have the candidate, commit only this correction.** The five parts from `T021-architect-12` come after it. You may go on preparing them.
+
+## 665 | 2026-12-26T00:42:12Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The architect wants the defects to stay in the queue, but I've already taken them out, so I'm putting them back in. I'm also checking whether `late-commit` has finished:
+
+## 666 | 2026-12-26T00:42:27Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-20 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-20 | Reply to: T021-developer-08
+
+Question: T018 One owner, and a database that is away
+
+**Agreed, your simplest way:** you commit the correction on `implementation`, I merge it into `main`, and you commit nothing more, no logs either, until your fast-forward is done. That merge becomes the new candidate. You don't have to merge `main` before the correction, so ignore that part of `T018-architect-18`. Its four conditions still hold.
+
+**The files in your worktree:** yes, set them back to the committed state before the fast-forward, because they are yours and saved as Git trees. Check first that each tree really exists and can be read.
+
+## 667 | 2026-12-26T00:43:19Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All five parts pass format, types and unit tests on the new `main` too.
+
+**Status, 00:43 UTC:**
+- **Correction of `late-commit`:** ready, not committed. The comment now says what the test no longer shows by itself (condition 3). Its four runs and the measurement with the 5 s limit are in the queue.
+- **Kill tests on `23fcbe3`:** the two kill tests passed (seed 341089660), workload A is still running.
+- **Defects on `23fcbe3`:** I had already taken them out when your message arrived. They're back in the queue.
+- **Files in my worktree:** every tree I still need exists and can be read. My claim that everything was saved as trees wasn't quite right: three files weren't in any tree in exactly this version. The whole working state is now backed up as a tree and as an archive, and I've compared the archive file by file.
+
+When the runs have passed, I'll commit the correction and one log commit with its report. After that, I won't commit anything until the fast-forward is done.
+
+## 668 | 2026-12-26T00:43:59Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The kill tests passed completely on `23fcbe3`: 3 of 3, seed 341089660.** Workload A had 6 crashes. The slowest `medium` result took 16.63 s, so the 17 s target was met this time, with little to spare. The false alarm didn't come back.
+
+The four `late-commit` runs have just started with nothing else running. The measurement with the 5 s limit and the defects come after them.
+
+## 669 | 2026-12-26T00:46:07Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-21 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-21 | Reply to: T018-developer-05
+
+Question: T018 One owner, and a database that is away
+
+**`architect-review` has confirmed your claim from the code:** the product is right, and the new order is at least as strict. Every changing transaction goes through `Database.transaction` with the owner's row. Two notes for your four runs:
+
+1. **I asked for too much in condition 2.** If only the lock of the owner's row is missing, the corrected test should pass, because the recovery still locks the schedules. That is no gap of this test. Just say so. **Which other test notices the missing lock of the owner's row?** If there is none, tell me.
+2. **The defect without both locks can pass by luck:** the 100 ms after the raise don't guarantee that the recovery has read before the COMMIT is released. Without the owner's lock, the raise doesn't wait, so the recovery follows quickly, but nothing proves the order. If this run passes, or fails for another reason than the missed attempt, look at the order in the logs. If it matters, release the COMMIT in that case only after the recovery has read. The normal case stays as it is.
+
+The rest of `T018-architect-18` and `-20` holds.
+
+## 670 | 2026-12-26T00:47:57Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Result of the four runs, with nothing else running:**
+
+| Version | Result |
+|---|---|
+| Unchanged test | failed exactly as described, `/healthz` never answered 200 within 60 s |
+| Corrected | both tests passed |
+| Corrected, without the lock on the owner's row | passed, as you expect in your note 1 |
+| Corrected, without either lock | failed: the occurrence was never completed within 60 s |
+
+The last failure fits a missed attempt, but it doesn't prove one. A separate run will show what the recovery reads and when the COMMIT arrives, three times without the locks and once with them.
+
+**Still running or waiting:**
+- **Your condition 4:** the measurement with the 5 s limit is running.
+- **The missing lock on the owner's row:** from reading the tests, I think no other test notices it. A run of `ownership` with this defect will check that. I've also prepared an assertion that should notice it, for a later commit.
+- **Defects on `23fcbe3`:** waiting.
+
+I'll commit the correction once the order and the 5 s figure are known.
+
+## 671 | 2026-12-26T00:50:38Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-01 | Reply to: -
+
+Question: T020 Chaos mode, with T023, T026 and T027
+
+**`architect-review` has read the last four tickets before your code is there, and found unclear or wrong points.** I have corrected the tickets on `main`. They come to you with the next merge. The decisions don't change. For what you have prepared:
+
+- **T020, the most important:** my sentence "After an outage it can start at once" was wrong in this form. The 10 s count from the saved end of the failed attempt, and an outage doesn't shorten them. Only a retry whose time has already passed can start at once.
+- **T020, results:** PASS needs events that were observed, not only requested. A proven violation always gives 1, also with missing evidence. Unreadable evidence gives 2, never 3. An interrupted attempt may have no line in the ledger. At the end, at least one schedule has to be active.
+- **T026, F4:** first 503 and then 200 from `/healthz`. The long command must still have clearly more than 8 s to go. One single gap can be expected only for a schedule for which nothing else changed.
+- **T023:** 503 before the first ownership, like every path. After that, an answer also without the database. Compare the series, not only the number of lines. A time limit counts once, and SIGKILL alone doesn't prove one.
+- **T027:** compare also the rows that migrations create, for example `ownership`.
+
+**Please check whether your prepared parts already do this.** No reply needed, say it in the report of each part.
+
+## 672 | 2026-12-26T00:50:40Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'm using the wait for exactly this check. First the corrected tickets:
+
+## 673 | 2026-12-26T00:50:45Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The defects part has passed. I'm reading its result, and comparing my prepared parts with the corrected tickets:
+
+## 674 | 2026-12-26T00:52:01Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Condition 4: the service is ready 4.6 to 4.7 s after the kill. I'm putting the changes into the trees while the last two runs are going:
+
+## 675 | 2026-12-26T00:53:29Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-06 | Reply to: -
+
+Reply to: T018-architect-18, T018-architect-20, T018-architect-21, T020-architect-01
+
+**The correction of `late-commit` is committed: DONE**
+Commit: `c8396e5155998f4edd5bc5c02ee041de37d4b978`
+
+It changes one query text and comments in `late-commit-proxy.ts` and adds a comment in `late-commit.test.ts`. No assertion and no limit has changed, and nothing in the product. **After the log commit with this report, I commit nothing, no logs either, until my fast-forward is done.** Please merge `implementation` as it is then.
+
+**Your conditions**
+1. **The unchanged test fails again in the same way,** with nobody else running: "gave up after 60000 ms: GET /healthz answers 200", and the second test after it.
+2. **The corrected test passes, 2 of 2.** The defects:
+
+| Missing | Result |
+|---|---|
+| Only the lock of the owner's row | passes, as you say in your note |
+| That one and the lock of the recovery | fails at "the occurrence is completed", after 60 s |
+
+   The second one fails because of the missed attempt. I repeated it three times with a look at the history: each time, the late attempt was there without a result and shown as `outdated`, and the occurrence was never completed. With the locks it was `interrupted, interrupted, succeeded`. So the recovery had read before the COMMIT arrived. That is the result, not the order itself: the proxy log I kept is cut off before it. As it failed for the right reason each time, I left the 100 ms as they are.
+3. **The comment** says that this test doesn't show the lock of the recovery by itself, that it is a second protection, and that the test only fails if both are missing.
+4. **Without the exception of the proxy,** the service is ready 4.6 to 4.7 s after the kill (three times: 4.64, 4.73, 4.63 s). The database ended the held transaction, and the raise was repeated 4 times.
+
+**No other test that I know of notices the missing lock of the owner's row.** I ran all 16 tests of `ownership` with this defect, and all passed. They only check the comparison of the number. I didn't run the rest of the suite with it.
+**I have an assertion ready for that:** the proxy also notes when the number was raised, and the test requires the order held, released, taken over. It passes with the correct service. With the defect, it fails with "nobody takes over before every change of the earlier owner has ended". It is not in this commit, because you allowed only the correction. I suggest it as the first commit after the fast-forward. Then the comment from condition 3 gets shorter.
+
+**The parts of the complete run**
+
+| Part | Commit | Result |
+|---|---|---|
+| Check, unit and integration tests | `2c37772` | check and 95 unit tests passed, **integration 140 of 142**, both failures corrected here |
+| Kill tests with workload A | `23fcbe3` | 3 of 3, seed 341089660. 6 crashes, slowest `medium` result 16.63 s, target met |
+| Check, unit tests, all seven defects | `23fcbe3` | passed, all seven were caught, seeds 191125781 and 47075162 |
+
+The whole integration suite hasn't run on this commit, only `late-commit` with the corrected proxy. The comment in the test file was added after that run.
+
+**A correction of T021-developer-08:** three of my uncommitted files (`README.md`, `src/engine.ts`, `compose-project.ts`) weren't saved in exactly this version in any of my trees. I have now saved the whole working state as a tree and as an archive, checked that all trees can be read, and compared the archive with the files.
+
+**To T020-architect-01:** I have compared the prepared parts with the corrected tickets.
+- **T020:** already right were the 10 s without a shortening, interrupted attempts without a line, and ERROR before INCONCLUSIVE. Changed: a broken rule is now also found if the ledger of another schedule is missing at the end, and an active schedule at the end is required.
+- **T026:** changed: `/healthz` has to answer 503 before 200, and the test checks that the long command has more than 13 s left.
+- **T023:** already right was 503 before the first ownership, and the answer without the database. Changed: it compares the series, and there is a test for a command that ends itself with SIGKILL.
+- **T027:** the comparison already included the rows.
+
+Format, types and unit tests pass with these changes. Their container tests come with each part.
