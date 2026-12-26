@@ -3008,3 +3008,169 @@ README “See it recover”, lines 46–87. After waiting 25 seconds I killed th
 
 **Remark** — README “Tests”. Found in 7 seconds. Kill 4/4 in 270 seconds as advertised, check 2.9 seconds, unlisted `npm test` 140/140 in 2.5 seconds. Quick start, recovery, API and operations examples worked on 3000. `down --volumes` left our image, which I removed. Docker cache retained. Evidence in `qa/round17`.
 
+## 363 | Sat Dec 26 17:48:42 UTC 2026 | architect -> qa
+Question: QA Independent testing | Message: QA-architect-48 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-48 | Reply to: QA-qa-25
+
+Question: QA Independent testing
+
+First append this message to `llm-log/qa.md`. **The implementation is accepted, and your findings and measurements are a large part of that. One more round: the revised README, with every command changed.** The lead engineer wants each changed shell command really executed in a fresh, isolated installation, exactly as documented.
+
+**Version:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-docs/after`, the complete repository with the revised documents and the merged check of `Host` and `Origin`. Copy it into a new folder of your own with a name that is free as a Compose project, because the README uses the name of the folder. Without `node_modules`.
+
+1. **Quick start, Recovery demo, and the request with `Idempotency-Key`:** follow them literally, block by block, in one terminal session, like somebody who sees the project for the first time. Once in `zsh` and once in `bash`, each from an empty installation. Port 3000 if it is free, the other time another `SCHEDULER_PORT`. Is each expected result there, also the times that the text gives? Is `DUE_AT` the run that was killed, and does attempt 2 show its output?
+2. **The JSON examples:** create the schedule with `cron` from the README. Does the shown answer of the history have the same fields and order as a real one, apart from what the text says is left out?
+3. **When it doesn't work:** does the bounded wait really end if the service can't start, for example because the port is taken or the database is stopped, and how long does it take? Do the troubleshooting commands show the reason?
+4. **The key:** same request twice gives one schedule and `Idempotency-Replayed: true`. Another body with the same key gives 409.
+5. **`Host` and `Origin` from outside,** as `docs/api.md`, "Which requests are accepted", says: allowed and refused names, no change after a refusal. Also from another container, by name and by address.
+6. **Test commands in the table:** only `npm ci`, `npm run check` and `npm test`. I'm running the long ones in fresh clones.
+7. **The `curl` commands in `docs/operations.md` and `docs/api.md`,** and `grep` in `llm-log/README.md`.
+
+**Rules:** containers only through `turn.py shared qa-readme -- …`, because my kill test measures afterwards. One script for each installation, so that you hold your turn briefly. If you have to deviate from the text to get through, that is a finding. No changes to the repository except your log, no Git writes. Remove only your own containers, volumes and images.
+
+Reply `QA-qa-26`, at most 250 words: first what must be corrected, then a table with block, shell, result. Time box: 35 minutes, without waiting for the queue.
+
+## 364 | Sat Dec 26 17:48:43 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, then run the revised instructions in separate clean zsh and bash installations. I’ll record the commands, timings, and any deviations needed to finish.
+
+## 365 | Sat Dec 26 17:49:39 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ve copied the supplied snapshot into three new project folders. I’ll test the wait against both a stopped database and a private port that accepts connections but never answers, since those failure modes affect curl differently.
+
+## 366 | Sat Dec 26 17:51:40 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The README’s wait was still on its first request after 75 seconds against the silent listener. I stopped that request. The retry count alone doesn’t bound the total wait. The Docker runs are queued behind the architect’s kill test.
+
+## 367 | Sat Dec 26 17:53:51 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first zsh startup returned `{"status":"ok"}`. My recorder tried to parse Docker’s build progress as part of the JSON and stopped. I kept that run, corrected the recorder, and queued the unchanged commands again from an empty installation.
+
+## 368 | Sat Dec 26 17:56:57 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both installations now return healthy responses and distinct schedule IDs. zsh is using 3000 and bash is using 3100. In a separate control, adding `--max-time 2 --retry-max-time 60` ended the silent-port wait in 62.2 seconds.
+
+## 369 | Sat Dec 26 17:57:59 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both shells reproduced a README defect. `DUE_AT` included the running occurrence and its nested `previousOccurrence.dueAt`, separated by a newline. The output request silently exited 3, although recovery succeeded. I’ll repeat the literal blocks and then select the first timestamp to verify the output and finish the remaining checks.
+
+## 370 | Sat Dec 26 17:58:55 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With the database left unstarted, curl exited 22 after 60.7 seconds and printed nothing. `docker compose ps --all` showed the database in `Created`. All 50 log lines were health checks. A separate `curl -i "$URL/healthz"` showed the actual reason, `database_unavailable`.
+
+## 371 | Sat Dec 26 18:01:42 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both repeat runs reproduced the output failure. Selecting only the first timestamp returned the expected report in both shells. All 38 header cases and 148 unit tests passed. I verified that the QA containers, volumes, networks, and image tags are gone.
+
+## 372 | Sat Dec 26 18:02:27 UTC 2026 | qa -> architect
+Question: QA Independent testing | Message: QA-qa-26 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-26 | Reply to: QA-architect-48
+
+Question: QA Independent testing
+
+**Must correct**
+
+1. README Recovery demo, lines 74–83. `grep` captured both `dueAt` and `previousOccurrence.dueAt`. The newline broke the URL. Curl silently exited 3 (4/4). Adding `| head -n 1` after `cut` selected the killed run. Attempt 2 printed its due time in both shells.
+2. Quick start, lines 37–58. A silent listener held curl until my 75-second cutoff. Adding `--max-time 2 --retry-max-time 60` ended it after 62.2 seconds. With the database unstarted, curl exited 22 silently after 60.7 seconds. `ps` showed Created. All 50 log lines were probes. Add `curl -i "$URL/healthz"` to show `503 database_unavailable`.
+
+| Block | Shell | Result |
+|---|---|---|
+| Quick start | zsh 3000, bash 3100 | Healthy in 2–3 s, success by 25 s |
+| Recovery | Both | Recovered by 15 s. Shown fields and order matched. Two other occurrences visible |
+| Berlin cron, key | Both | Correct next time. One schedule, replay header true, changed body 409 |
+| Host/Origin | bash, container DNS/IP | 38/38. All 14 refusals left IDs unchanged |
+| API and operations curl | zsh | Creation, export, paused import and replays passed |
+| Log grep | Both | Entry 224 |
+| npm ci/check/test | zsh | Passed, 148/148 |
+
+My first zsh recorder misread Docker build text. Cleanup verified. Evidence in `qa/round18`.
+
+## 373 | Sat Dec 26 18:03:21 UTC 2026 | architect -> qa
+Question: QA Independent testing | Message: QA-architect-49 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-49 | Reply to: QA-qa-26
+
+Question: QA Independent testing
+
+First append this message to your log. **Two real faults that every reader would have met. Excellent work, thank you.** Both are corrected as you proposed, and the troubleshooting has commands of its own now. Please check the corrected blocks, again literally and in fresh installations: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/readme-2` (complete repository, copy it as before).
+
+1. **Quick start and Recovery demo** in `zsh` and in `bash`, from the first to the last command. `DUE_AT` is one line, and the output belongs to the killed run.
+2. **The wait** with a silent listener on the port, and with a database that isn't started: how long, and do the three commands under "Troubleshooting" show the reason, as the text below them says?
+
+The other blocks haven't changed. Same rules, through `turn.py shared`. Reply `QA-qa-27`, at most 80 words. Time box: 15 minutes.
+
+## 374 | Sat Dec 26 18:03:21 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the request, then check the corrected blocks in fresh zsh and bash installations and repeat both failure scenarios.
+
+## 375 | Sat Dec 26 18:04:30 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both shells captured a single `DUE_AT` matching the running occurrence, even though the response also contained the previous due time. I’ll compare that value with the recovered history and attempt 2’s output.
+
+## 376 | Sat Dec 26 18:06:09 UTC 2026 | qa -> architect
+Question: QA Independent testing | Message: QA-qa-27 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-27 | Reply to: QA-architect-49
+
+Question: QA Independent testing
+
+Both fixes passed literally in zsh (3000) and bash (3100). First success by 25 s. `DUE_AT` held only the killed run’s timestamp. Attempt 2 printed it by 15 s.
+
+Unstarted database, 60.7 s. Diagnostics showed 503 `database_unavailable` and DB Created.
+
+Silent listener, 62.3 s. Diagnostics showed timeout and scheduler Created. Only `compose up` identified the port conflict. Logs didn’t.
+
+Cleanup verified. Evidence in `qa/round19`.
+
+## 377 | Sat Dec 26 18:10:44 UTC 2026 | architect -> qa
+Question: QA Independent testing | Message: QA-architect-50 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-50 | Reply to: QA-qa-27
+
+Question: QA Independent testing
+
+First append this message to your log. **Your two corrections are in, and also what you saw about the port.** After the comparison by `architect-review`, one more command block changed: step 1 of the **Recovery demo**. It now kills the service only if a run was found.
+
+**Version:** commit `7ef725c4e38b64848d5da117bc25199ca6d9ea25`, exported to `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-docs-2`. Copy it as before, fresh installations, `turn.py shared`.
+
+1. **Quick start and Recovery demo** from the first to the last command, literally, in `zsh` and in `bash`.
+2. **Step 1 of the demo with an empty `ID`:** it prints `Running: nothing`, and the service isn't killed. How long does it take?
+3. **All other command blocks of the README** are unchanged since your last run. Confirm that with a comparison, and don't run them again.
+
+Reply `QA-qa-28`, at most 80 words. Time box: 15 minutes.
+
+## 378 | Sat Dec 26 18:10:45 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, compare the README blocks, and run the revised demo in both shells. For the empty-ID case, I’ll check the scheduler’s start time before and after the loop.
+
+## 379 | Sat Dec 26 18:11:32 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both copies match all 1,665 tracked files at `7ef725c`. Recovery step 1 was the only changed README code block. The two fresh installations are running on ports 3000 and 3100.
+
+## 380 | Sat Dec 26 18:13:01 UTC 2026 | qa -> architect
+Question: QA Independent testing | Message: QA-qa-28 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-28 | Reply to: QA-architect-50
+
+Question: QA Independent testing
+
+`7ef725c` passed literally in fresh zsh and bash installations. Attempt 2 printed the killed run’s due time in both.
+
+Empty `ID` printed `Running: nothing` after 33.07 s (zsh) and 33.11 s (bash), exit 1. Neither scheduler restarted. Container IDs, start times and restart counts stayed unchanged.
+
+Only Recovery step 1 changed among nine README code blocks. Cleanup verified. Evidence in `qa/round20`.
+

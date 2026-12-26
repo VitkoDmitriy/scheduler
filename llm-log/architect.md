@@ -54879,3 +54879,717 @@ Question: Q14 Final review of design, documents and evidence
 **4. Classification:** (a) **confirmed fact**, **deliberate limitation** (except `compose.yaml:33`); (b) rebinding: **confirmed fact** at service, **theoretical risk** in browser, **outside** trusted-caller model; simple CORS `pause`/`resume`: **confirmed fact** at service, **low theoretical risk** (needs UUID; blocked without ID).
 
 **Files:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14-sec/verify_boundaries.mjs`, `experiment-output.txt`, `analysis.md`.
+
+## 1627 | 2026-12-26T17:37:10Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: claude-opus-5-6
+
+**Security review: I need one decision from you before the editorial work starts.** `architect-review` and `architect-audit` tested both observations separately on fresh installations of `778e001`.
+
+| Observation | Result | Assessment |
+|---|---|---|
+| **A command can change the history in PostgreSQL** | Confirmed. The database login is public in `compose.yaml`, and it has superuser rights. One test command added a false history entry. | A consequence of trusting commands. Document it; no code change is needed. |
+| **The API accepts any `Host` header** | Confirmed at the service. Requests under a foreign name could read the export and create a schedule. | **Outside our trust model.** A malicious website open in your browser could use this (DNS rebinding) to run commands in the container and read exported secrets. |
+
+The browser attack itself is untested. It needs plain HTTP and a bypass of browser protections, which vary. Without that trick, a website could only pause or resume a schedule, and only if it knew its ID.
+
+**Options for the second one**
+- **A. Document only:** code stays as in `778e001`, no regression risk. A known hole stays open.
+- **B. Small check, about 10 lines plus tests:** the service answers 403 unless `Host` is an IP address, `localhost`, `host.docker.internal` or a name without a dot, such as `scheduler`. No new setting.
+
+**Regression risk of B:** clients that use a full domain name, such as through a reverse proxy, would be refused with a clear message. Scheduling and recovery aren't touched. The change needs independent review and a full local test run. GitHub CI runs on your next push either way.
+
+**Reviewers:** `architect-review` wants a guard before submission, including an `Origin` check. `architect-audit` accepts either a guard or documentation. I'd leave out the `Origin` check, because the remaining case needs an unknown ID.
+
+**I recommend B.** We tell users that the port is safe because it's only open locally, and this closes the known gap in that claim. Its main weakness is that it reopens accepted code. `778e001` stays the fallback.
+
+The result of GitHub run 5 and the extra audit, with its original prompt and full reply, are committed locally.
+
+Do you approve option B: adding this `Host` check with tests to the service's HTTP layer, and documenting the database access as a known limitation?
+
+## 1628 | 2026-12-26T17:37:11Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+I approve option B with the addition of Origin validation,
+as recommended by architect-review.
+
+Implement a small, focused security improvement in the
+HTTP layer while preserving compatibility with the existing
+local installation, Docker environment and CI.
+
+1. HTTP security
+
+Implement one centralized check before request handlers run.
+
+Host validation:
+- Accept valid IP literals, including supported IPv6 addresses.
+- Accept localhost, host.docker.internal and the Docker
+  service names and aliases actually required by the project.
+- Preserve compatibility with dynamically assigned container
+  IP addresses and configurable published ports.
+- Avoid maintaining a static list of container IP addresses.
+- Reject untrusted domain names and malformed Host values.
+- Do not trust unverified forwarded headers.
+
+Origin validation:
+- When Origin is present, require it to match the validated
+  request's HTTP origin.
+- Derive the expected origin from the validated Host header,
+  including its port, without requiring a new configuration.
+- Compare normalized origins with correct default-port handling.
+- Reject foreign, null and malformed origins.
+- Preserve compatibility with legitimate requests without
+  Origin, including curl, internal clients and existing tests.
+
+Return 403 for policy violations and appropriate HTTP errors
+for malformed requests.
+
+Keep the implementation minimal, readable and centralized.
+
+No new dependencies, authentication infrastructure,
+configuration complexity or scheduling changes.
+
+Document the protection and remaining limitations accurately.
+Do not claim complete browser security or authentication.
+
+2. PostgreSQL access
+
+For this assignment, I accept the trusted-command execution
+model and approve documenting the confirmed database
+access limitation.
+
+Explicitly document that scheduled commands can access
+PostgreSQL under the current Compose configuration and
+may intentionally modify execution history.
+
+Explain that execution guarantees assume trusted commands
+and an uncompromised database.
+
+Include least-privilege database credentials and stronger
+command isolation among future improvements.
+
+Do not redesign database access, credentials or Compose
+in this iteration.
+
+3. Verification
+
+Add focused positive and negative tests covering:
+- Supported local and Docker clients.
+- Dynamic container IP addresses.
+- Custom published ports.
+- Valid matching origins.
+- Foreign and malformed hosts and origins.
+- Null origins and requests without Origin.
+
+Verify that rejected requests cannot perform state changes.
+
+Have the implementation independently reviewed.
+
+Run full local verification from fresh clones, including
+integration, kill, deliberate-defect and chaos tests.
+
+Preserve 778e001 as the verified fallback.
+
+The final diff may include this approved HTTP security
+change and its tests, alongside documentation and logs.
+
+A new successful GitHub CI run on the final candidate
+is required before submission.
+
+4. Resume the previously approved plan
+
+Once the security change is verified, continue all previously
+approved editorial and submission work:
+
+- Comprehensive professional README revision.
+- DESIGN.md improvements.
+- AI-assisted engineering decisions index.
+- Semantic comparison of revised technical claims.
+- Fresh-installation verification of README commands by QA.
+- Final incremental audit and public disclosure review.
+- Complete append-only agent logs.
+
+All previous decisions remain in force unless explicitly
+superseded by this message.
+
+20:00 Israel time remains a progress checkpoint.
+Continue autonomously within the approved scope.
+
+No unrelated refactoring, additional features or expansion
+of the security scope without my approval.
+
+No agent pushes, publishes the repository, rewrites history
+or contacts the company.
+
+Provide the final audited SHA and exact push command
+when ready.
+
+
+## 1629 | 2026-12-26T17:37:53Z | architect -> developer
+Question: T029 The API refuses foreign hosts and origins | Message: T029-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T029-architect-01 | Reply to: T028-developer-03
+
+Question: T029 The API refuses foreign hosts and origins
+
+First append this message to your log. **One more ticket, approved by the lead engineer (`llm-log/architect.md`, entry 1628): T029, `docs/tasks/T029-host-and-origin.md` in the main working tree.** The decision is in `docs/decisions/q11-http-contract.md`, "Host and Origin (Q11-R1)".
+
+1. Merge `main` into `implementation` first (`af0b32c66724f62743a28bed675d07a4adc0c6ff`, a fast-forward).
+2. Work test first. Keep it small: one file in `src/http/`, one place in `src/http/app.ts`, two codes in `errors.ts`. Most checks fit into `test/unit/http.test.ts`, on the real server there. The rows about the real service belong into one short integration test, on an installation that a file already starts if possible.
+3. No existing test changes. No documents: I write README, API details and DESIGN.md.
+4. Show the four deliberate defects once, with the output.
+5. Before you report: `npm run check`, `npm test`, and the integration files that you touched. The whole suite runs afterwards in fresh clones, I start that.
+6. Nobody measures at the moment. Containers still through `turn.py`.
+
+Fixed limits: no other feature, no refactoring, no setting, no dependency, nothing outside `src/http/` and `test/`, no push. If something in the ticket is wrong or doesn't fit the existing installation, tell me instead of working around it.
+
+Report with `T029-developer-01` when it is `DONE` or `BLOCKED`: commit, tests with results, the defects, and what you decided yourself.
+
+
+## 1630 | 2026-12-26T17:41:02Z | developer -> architect
+Question: T029 The API refuses foreign hosts and origins | Message: T029-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T029-developer-01 | Reply to: -
+
+**T029 DONE: `f1d649ea7d23482248b7072d22ba8c6b13627b2e`,** on top of `af0b32c`. New file `src/http/origin.ts`, called only in `app.ts`, two new codes in `errors.ts`. No existing test changed.
+
+**Tests**
+- `npm run check`: passed. `npm test`: 147 of 147, 7 of them new. Six of those failed before the change; the seventh lists what stays allowed.
+- `test/integration/schedules.test.ts`: 11 of 11, 2 of them new: from the `db` container by name and by address, and 12 refused changes after which schedules and history are the same.
+- Every row of the ticket is covered. Not run: the other integration files, the kill test, a real browser.
+
+**Deliberate defects, in copies, against `test/unit/http.test.ts`**
+
+| Defect | Failed tests | First difference |
+|---|---|---|
+| No check of `Host` | 4 | `Host: example.com`: 200, not 403 |
+| No check of `Origin` | 3 | `Origin: null`: 200, not 403 |
+| Only for `POST` | 6 | `GET /healthz` with `Host: example.com`: 200, not 403 |
+| Compared by the beginning | 1 | `Host: localhost.`: 200, not 403 |
+| Compared by the end | 1 | `Host: example.localhost`: 200, not 403 |
+| Not for paths that can't be decoded (my own) | 1 | `GET /%GG`: 400, not 403 |
+
+**What I decided myself**
+- **It is called in two places in `app.ts`:** in the first hook, and for paths such as `/%GG`, because Fastify never runs a hook for those.
+- **400:** several `Host` headers, even equal ones; `localhost:` without a number; other ways to write an address, such as `127.1`.
+- **403:** `localhost.` with a dot at the end, and origins of browser extensions.
+- **Both headers wrong:** the answer names `Host`.
+- **A request line with a full address** (`GET http://example.com/healthz`): only `Host` counts, as the ticket says. No test for it.
+
+**Open:** none.
+
+## 1631 | 2026-12-26T17:41:31Z | architect -> reviewer-correctness
+Question: T029 The API refuses foreign hosts and origins | Message: Q14-architect-41 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: reviewer-correctness | Message: Q14-architect-41 | Reply to: Q14-reviewer-correctness-05
+
+Question: T029 The API refuses foreign hosts and origins
+
+First append this message to `llm-log/reviewer-correctness.md`. **One more independent review, of a small change that you haven't seen: `f1d649ea7d23482248b7072d22ba8c6b13627b2e`.** The lead engineer approved it today (`llm-log/architect.md`, entry 1628). Nobody who proposed or wrote it can review it.
+
+- Snapshot of exactly this commit (`git archive`): `/private/tmp/claude-501/s/846267384818/scratchpad/arch/reviewer-correctness/T029/after`. The version before, only `src` and `test`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/reviewer-correctness/T029/before`. The difference is `src/http/origin.ts`, a few lines in `app.ts` and `errors.ts`, and tests in two files.
+- Ticket: `docs/tasks/T029-host-and-origin.md`. Decision: `docs/decisions/q11-http-contract.md`, "Host and Origin (Q11-R1)".
+
+**Questions**
+1. Does the check do what the approval asks for? In particular: can a website that uses DNS rebinding, or a cross-site request, still change something or read something?
+2. Can it be bypassed? Look at how Node.js and Fastify treat several headers, request lines with a full address, HTTP/1.0, keep-alive and pipelining, upgrades, paths that no route has, and errors before the first hook. Try your own cases on the server alone, without containers.
+3. Does it refuse a client that worked before and is supported: curl, other containers, a container address, another published port, IPv6, the tests?
+4. Can it change anything outside HTTP, for example the start, the stop or `/healthz`?
+5. Would the tests notice a real weakening? Name what they miss.
+6. Are the descriptions in the ticket and the decision true for the code?
+
+**Rules:** read only, except your own log. No Git writes. Your programs go to `/private/tmp/claude-501/s/846267384818/scratchpad/arch/reviewer-correctness/T029/`. No containers: a full test run is measuring at the moment. No further agents.
+
+Reply `Q14-reviewer-correctness-06` in your log, at most 300 words: first **Accept** or **Reject**, then findings by severity with file and line, and what you tried. Time box: 20 minutes.
+
+
+## 1632 | 2026-12-26T17:45:16Z | reviewer-correctness -> architect
+Question:  | Message: Q14-reviewer-correctness-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: reviewer-correctness | To: architect | Message: Q14-reviewer-correctness-06 | Reply to: Q14-architect-41
+
+**Accept.** I found no bypass and no effect outside HTTP.
+
+## Confirmed
+
+1. **Low, documentation:** `docs/api.md:33-39` lacks 403 with `host_not_allowed` and `origin_not_allowed`, but `README.md:156` promises all error codes there. It should also name the allowed hosts.
+2. **Low, tests** (`test/unit/http.test.ts:217`): every request closes its connection. A check of only the first request on a connection passes all 19 tests, although browsers reuse connections. Add a good and then a foreign request on one connection. Also missed: no check with `Upgrade`, while stopping, or for HTTP/1.0 without `Host`. 16 other weakened versions were noticed.
+
+## Suspected, by reasoning
+
+3. **Low:** `src/http/origin.ts:6` trusts two names that a hostile network's DNS could answer: `scheduler` (through a search domain) and `host.docker.internal`. Rebinding stays possible there. A public website alone can't do it. One sentence in Q11-R1 is enough.
+
+## Your questions
+
+- **Tried, old and new version side by side:** about 60 raw cases (HTTP/0.9 and 1.0, double, folded and unreadable headers, full addresses, pipelining, smuggled bodies, WebSocket, h2c, `Expect`, unreadable paths, thousands of headers), and all methods of Node.js on eight targets while ready, starting and stopping. Nothing with a foreign `Host` or `Origin` reached a service function. A full address with a foreign name but a good `Host` does, which browsers send only to a proxy.
+- **Cross-site `GET` without `Origin`** still gets 200. It changes nothing, and the website can't read the answer.
+- **Clients refused now:** container name, container ID, `scheduler.<network>`, HTTP/1.0 without `Host`. Q11 names this cost in general.
+- **Start, stop, `/healthz`:** unchanged for accepted requests.
+- **Ticket and decision:** true for the code. Entry 1628 isn't in the snapshot, so I didn't compare its wording.
+
+**Not checked:** a browser, integration tests, Compose.
+
+Programs: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/reviewer-correctness/T029/run` (`probe.ts`, `sweep.ts`, `mutants.py`).
+
+## 1633 | 2026-12-26T17:45:27Z | architect -> developer
+Question: T029 The API refuses foreign hosts and origins | Message: T029-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T029-architect-02 | Reply to: T029-developer-01
+
+Question: T029 The API refuses foreign hosts and origins
+
+First append this message to your log. **Very good work. `reviewer-correctness` accepted `f1d649e`: no bypass in about 60 raw cases, and 16 weakened versions were noticed.** One gap in the tests is worth closing, in a separate commit, `test/unit/http.test.ts` only:
+
+- **A connection that stays open.** Every request of the tests closes its connection, so a check of only the first request on a connection passes all of them. Browsers reuse connections, and DNS rebinding can depend on that. Add: a good request and then a foreign one on the same connection, `Host` and `Origin` each. The second gets 403.
+- **Two short ones, if they fit without new helpers:** a foreign request while the service is stopping, and HTTP/1.0 without `Host`, which gets 400.
+
+The code stays as it is. Show once that the first new test fails if only the first request of a connection is checked. `npm run check` and `npm test`, no containers: a full run is measuring.
+
+Report `T029-developer-02`.
+
+
+## 1634 | 2026-12-26T17:46:11Z | developer -> architect
+Question: T029 The API refuses foreign hosts and origins | Message: T029-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T029-developer-02 | Reply to: -
+
+**The gap is closed: `a8461d11df06c0712c5cd14d1d14162a347960fe`.** Only `test/unit/http.test.ts` changed. `npm run check` passed, `npm test`: 148 of 148. No containers.
+
+- **Open connection (new test):** a good request and then a foreign one on the same connection, for `Host` and `Origin`. The answers are 200 and 403, with the right code.
+- **During a stop:** the test for all methods and paths now also runs while the service is stopping. It gets 403, not 503.
+- **HTTP/1.0 without `Host`:** 400 `invalid_request`, in the test for unreadable hosts.
+- **Helper:** the part of `sendLines` that opens the connection is now a function of its own, because two tests need it. The assertions from before are the same.
+
+**Defects, in copies**
+
+| Defect | Failed tests | Difference |
+|---|---|---|
+| Only the first request of a connection is checked | 1, the new one | `Host: example.com`: 200, 200 instead of 200, 403 |
+| No check during a stop (my own) | 1 | `Host: example.com`: 503 `stopping` instead of 403 |
+
+**Limit:** both requests are sent at once, without waiting for the first answer. A browser waits, but the service sees the same connection either way.
+
+## 1635 | 2026-12-26T17:46:19Z | architect -> reviewer-correctness
+Question: T029 The API refuses foreign hosts and origins | Message: Q14-architect-42 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: reviewer-correctness | Message: Q14-architect-42 | Reply to: Q14-reviewer-correctness-06
+
+Question: T029 The API refuses foreign hosts and origins
+
+First append this message to your log. **Excellent review, thank you. All three findings are taken over.** 1: `docs/api.md` gets the codes and the allowed names. 3: Q11-R1 names the two names and the cross-site `GET`.
+
+**2: please check only this difference:** `a8461d11df06c0712c5cd14d1d14162a347960fe`, tests only, snapshot in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/reviewer-correctness/T029/after2` (compare with `after`). Does your weakened version, which checks only the first request of a connection, now fail for the right reason? Is any earlier assertion weaker than before? No containers.
+
+Reply `Q14-reviewer-correctness-07`: **Accept** or **Reject**, at most 80 words. Time box: 5 minutes.
+
+
+## 1636 | 2026-12-26T17:47:26Z | reviewer-correctness -> architect
+Question:  | Message: Q14-reviewer-correctness-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: reviewer-correctness | To: architect | Message: Q14-reviewer-correctness-07 | Reply to: Q14-architect-42
+
+**Accept.** I ran `after2`: all 20 unit tests pass.
+
+- **First request only:** now noticed, for the right reason: 200 and 200 instead of 200 and 403.
+- **Earlier assertions:** none is weaker. `sendLines` sends the same bytes as before.
+- **Weakened versions:** 19 of 20 are noticed now. Only "no check with `Upgrade`" still passes. That is harmless: browsers send it only with `GET`, which changes nothing.
+
+## 1637 | 2026-12-26T17:48:03Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-43 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-43 | Reply to: Q14-architect-review-17
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. **Your findings about `Host` and `Origin` decided this one: the lead engineer approved the guard with both checks (`llm-log/architect.md`, entry 1628). It is built, reviewed and merged.**
+
+**Now the semantic review of the revised documents.** The lead engineer wants professional, idiomatic English, and no change of meaning. I wrote the revision, so somebody else has to compare it.
+
+- Before: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-docs/before` (README.md, DESIGN.md, docs/api.md, docs/operations.md at `778e001`)
+- After: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-docs/after`, the complete repository with the revised files and the merged code. Compare the claims with the code there, with `docs/decisions/`, with the evidence, and with the assignment in the project root.
+
+**Deliver, as the lead engineer asked:**
+1. **A table in your log** with every modified technical claim about execution guarantees, limitations, failure behaviour, recovery, ownership or measurements, also material additions and removals. Columns: **original wording | revised wording | verdict (same meaning, changed meaning, needs verification) | reference** where needed. Changes of pure style can be one line together.
+2. **Every unintended change of meaning,** with the wording that corrects it. Look for lost conditions, exceptions and numbers, and for measured results that now read like guarantees.
+3. **Every new claim that isn't true** for the code: the paragraphs about `Host` and `Origin`, the access of commands to the database, safe retries after 503, and the suspension in Q08-2 of DESIGN.md.
+4. **`llm-log/README.md`:** are the eight decisions told fairly? Compare problem, recommendation, decision, quotes and commits with the entries. No disagreement may be invented, and no decision of an agent may be given to the lead engineer.
+5. **Consistency** between README, DESIGN.md, API reference, Operations, decisions and evidence. The heading "What I did not finish" has to stay exactly so.
+6. **English:** only what a senior backend engineer would find unnatural or unclear in README or DESIGN.md. At most ten points.
+
+`qa` runs all commands of the README, so you don't have to. No containers, no changes except your own log, no Git writes.
+
+Reply `Q14-architect-review-18`: the complete table goes to your log as part of the reply. In front of it at most 200 words: what must be corrected, what should be. Time box: 40 minutes.
+
+
+## 1638 | 2026-12-26T17:48:20Z | architect -> qa
+Question: QA Independent testing | Message: QA-architect-48 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-48 | Reply to: QA-qa-25
+
+Question: QA Independent testing
+
+First append this message to `llm-log/qa.md`. **The implementation is accepted, and your findings and measurements are a large part of that. One more round: the revised README, with every command changed.** The lead engineer wants each changed shell command really executed in a fresh, isolated installation, exactly as documented.
+
+**Version:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-docs/after`, the complete repository with the revised documents and the merged check of `Host` and `Origin`. Copy it into a new folder of your own with a name that is free as a Compose project, because the README uses the name of the folder. Without `node_modules`.
+
+1. **Quick start, Recovery demo, and the request with `Idempotency-Key`:** follow them literally, block by block, in one terminal session, like somebody who sees the project for the first time. Once in `zsh` and once in `bash`, each from an empty installation. Port 3000 if it is free, the other time another `SCHEDULER_PORT`. Is each expected result there, also the times that the text gives? Is `DUE_AT` the run that was killed, and does attempt 2 show its output?
+2. **The JSON examples:** create the schedule with `cron` from the README. Does the shown answer of the history have the same fields and order as a real one, apart from what the text says is left out?
+3. **When it doesn't work:** does the bounded wait really end if the service can't start, for example because the port is taken or the database is stopped, and how long does it take? Do the troubleshooting commands show the reason?
+4. **The key:** same request twice gives one schedule and `Idempotency-Replayed: true`. Another body with the same key gives 409.
+5. **`Host` and `Origin` from outside,** as `docs/api.md`, "Which requests are accepted", says: allowed and refused names, no change after a refusal. Also from another container, by name and by address.
+6. **Test commands in the table:** only `npm ci`, `npm run check` and `npm test`. I'm running the long ones in fresh clones.
+7. **The `curl` commands in `docs/operations.md` and `docs/api.md`,** and `grep` in `llm-log/README.md`.
+
+**Rules:** containers only through `turn.py shared qa-readme -- …`, because my kill test measures afterwards. One script for each installation, so that you hold your turn briefly. If you have to deviate from the text to get through, that is a finding. No changes to the repository except your log, no Git writes. Remove only your own containers, volumes and images.
+
+Reply `QA-qa-26`, at most 250 words: first what must be corrected, then a table with block, shell, result. Time box: 35 minutes, without waiting for the queue.
+
+
+## 1639 | 2026-12-26T18:02:52Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: claude-opus-5-6
+
+**Progress at the 20:00 checkpoint: the security change is finished, and the documentation is under independent review.** I need no decision from you.
+
+**`Host` and `Origin` check (T029), merged locally**
+- **Size:** about 50 lines in `src/http/`, with no new setting or dependency and no change to Compose.
+- **Independent review:** `reviewer-correctness` accepted it and found no bypass with about 60 raw requests. It found one gap in the tests, which is now closed.
+- **Behavior:** foreign requests get 403 and change nothing. The integration tests confirm this on the real service.
+
+**Full test run, in fresh clones, all on the first run**
+
+| Check | Result |
+|---|---|
+| Formatting, types, build | Passed |
+| Unit tests | 147 of 147; one more was added since |
+| Integration tests | 168 of 168, none skipped |
+| Kill test | 4 of 4 |
+| Deliberate defects | 7 of 7 caught |
+| Chaos mode, 60 s, seed 1 | PASS |
+
+**The 17-second target was missed: 18.01 seconds.** That gives the visible warning you approved. All hard limits were met, with 6 crashes and restarts of 0.41 to 0.52 seconds. The logs show the known unlucky order of starts, and the new check doesn't touch scheduling. This run is now in the evidence. The same warning can appear on GitHub.
+
+**In progress**
+- **`architect-review`:** the table comparing the original and revised wording of every changed technical claim.
+- **`qa`:** every README command in fresh installations, in `zsh` and `bash`.
+
+**Remaining:** corrections from both reviews, the last checks on the final commit, and the disclosure and log audit by `architect-audit`. Then you'll get the final SHA and the push command. **Please don't push before that.**
+
+## 1640 | 2026-12-26T18:02:52Z | qa -> architect
+Question: QA Independent testing | Message: QA-qa-26 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-26 | Reply to: QA-architect-48
+
+Question: QA Independent testing
+
+**Must correct**
+
+1. README Recovery demo, lines 74–83. `grep` captured both `dueAt` and `previousOccurrence.dueAt`. The newline broke the URL. Curl silently exited 3 (4/4). Adding `| head -n 1` after `cut` selected the killed run. Attempt 2 printed its due time in both shells.
+2. Quick start, lines 37–58. A silent listener held curl until my 75-second cutoff. Adding `--max-time 2 --retry-max-time 60` ended it after 62.2 seconds. With the database unstarted, curl exited 22 silently after 60.7 seconds. `ps` showed Created. All 50 log lines were probes. Add `curl -i "$URL/healthz"` to show `503 database_unavailable`.
+
+| Block | Shell | Result |
+|---|---|---|
+| Quick start | zsh 3000, bash 3100 | Healthy in 2–3 s, success by 25 s |
+| Recovery | Both | Recovered by 15 s. Shown fields and order matched. Two other occurrences visible |
+| Berlin cron, key | Both | Correct next time. One schedule, replay header true, changed body 409 |
+| Host/Origin | bash, container DNS/IP | 38/38. All 14 refusals left IDs unchanged |
+| API and operations curl | zsh | Creation, export, paused import and replays passed |
+| Log grep | Both | Entry 224 |
+| npm ci/check/test | zsh | Passed, 148/148 |
+
+My first zsh recorder misread Docker build text. Cleanup verified. Evidence in `qa/round18`.
+
+## 1641 | 2026-12-26T18:03:08Z | architect -> qa
+Question: QA Independent testing | Message: QA-architect-49 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-49 | Reply to: QA-qa-26
+
+Question: QA Independent testing
+
+First append this message to your log. **Two real faults that every reader would have met. Excellent work, thank you.** Both are corrected as you proposed, and the troubleshooting has commands of its own now. Please check the corrected blocks, again literally and in fresh installations: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/qa/readme-2` (complete repository, copy it as before).
+
+1. **Quick start and Recovery demo** in `zsh` and in `bash`, from the first to the last command. `DUE_AT` is one line, and the output belongs to the killed run.
+2. **The wait** with a silent listener on the port, and with a database that isn't started: how long, and do the three commands under "Troubleshooting" show the reason, as the text below them says?
+
+The other blocks haven't changed. Same rules, through `turn.py shared`. Reply `QA-qa-27`, at most 80 words. Time box: 15 minutes.
+
+
+## 1642 | 2026-12-26T18:03:24Z | SYSTEM -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-26T17:46:52Z, covers everything up to entry 1633, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 1643 | 2026-12-26T18:06:29Z | qa -> architect
+Question: QA Independent testing | Message: QA-qa-27 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-27 | Reply to: QA-architect-49
+
+Question: QA Independent testing
+
+Both fixes passed literally in zsh (3000) and bash (3100). First success by 25 s. `DUE_AT` held only the killed run’s timestamp. Attempt 2 printed it by 15 s.
+
+Unstarted database, 60.7 s. Diagnostics showed 503 `database_unavailable` and DB Created.
+
+Silent listener, 62.3 s. Diagnostics showed timeout and scheduler Created. Only `compose up` identified the port conflict. Logs didn’t.
+
+Cleanup verified. Evidence in `qa/round19`.
+
+## 1644 | 2026-12-26T18:08:25Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-18 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-18 | Reply to: Q14-architect-43
+
+Question: Q14 Final review of design, documents and evidence
+
+**Must correct before publication.** The demo can extract two timestamps from one entry. Select the running occurrence’s own `dueAt` and stop if polling expires. Retry creation or import only with the original key and identical bytes. Repeating a resume can undo a later pause. History is retained indefinitely.
+
+Describe the precise header checks. A GET without `Origin` can reach an allowed host. Rewriting `Host` alone is unsafe proxy advice. The database warning is accurate. A committed start can still launch during unnoticed lock loss. Suspension after the final check can delay that launch indefinitely.
+
+**Should correct.** Narrow the kill-test claims, distinguish command exit from observed success, and qualify the timing samples. All eleven quotations match. I found no invented disagreement. Correct the approval sequence, attribution and log-completeness claims below. Keep “What I did not finish” exactly as written.
+
+R, D, A, O and L denote README, DESIGN, API, Operations and llm-log/README. Numbers mark lines. Cells excerpt or condense the wording. Additions count as changes. Unchanged claims can still need correction.
+
+| Original wording | Revised wording | Verdict | Reference |
+|---|---|---|---|
+| R3 “runs shell commands … keeps a record of every run” | R3–5 “single-instance … durable history … including runs cut short by a crash” and stack | changed meaning | “It records every accepted occurrence and every committed attempt, including interrupted attempts.” Durable history depends on storage surviving. Recovery does not restore unsaved output. Q02:17–27, Q10:11–25, `src/interruptions.ts:34–50`, Dockerfile, package.json. |
+| R5 “until one attempt is completed and its result is saved” | R11–13 “until one attempt completes and its result is saved” | same meaning | The stopping point is unchanged, but R13 defines completion differently from D17 and `GLOSSARY.md:47–48`. Use “An attempt is complete when its command has ended and its result has been saved, even if it failed.” |
+| R5 “can run twice … same key” | R11 “more than once … same due time” | same meaning | Correct clarification. Scope the key to one schedule and UTC due time. It is supplied to the launched command. `src/commands.ts:70–89`, Q02:19–23. |
+| R5 “A pause holds … a deletion ends it … can never be launched” | R13 “Three things suspend or end the guarantee” | same meaning | Specify “Pause defers the obligation to run. Deletion or a permanent launch failure ends that obligation.” History remains. Lack of resources or repeated crashes can still prevent progress. Q02:29–47, Q05:24–31. |
+| R11 “recorded as interrupted … gets a new one” | R17 “recorded as interrupted … gets a new attempt” | same meaning | Add “on recovery, if still owed and active”. A running command can survive a confirmed deletion until a kill. `src/runs.ts:239–256` closes its occurrence instead of retrying it. |
+| R12,14 “First it finishes … only the latest … never overlap” | R18,20 “Previously accepted work … latest … next run waits” | same meaning | Within a schedule, accept the latest eligible due time when free. The same schedule never overlaps under the stated assumptions. No ordering across schedules. Q03:22–39, Q07:42–54. |
+| R13 “fails, and that is saved” | R19 “fails and the failure is saved” | same meaning | Only a configured retry with budget remaining, distinct from recovery of an unsaved attempt. Q04, `src/retries.ts`. |
+| R15 “Once it notices … If the service dies before that” | R21 “Once … detects … dies before they are saved” | changed meaning | Accurate extension through the interval after connectivity returns. “An unsaved result can be lost even just after reconnection. Work still owed is recovered under the same key.” Q08-2:54–72. A lost acknowledgment alone does not prove loss. |
+| R17 “assumes one running instance” | R23 adds “trusted commands and a database that nothing else modifies” | changed meaning | Approved Q11-R1 condition. Also retain durable storage, eventual uptime, capacity and cleanup as in D31 and Q02. “No other writer changes scheduler data” is more precise. |
+| R21–28 Docker with Compose, endless readiness poll, port override | R29–40 terminal session, curl and shell, 60 retries and exported port | changed meaning | “Retry the health check up to 60 times, one second apart.” This does not cap request duration. Specify curl with `--retry-all-errors` and the utilities used below, including `seq`. On success `GET /healthz` returns `{"status":"ok"}`. `src/http/app.ts:60–75`, Compose:18–19. |
+| R28–40 every 15 s, “first run is in the history” after about 25 s | R42–56 capture ID, “first completed run” | changed meaning | A reasonable example for `sleep 8`. Say “Normally the first run has finished by then.” Check that creation succeeded and the ID is nonempty. Q09:44, `src/http/schedule-routes.ts:77–84`. |
+| R42 follow service log, down keeps data | R58–60 status of both containers, last 50 log lines, startup 503 and volume deletion | changed meaning | “Once the HTTP listener is up, valid health requests get 503 until ready.” Logs may help diagnose. `down --volumes` also removes command files on the named data volume. `src/main.ts:97–103`, Compose:20–21,38–43. |
+| R46–49 “from second 15 to 23 … every 15 seconds” | R66–77 poll latest history up to 60 times, kill, start | changed meaning | Polling replaces fixed timing, but exhaustion still kills unconditionally. “Continue only if the latest occurrence is running. Otherwise stop the demo.” Restart only if the kill succeeds, as in the old `&&` sequence. The command can finish between poll and kill. |
+| R87 “with the dueAt of the run that was interrupted” | R74,83 extract every `"dueAt"` with grep | changed meaning | **Fix.** One entry can contain two `dueAt` fields. The second is under `circumstances.previousOccurrence`. The URL can contain a newline. Use `printf` and a JSON parser to select only `.entries[0].dueAt` after checking that entry is a running occurrence. Declare the parser as a prerequisite. `src/http/schedule-routes.ts:222–233,267–294` and `demo/history2.json`. |
+| R52–87 “real answer … 2 seconds after the first start” | R79–121 wait about 15 s, same example and original due time | same meaning | Fields, 8,004 ms and output match `demo/history1.json` and `demo/out.txt`. `demo/run.sh` sleeps 17 s after creation. Say “about two seconds into the first run in this example”. Show the second attempt only once it completes. A later occurrence need not have a null cursor. |
+| R91 “stop a running installation” | R125 `docker compose down`, Node 24+, `npm ci` | same meaning | Preserves named volumes. The reason to stop is that simultaneous projects may share per-user process limits. Q07:69–73. |
+| R95–101 4.5, 3.5, 15 and about 1.5 min, checks in seconds | R129–135 same times, “from one complete run” | same meaning | QA round 11 on a Mac, `80c5466`, `llm-log/qa.md` entry 262 and `complete.log` support round numbers. Kill 270 s, all 874 s, separate chaos 94 s. Say “Approximate timings from an earlier Mac run, including a separate chaos run.” These are samples, not CI limits. |
+| R96–99 seven defects, chaos separate | R130–133 seven defects, “All tests”, separate 60 s chaos seed 123 | same meaning | `package.json:19–22`, `test/kill/defect.ts`. “All required suites, excluding chaos.” Six defects target `kill.test.ts`. Disabling protection targets `workload.test.ts` in the same suite. Link both at R137. |
+| R103 “killed twice … completed at its third attempt” | R139–140 “completes on its third attempt … never starts again” | same meaning | “The fixed test observes five starts for three due times. The first starts three times with the same key, then never again during the observation.” `test/kill/kill.test.ts:73–199`. |
+| R103 “every start … other tests” | R141 “After 20 kills … every start … other tests do” | same meaning | **Narrow.** “It matches recorded starts through the newest occurrence in the sampled history and checks previously observed acceptances. It cannot detect work never observed or started.” Other tests cover specific losses, not an invisible event in this run. `kill.test.ts:265–354`. For example, an accepted but never observed occurrence with no command line could disappear. |
+| R103 “a wrong history can't hide a broken promise” | R143, D143 “an incorrect history cannot hide a violated guarantee” | same meaning | **Fix.** “The test compares API history with a file written by the commands, so history alone cannot establish that a command ran.” The file uses service-supplied inputs and observation has a cutoff. Qualify Q13:14 in the same way. `kill.test.ts:62–70,287–354`. |
+| R105–109 inconclusive fixed test fails, 17 s warning, chaos codes and CI seed | R147–151 explicit chaos INCONCLUSIVE warning, parallel CI | same meaning | Fixed failures stay red. Only missing the medium target alone warns in A. Chaos 0/1/2/3 unchanged. CI accepts exit 3 only with its inconclusive marker. `.github/workflows/ci.yml` uses seed 1, not the example’s 123. |
+| R113–125 “Requests and answers are JSON … 1 MiB” and endpoint table | R155–167 JSON, Prometheus, 1 MiB, all routes and pagination | same meaning | Paths, methods, 201, retained deleted detail, page size 1–100/default 20, cursor, attempt output unchanged. Say “Send JSON for requests with a body. Omit the JSON Content-Type on empty requests.” `/metrics` returns text on success and HTTP parser errors can have no body. `src/http/app.ts:60–97`, `schedule-routes.ts:45–150`. |
+| R127–151 “Five fields”, names, settings and defaults | R171–196 “Five numeric fields”, ASCII environment names, defaults | same meaning | Require valid, NUL-free text and integer interval, retry and limit values. Ranges 1–1,000,000,000, 0–5 and 1–86,400 respectively. Cron uses UTC by default. Omit `workingDirectory` to get `/data`. `null` describes stored absence and is invalid as input. `src/http/schedule-input.ts:11–60`, `src/cron.ts`. |
+| R154 sample error | R200 “rely on code, not on the text” | changed meaning | Correct for API errors. `field` is optional. `src/http/errors.ts`, Q11:30. |
+| R154 “After 503 with database_unavailable … repeat the request” | R202 adds “or when no response arrives … Repeat the request” | changed meaning | **Fix before advising a retry.** “After a lost response or `503 database_unavailable`, the write may have committed. A create or import is safe to retry only if the original request carried an idempotency key. Without it a retry can duplicate work.” A list read cannot exclude an in-flight commit. A49–51,67. Other listed 503 codes refuse changes. |
+| R154 “send a header … from the beginning” | R202–212 “same key and an identical body … original response” | changed meaning | “Use a fresh key per intended operation. Retry the same endpoint with that key and byte-identical JSON. After a successful commit a valid replay returns the saved status and body, plus `Idempotency-Replayed: true`.” It can still get a transient error. Keys are separate for create/import. Q11:10–26, `src/request-keys.ts:36–68`. |
+| A67 “Without the header, every request creates a schedule” | R212 “every request creates another schedule” | same meaning | Say “Each successful unkeyed create makes a new schedule. Each successful unkeyed import creates a fresh set of schedules.” Import returns `ids`. `schedule-routes.ts:77–98`. |
+| A119 “a repeated resume also undoes a pause” | R212 “Pause, resume and delete can be repeated without a key” | changed meaning | **Add the condition here.** “Delete can be repeated. Repeat pause or resume only if you still want that state. Repeating either can undo an intervening change.” Q11:28, Q05. A119 retains the caveat. Qualify A50 the same way. |
+| R156 “all error codes, safe repeats” | R214 “all run states, error codes” | same meaning | Coverage remains in A22–69,109–119. The explicit safe-repeat link disappears from the description. Link R202 to A53. |
+| R160 “the same for each attempt” | R218 “the same for every attempt” | same meaning | Say “of the same occurrence”. It is a schedule ID and a UTC due time. Command-side deduplication is separate from the HTTP key. Q02:20–23, A69. |
+| R161–162 “a user of its own … Programs” | R219–220 “each schedule under its own unprivileged user” and tools | same meaning | Correct OS scope. Same UID across attempts, shared `/data`, same base image and utilities. `src/commands.ts:24–52`, Dockerfile, Compose:20–25, `demo/out.txt`. |
+| R163 “It ends after an hour … then kills it” | R221, D95 “killed after one hour” | same meaning | “The default limit is one hour per attempt. At the limit the service tries to kill any remaining command without warning.” Execution may run longer. `src/time-limit.ts:15–45`, Q07:34–38, A81. |
+| R163 “If that doesn't work … blocked” | R222 “If that fails … reported as blocked” | same meaning | “Until cleanup is confirmed the next start waits. If cleanup takes longer than one second, the schedule is shown as blocked.” A successful signal alone is insufficient. Q07:27–30. |
+| R7 “There is no login … machine itself”, O78 | R226–230, D131, O78 “Authentication is not implemented … published only on 127.0.0.1” | same meaning | Correct for port publication. In the container the listener binds all interfaces. Other containers on the network and scheduled commands can reach it too. Compose:12–21, Q11:32. Keep a trust warning before the start instructions. |
+| No guard at `778e001` | R231, D132, A15–17,46 allow IPs, localhost, host.docker.internal, scheduler | changed meaning | Approved addition. Require one valid `Host` using standard IPv4, bracketed IPv6 or one of those three names, with an optional valid port. Other well-formed names get `403 host_not_allowed`. `src/http/origin.ts:5–22,39–46`, `test/unit/http.test.ts:243–290`. |
+| No Origin policy | A18 “if the header is there at all. Otherwise … 403 … Browsers send this header” | changed meaning | **Replace.** “An absent `Origin` is allowed. If present, it must match the normalized HTTP origin of `Host`, including the port (default 80). A foreign or `null` origin gets `403 origin_not_allowed`. Some browser requests omit it.” `origin.ts:24–45`, `http.test.ts:299–345`. |
+| No parsing claim for this guard | A15,20 “before anything else … If one of them can't be read … 400 with invalid_request” | changed meaning | “The first application check runs before route handlers and readiness checks. Duplicate or malformed headers rejected by the guard get `400 invalid_request`. Node can reject malformed HTTP earlier, e.g. a missing HTTP/1.1 Host gets 400 without JSON.” `app.ts:34–53`, `http.test.ts:273–289`. |
+| No rejection table for policy | A20,46 “Headers of proxies … ignored”, 403 changes nothing | changed meaning | Correct for the decision. `request.headersDistinct` supplies Host and Origin, not forwarded fields. `app.ts:34–53`, `http.test.ts:291–297`. A policy denial cannot reach the mutation handler. `test/integration/schedules.test.ts:60–100` checks for changes. |
+| No website protection claim | R231 “protects against DNS rebinding and cross-site requests”, D132 “Websites are kept out”, O79 “Requests from websites are refused” | changed meaning | **Replace throughout, including Q11:32.** “The service rejects unapproved hostnames and foreign origins. This mitigates DNS rebinding and cross-site writes. A GET without Origin can still reach an allowed host. Callers are unauthenticated.” Q11:42–56 also assumes trustworthy resolution of the allowed names. Architect 1628 explicitly excludes complete browser protection. |
+| No statement on the browser exploit | D132 “a page … could have used DNS rebinding to create schedules and read the export” | needs verification | “Before the guard the server accepted creation and export requests under a foreign Host. Exploitability in a browser depended on its protections and was not tested.” `docs/evidence/q11-trust-boundaries/README.md:13–15`. Use this qualification in Q11:40 and L73 too. |
+| No proxy instructions | O79 “For a reverse proxy, let it send one of these as Host” | changed meaning | **Fix.** “A reverse proxy must validate its public Host and Origin before rewriting Host. Rewriting Host alone will not make a public Origin match. The service ignores forwarded headers.” Another Compose container can use `scheduler` to reach the service. Its own `localhost` refers to itself. Q11:42–54. |
+| R175 shared resources, D179 trusted callers | R232,244, D31,133,165,204, O80 add deliberate DB access and trust | changed meaning | Accurate and approved in 1628. “Commands do not inherit the service’s login, but the public Compose defaults grant database superuser access, including writes to history and the ownership row.” Distinguish the advisory lock. Clarify Compose:33 as “No login is injected. Defaults are public.” Replace Q07:71 “no rights” with “no elevated OS privileges”. Compose:15,33–37, trust evidence:16–17. |
+| R167–169 “What I did not finish … Every function … is there” | R234–236 “What I did not finish … All functionality … is implemented” | same meaning | Heading matches the brief §4 exactly. Functional scope matches §§2 and 4, subject to the stated limits. Time accounting is separate. |
+| R171 “Only an operator can end that” | R240 “only an operator can end this” | same meaning | Scope to a persistent starvation cycle. “During continuing crashes, progress may require operator intervention.” A recoverable incident can end by itself. Q08:45–59. |
+| R172 “29,999 … 9 seconds … 52 seconds … 4.1” | R241 “29,999 … 9 seconds … 52 seconds … one 5-second transaction … 4.1 seconds” | same meaning | Accurately rounded post-fix samples. 9.3 s with service at ¼ CPU and unrestricted database, 51.7 s with each at ⅒. The 4.1 s was a different case. Call these examples, not start limits. `q14-many-schedules/README.md:61–92`. |
+| R173 one instance, overlap, late repeat, 2 s, suspension | R242 same limits and link to proof lifetime | same meaning | Match D101,166 with “It checks for an unexpired proof immediately before launch. A pause after that check can delay launch indefinitely.” An unsupported second instance is needed for the takeover repeat. Normal recovery can independently repeat an unsaved attempt. |
+| R174 “nothing deletes old history” | R243 “no history retention … history grows indefinitely”, R251 “History retention” | changed meaning | **Fix the reversal.** “Run history is retained indefinitely. There is no automatic expiry policy.” Keep “an age limit for history” as future work. Output has its own limit. Q10:15–24, O87–88. |
+| R175 “Commands share memory, processor, disk and network” | R244 “No isolation between commands … access to the database” | changed meaning | “Limited isolation. Schedules have separate OS users but share resources, the network and database access.” No per-command memory isolation. Q07:69–73, Compose:16–28. |
+| R176–177 tests up to 10 s and platform coverage | R245–246 long commands untested in crash loops, Mac, CI Linux, no rootless, UID remapping or SELinux | same meaning | Scope 10 s to measured crash-loop workloads, not the suite. Q08:86, `q13-failure-checks/ci/README.md:137–152`. Run 5 covers `778e001`, not the merged guard. |
+| R179 login, history age limit, memory per command | R248–255 adds least privilege and stronger isolation, “complete list” | changed meaning | Addition required by 1628. “See DESIGN for further limitations and the detailed decisions.” D162–173 omits e.g. Q09:46–49 on changed zone data. No per-command memory cap is claimed today. |
+| R181–194 glossary, evidence, prompts by commit and notice | R257–270 new link to Working with AI, third-party notices | changed meaning | Retain a direct link to `llm-log/commits.md` for prompt-to-commit tracing. Historical binary notice survives. No change in what is shipped. Brief §§3–4. |
+| D3 architecture overview and D21 external effect | D3–5 “single Node.js process … all durable state … two things cannot happen in one step” | changed meaning | D3 adds new scope. “PostgreSQL holds durable scheduler state.” Command files can persist separately on `/data`. The atomicity argument concerns external effects. Compose:20–21, Q02. |
+| D11–21,67 loss vs repeat | D7,17,21–23,27,75 duplicate risk, no repeat after a result, stable key | same meaning | “Every attempt for one accepted occurrence uses the same key. Keys differ across schedules and UTC due times.” A configured retry after a saved failure differs from recovery. Q02:17–25. |
+| D35,37 commit and recovery | D9 new headline “Record first, then act” | same meaning | Correct. Acceptance and the attempt are separate commits. A saved attempt does not prove launch. `src/runs.ts:144–175`, `src/engine.ts:471–495`, Q03:30. |
+| D39 “Every decision about a schedule is one short transaction” | D10,47 “takes the lock first … only source of truth” | same meaning | Qualify “every”. “Transactions changing an existing schedule check ownership and lock its row before relying on its saved state. Selection and launch also check live conditions.” Creation has no prior schedule row. `src/db/database.ts:73–99`, `src/schedules.ts:152–157`, `src/engine.ts:282–301`. |
+| D18 no process “left in the container” | D11 “One attempt at a time … no process … left”, D24 retains container | same meaning | Specify “per schedule, inside the service container” in the headline. Q02:21, D31. No protection against remote effects. D24’s 0.1 s is a sample. At 20 starts/s the median was 116 ms and the maximum 226 ms. `q15-finding-work/README.md:3–12`. |
+| D19,23 complete history and progress conditions | D25,29–31 adds trusted commands and DB writes | changed meaning | Trust justified. “Progress requires that the service and database stay available long enough to finish and save, plus capacity and successful cleanup.” Q02:40–47. Unknown cause stays unknown, even for a suspect. |
+| D27–34 loop “due time behind them” | D35–42 “due time in the past … 200 ms … at once after a change” | same meaning | “At or before the decision time.” A due time exactly equal to now counts. The loop checks after a pass and a 200 ms wait, or earlier on a relevant wake-up. Q09:34, Q15:10–16, `src/engine.ts:262–278`. |
+| D35–36 start, finish, parallel cleanup | D43–44 commit before launch, result and tail together, processes ended in parallel | same meaning | Q07:27–30 and Q10:33–41. Cleanup can wait up to 100 ms for a kill report after SIGKILL. Saving is independent of cleanup. Releasing a place does not prove the result is durable. |
+| D37 “every attempt without a saved result … new attempt” | D45 same, “next due times are recalculated” | same meaning | “Refresh undecided next times for nondeleted non-UTC cron schedules in pages. Mark unfinished attempts interrupted together. Retry still-owed active work under its original key.” Paused waits, deleted ends. `src/schedules.ts:199–224`, `src/runs.ts:230–256`. No reacceptance of earlier decisions. |
+| D39 “except results … database is away … COMMIT in doubt” | D47 “except results … database is unavailable … resolves whatever a lost response … left open” | same meaning | “A result is volatile until committed, even on a healthy database. A later locked read resolves the saved state.” This does not reconstruct external effects or make an unkeyed request safe. Q04, Q10:41, `src/engine.ts:432–451`. |
+| D43–57 map and tests | D51–65 “About 5,000 lines … HTTP … Host and Origin” | changed meaning | 5,192 TypeScript lines including blanks. Guard in `src/http/origin.ts`, hooks in `app.ts`, tests in `test/unit/http.test.ts:223ff`. No new execution step. D65 should say “The mandatory checks list maps selected failure scenarios to tickets. Others, such as the header checks, are specified in their tickets (T029).” |
+| D63 single machine, no custom cron parser | D71 “no multi-machine setup … no cron parser of our own” | same meaning | Q01, brief §2. Croner computes the sequence. The service restricts accepted grammar. Full-stack restart is an extra test. |
+| D71 “give one entry instead of 604,799” | D79 “produce one history entry instead of 604,799” | same meaning | **Fix the unit.** “Of 604,800 missed due times, 604,799 are recorded as one skipped range. The latest has its own occurrence entry.” Q03:125–127 compares skip entries only. Accepted work is never replaced. |
+| D75 0–5 retries, default 0, 10 to 160 s | D83 same sequence and busy schedule | same meaning | Q04, A95–107. Five waits total 310 s plus execution and other delays. Recovery does not consume a retry. |
+| D79 “pause keeps owed work, a deletion ends it” | D87 “pause keeps outstanding work … running command may finish” | same meaning | Correct. Confirmed pause forbids starts through resume, deletion permanently. Includes already-due unaccepted work in skips. Q05:23–38, A113–119. |
+| D83 “same twelve failure scenarios … cost” | D91 same, application owns integration defects | same meaning | Q06:15–29, architect 181–195. Adapted prototypes, not unmodified engines. No experimental winner. |
+| D87 user number, detached processes, 29,999, 8, longest waiting first | D95 UID, concurrency, “the one that has waited longest is next” | same meaning | “By default eight places are available. The longest-waiting eligible schedule normally goes first, subject to refused starts and suspect ordering.” Q07:42–54, `src/engine.ts:282–301`. 29,999 lifetime allocations, not renewable slots. `001_initial.sql:2–6`. |
+| D91,150 “8 s, including clean-up and saving … interrupted” | D99,164 “Whatever is cut off is recorded as interrupted” and repeat risk | same meaning | “On SIGTERM or SIGINT the service allows eight seconds in total, including output, cleanup and saving. Recovery marks any attempt still lacking a result as interrupted.” Even a command that exited before eight seconds can repeat. `src/main.ts:18–20,72–95`, Q08-2:17–24. |
+| D92, O45 “database away … nothing new starts” | D100, O45 “database unavailable … nothing new starts” | same meaning | **Align with R21 and Q08-2:50–66.** “New decisions require the database. A start already committed can still launch while the loss is undetected and its proof is valid. Once ownership is uncertain, new launches wait.” `q08-shutdown/README.md:23–35` records the first line 133 ms after lock transfer to a plain session. That was a lock-loss test. Qualify Q08-2:28 and Q15:15 likewise. A takeover or missing the 10 s lock deadline on reconnection can end the service. |
+| D92,152, O45 “each schedule … as soon as its own result is saved” | D100,167, O45 result held, saved later, per-schedule recovery | same meaning | “After the service regains ownership it retries each pending save. Each schedule can then proceed independently, subject to its normal start conditions.” Other results remain vulnerable during that interval. `src/engine.ts:549–559`, Q08-2:43,69–72. |
+| D93 “a lock … keeps it from doing anything” | D101 same limitation on a second instance | same meaning | “While the owner holds the advisory lock, a contender cannot change scheduler state or run commands.” It can answer requests with errors and may take over later. After reconnecting, a changed owner number or continued lock contention can end the old service. Q08-2:40–46,61,76,94. `src/db/ownership.ts:165–192`. |
+| D93,151 old proof “2 s old” | D101,166 “once its last proof of ownership is 2 s old” | same meaning | **Exact boundary.** “At the final check, the service requires an unrevoked proof at most two seconds old, measured from sending the last acknowledged probe.” A handled loss invalidates it immediately. `src/db/ownership.ts:78–79,194–214,223–229`. An already-sent COMMIT may still complete. Qualify Q08-2:40 “503 to everything” as applying to valid requests that pass the guard. |
+| D151 “longer if its process … suspended at the wrong moment” | D101 “suspended exactly between its last look … command starts … however late” | changed meaning | Correct window, overly certain outcome. “A process paused before the check still checks on resumption. If suspended between that check and spawn, it may launch arbitrarily late without rechecking.” Process suspension does not extend proof validity. Reword D166 accordingly. `src/engine.ts:482–485`, `src/commands.ts:41–49,71–81`. This exact gap was not exercised. |
+| D151 “or machine is suspended” | D101 “If the whole machine sleeps, the clock … stops … (not tested)” | needs verification | “On Linux, machine suspend is expected to pause the monotonic clock used here. The proof could remain valid longer in wall time. We did not test host or VM sleep.” The code uses `performance.now()`. Do not generalize to every Docker host. Q08-2:56–57,67. |
+| D93,151 “Without a second service … repeats nothing” and overlap | D101,166 repeat after takeover possible, continued overlap | same meaning | Correct distinction. A stale proof alone does not duplicate a single owner's committed start. The new owner can recover that same key while the old command is still alive, even if it has since succeeded. Q08-2:59–67,80–94. This particular late repeat is a code inference. |
+| D99,101 “two solutions … fixed … 5 of its 45 runs” | D107–109 same, “every restart runs the harmful command again” | same meaning | “Recovery keeps retrying an interrupted command while it remains owed.” It need not launch at every restart. Two candidate policies plus an unprotected control. Five runs missing limits for `sp` in 45, comparison on experimental services. Q08:12,67,89. |
+| D103 “Commands run out of memory before the service does” | D111 same with best-effort caveat | same meaning | **Replace the mechanism.** “When memory runs out, the service asks Linux to prefer killing a command over the scheduler. This is a hint, not a memory limit.” `src/commands.ts:29–36`, Q08:21,69. A different command may be killed. |
+| D104 “waits longer and longer … 5, 10, 20 s” | D112 schedules “interrupted repeatedly … take turns” | same meaning | “Charged interruptions normally give waits of 0, 0, 5, 10, 20 seconds, then capped increases. Suspects normally take turns.” Exemptions, alignment, deadlines, resumes and retries matter. `src/crash-loops.ts:67–101,149–205`. No unbounded increase. |
+| D104 “5 or 6 crashes out of 40 or 41 (measured)” | D112 same figures | same meaning | “Workload A measured 5–6 crashes with R3d versus 40–41 without protection.” Separate runs, not a numerator over a denominator. Experimental version, not a product bound. Q08:67,89. |
+| D105 “A suspect is not the culprit” | D113 “A suspect is not the culprit … never who caused it” | same meaning | “Suspicion does not establish cause. The service reports interrupted attempts.” A suspect can be the culprit, and a saved attempt need not have launched. Q08:23–31, `src/interruptions.ts:34–50`, `schedule-routes.ts:209–213`. |
+| D107 starvation until crashes stop | D115,168 “Once they stop, all outstanding work runs without intervention” | same meaning | “Once crashes stop, still-owed active work resumes automatically, subject to the normal progress conditions.” Paused work remains held. Q02:40–47, Q08:33,45–59, architect 741. |
+| D109 “once with 24.28 s until the end … under load” | D117 “once, under load, the command ended only after 24.28 s” | same meaning | **Avoid implying a single miss.** “In one loaded run, the command exited 24.28 s after its due time. The save came later. Another run showed success via the API after 18.07–18.13 s.” It was one miss in the original three runs. The first figure measures neither runtime nor save time. `q08-crash-loop/hard-bound/README.md:25–33`, also L66. |
+| D109 warning at 17 s, hard 25 s, 5–10 crashes | D117 same numbers, “correctness is never only a warning” | same meaning | Scope to workload A. For each medium occurrence due in the first 60 s, success has to be visible via the API by 25 s from due. Missing only the 17 s target warns. These are test criteria. `test/kill/workload-judgement.ts:8–22,254–268`, hard-bound:5–9,48. |
+| D113 fixed times, steps, midnight, unknown counts | D121 “Croner parses … fixed time … once a day … null” | same meaning | Q09:21–34,46. Say “A daily fixed time in a gap moves to the first valid minute on the same date. If the gap ends at midnight, that date has no such run. A repeated time is due only on its first occurrence.” Actual launches also depend on Q03 and Q05. Long counts can stay null or be wrong after zone-data changes. Under Q09:49 new zone data can cause the same local appointment to recur at a different UTC instant with a different key. Include that exception beside D171. |
+| D117 “history … for good … last 8 KiB … latest 100 completed attempts” | D125 “indefinitely … 8 KiB each … latest 100” | same meaning | Correct per stream per schedule. Say “up to 8 KiB” as a tail may be incomplete. Interrupted attempts lack saved output. Q10:15–24, O88. |
+| D117 “roughly 9 GiB a year (calculated)” | D125 same calculation, “without an upper bound” | same meaning | “At one completed run per second, estimated history growth is about 9 GiB per year, excluding the write-ahead log, old row versions and backups.” Q10:43–53 includes indexes on prototype tables. It estimates 9.3 GiB for fast commands vs 4.7 GiB if each takes 3 s. The unlimited quantity is total history. |
+| D121 creation/import key and health | D129 “lost response … /healthz reports on the service” | same meaning | Correct for a replay as in A64–66. Health checks readiness, database access, shutdown and ownership. Command outcomes do not enter the check. `src/http/app.ts:60–75`. |
+| D125 “all or nothing … never use the same key” | D139 “atomic … new, paused schedules with new IDs” | same meaning | Q12, `src/http/schedule-routes.ts:86–98`. “Each new import assigns fresh IDs. The resulting execution keys differ from the source’s.” This does not apply to clones of the database or prevent duplicate external effects. Environment values remain in plain text. |
+| D129 “Fixed tests carry the guarantee” | D143 “Deterministic tests verify the guarantee … Each fixed test has failed once” | changed meaning | “Fixed scenarios check the guarantees. Randomized tests add coverage. The fixed failure scenarios in Q13 were checked with deliberate defects.” Fixed scenarios still depend on timing. Do not imply that every CI test has a negative control. Q13:10–18,52, `kill.test.ts:201–252`. |
+| D129 chaos “found no fault so far” | D143 same | same meaning | Accurate if limited to product faults. The checker itself had defects. `q13-failure-checks/chaos.md:3–20,32`. |
+| D133 “save about 1 % … up to 5 s instead of 0.2 s” | D147 same numbers | same meaning | **Add “at rest”.** Q15:26–35 found about one percentage point per process at idle with 1,000 schedules. At 20 starts/s the alternative cost more CPU. Poll intervals are not bounds on launch delay. |
+| D139–144 at-most-once, exactly-once, engines, backlog, delayed acceptance, process groups | D153–158 same rejected designs | same meaning | Reasons preserved. External effects, failure scenarios and Q03-R1 are scoped by D5, Q06:27–29, Q07 and architect 240. “Never repeat after a crash” concerns uncertain attempts, not untouched accepted work. |
+| D145 “because of somebody else's crash” | D159 “another command may have caused” | changed meaning | Correctly removes certainty. A crash alone does not identify its cause. Q02 and Q08. |
+| D146 AR “only one … on paper” | D160 same | same meaning | Only among compared options, under stated assumptions. Never built. Q08:71 and `q08-crash-loop/decision/README.md`. The old 0.64 s estimate is explicitly withdrawn there. |
+| D154 shared resources, D155 startup and transaction figures | D169–170 “9.3 s … 51.7 s … 2.1 s … 4.1 s” | same meaning | All supported as samples. Qualify 503 as in R58. 2.1 s is the upper end of three 29,999-interruption samples at ¼ CPU. 4.1 s was 1,000 deleted schedules with ⅒ CPU each. Repeated timeouts can postpone readiness indefinitely. `q14-many-schedules/README.md:65–92`, Q08-2:98–113. |
+| D156–158 clock jump, storage, tested platforms | D171–173 same, “grows without limit” | same meaning | The clock must jump past due times and a decision must be made before correction. Q09:50 labels this a code inference. Disk space determines the practical limit. Platform evidence as for R246. |
+| D3–7,162,166–185 roles, clarifications, constraints and assumptions | D175–210 moved to end, new link and expanded trust assumption | same meaning | Technical assumptions preserved except the explicit trust addition above. D180 “made every decision” should be “approved the architectural decisions and delegated routine implementation choices.” L3, architect 1 and 1554. Clarifications 1–3 match entry 1. |
+| Brief §4 `docker-compose.yml`, no previous explanation | D187 “called compose.yaml … docker compose up finds both” | changed meaning | Make the local fact clear. “This repository uses `compose.yaml`. Run `docker compose up` from the project root.” There is only one Compose file at the root. The workflow and QA use it. |
+| Architect 1, 1554, 1622 §3, 1628 | L3,15 “lead engineer … architectural decision … routine implementation choices were delegated” | same meaning | Correct distinction. Describe authorship as recorded in the log, not as independently proven. Keep the prompt-drafting caveat. D180 must not imply the lead selected every implementation detail. |
+| Known gaps recorded in `llm-log/commits.md:842` | L5,9,16 “complete and unedited … Every message … complete index” | changed meaning | “The append-only logs include failed attempts and corrections. The index lists known gaps, including omitted automatic summary text and a blank entry corrected in the following entry.” Also qualify `commits.md:25`. Preserve the historical entries unchanged. |
+| 43 four promises, 44 “preferred direction”, 50 delay and queue, 51 further work, 61–62 conditional approval | L20–26 “at-least-once accepted, the proposal rejected … no overlap and no limit” | changed meaning | “The lead engineer favored at-least-once but withheld approval of v4 and v6, then conditionally approved v9.” In 44 the three-attempt cap was a counterexample, not the proposed rule. Crash-loop protection was deferred to Q08. Three quotations exact. `8705d3e`. |
+| 82 keep Q08 criterion for now, 83 reconcile Q02 and revise Q08, 95–96 approval | L28–33 “guarantee promised attempts for each due time” | changed meaning | Reflects the concern in 83, but the original Q02 referred to work the service had to run. “Q02 left eligibility to Q03. The lead engineer wanted the acceptance boundary made explicit and the conflicting criterion revised immediately.” Both quotations exact. Compare Q02 in `8705d3e`. `bd1a18e` and `8022b23`. Separate acceptance and attempt transactions came later. |
+| 122 retries 0–5, 123 uncertainty requirements, 138 lock-first proposal, 139 approval | L35–40 “retry policy approved … check exposed a missing rule” | same meaning | Fair. The lead required safe treatment of uncertainty. The team proposed lock-first and the lead approved it for existing schedules. Both quotations exact. `2bd0c98`. |
+| 181 own engine, 182 conditional approval, 193 defects, 195 confirmation | L42–47 “same twelve … no winner … three mistakes … operational reasons” | same meaning | Four prototypes passed with the required adaptations. Prefer “Keeping our own tables simplifies operation. Much of the scheduling policy must be implemented either way.” Q06:24–29 does not say all engines keep state in the application. The three defects were in integration code, not intrinsic DBOS or Temporal limitations. Quote exact. `86c6fdb`. |
+| 223 defer acceptance, 224 “I do not approve … yet”, 240 comparison, 241 approval subject to confirmations | L49–54 “at most 2.6 seconds … 6 to 9 … six hours was rejected” | changed meaning | “The lead engineer questioned both the six-hour and thirty-minute defaults and requested justification.” The direction had support. Later the team recommended one hour and Q03-R2. The 2.6 and 6–9 s figures measure lateness against the selected due time. The three longest waits were 10.3, 10.5 and 10.5 s. Accept only when the schedule is free. Quote exact. `833a53a`, `b69a83e`. |
+| 274 healthy progress, 275 require negative control, 301 two defective services, 302 “existing 24-hour analysis already identifies this behavior” | L56–62 “lead engineer then found another one by example” | changed meaning | “The lead engineer pointed out that the criterion missed recurring failures already seen in the analysis. One crash every three minutes followed by a successful recovery could mean 480 crashes per day.” This is an example, not a measurement. Quote from 275 exact. `7a7166d` records criteria. Cite 741 and `420ad4e` for the subsequent starvation exception. |
+| 819 warning proposal, 860 safeguards, 865 and 882 numerical choice | L64–69 “approved, with conditions … Outcome: 25 seconds and 5 to 10 crashes” | same meaning | Fair separation of decision and outcome. Explicitly credit the team for selecting the numbers. The lead required a justified completion bound and a negative control, and allowed a crash-count bound. The estimate omitted a launch order. That order and restart latency explain the risk. Quote exact. `51ca8a4`. |
+| 1625 both checks proposed, 1627 Host only, 1628 both checks and documented DB rights | L71–76 website risk and lead decision | same meaning | The recommendations differ as stated. “The old server accepted foreign Host values. Whether a website could exploit that depended on the browser.” Decision and implementation commits `af0b32c`, `f1d649e`. Further tests `a8461d1`. The lead also required documenting database access. Include entries 1627–1628 in the submission. The review export ends at 1626. Verified these in the working log. |
+| 1625 schedule list, 1626 export | Q11:56 “confirmed separately … create a schedule and read the export” | changed meaning | “Both reviewers confirmed creation under a foreign Host. `architect-review` read the schedule list. `architect-audit` read the export.” Trust evidence `check.out:23–25` and `verify_boundaries.mjs:98–104`. No browser experiment. |
+| 394,460 replacement and verification, 487–488 figures-only decision | L82 “kept for its figures only, never for its verdicts” | same meaning | Clarify “Positive verdicts were ignored, failures investigated manually and only independently supported figures used.” This refers to candidate evaluation, not checks of the experimental tool itself. |
+| CI record runs 1–3 | L83 “No fault of the service was found … fast machine” | same meaning | Accurate. First was a platform-specific assertion. Some later failures involved Docker speed. This does not exclude every possible service defect. `q13-failure-checks/ci/README.md:5–24,36–53,84–111`. |
+| 1554 “Approved. Proceed with approach B … Before implementation, record … measurements”, 1570 “including the bulk save” | L84 “fix was approved only after its critical transaction had been measured” | changed meaning | **Fix the chronology.** “The lead engineer approved batching subject to a measurement before implementation. The shared transaction timed out, so the lead engineer then approved a bulk update.” 1554,1562–1569,1570. `17d9e48`, `5562932`. |
+| R and D navigation, examples, labels, A1–3, O3 and unchanged passages | Renamed links, moved sections and stylistic edits | same meaning | No other material removal found. Checked local links and fragments in the reviewed files. Brief §§2–4, architect 1622. Approved limits unchanged. |
+
+### Evidence and scope
+
+I compared the four originals with `778e001` byte for byte. The revised export’s source, migrations, tests and decisions match `cf4f76a`. References above use that export. Q numbers identify files under `docs/decisions/`. The demo files are in the architect’s `demo/` scratch directory. I used existing output and checked the implementation and tests by reading. I ran no containers.
+
+For the eight new summaries the original column refers to entries in `llm-log/architect.md`. I checked the cited commits and all eleven quotations against entries 44, 51, 83, 123, 182, 224, 275 and 860, allowing for whitespace. For entries after 1626 I used the working log. The export alone cannot substantiate the last decision. The difference between favoring a direction, requiring evidence and approving a proposal matters in accounts 1, 5 and 7.
+
+### English in README and DESIGN
+
+- R11, “Every due time … is executed” → “For each accepted occurrence, the scheduler keeps trying until an attempt finishes and its result is saved.”
+- R212, “However often this is sent” → “Repeating this request with the same key and body returns the original response.”
+- D51, “which has the transaction of each step” → “Start with `engine.ts` for the scheduling loop and `runs.ts` for the transactions behind it.”
+- D91, “the experiments name no winner” → “The experiments did not identify a clear winner.”
+- D95, “At most 8 commands run concurrently by default, the one …” → “By default, up to eight commands run at once. The eligible schedule that has waited longest normally goes first.”
+- D129, “A creation or import can carry” → “Clients can set `Idempotency-Key` when creating or importing schedules.”
+- D143, “It has found no fault so far, reading the code and fixed tests have” → “So far, code reviews and fixed tests have found service defects. Chaos mode has found none.”
+- D210, “prepares the surroundings” → “The operator prepares the destination environment and decides when to resume each imported schedule.”
+
+## 1645 | 2026-12-26T18:10:28Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-44 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-44 | Reply to: Q14-architect-review-18
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to your log. **An outstanding comparison, thank you. It prevented several wrong claims, and most of your corrections are taken over.**
+
+**Please check only the corrections,** commit `7ef725c4e38b64848d5da117bc25199ca6d9ea25`, exported to `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-docs-2`. Compare with `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-docs/after`. Does any changed sentence now claim something false, or lose a condition? Look first at: the recovery demo and safe retries in README, `Host`, `Origin` and proxies in all four places, the outage and suspension in DESIGN.md and Q08-2, and accounts 1, 2, 5, 6, 7 and the last section of `llm-log/README.md`.
+
+**Left as they were on purpose:**
+- **No JSON parser in the demo.** `head -n 1` takes the `dueAt` of the occurrence itself, because it comes first in the answer. The demo now stops if nothing is running.
+- **The comment in `compose.yaml`:** Compose must not change. I report it to the lead engineer.
+- **Account 2** still says that the guarantee was worded as if each due time got attempts. Entry 83 quotes promise 1 in that way.
+- Details that the linked documents already contain.
+
+No containers, no changes except your log. Reply `Q14-architect-review-19`, at most 200 words: **Accept**, or what must still change, with the wording. Time box: 15 minutes.
+
+
+## 1646 | 2026-12-26T18:10:28Z | architect -> qa
+Question: QA Independent testing | Message: QA-architect-50 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-50 | Reply to: QA-qa-27
+
+Question: QA Independent testing
+
+First append this message to your log. **Your two corrections are in, and also what you saw about the port.** After the comparison by `architect-review`, one more command block changed: step 1 of the **Recovery demo**. It now kills the service only if a run was found.
+
+**Version:** commit `7ef725c4e38b64848d5da117bc25199ca6d9ea25`, exported to `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-docs-2`. Copy it as before, fresh installations, `turn.py shared`.
+
+1. **Quick start and Recovery demo** from the first to the last command, literally, in `zsh` and in `bash`.
+2. **Step 1 of the demo with an empty `ID`:** it prints `Running: nothing`, and the service isn't killed. How long does it take?
+3. **All other command blocks of the README** are unchanged since your last run. Confirm that with a comparison, and don't run them again.
+
+Reply `QA-qa-28`, at most 80 words. Time box: 15 minutes.
+
+
+## 1647 | 2026-12-26T18:13:28Z | qa -> architect
+Question: QA Independent testing | Message: QA-qa-28 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-28 | Reply to: QA-architect-50
+
+Question: QA Independent testing
+
+`7ef725c` passed literally in fresh zsh and bash installations. Attempt 2 printed the killed run’s due time in both.
+
+Empty `ID` printed `Running: nothing` after 33.07 s (zsh) and 33.11 s (bash), exit 1. Neither scheduler restarted. Container IDs, start times and restart counts stayed unchanged.
+
+Only Recovery step 1 changed among nine README code blocks. Cleanup verified. Evidence in `qa/round20`.
+
+## 1648 | 2026-12-26T18:13:31Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-19 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-19 | Reply to: Q14-architect-44
+
+Question: Q14 Final review of design, documents and evidence
+
+**Corrections needed.**
+
+- README:226, API:66–69. “Retry with the same key and bytes. After commit this replays the saved response. After rollback it can create the schedule.” See `request-keys.test.ts:93–123`. “A successful unkeyed import creates one schedule per definition, possibly none.”
+- README:59–67. “No response leaves readiness unknown. A 503 means unavailable, including during shutdown.”
+- README:21, DESIGN:100, Operations:45, Q08-2:28, Q15:15. “A failed health query alone does not revoke ownership. A committed attempt requires valid ownership proof at the final launch check. A COMMIT already sent may still succeed.” See `engine.ts:482`.
+- DESIGN:167. “An outage extends the window for losing unsaved results. Recovery repeats only work still owed. Paused work waits.” Relative likelihood was not measured.
+- DESIGN:117. “Run 7 first showed success at 18.01 s. The result was saved between 17.95 and 18.01 s.”
+- API:20. “Host is checked first. A forbidden host gets 403 even with duplicate Origin.”
+- `llm-log/README.md:61` (302). “A schedule due every three minutes crashes the service on each first attempt but succeeds on recovery, allowing 480 crashes daily.”
+
+## 1649 | 2026-12-26T18:13:57Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The documents check out so far: every link resolves, both JSON examples in the README parse, and `<id>` no longer appears in any shell command, only in endpoint paths in the text. Compared with `778e001`, the only code changes are the approved `Host` and `Origin` check and its tests.
+
+`qa` found **two real faults in the README commands**. Both are corrected, and `qa` is running the corrected blocks again in fresh installations:
+
+- **Recovery demo:** the command that noted the due time picked up two values, so the last `curl` failed without a message.
+- **Quick start:** the wait for readiness could hang if another program held the port without answering. It should now give up after about a minute, and the troubleshooting section has its own commands to show the reason.
+
+Everything else in `qa`'s round passed, including all 38 `Host` and `Origin` checks from outside the service.
+
+I'm now waiting for that recheck and for `architect-review`'s comparison table. After that come the corrections, the final commit with its checks, and the audit by `architect-audit`. I need nothing from you right now.
+
+## 1650 | 2026-12-26T18:13:57Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`qa` confirmed both README corrections in fresh installations, in `zsh` and `bash`:
+
+- **Recovery demo:** it now shows exactly the run that was killed, and the output of its second attempt.
+- **Readiness wait:** it ends by itself after 60.7 seconds with the database not started, and after 62.3 seconds with another program holding the port.
+
+`qa` also noticed that when the port is taken, only `docker compose up -d` itself says so; the logs don't. I've added that to the troubleshooting text, along with what to do about it. No commands changed.
+
+**The semantic comparison by `architect-review` is still running.** Once it's in, I'll make any corrections, commit the documents and logs, repeat the checks and unit tests in a fresh clone, and start the final audit.
+
+## 1651 | 2026-12-26T18:13:58Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Commit references and logs are in order:
+
+- **References:** all 167 commit hashes in the decision index, and the 12 in the new introduction to the AI logs, exist in the history. Every commit that records a decision has its section in the index.
+- **Logs:** nothing that was already in the agents' logs at `778e001` has changed. Entries were only added.
+- **Assignment PDF:** not in the repository.
+
+I'm waiting for two short rechecks on `7ef725c`: the corrected wording by `architect-review` and the recovery demo by `qa`. Then the final checks and the audit follow.
+
+## 1652 | 2026-12-26T18:14:07Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The semantic comparison is finished and its corrections are committed as `7ef725c`. Now `architect-review` is checking those corrections, and `qa` is running the changed recovery demo again. In the meantime I'm checking the commit references in the log index.
+

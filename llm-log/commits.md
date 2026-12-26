@@ -1,5 +1,7 @@
 # Decision index
 
+For a short introduction with selected decisions, begin with [Working with AI](README.md).
+
 Maps each decision to its prompts, reviews, evidence and commit. Entry numbers refer to the `## <number> |` headings in the linked log. To find the commit for a decision:
 
 ```sh
@@ -14,12 +16,13 @@ git log -1 --format=%H --grep='^Decision-ID: Q01$'
 | `developer` | Claude Opus 5.6 | The service and its tests |
 | `qa` | Codex with GPT-6 | Tests from the outside, measurements |
 | `reviewer-correctness`, `reviewer-engineering` | Claude Opus 5.6 | Fresh reviews at the end, without knowing the earlier work |
+| `independent-audit` | Claude Opus 5.6 | One read-only audit that the lead engineer started separately. [Its log](independent-audit.md) was copied from the transcript of that session afterwards, with the original times. It is in Russian |
 
 Models were read from the live panes or named by the agents themselves.
 
 ## Where to start
 
-The logs are long because they are complete and unedited. These places show best how decisions and mistakes were handled:
+The logs are long because they are append-only and keep failed attempts and corrections too. Known gaps are listed at the end of [Q14](#q14). These places show best how decisions and mistakes were handled:
 
 | What happened | Read | Result |
 |---|---|---|
@@ -702,8 +705,10 @@ Foreign hosts and origins are refused, and what commands can do to the database 
 | Tested separately by `architect-review` and `architect-audit` | `architect.md`, entries 1625 and 1626 |
 | Question to the lead engineer, recommending a check of `Host` only | `architect.md`, entry 1627 |
 | Decision: "I approve option B with the addition of Origin validation". The access of commands to the database is accepted and documented | `architect.md`, entry 1628 |
+| Independent review: accepted, one gap in a test | `architect.md`, entries 1632 and 1636 |
+| Commits | `af0b32c` the decision, `f1d649e` the change, `a8461d1` more tests, `cf4f76a` the merge |
 | Ticket | [T029](../docs/tasks/T029-host-and-origin.md) |
-| Text | [Q11](../docs/decisions/q11-http-contract.md#host-and-origin-q11-r1) |
+| Text and evidence | [Q11](../docs/decisions/q11-http-contract.md#host-and-origin-q11-r1), [experiments](../docs/evidence/q11-trust-boundaries/README.md) |
 
 ## Q12
 
@@ -797,6 +802,7 @@ Each commit begins with the number of its ticket. The numbers are entries of the
 | T026 | 1160, 1175, 1187 | 580 to 582, 757 to 761, 769 to 779, 785 | `28ca188`, `b1b91f0` |
 | T027 | – | 726 to 728 | `164b2d4` |
 | T028 | 1556, 1573, 1592 | 1080 to 1102 | `f8fd1a6`, `9d4db8c`, `5562932`, `d9bce29`, `465c22a` |
+| T029 | 1629, 1633 | 1103 to 1110 | `f1d649e`, `a8461d1` |
 <!-- tickets:end -->
 
 **What QA found.** `qa` tested the service only from the outside, without reading its code first. It saw no broken execution guarantee. Its reports are in [architect.md](architect.md), its own steps in [qa.md](qa.md).
@@ -830,6 +836,9 @@ The reports 694, 726, 992 and 1330 found nothing to correct.
 | A compiled program with parts of glibc in the evidence | [architect.md](architect.md) 1498 | Removed in `d06a3a1` and `caecabd`, with a [notice](../docs/evidence/q08-crash-loop/measured/results/memory/glibc-notice/README.md) how to get the source |
 | The start with very many schedules | [Q08-2-R3](#q08-2-r3) | `5562932`, `d9bce29` |
 | The README followed literally in a fresh installation | [qa.md](qa.md), QA-qa-25 | `57c84e7` |
+| Run 5 on GitHub: all six jobs passed on `778e001`. The implementation is accepted | [architect.md](architect.md) 1622, [evidence](../docs/evidence/q13-failure-checks/ci/README.md#run-5-passed) | `8dcd267` |
+| Comparison of the revised README, DESIGN.md, API reference and Operations with the old wording, claim by claim | [architect-review.md](architect-review.md), Q14-architect-review-18 and 19. Commands: [qa.md](qa.md), QA-qa-26 to QA-qa-28 | The commits after `cf4f76a` |
+| Order for the final presentation of the documents, security first | [architect.md](architect.md) 1622, 1628 | [Q11-R1](#q11-r1), and the commits after `cf4f76a` |
 
 **Known gaps of the logs.** They stay as they were written. Some entries of `architect.md` have an empty line for the question (1029, 1478, 1479, 1482, 1490, 1494, 1496, 1590, 1597), and entry 1513 is empty by mistake. The message it meant is entry 1514. In `developer.md`, 66 entries have a time before that of the entry above. They carry the time at which the message was written, but were added later, mostly messages in the chat and automatic summaries. Automatic summaries of the context are named, but their text is left out.
 
