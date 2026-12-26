@@ -80,7 +80,7 @@ describe('a slow connection to the database', () => {
         for: 'first_attempt',
         retry: null,
         reason: 'start_not_confirmed',
-        detail: 'it is not confirmed yet that the start was saved',
+        detail: 'the launch is not confirmed',
         until: null,
       });
       assert.equal(entry.attempts[0].state, 'waiting_to_start');

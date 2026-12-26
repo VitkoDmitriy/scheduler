@@ -124,7 +124,7 @@ describe('crash loop', { concurrency: true }, () => {
           assert.equal(Date.parse(waiting.until), until);
           assert.equal(
             waiting.detail,
-            `the wait grows with each interruption: ${interruptions} interrupted attempts. The cause is unknown`,
+            `it waits after interruptions: ${interruptions} interrupted attempts. The cause is unknown`,
           );
         }
         await waitForStarts(project, 'loop', interruptions + 1);

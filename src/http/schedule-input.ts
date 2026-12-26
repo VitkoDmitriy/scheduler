@@ -104,7 +104,7 @@ function toSettings(input: z.output<typeof newSchedule>): ScheduleSettings {
 /** The first ones are enough to correct a request, and there can be thousands. */
 const MOST_PROBLEMS = 20;
 
-/** Returns the checked value or refuses the request and names every field that is wrong. */
+/** Returns the checked value or refuses the request and names what is wrong, at least the first ones. */
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   if (result.success) return result.data;

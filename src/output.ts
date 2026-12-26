@@ -102,6 +102,7 @@ export interface CommandOutput {
  */
 export async function openOutput(): Promise<CommandOutput> {
   const opened: number[] = [];
+  const readers: TailReader[] = [];
   const closeWriteEnds = () => opened.splice(0).forEach((pipe) => closeSync(pipe));
   try {
     const directory = await mkdtemp(join(tmpdir(), 'output-'));
@@ -109,6 +110,12 @@ export async function openOutput(): Promise<CommandOutput> {
       const paths = [join(directory, 'stdout'), join(directory, 'stderr')] as const;
       await run('mkfifo', ['--mode=622', ...paths]);
       // Without waiting for a writer, which comes at once.
+      const openReader = (path: string): TailReader => {
+        const pipe = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+        const reader = new TailReader(pipe);
+        readers.push(reader);
+        return reader;
+      };
       const [stdout, stderr] = [openReader(paths[0]), openReader(paths[1])];
       const openWriter = (path: string): number => {
         const pipe = openSync(path, constants.O_WRONLY);
@@ -123,13 +130,10 @@ export async function openOutput(): Promise<CommandOutput> {
     }
   } catch (error) {
     closeWriteEnds();
+    for (const reader of readers) reader.finish();
     // Without the code of the error, which would seem to describe the launch of the command.
     throw new Error(`the output could not be prepared: ${String(error)}`, { cause: error });
   }
-}
-
-function openReader(path: string): TailReader {
-  return new TailReader(openSync(path, constants.O_RDONLY | constants.O_NONBLOCK));
 }
 
 async function finish(stdout: TailReader, stderr: TailReader): Promise<Output> {

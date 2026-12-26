@@ -4,7 +4,7 @@ import { DatabaseError, Pool, type PoolClient, type QueryResultRow } from 'pg';
 import { BEGIN, withLimits } from './connection.ts';
 
 const CONNECT_LIMIT_MS = 5_000;
-/** Provisional limits, until Q08. The database server itself ends a transaction that takes longer. */
+/** The database server itself ends a transaction that takes longer. */
 const SERVER_LIMITS = {
   lock_timeout: 500,
   transaction_timeout: 5_000,
@@ -65,8 +65,9 @@ export class Database implements Queries {
 
   /**
    * The only way to change something. Runs the work in one short transaction, if it is certain that
-   * this service is the only one, and checks that again directly before the COMMIT. After any error the connection is closed and never used
-   * again: the server then rolls back, unless it is already carrying out the COMMIT.
+   * this service is the only one, and checks that again directly before the COMMIT. After any error
+   * the connection is closed and never used again: the server then rolls back, unless it is already
+   * carrying out the COMMIT.
    */
   async transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T> {
     await this.#guard.confirm();
