@@ -43447,3 +43447,62 @@ Question: T020 Chaos mode, with T023, T026 and T027
 
 **Please check whether your prepared parts already do this.** No reply needed, say it in the report of each part.
 
+
+## 1076 | 2026-12-26T00:53:39Z | architect -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` read the last four tickets before anyone sees their code, and found several unclear points and one wrong one of mine.** I had written that a retry can start at once after a database outage. In fact, its wait of at least 10 seconds simply continues. With my wording, the chaos mode would have accepted a retry that came too early.
+
+**The other points mainly concern when the chaos mode may say "passed":** only once every kind of failure was actually observed, not merely triggered. A proven violation always counts, even when evidence is missing elsewhere.
+
+All tickets are corrected (`88000c0`), and `developer` is checking its prepared code against them. No decisions change.
+
+**Still running for the push candidate:** the deliberate defects on `23fcbe3`, then `developer`'s last three runs for the corrected test.
+
+## 1077 | 2026-12-26T00:53:40Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-06 | Reply to: -
+
+Reply to: T018-architect-18, T018-architect-20, T018-architect-21, T020-architect-01
+
+**The correction of `late-commit` is committed: DONE**
+Commit: `c8396e5155998f4edd5bc5c02ee041de37d4b978`
+
+It changes one query text and comments in `late-commit-proxy.ts` and adds a comment in `late-commit.test.ts`. No assertion and no limit has changed, and nothing in the product. **After the log commit with this report, I commit nothing, no logs either, until my fast-forward is done.** Please merge `implementation` as it is then.
+
+**Your conditions**
+1. **The unchanged test fails again in the same way,** with nobody else running: "gave up after 60000 ms: GET /healthz answers 200", and the second test after it.
+2. **The corrected test passes, 2 of 2.** The defects:
+
+| Missing | Result |
+|---|---|
+| Only the lock of the owner's row | passes, as you say in your note |
+| That one and the lock of the recovery | fails at "the occurrence is completed", after 60 s |
+
+   The second one fails because of the missed attempt. I repeated it three times with a look at the history: each time, the late attempt was there without a result and shown as `outdated`, and the occurrence was never completed. With the locks it was `interrupted, interrupted, succeeded`. So the recovery had read before the COMMIT arrived. That is the result, not the order itself: the proxy log I kept is cut off before it. As it failed for the right reason each time, I left the 100 ms as they are.
+3. **The comment** says that this test doesn't show the lock of the recovery by itself, that it is a second protection, and that the test only fails if both are missing.
+4. **Without the exception of the proxy,** the service is ready 4.6 to 4.7 s after the kill (three times: 4.64, 4.73, 4.63 s). The database ended the held transaction, and the raise was repeated 4 times.
+
+**No other test that I know of notices the missing lock of the owner's row.** I ran all 16 tests of `ownership` with this defect, and all passed. They only check the comparison of the number. I didn't run the rest of the suite with it.
+**I have an assertion ready for that:** the proxy also notes when the number was raised, and the test requires the order held, released, taken over. It passes with the correct service. With the defect, it fails with "nobody takes over before every change of the earlier owner has ended". It is not in this commit, because you allowed only the correction. I suggest it as the first commit after the fast-forward. Then the comment from condition 3 gets shorter.
+
+**The parts of the complete run**
+
+| Part | Commit | Result |
+|---|---|---|
+| Check, unit and integration tests | `2c37772` | check and 95 unit tests passed, **integration 140 of 142**, both failures corrected here |
+| Kill tests with workload A | `23fcbe3` | 3 of 3, seed 341089660. 6 crashes, slowest `medium` result 16.63 s, target met |
+| Check, unit tests, all seven defects | `23fcbe3` | passed, all seven were caught, seeds 191125781 and 47075162 |
+
+The whole integration suite hasn't run on this commit, only `late-commit` with the corrected proxy. The comment in the test file was added after that run.
+
+**A correction of T021-developer-08:** three of my uncommitted files (`README.md`, `src/engine.ts`, `compose-project.ts`) weren't saved in exactly this version in any of my trees. I have now saved the whole working state as a tree and as an archive, checked that all trees can be read, and compared the archive with the files.
+
+**To T020-architect-01:** I have compared the prepared parts with the corrected tickets.
+- **T020:** already right were the 10 s without a shortening, interrupted attempts without a line, and ERROR before INCONCLUSIVE. Changed: a broken rule is now also found if the ledger of another schedule is missing at the end, and an active schedule at the end is required.
+- **T026:** changed: `/healthz` has to answer 503 before 200, and the test checks that the long command has more than 13 s left.
+- **T023:** already right was 503 before the first ownership, and the answer without the database. Changed: it compares the series, and there is a test for a command that ends itself with SIGKILL.
+- **T027:** the comparison already included the rows.
+
+Format, types and unit tests pass with these changes. Their container tests come with each part.
