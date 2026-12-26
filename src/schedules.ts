@@ -53,6 +53,13 @@ const COLUMNS = `id, user_number as "userNumber", name, command, cron,
    from occurrences open where open.schedule_id = schedules.id and open.outcome is null
   ) as "isRetryNext"`;
 
+/**
+ * How many schedules get their next due time in one transaction at the start. With a quarter of a
+ * processor, 29,999 took about 6 s to calculate (docs/evidence/q14-many-schedules), so 100 take
+ * about 20 ms, and with a tenth 50 ms. The limit of a transaction is 5 s.
+ */
+const PAGE_SIZE = 100;
+
 const SEQUENCE_EXHAUSTED = '2200H';
 const NO_NUMBER_LEFT = 'No user number is left for so many schedules';
 
@@ -185,8 +192,14 @@ export async function saveDecidedUpTo(
  * everything that is not decided yet, and what is decided stays. The boundary is a moment, not a
  * day. If a due time that has already run is now a little earlier, it is before the boundary and
  * does not run again. If it is now later, it is after the boundary and is a new due time.
+ *
+ * Only for the page that follows this ID, or the first one. Returns the last ID of the page, or null
+ * if there was nothing left. Everything is calculated from rows that are locked already.
  */
-export async function renewNextDueTimes(queries: Queries): Promise<void> {
+export async function renewNextDueTimes(
+  queries: Queries,
+  after: string | null,
+): Promise<string | null> {
   const schedules = await queries.query<{
     id: string;
     cron: string;
@@ -196,20 +209,25 @@ export async function renewNextDueTimes(queries: Queries): Promise<void> {
   }>(
     `select id, cron, timezone, next_due_at as "undecidedFrom", decided_until as "decidedUntil"
      from schedules
-     where cron is not null and timezone <> 'UTC' and state <> 'deleted'`,
+     where cron is not null and timezone <> 'UTC' and state <> 'deleted'
+       and ($1::uuid is null or id > $1)
+     order by id limit $2 for update`,
+    [after, PAGE_SIZE],
   );
   const changed = schedules
     .map(({ id, cron, timezone, undecidedFrom, decidedUntil }) => {
       return { id, undecidedFrom, dueAt: nextDueTime({ cron, timezone }, decidedUntil) };
     })
     .filter(({ undecidedFrom, dueAt }) => dueAt.getTime() !== undecidedFrom.getTime());
-  if (changed.length === 0) return;
-  await queries.query(
-    `update schedules set next_due_at = changed.due_at
-     from unnest($1::uuid[], $2::timestamptz[]) as changed (id, due_at)
-     where schedules.id = changed.id`,
-    [changed.map(({ id }) => id), changed.map(({ dueAt }) => dueAt)],
-  );
+  if (changed.length > 0) {
+    await queries.query(
+      `update schedules set next_due_at = changed.due_at
+       from unnest($1::uuid[], $2::timestamptz[]) as changed (id, due_at)
+       where schedules.id = changed.id`,
+      [changed.map(({ id }) => id), changed.map(({ dueAt }) => dueAt)],
+    );
+  }
+  return schedules.at(-1)?.id ?? null;
 }
 
 export async function saveState(

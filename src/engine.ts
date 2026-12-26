@@ -179,16 +179,32 @@ export class Engine {
 
   /** Has to end before the service answers or starts anything. Waits for the database if needed. */
   async recover(): Promise<void> {
+    // Each page is a transaction of its own, because all of them together can take too long for one.
+    // Before the interruptions, because the waits after those count from the moment of recording.
+    let page: string | null = null;
+    do {
+      const last: string | null = page;
+      page = await this.#repeatUntilSaved('cannot renew the next due times yet', () =>
+        this.#runs.renewNextDueTimes(last),
+      );
+    } while (page !== null);
+    const { count: interrupted, decidedAt } = await this.#repeatUntilSaved(
+      'cannot record interruptions yet',
+      () => this.#runs.recordInterruptions(),
+    );
+    if (interrupted > 0) {
+      this.#log.warn({ interrupted, decidedAt }, 'an earlier process was interrupted');
+    }
+  }
+
+  /** Only for work that has no further effect if it was saved, but its answer was lost. */
+  async #repeatUntilSaved<T>(problem: string, save: () => Promise<T>): Promise<T> {
     for (;;) {
       try {
-        const { count: interrupted, decidedAt } = await this.#runs.recordInterruptions();
-        if (interrupted > 0) {
-          this.#log.warn({ interrupted, decidedAt }, 'an earlier process was interrupted');
-        }
-        return;
+        return await save();
       } catch (error) {
         if (!(error instanceof DatabaseUnavailable)) throw error;
-        this.#log.warn({ err: error }, 'cannot record interruptions yet');
+        this.#log.warn({ err: error }, problem);
         await sleep(LOOK_EVERY_MS);
       }
     }
