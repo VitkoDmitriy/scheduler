@@ -62,6 +62,8 @@ export function createApp(options: AppOptions): FastifyInstance {
         .code(503)
         .send(errorBody('database_unavailable', 'The database cannot be reached'));
     }
+    // The signal can have come while the database was asked.
+    if (isStopping()) return reply.code(503).send(errorBody('stopping', STOPPING));
     if (!isOwnershipCertain()) {
       return reply.code(503).send(errorBody('ownership_uncertain', OWNERSHIP_UNCERTAIN));
     }

@@ -36,8 +36,13 @@ const app = createApp({
     isReady ? undefined : { code: 'starting', message: 'The service is still starting' },
   isOwnershipCertain: () => isCertain,
   isStopping: () => isStopping,
-  isDatabaseReachable: () => Promise.resolve(isDatabaseReachable),
+  isDatabaseReachable: async () => {
+    whileAsked();
+    return isDatabaseReachable;
+  },
 });
+/** Called while a health check waits for the database. */
+let whileAsked = () => {};
 let baseUrl = '';
 
 before(async () => {
@@ -77,6 +82,20 @@ test('GET /healthz answers 503 while it is uncertain who owns the database', asy
     assert.equal(body.error.code, 'ownership_uncertain');
   } finally {
     isCertain = true;
+  }
+});
+
+test('GET /healthz answers 503 if the stop begins while the database is asked', async () => {
+  whileAsked = () => (isStopping = true);
+  try {
+    const response = await fetch(`${baseUrl}/healthz`);
+
+    assert.equal(response.status, 503);
+    const body = (await response.json()) as { error: { code: string } };
+    assert.equal(body.error.code, 'stopping');
+  } finally {
+    whileAsked = () => {};
+    isStopping = false;
   }
 });
 
