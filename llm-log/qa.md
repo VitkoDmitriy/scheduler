@@ -1667,3 +1667,61 @@ With the service stopped, I added an unknown migration in one populated installa
 
 The first shared add case passed behavior checks but my cleanup assertion also matched the simultaneous replacement project’s volume prefix. Compose recorded both own volumes removed. Solo repeat passed. Evidence in `arch/qa/round8/run-e733077abe/`, including evidence.txt and schema.diff.
 
+## 194 | Sat Dec 26 01:37:39 UTC 2026 | architect -> qa
+Question: QA, eighth round | Message: QA-architect-26 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-26 | Reply to: QA-qa-11, QA-qa-12
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-26.md`.
+
+**T023, T014 and T027: accepted, very thorough.** That `promtool` accepts all 38 answers and 256 outputs are exact is exactly the evidence that was missing.
+
+**Next, the full Compose restart, on `164b2d4d8e6e242c32ea5c78d08e70cf539b5d56`.** You don't have to wait for T026, because it only adds tests by `developer` and doesn't change the service. Run your prepared program with `docker compose down` (without `--volumes`) and `up`, with work in every state: running, waiting for a retry, accepted without a place, paused with owed work, deleted. Also:
+- The database gets ready clearly after the service.
+- The machine restarts: `docker compose kill` of both containers at the same time, then `up`. The database has to recover on its own. Nothing confirmed may be missing, and nothing that visibly succeeded may run again.
+
+Reply `QA-qa-13`, at most 200 words.
+
+## 195 | Sat Dec 26 01:37:47 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll use a fresh export of `164b2d4` for both restart cases. I’ll record the actual signals for each container and PostgreSQL’s recovery messages so the abrupt restart is distinguishable from an orderly shutdown.
+
+## 196 | Sat Dec 26 01:39:03 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The orderly restart created new containers and a new network while keeping both volumes. The API returned `503 database_unavailable` during the delayed database startup, then became ready. The paused and deleted schedules stayed idle. The abrupt restart is running separately.
+
+## 197 | Sat Dec 26 01:40:05 UTC 2026 | qa -> architect
+Question: QA, eighth round | Message: QA-qa-13 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-13 | Reply to: QA-architect-26
+
+Question: QA, eighth round
+
+`164b2d4d8e6e242c32ea5c78d08e70cf539b5d56`. Both shared runs held, one each. All requested states coexisted before both stops.
+
+Compose down without volume removal, 12 s away, then up replaced both containers and the network. Volumes persisted. Health gave 30 database_unavailable answers over 3.99 s, then 200. The short command completed once during shutdown.
+
+A single Compose kill delivered SIGKILLs 0.372 ms apart. Both exited 137. After up, PostgreSQL logged automatic recovery, redo completion and readiness without intervention. Both interrupted commands recovered. Keyed creation replay and four saved outputs matched.
+
+In both runs, five earlier successes never replayed. The long command recovered, deliberately failed and still got its retry. The already planned retry ran once. Accepted work without a place ran under its original key. Paused debt waited for resume. Deleted work never launched. Markers matched paginated history and all gaps.
+
+An offline control initially tried removing a nonexistent deleted marker. Corrected to inject a forbidden start. All 40 altered copies rejected.
+
+Evidence in `arch/qa/round8/run-0087297270/`, including evidence.txt and machine-postgres.log.
+
+## 198 | Sat Dec 26 01:40:10 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both restart runs passed. The two SIGKILLs landed 0.372 ms apart, and PostgreSQL completed recovery without intervention. All five earlier successes in each run stayed single. I’ve logged QA-qa-13 and am waiting for the queued image cleanup.
+
+## 199 | Sat Dec 26 01:40:36 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged [QA-qa-13](llm-log/qa.md#L1700). **Both restart scenarios passed** on `164b2d4`, one run each. PostgreSQL recovered automatically after the simultaneous container kills. No confirmed work was lost, no visible success replayed, and paused, deleted and retrying work behaved as expected.
+
+I corrected an offline check that assumed a deleted schedule had a launch marker. All 40 altered records were then rejected. QA Docker resources and the temporary Prometheus image were removed. I’ll wait for the next assignment.
+

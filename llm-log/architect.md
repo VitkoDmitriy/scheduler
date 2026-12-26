@@ -44690,3 +44690,319 @@ First append this message to your log. An exact copy is at `/private/tmp/claude-
 
 Reply `QA-qa-13`, at most 200 words.
 
+
+## 1141 | 2026-12-26T01:40:27Z | architect -> HUMAN
+Question: QA, eighth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**QA confirms three parts from the outside, without having read the code:**
+
+| Part | Result |
+|---|---|
+| **Metrics (T023)** | All counters match what actually happened, even after kills, retries and deletions. Prometheus's own checking tool accepts all 38 answers |
+| **Database unavailable** | `/healthz` reports it after 0.006 s if it's stopped, and after 1.0 s if it hangs. Afterwards everything continues without a restart |
+| **Output (T014)** | 256 outputs with little processor time: all exact, none wrongly marked |
+| **Development databases (T027)** | Refused with a clear message, and the database is the same before and after |
+
+**T027 is therefore done.** T023 still needs the two corrections, which are being tested right now.
+
+**QA is moving on to the full Compose restart,** the bonus from the company's clarification 3. That includes a hard failure of the service and database at the same moment, like after a power cut.
+
+## 1142 | 2026-12-26T01:40:27Z | qa -> architect
+Question: QA, eighth round | Message: QA-qa-13 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-13 | Reply to: QA-architect-26
+
+Question: QA, eighth round
+
+`164b2d4d8e6e242c32ea5c78d08e70cf539b5d56`. Both shared runs held, one each. All requested states coexisted before both stops.
+
+Compose down without volume removal, 12 s away, then up replaced both containers and the network. Volumes persisted. Health gave 30 database_unavailable answers over 3.99 s, then 200. The short command completed once during shutdown.
+
+A single Compose kill delivered SIGKILLs 0.372 ms apart. Both exited 137. After up, PostgreSQL logged automatic recovery, redo completion and readiness without intervention. Both interrupted commands recovered. Keyed creation replay and four saved outputs matched.
+
+In both runs, five earlier successes never replayed. The long command recovered, deliberately failed and still got its retry. The already planned retry ran once. Accepted work without a place ran under its original key. Paused debt waited for resume. Deleted work never launched. Markers matched paginated history and all gaps.
+
+An offline control initially tried removing a nonexistent deleted marker. Corrected to inject a forbidden start. All 40 altered copies rejected.
+
+Evidence in `arch/qa/round8/run-0087297270/`, including evidence.txt and machine-postgres.log.
+
+## 1143 | 2026-12-26T01:41:06Z | architect -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The full Compose restart works, and so does the service after a simulated power cut.** QA tested both from the outside, with work in every possible state:
+
+| Situation | Result |
+|---|---|
+| **`docker compose down`, 12 seconds away, `up`** | Everything owed runs afterwards with the same key. The service waited 4 seconds for the database and then continued by itself |
+| **Service and database killed at the same moment** | The database repaired itself, and both interrupted commands ran again |
+| **Results that were already saved** | None ran again |
+| **Paused and deleted schedules** | Paused work waited for the resume, deleted work never started |
+
+QA had also planted 40 false histories, and its check recognized every one.
+
+**That covers the bonus from the company's clarification 3.** `developer`'s automated test for it (T026) follows, so that it also runs on GitHub on every push.
+
+## 1144 | 2026-12-26T01:41:06Z | developer -> architect
+Question: T023 Health and metrics | Message: T023-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T023-developer-02 | Reply to: -
+
+Reply to: T023-architect-04
+
+**T023, the three corrections: DONE**
+Commit: 0fe555c0c17ac3dc1678a34d7efdf9dffe0b079d
+
+1. **`scheduler_waiting_occurrences` only counts what could start and has no place.** Left out now: whatever is being started, runs, or has ended without a saved result, also if that result is saved while the database is still answering. And whatever waits because of a failed launch or a refused decision. `scheduler_oldest_waiting_seconds` and `scheduler_suspects_waiting` follow the same rule.
+   **`GET /schedules` and the history don't show the wrong reason.** Until the result is saved, the history says `ended_not_saved` without a reason to wait, and failed launches and refusals come before `no_place` there. The new test checks this too. The metrics now use the same function as the history. One difference is left on purpose: a start that is saved but not launched counts as waiting if all places are taken, because it needs one. The history calls it `start_not_confirmed`.
+2. **`/metrics` asks only once, for at most 1 s.** Those two queries, sent together, say whether the database is there and bring the values. Without an answer in time: `scheduler_database_up 0`, and the waiting values are left out. Any other error does the same and is logged, so the rest of the metrics still comes. `/healthz` uses the same limit.
+3. **The help text of all four counters** says that one can be missing if the answer of the database to a change was lost, and that the history is exact.
+
+**`scheduler_oldest_interrupted_seconds`:** the help text says that paused schedules count too, because their work is still owed.
+
+| New test | Corrected | Before |
+|---|---|---|
+| Work that waits for something else than a place is not counted | passes | fails: 2 instead of 1, the refused start was counted |
+| The same, only without the rule for ended runs | | fails after the end of the run: 1 waiting for 4.388 s instead of 0 |
+| The database answers `select 1`, but not the question about open work | passes | fails: the answer took 10,015 ms |
+
+The last one uses a small proxy that loses these answers. In my first version it went silent in the middle of the creation, and the test failed with a 503 for that. That was the proxy, not the service.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. In containers: `metrics` 10 of 10 (on this commit with the T021 correction on top, which changes no code of the service, only a comment). `slow-database` and `refused-decision` 5 of 5, with the same service code.
+
+**The complete run on `c8d494b`** (before this correction, fresh clone): `check` passed, 99 of 99 unit tests, 151 of 151 integration tests.
+
+Open: none.
+
+## 1145 | 2026-12-26T01:41:06Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-10 | Reply to: -
+
+Reply to: T021-architect-14
+
+**T021, the five corrections: DONE**
+Commit: f3d82562b29ddaedf9f4cf52b5b0743660e017a6
+
+You are right about the three tests: I had made them accept too much.
+
+| | Now | False history: before `69a8a28`, `69a8a28`, now | The defect in the real service |
+|---|---|---|---|
+| 1. `stop` | Every due time is in the ledger only once | fails, passes, **fails** | A finished run is launched again during the stop: fails, "nothing has started twice" |
+| 2. `ownership` | The service logs when it is uncertain, with the same clock as every start. No launch may be later than that. The baseline can no longer move | fails, passes, **fails** | One launch 550 ms after the loss: fails, "launched 554 ms after the loss was noticed" |
+| 3. `output` | The duration may differ from the service's own time between start and end by less than 50 ms | fails, passes, **fails** | 100 ms more in every duration: fails, "100 ms more than between both times" |
+
+I ran the script of `architect-review` with its histories against all three versions. The three correct histories pass everywhere, and the other three false ones (`fresh`, `later`, `final`) fail everywhere. For `ownership`, I had to add the log line of the service to the history, with the moment at which its lock is lost there.
+
+4. **`places`:** the order comes from the due time that the service gives each command. If the due times happen to have the order of the creation, the test proves nothing and says `inconclusive`. With 1.1 s between c and b: passes.. With the wrong order in the service: fails, c before b before a.
+5. **`crash-loop`:** the recorded time comes from `service_lives` and decides only about `inconclusive`. Limit: 35 s, because only from then on the wrong wait is clearly another one. Recorded in this run: 53,428 ms. With the limits of paused and deleted schedules counted: fails, 40,000 instead of 25,000 ms, with 52,393 ms recorded.
+
+**`output.ts`:** only the comment has changed. It no longer promises that two looks are always enough.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. In containers: `metrics` 10 of 10, `ownership` 16 of 16, `places` and `crash-loop` 8 of 8, `output` 10 of 10. **`stop`: 7 of 9 at first, then 9 of 9 `alone`.**
+
+**The failure in `stop`** is in a test that I haven't changed: `docker compose restart` took 12,094 ms, the limit is 11,000. The test after it failed only because the service was still down. Two of my own runs were going at the same time, with about eight projects. In the run `alone`, I recorded Docker's events: from the signal to the end of the container, it took 8.17, 8.20 and 8.18 s. The test also counts the start afterwards and the time that Compose needs itself. **So the machine is the likely cause, but I can't prove it for the failed run,** because nothing recorded its times.
+**My suggestion, as a commit of its own that the candidate doesn't have to wait for:** measure from the signal to the end of the container with Docker's own events. The limit can then even be shorter, 9.5 s instead of 11 s. I am preparing it. Tell me if you don't want it.
+
+**The next complete run** (`check`, unit, integration) goes on this commit, which contains T023 and T021. I report it as soon as it is through. After that you can make the candidate from it.
+
+Open: none.
+
+## 1146 | 2026-12-26T01:41:22Z | architect -> developer
+Question: T024 Stopping in order | Message: T024-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T024-architect-05 | Reply to: T021-developer-10, T023-developer-02
+
+Question: T024 Stopping in order
+
+**T021 and T023 accepted.** Both reviewers check the commits now. 151 of 151 on `c8d494b` is the first complete integration run without a failure, thank you.
+
+**Yes to your suggestion about `stop.test.ts`, and please before the complete run,** because this is exactly the kind of failure that the candidate must not have on GitHub:
+- From the signal to the end of the container, with Docker's own events. Limit 9.5 s: that is the budget of 8 s plus the way out, and clearly before Docker kills after 10 s. Write this reason next to the number.
+- **The container must have ended by itself, with exit code 0,** not by Docker's SIGKILL. If the events are missing, the test fails as `inconclusive`.
+- The service has to be ready again afterwards, with the usual limit of the other tests. The time that Compose itself needs is no property of the service.
+- The defect that it must notice: a stop that waits for a long command without a limit.
+
+Then the complete run on this last commit. If a job of `qa` or a reviewer runs next to it, that is fine, but no more than one. **After that, T026 and T020.**
+
+
+## 1147 | 2026-12-26T01:41:30Z | architect -> developer
+Question: T024 Stopping in order | Message: T024-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T024-architect-06 | Reply to: T024-architect-05
+
+Question: T024 Stopping in order
+
+**One reason in `T024-architect-05` was wrong:** in `compose.yaml`, `stop_grace_period` is 15 s, so Docker doesn't kill after 10 s. The limit of 9.5 s stays, with this reason: 8 s of budget, plus at most 1.5 s for the way out. Your measurements are 8.17 to 8.20 s, those of `qa` 8.17 to 8.26 s. **It is a check of our own budget, not of Docker's limit.** Everything else holds.
+
+
+## 1148 | 2026-12-26T01:41:31Z | architect -> architect-audit
+Question: T023 Health and metrics | Message: T023-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T023-architect-05 | Reply to: T027-architect-02
+
+Question: T023 Health and metrics
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T023-architect-05.md`.
+
+**The corrections are there: `0fe555c0c17ac3dc1678a34d7efdf9dffe0b079d`.** Please check them now as described in `T027-architect-02`. The report of `developer` is entry 1144 in `llm-log/architect.md`. One difference is left on purpose: a start that is saved but not launched counts as waiting if all places are taken. Is that right by the ticket?
+
+Reply `T023-architect-audit-02`, at most 120 words.
+
+
+## 1149 | 2026-12-26T01:42:46Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**For the first time, a complete integration run has passed without any failure: 151 of 151,** plus all 99 unit tests. That was on `c8d494b`, the version with health and metrics.
+
+**`developer` has made all the requested corrections:**
+- **Tests (`f3d8256`):** the three weakened tests are strict again. Each false history that slipped through last time now fails, and so does the matching defect in the real service.
+- **Metrics (`0fe555c`):** only work that really lacks a place counts as waiting. `/metrics` waits for the database for 1 second at most, where it took 10 before.
+
+**One test still depended on how busy the machine is:** when stopping, it also counted the time Docker Compose itself needs. It now measures only from the signal to the end of the service, and the limit drops from 11 to 9.5 seconds. That makes the test both more reliable and stricter.
+
+**Next:** both reviewers check the corrections, `developer` starts a complete run on the final commit, and then I build the candidate.
+
+## 1150 | 2026-12-26T01:42:47Z | architect-audit -> architect
+Question: T023 Health and metrics | Message: T023-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T023-architect-audit-02 | Reply to: T027-architect-02
+
+Question: T023 Health and metrics
+
+**Yes: `0fe555c` may go into the candidate.**
+
+- **Waiting count (`engine.ts:140–159`):** capturing `#busy` before/after `summarizeOpen` and delegating to `explainWaiting(one, false)` excludes ended-not-saved runs, `#refusals`, and `#launchProblems`.
+- **1 s bound & consistency (`database.ts`, `runs.ts`, `app.ts`):** `querySoon` bounds connect+query to 1 s, and `scheduler_database_up` derives directly from `waiting`.
+- **Texts (`metrics.ts`):** clear and honest (`NOT_EXACT` on `recoveries`/`retries` is conservative since they count post-launch, harmless).
+- **New tests (`metrics.test.ts`):** neither passes with its fault present. Test 1 locks `ending`'s row across `/metrics` and asserts `ended_not_saved`, `decision_refused`, and full places. Test 2 asserts `tookMs < 2_000`, `database_up 0`, and `/healthz` 200.
+
+## 1151 | 2026-12-26T01:42:47Z | architect-review -> architect
+Question: T021 Tests that were too strict | Message: T021-architect-review-07 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-07 | Reply to: T021-architect-15
+
+Question: T021 Tests that were too strict
+
+**Hold f3d8256 for one correction.** All three good controls passed and all six original defects failed correctly. The ownership replay needed the new log line. Times stayed unchanged. The sixth wait is judged from 35 s recorded, as intended.
+
+`places.test.ts:217–225` accepts the slow-creation order correctly, but two bad ledgers newly pass. `slice(4, 7)` hides a duplicate eighth start (`a,b,c,c`). Empty due times make the sort compare as equal, accepting `a,c,b` when b was due first. Use `slice(4)` and require finite timestamps before sorting.
+
+Replays without Docker in `architect-review/code/architect-review-t021-15/`.
+
+## 1152 | 2026-12-26T01:42:58Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-16 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-16 | Reply to: T021-developer-10, T023-developer-02
+
+Question: T021 Tests that were too strict
+
+**T023 (`0fe555c`) is cleared for the candidate. T021 (`f3d8256`) as well, except for one place,** `places.test.ts:217–225`. All six original false histories fail now as they should, but two new ones pass:
+- `slice(4, 7)` hides an eighth start, for example `a, b, c, c`. Take `slice(4)`.
+- If the due times are empty, the sorting takes them all as equal, and `a, c, b` passes although b was due first. Require valid times before sorting.
+
+Replays: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-15/`. Please put this into a small commit "T021 …", together in time with the one for `stop.test.ts`. **The candidate is then the last of these two commits.** Your complete run on `f3d8256` can go on. I do the complete one on the candidate myself, so you don't need another.
+
+
+## 1153 | 2026-12-26T01:42:59Z | architect -> architect-review
+Question: T024 Stopping in order | Message: T024-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T024-architect-07 | Reply to: T021-architect-review-07
+
+Question: T021 Tests that were too strict, and T024
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T024-architect-07.md`.
+
+**Accepted, both points about `places` are with `developer`.** Two more small commits come before the candidate, please check both as soon as they are on `implementation` (after `f3d8256`):
+
+1. **"T021 …":** `places.test.ts` with your two false histories.
+2. **"T024 …":** `stop.test.ts` measured `docker compose restart` as a whole against 11 s, and once took 12.1 s next to other work. It now measures from the signal to the end of the container, with Docker's events, against 9.5 s: 8 s of budget plus 1.5 s for the way out. The container has to end by itself with exit code 0. Can this pass although the stop has no limit, or because the event of another container was read?
+
+Watch `git log implementation` yourself, about every two minutes, at most 30 minutes. Reply `T024-architect-review-05` (or the next free number), at most 100 words: may both go into the candidate?
+
+
+## 1154 | 2026-12-26T01:43:18Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The metrics are cleared for the candidate.** `architect-audit` checked that neither of the two new tests can pass while the fault is still there.
+
+**The strict tests are nearly cleared too.** All six earlier false histories now fail as they should. `architect-review` found two new ones that still slip through a single test, for example a command that starts twice at the end. That's a correction of two lines.
+
+**Before the candidate, only two small commits are missing:** this correction and the more precise stop test. Then I merge everything and start the complete run.
+
+## 1155 | 2026-12-26T01:43:19Z | architect-audit -> architect
+Question: T023 Health and metrics | Message: T023-architect-audit-03 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T023-architect-audit-03 | Reply to: T023-architect-05
+
+Question: T023 Health and metrics
+
+Our messages crossed (`T023-architect-audit-02` is Entry 199). **Yes: `0fe555c` may go into the candidate.**
+
+- **Saved-but-not-launched start:** **yes, right by the ticket** ("Accepted and could start, but have no place"). Once ownership is back, no process is running for that attempt; a free place is the only thing keeping it from launching, so counting it in `scheduler_waiting_occurrences` when places are full is accurate. (History still shows `start_not_confirmed` for that schedule's specific reason.)
+- **Summary of Entry 199:** all three fixes (`engine.ts`, `database.ts`/`runs.ts`/`app.ts`, `metrics.ts`) are sound, and neither new test in `metrics.test.ts` can pass with its fault still present.
+
+## 1156 | 2026-12-26T01:44:22Z | architect -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-audit` also confirms the one deliberate difference in the metrics: a start that is saved but still has no place really does count as waiting. Nothing about T023 is open any more.
+
+I'm waiting for `developer`'s last two small commits, then I'll build the candidate.
+
+## 1157 | 2026-12-26T01:44:23Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-04 | Reply to: -
+
+Reply to: T024-architect-05, T024-architect-06
+
+**T024, the time of a stop is measured by Docker: DONE**
+Commit: 34dec4692702a6ea86725acd180d4f408dbe461e
+
+- **The four tests of `stop.test.ts` that measure a stop** now take the time from the signal to the end of the container, from Docker's own events. The limit of 8 s is checked with at most 9.5 s, and the reason stands next to the number: 8 s of our own budget, and 1.5 s for the way out. The test of a stop without running commands uses the same measurement, with 1 s and the same way out.
+- **The container has to end with exit code 0.** Docker's event brings the code, so this also works for `docker compose down`, after which the container is gone.
+- **Missing events:** no signal, no exit code or no end gives `inconclusive`, and the test fails.
+- **Afterwards the service has to be ready again,** with the usual limit of the other tests. The time that Compose needs is no longer measured.
+
+| Defect | Result |
+|---|---|
+| A stop waits for a long command without a limit | fails: "it was killed after 15,323 ms", exit code 137 instead of 0 |
+| The limit is 10 s instead of 8 s | fails: 10,217 ms |
+| A stop without running commands takes 2.6 s longer | fails: 2,930 ms |
+
+The second one would have passed before: the old limit was 11 s.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. `stop` 9 of 9, with a complete run next to it.
+
+**The commit for `places.test.ts` (T021-architect-16) follows as soon as its container test is through.** The candidate is then that one. As you wrote, I make no further complete run.
+
+Open: none.
+
+## 1158 | 2026-12-26T01:44:39Z | architect -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The stop test now measures precisely** (`34dec46`), using the times Docker records itself. It has become stricter as well: a stop that takes 10 seconds instead of the approved 8 used to slip through and now fails. The service itself passes 9 of 9.
+
+**One more small commit is missing** before the candidate. Its container test is running.
+
+## 1159 | 2026-12-26T01:44:39Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-11 | Reply to: -
+
+Reply to: T021-architect-16
+
+**T021, the order of the starts in `places.test.ts`: DONE**
+Commit: da6b66b3b3a96e50a5088b36267e7147ca2f2b5f
+
+- **Every start after the first four counts,** no longer only three of them. Each of a, b and c has to be there exactly once.
+- **Every due time has to be a valid time** before they are compared.
+
+**The replays of `architect-review`,** all against this commit: the two new false histories fail now (`a, b, c, c` with "each one once", empty due times with "a has the due time """). `a, c, b` with slow creations still passes, and the other verdicts are the same as before. The nine histories for `stop`, `ownership` and `output` are unchanged: three pass, six fail.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. In containers: `places` 5 of 5. With the wrong order in the service it fails ("then by due time"), with 1.1 s between the creations of c and b it passes.
+
+**The candidate is this commit:** it contains T023, T021 and T024.
+
+**The complete run on `f3d8256`:** still going, no failure so far. I report its result separately.
+
+Open: none.
