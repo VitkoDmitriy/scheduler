@@ -10559,3 +10559,32 @@ First append this message to `llm-log/architect-audit.md`. An exact copy is at `
 Known and still being built: `/metrics` (T023), refusing development databases (T027), the full Compose restart as a test (T026), chaos mode (T020), "What I did not finish" in the README. The line about the time spent is with the lead engineer. Don't quote the brief in your log beyond a few words.
 
 Only read. Final reply `Q14-architect-audit-02`, at most 400 words. Time box: 45 minutes.
+
+## 189 | 2026-12-26T00:33:05Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-02 | Reply to: Q14-architect-04
+
+Question: Q14 Final review of design, documents and evidence
+
+Reviewed `d1a2a16` (docs) and `2c37772` (code/tests) against the brief and clarifications 1–3, excluding known in-progress items (T023, T027, T026, T020, unfinished-work section, time line).
+
+**1. Missing, partly met, or hard to find (most important first):**
+- **Prompt-to-commit links for code (`llm-log/commits.md`):** partly met. Design decisions `Q01`–`Q15` map cleanly, but `commits.md` stops at `## Delivery` (`5e028cc`) and maps no tickets (`T001`–`T027`) or bug-fix commits.
+- **Stale status text:** `README.md` (`d1a2a16`) still says "under construction ... Not everything exists yet" and lists `GET /metrics` (absent in `2c37772`); `DESIGN.md` says "being built" / "Open: Q14". Reconcile at merge.
+- **Hard to find kill test & pushback:** `README.md` names `npm run test:all` without linking `test/kill/kill.test.ts` and `test/kill/defect.ts`. In **5.7 MiB** of raw logs (`architect.md` is 3.3 MiB), human pushback and caught bugs are buried without a short highlight index.
+- **Compose filename:** uses `compose.yaml` (works with Compose v2) rather than `docker-compose.yml`.
+
+**2. What a reviewer will ask or criticize after 30 minutes:**
+- **Repo weight vs. code:** `src/` is clean and compact (36 files, 178 KiB), `test/` is substantial (61 files, 502 KiB), and `DESIGN.md` is readable (15 KiB) — but **`docs/evidence/` holds 1,381 files (46.2 MiB: 33.2 MiB in `q08-crash-loop`, 11.0 MiB in `review-archive`)** plus 5.7 MiB of logs. Expect pushback on whether process volume dwarfed code simplicity.
+- **Own engine vs. Temporal (Q06):** candidly documented ("experiments name no winner"). Expect walkthrough questions on whether later complexity (crash loops, `FOR SHARE` ownership, gap counting) still justifies building, and deep questions on `engine.ts`, `runs.ts`, and `ownership.ts`.
+- **Guarantee match:** strong. `DESIGN.md` matches `2c37772` honestly (at-least-once repeats, 8 s stop cutoff, starvation exception, 17 s target vs. 25 s bound), and external-ledger kill + defect tests are convincing. Expect a question on commands reaching port `3000` inside the container (openly documented).
+
+**3. Traceability test (5 prompts via `llm-log/commits.md`):**
+1. `architect.md` 1 (opening) → **found** (`Q01` → `c3b40d8`).
+2. `architect.md` 166 / `architect-audit.md` 53 (Q06) → **found** (`Q06` → `86c6fdb`).
+3. `architect.md` 860 (overnight) → **partly found** (`Q08-R1` → `51ca8a4` only; not CI/T021 `0ba7ef2`, `50b491a`).
+4. `developer.md` 512 (T014) → **missing** (`aea1cd5`, `02d762e` absent).
+5. `architect-audit.md` 179 / `developer.md` 605 (T018 watch bug) → **missing** (`ac2f675` absent; `qa.md` cited 0 times, `developer.md` twice).
+
+Fix: add a compact ticket/fix table and 5–10 pushback highlights to `llm-log/commits.md`.

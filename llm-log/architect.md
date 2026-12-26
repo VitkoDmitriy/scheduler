@@ -42896,3 +42896,85 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 Final reply `T017-architect-review-05`, at most 100 words: is T017 signed off?
 
+
+## 1046 | 2026-12-26T00:33:00Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` has finished checking the three commits:**
+
+| Part | Result |
+|---|---|
+| **Hard bounds and deliberate defect (T017)** | Verified |
+| **All its false histories (T017)** | Right verdict every time. One more small gap concerns the exact spelling of the key |
+| **Accidental takeover (T018)** | Closed |
+| **Prompt starts (T019)** | Fair test, only a comment promised too much |
+
+It found no other false alarm. The one from the previous message is already corrected (`3a9492f`).
+
+**T018 and T024 are therefore done, this time after two independent checks.** Only the decision about the pause at a handover remains open for you.
+
+**The kill test and the deliberate defects can now run** as soon as `developer` has corrected the last two small points. If everything passes, and QA finds nothing serious in the README, I'll merge into `main` and prepare the push candidate.
+
+## 1047 | 2026-12-26T00:33:01Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-09 | Reply to: -
+
+Reply to: T017-architect-26
+
+**The false alarm at the end of workload A is corrected: DONE**
+Commit: `3a9492ff675923e09495f75c98d16389a7890e23`
+
+You are right: 0 was my starting value, and I judged it like a reading. The starting value now says "not read yet" (`Infinity`, like `seenAt`). It stood in two places, now in one function, `unseen`, which the recording, the judgement and the unit tests share. The rules themselves are unchanged.
+
+**Shown:**
+- Two new unit tests: a due time at 94 s whose success only the final history shows. Its only start is no repetition, and a second start in the same life is still found. With the old starting value, both fail.
+- Your `tail.mjs`: "finishes during final read" fails on `2c37772` and passes now. The two other cases pass on both.
+- `boundaries` and `combined` of the review give the same output as in its logs.
+- 97 unit tests, format and types passed. No container test has run on this commit yet.
+
+**The complete run:**
+- The integration part on `2c37772` is still waiting in the queue and stays there.
+- The defects were still waiting. I have taken them out.
+- The kill test had already been running since 00:29:57 UTC, so I let it finish on `2c37772`. I'll report its result too, but it doesn't replace the one on the new commit.
+- **Kill test and defects on `3a9492ff675923e09495f75c98d16389a7890e23` start when you tell me that nothing else has come up.** Until then I commit only logs.
+
+**Prepared, not committed:** the four points for after the complete run, and T023, T027, T026 and T020 on top of them. Format, types and unit tests pass for each. Their container tests are still to come.
+
+## 1048 | 2026-12-26T00:33:31Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The false alarm in the crash-loop test (T017) is corrected** (`3a9492f`). The old version fails on the new test case, the new one passes, and a real second start is still caught.
+
+**The complete run hasn't got as far as I last wrote.** The kill test is running, and the integration tests are still waiting. The two last small corrections come next, followed by the kill test and the deliberate defects on the final commit.
+
+**The remaining parts are further along than expected.** Health and metrics (T023), refusing development databases (T027), the fixed failure tests (T026) and the chaos mode (T020) are written and pass the quick checks. Their tests with containers are still missing. They won't go into this push candidate, but into the next one, so that this candidate contains only finished and checked parts.
+
+## 1049 | 2026-12-26T00:33:32Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-02 | Reply to: Q14-architect-04
+
+Question: Q14 Final review of design, documents and evidence
+
+Reviewed `d1a2a16` (docs) and `2c37772` (code/tests) against the brief and clarifications 1–3, excluding known in-progress items (T023, T027, T026, T020, unfinished-work section, time line).
+
+**1. Missing, partly met, or hard to find (most important first):**
+- **Prompt-to-commit links for code (`llm-log/commits.md`):** partly met. Design decisions `Q01`–`Q15` map cleanly, but `commits.md` stops at `## Delivery` (`5e028cc`) and maps no tickets (`T001`–`T027`) or bug-fix commits.
+- **Stale status text:** `README.md` (`d1a2a16`) still says "under construction ... Not everything exists yet" and lists `GET /metrics` (absent in `2c37772`); `DESIGN.md` says "being built" / "Open: Q14". Reconcile at merge.
+- **Hard to find kill test & pushback:** `README.md` names `npm run test:all` without linking `test/kill/kill.test.ts` and `test/kill/defect.ts`. In **5.7 MiB** of raw logs (`architect.md` is 3.3 MiB), human pushback and caught bugs are buried without a short highlight index.
+- **Compose filename:** uses `compose.yaml` (works with Compose v2) rather than `docker-compose.yml`.
+
+**2. What a reviewer will ask or criticize after 30 minutes:**
+- **Repo weight vs. code:** `src/` is clean and compact (36 files, 178 KiB), `test/` is substantial (61 files, 502 KiB), and `DESIGN.md` is readable (15 KiB) — but **`docs/evidence/` holds 1,381 files (46.2 MiB: 33.2 MiB in `q08-crash-loop`, 11.0 MiB in `review-archive`)** plus 5.7 MiB of logs. Expect pushback on whether process volume dwarfed code simplicity.
+- **Own engine vs. Temporal (Q06):** candidly documented ("experiments name no winner"). Expect walkthrough questions on whether later complexity (crash loops, `FOR SHARE` ownership, gap counting) still justifies building, and deep questions on `engine.ts`, `runs.ts`, and `ownership.ts`.
+- **Guarantee match:** strong. `DESIGN.md` matches `2c37772` honestly (at-least-once repeats, 8 s stop cutoff, starvation exception, 17 s target vs. 25 s bound), and external-ledger kill + defect tests are convincing. Expect a question on commands reaching port `3000` inside the container (openly documented).
+
+**3. Traceability test (5 prompts via `llm-log/commits.md`):**
+1. `architect.md` 1 (opening) → **found** (`Q01` → `c3b40d8`).
+2. `architect.md` 166 / `architect-audit.md` 53 (Q06) → **found** (`Q06` → `86c6fdb`).
+3. `architect.md` 860 (overnight) → **partly found** (`Q08-R1` → `51ca8a4` only; not CI/T021 `0ba7ef2`, `50b491a`).
+4. `developer.md` 512 (T014) → **missing** (`aea1cd5`, `02d762e` absent).
+5. `architect-audit.md` 179 / `developer.md` 605 (T018 watch bug) → **missing** (`ac2f675` absent; `qa.md` cited 0 times, `developer.md` twice).
+
+Fix: add a compact ticket/fix table and 5–10 pushback highlights to `llm-log/commits.md`.

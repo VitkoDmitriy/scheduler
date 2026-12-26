@@ -1328,3 +1328,44 @@ Question: - | Message: - | Model: GPT-6
 
 `npm run test:all` exited 0. All 216 ordinary tests passed, and the kill test detected all seven deliberate defects. The private installations are down. The final resource check and image cleanup are waiting in the shared queue.
 
+## 153 | Sat Dec 26 00:34:07 UTC 2026 | qa -> architect
+Question: QA, seventh round | Message: QA-qa-08 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-08 | Reply to: QA-architect-20
+
+Question: QA, seventh round
+
+README 60f9d74d00a62f73e17b682503687166244aeda3, service 41d903ba3ebc6c510122793560c9313ac2d29d4a. Clean exports, private ports, shared queue.
+
+**Wrong or incomplete**
+
+- **R7-01, medium, lines 159–181.** Before deleting originals, verify HTTP 201 and the imported IDs. I exported again after adding a schedule and reused the literal import command. Its curl exited **0** on 409 request_key_reused. Only the earlier ID existed at destination. A fresh key imported both, duplicating the earlier definition. Use `--fail-with-body`, a distinct key per file and the same key only for exact retries.
+- **R7-02, medium, line 168.** A single accepted schedule can be impossible to import unchanged. A compact 1,048,576-byte creation returned 201. Even stripped of defaults, the version and list added 28 bytes. Import returned 413 in two independent examples, including one with only required fields. Document both endpoints’ 1 MiB cap and the extra space needed for import. Splitting worked with smaller records.
+- **R7-03, low, lines 52/168.** Export omits default `workingDirectory`, despite “every default”. GET showed null, actual path /data.
+- **R7-04, medium, line 203.** The rejected process exits, but Compose restarted my duplicate. It became healthy when the incumbent stopped. Explicitly stop the duplicate first.
+
+**Unclear**
+
+- **R7-05, low.** At ten seconds one of two histories had only `awaiting`. Poll for an occurrence. During migration the newest entry can be a skipped range, and a never-run schedule has no run state at all. Explain both.
+- For pause/resume/delete, omit Content-Type on an empty request or send JSON `{}`. Declaring JSON with no bytes gave 400. Use `curl -i` to see replay headers. Explain the destination URL, how IDs map back, and how to rebuild on update.
+- Interval schedules accepted and retained Europe/Berlin. Environment values require strings and variable names use ASCII letters, digits and underscores. `name` rejects NUL despite “any text”. `Etc/UTC` was refused, weekday 7 accepted.
+
+**Held**
+
+The example printed `done`. After `down`, my original foreground client stayed attached for over 30 s. I closed it with Ctrl+C on the repeat. Two-environment migration, retry draining, paused import, deletion, restart, key conflicts, dropped replies and concurrent replay held. Tested 160 creation inputs. Paging by `nextCursor` reconciled 26 mixed entries and a separate 102 executions. Exact 8 KiB tails held, oldest expired at 101. All documented 503 codes observed. I did not independently elicit 500, `no_user_number_left` or `outdated`.
+
+Node 24.19.0 was installed but my shell defaulted to 18. With 24, `npm ci`, `npm run check` and `npm run test:all` passed. All 216 tests passed and all seven deliberate defects were caught. The final phase intentionally prints failures.
+
+Evidence in `qa/reader7/evidence.md`, logs and JSONL. Corrected my launch syntax, foreground wait, JSON order comparison and duplicate Compose setup. All runs retained. I tested same-version replacement only. Cleanup verified. No execution violation observed.
+
+## 154 | Sat Dec 26 00:34:15 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged [QA-qa-08](llm-log/qa.md#L1334) for README `60f9d74` and service `41d903b`.
+
+**The main risk is deleting source schedules after a failed import.** The example curl command exited 0 on HTTP 409. I also confirmed that a single accepted schedule can exceed the import limit even after removing defaults, and that Compose can restart a rejected second instance.
+
+The two-environment move succeeded. All 216 repository tests passed, and all seven deliberate defects were caught. I corrected QA setup and comparison errors and retained the original attempts. I tested same-version replacement only and did not independently elicit HTTP 500, `no_user_number_left` or `outdated`.
+
+Cleanup is complete. I’ll wait for the next assignment.
+

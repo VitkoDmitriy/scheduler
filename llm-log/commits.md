@@ -8,6 +8,21 @@ git log -1 --format=%H --grep='^Decision-ID: Q01$'
 
 Agents: `architect` is Claude Opus 5.6, `architect-review` is Codex with GPT-6.3-Astra xhigh, `architect-audit` is Antigravity CLI with Gemini Neon (High). Models were read from the live panes.
 
+## Where to start
+
+The logs are long because they are complete and unedited. These places show best how decisions and mistakes were handled:
+
+| What happened | Read | Result |
+|---|---|---|
+| The lead engineer refused the guarantee twice, because of overlaps after a crash and recovery without a limit, and asked for experiments | [architect.md](architect.md) 44, 51, 62 | [Q02](#q02) |
+| The lead engineer did not approve that commands wait for a place before their due time is accepted. The next experiment compared it with accepting first, and accepting first was chosen | [architect.md](architect.md) 224, 241 | [Q07](#q07), [Q03-R2](#q03-r2) |
+| A criterion that a harmful service could have met was found by the lead engineer with an example | [architect.md](architect.md) 302 | [Q08-1](#q08-1) |
+| Our own checking program failed its independent checks again and again. In the end, only its figures were used, never its verdict | [architect.md](architect.md) 394, 460, 488 | [Q08-1](#q08-1) |
+| `architect` had given wrong figures before a decision. The lead engineer kept the limit, but made a miss of it a warning, next to hard bounds | [architect.md](architect.md) 860 | [Q08-R1](#q08-r1) |
+| The first two runs on native Linux failed. No fault of the service was found, but several tests had assumed a fast machine | [architect.md](architect.md) 783, 861, 919, 921, [evidence](../docs/evidence/q13-failure-checks/ci/README.md) | [T021](#tickets) |
+| A service that had been replaced still saved something, because it took an old answer as proof. The cause was a request of `architect` | [architect.md](architect.md) 986 to 987, 1015, 1036 | [T018](#tickets) |
+| The test for crash loops accepted false histories. After several rounds, it demands one complete picture | [architect.md](architect.md) 926, 971, 973, 1043 | [T017](#tickets) |
+
 ## Q01
 
 **Scope and interpretation of the brief.** Decision ID: Q01. Approved version: v3. Status: approved.
@@ -682,6 +697,37 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 
 - **Decision:** `developer` starts at once in its own worktree. One ticket is one commit, and corrections are separate commits. Q09 with Q10, and Q11 with Q12, are presented together. An independent QA agent starts once a command runs and its result can be read. The lead engineer starts `developer` and QA.
 - **Rules:** [workflow](../docs/agents/workflow.md#delivery), [developer.md](../docs/agents/developer.md), [tickets](../docs/tasks/README.md). Commits `5e028cc`, `3d4f490` and `47384ab`.
+
+## Tickets
+
+Each commit begins with the number of its ticket. The numbers are entries of the logs. A correction after a review or a QA report is a commit of its own.
+
+<!-- tickets:begin -->
+| Ticket | Prompts to `developer` in [architect.md](architect.md) | All messages in [developer.md](developer.md) | Commits, oldest first |
+|---|---|---|---|
+| T001 | 523 | 1 to 7 | `e41ba36`, `bba5e2b` |
+| T002 | 536 | 8 to 13, 20, 24 to 29, 31 to 32 | `0eac742`, `c61d3eb` |
+| T003 | – | 14 to 16 | `f102498` |
+| T004 | 552, 559 | 17 to 19, 21 to 23, 42, 44 to 64, 141 to 157, 159 to 163 | `306a538`, `ef7e0bc`, `be61674` |
+| T005 | 591, 608 | 33 to 38, 90, 114 to 115, 120, 134 to 135, 183 | `2d138a7`, `3874536`, `88f016f`, `ce016ec` |
+| T006 | 549, 566, 576, 589, 605, 838, 841, 858 | 39 to 41, 43, 65 to 84, 87, 116, 138 to 140, 398 to 429, 444, 570 to 572 | `d1ba93b`, `fbdbe14`, `02ba80c`, `5570a36`, `6596052`, `8bfb372`, `70ddeba`, `7ae3371`, `f1ab743`, `95c565c` |
+| T007 | 619 | 85 to 86, 88 to 89, 91 to 112, 117 to 119, 121 to 131, 164 to 165 | `932c162`, `cb217a8` |
+| T008 | 627, 661, 702, 733 | 113, 132 to 133, 136 to 137, 177 to 182, 231 to 235, 237 to 241, 243 to 245, 247 to 252, 254 to 268, 274 | `9c61ed4`, `36e6675`, `7c9aea2` |
+| T009 | 675, 700, 705, 737, 968, 1002 | 184 to 185, 194, 202 to 218, 236, 242, 269 to 271, 278 to 284, 594 to 596, 609 to 610, 613 | `5f81998`, `f9af50b`, `524ffd8`, `a9e9088`, `0cdb097`, `1724d5b`, `e722cf7` |
+| T010 | – | 186 to 188 | `0eb0635` |
+| T011 | 690 | 189 to 190, 192 to 193, 195 to 200, 221, 230 | `08c1244`, `53f1ae8`, `b9c502a` |
+| T012 | 708, 714 | 201, 246, 253, 292 to 295 | `01d7d9f`, `1eb2adc` |
+| T013 | 541, 752, 758, 763, 778, 799, 805, 823 | 30, 285, 296, 303, 308 to 321, 323, 343 to 345, 350 to 353, 358, 362, 364 to 372, 375, 382 to 387 | `9d8947b`, `a150389`, `485a8a4`, `d8be9fe`, `4577d75` |
+| T014 | 907 | 455 to 457, 509 to 513, 569 | `aea1cd5`, `02d762e` |
+| T015 | 855 | 377 to 381, 440 to 443, 446 | `e099daa` |
+| T016 | 899 | 373 to 374, 376, 437 to 439, 488 to 500 | `c05a1b8`, `f94a69a` |
+| T017 | 743, 814, 832, 845, 864, 867, 873, 882, 885, 894, 924, 927, 930, 934, 973, 977, 1040, 1044 | 288, 291, 359 to 361, 363, 389 to 397, 430 to 436, 452, 454, 459, 463, 466, 485 to 487, 514 to 523, 538 to 554, 589 to 591, 597 to 601, 638 to 646 | `7a7cd45`, `cfd772e`, `f0c829a`, `2c37772`, `3a9492f`, `23fcbe3` |
+| T018 | 641, 954, 987, 993, 1005, 1010, 1018, 1024 | 158, 532 to 533, 573 to 579, 604 to 608, 615 to 636 | `4d1f35e`, `0918d64`, `ac2f675`, `52e2159` |
+| T019 | 669, 960, 981 | 191, 568, 583, 592, 602 to 603, 637 | `0231cfe`, `41d903b`, `f2b7f97`, `fe5f3b0` |
+| T021 | 784, 792, 861, 863, 891, 904, 911, 921 | 272 to 273, 275 to 277, 322, 324 to 330, 332 to 342, 346 to 349, 354 to 357, 445, 447 to 451, 453, 458, 460 to 462, 464 to 465, 467 to 484, 501 to 508, 524 to 531, 534 to 537, 555 to 558 | `af65b71`, `8424af0`, `257d5d0`, `2d95b0e`, `0ba7ef2`, `3291761`, `50b491a`, `ff8e373` |
+| T024 | 998 | 559 to 561, 567, 611 to 612, 614 | `73a04b9` |
+| T025 | 787 | 297 to 302, 304 to 307, 331, 388 | `e1ecf57`, `7d62b16` |
+<!-- tickets:end -->
 
 ## Cumulative complexity
 
