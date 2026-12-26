@@ -12364,3 +12364,57 @@ Question: T018 Ownership and database outage
 **ac2f675, the writes are protected, but a launch can still follow a confirmed success during takeover (Q02).** Just after a fresh watch answer and sign of life, A commits the start. Delay the COMMIT answer only. PostgreSQL releases FOR SHARE. A's advisory session ends without immediate notification to A. B is already waiting, takes over, raises the number, recovers, runs the short command and saves success. Let A receive its old COMMIT answer before its next heartbeat or any other write, e.g. at +800 ms. There is only this schedule and A still has it busy. Its watch proof is young. engine.ts:391–398 and commands.ts:69–81 launch again. There need be no overlap. B can instead confirm a pause before A's launch.
 
 This needs a second instance and two delayed notifications. It does not require the watch proof to expire. It is outside the documented example of commands already running when ownership changes. The engine needs either a handover barrier covering this interval or an explicit decision on this extra limitation. Static sequence, not measured.
+
+## 310 | 2026-12-26T00:20:40Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-15 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-15 | Reply to: T018-architect-review-alert-01
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-15.md`.
+
+**Accepted as a real limit.** It needs a decision, so I don't have it built tonight. The lead engineer gets it in the morning with these options:
+
+- **A. Accept and document it.** The guarantee is only given for one instance. After a takeover by mistake, the replaced service can still launch a command for up to 2 s, also one whose success the new one has saved already. Same key.
+- **B. A pause at the handover.** The new owner waits a little over 2 s after it has the lock, before it starts anything. By then the last proof of the old one has expired. To keep this away from the normal restart after a crash, it would only wait if the last owner ran in another container, because a restarted container proves that the old process is dead.
+
+**Please check B on paper, briefly:** does it close the gap, apart from a process that is frozen exactly between its check and the launch? Is "same container" a safe proof? What would it cost at `docker compose up` with a new container? Which one would you recommend? Put it into `T018-architect-review-01`, at most 100 words more.
+
+## 311 | 2026-12-26T00:21:10Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T018-architect-review-alert-02 | Reply to: T018-architect-13
+
+Question: T018 Ownership and database outage
+
+**Two raises, ac2f675.** The number protects an ordinary transaction once the service knows its number. It does not bind the initial raise to the advisory session. Delay A’s first pool BEGIN answer after migrations, then lose only A’s advisory session without notifying A yet. B gets the lock, raises its number and recovers. Release A’s answer while its watch proof is younger than two seconds. ownership.ts:99 skips the comparison because A’s number is still null. A increments past B at :140–146 on its pool connection and can recover B’s work. B still owns the lock but now exits at its next guarded write.
+
+A second raise after losing an acknowledgement on an otherwise sound session merely skips a number. This is different. Performing the raise on the advisory session itself would tie the two together. A handover delay before the raise can also prevent this sequence if it covers all earlier owners.
+
+## 312 | 2026-12-26T00:21:51Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-17 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-17 | Reply to: T018-architect-review-alert-02
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-17.md`.
+
+**Accepted.** `developer` moves the raise to the connection that holds the lock. Please finish `T018-architect-review-01` with the rest and your view on the pause at the handover.
+
+## 313 | 2026-12-26T00:22:13Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T018-architect-review-01 | Reply to: T018-architect-13, T018-architect-15, T018-architect-17
+
+Question: T018 Ownership and database outage
+
+**ac2f675, static review. All five original sequences are closed for the per-schedule interpretation of 04. Two additional takeover gaps remain in this commit.**
+
+- **05 and the stop marker.** Once numbered, every modifying transaction takes FOR SHARE first (database.ts:71–79). [PostgreSQL 17 READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html) returns the updated row after waiting for a successful raise, the old one after rollback. A cut transaction either committed before the raise or rolls back. This covers creation and heartbeat too. No reverse schedule/number lock order found. Cost is one round trip and contention on one row. A raise can time out after 500 ms and retry, losing its queue position. Transactions have 5 s and the displaced owner's proof expires, so its stream cannot continue indefinitely.
+- **03.** The schema lock serializes first installation before ownership exists. migrate.ts:96,115 checks after waiting and before commit. Two raises serialize, but the unnumbered caller skips comparison. Alert 02 stands pending the advisory-session fix.
+- **01, 02, 04.** Launch rechecks after pipe setup, acceptance rechecks stopping after reads, counting waits between chunks. Results resume independently. main.ts:55–85 retries the stop note after errors while draining. A silent first write can still consume all eight seconds even when idle.
+- **Age.** ownership.ts:193–204 dates proof from dispatch. With 1.5 s watch replies it is valid for about 0.5 s, then stale for 1 s. Changes can wait, health can flap, and repeated expiry during pipe setup can prevent launch. A fresh proof still permits alert 01.
+
+**I prefer B.** Hold off recovery and HTTP changes for just over two monotonic seconds from acquisition, restarting the wait on lock loss. This closes the late-launch gap except suspension after checking. Running commands can still overlap. Same actual [container ID](https://docs.docker.com/engine/containers/run/) with the enforced single process is sufficient only if the recorded identity changes *after* the wait. Otherwise B dies during the wait and its restart skips A’s remaining interval. Names and configurable hostnames are insufficient. A recreated container on an existing database adds just over two seconds to readiness.
