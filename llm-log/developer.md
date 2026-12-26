@@ -11836,3 +11836,19 @@ Only a test. Cause and reproduction: Q13-developer-02 and -03.
 Tests: `output` 10 of 10 without the delay. The group "that somebody outside of the clean-up holds open" passes with every command of Docker 3 s late, where the old test gave up after 60 s as on GitHub.
 Not shown with a deliberate defect: a retry that comes after the next due time. The comparison of the keys would fail then.
 Open: none. The complete suite has not run on this commit.
+
+## 1003 | 2026-12-26T07:34:46Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-27 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-27 | Reply to: -
+
+T021 Two integration jobs on GitHub with two files at once
+Commit: 9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e
+
+- `ci.yml`: `integration-1` and `integration-2` instead of `integration`, with `TEST_SHARD` 1/2 and 2/2 and `TEST_FILES_AT_ONCE` 2. Limit of 17 minutes for each, as before. Permissions, steps and the other jobs are unchanged.
+- `package.json`: `test:integration` reads both variables. Without them it is 1/1 and 4, as today, so `npm run test:all` and everything local stay the same.
+- **Counted, by file, line and name of every test:** 160 in the complete run, 89 and 71 in the two halves. Together exactly the same list, nothing missing. For the count, Docker was replaced by a program that only fails, so nothing was tested by it.
+- With the durations of the third GitHub run, the files of the halves add up to about 1,030 and 1,270 s, so about 9 and 11 minutes with two at once, if nothing gets faster by the lower load. The limit has room for that.
+
+Checked: format, types, unit tests 140 of 140.
+Open: the workflow itself has not run on GitHub, and the two halves have not run with containers yet. The name of the job `integration` is gone: if a rule of the repository on GitHub requires it by name, the lead engineer has to change it there.
