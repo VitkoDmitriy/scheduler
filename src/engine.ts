@@ -44,7 +44,7 @@ export interface InterruptionWait {
 /** Why an accepted occurrence is not running. An unknown reason is never replaced by a guess. */
 export interface WaitingReason {
   readonly reason:
-    Obstacle | 'cannot_be_started' | 'decision_refused' | 'start_not_confirmed' | 'unknown';
+    Obstacle | 'cannot_be_started' | Undecided['reason'] | 'start_not_confirmed' | 'unknown';
   readonly detail?: string;
   readonly until?: Date | null;
 }
@@ -58,9 +58,14 @@ export interface WaitingWork {
   readonly oldestInterrupted: Date | null;
 }
 
-/** A decision that the database refuses to save, again and again. */
-interface Refusal {
+/** Why the next decision about a schedule is not saved, although the database works. */
+export interface Undecided {
+  readonly reason: 'decision_refused' | 'decision_timed_out';
+  /** When the first try failed, also if the reason has changed since. */
   readonly since: Date;
+}
+
+interface Refusal extends Undecided {
   /** The first due time that could not be accepted. Null if it was the start of an accepted one. */
   readonly undecidedFrom: Date | null;
 }
@@ -103,7 +108,7 @@ export class Engine {
   readonly #attempts = new Map<string, CurrentAttempt>();
   /** Why the last launch of a schedule failed, until one works. */
   readonly #launchProblems = new Map<string, LaunchFailure>();
-  /** The decision about a schedule that the database refused last. Another one may be saved since. */
+  /** The decision about a schedule that could not be saved last. Another one may be saved since. */
   readonly #refusals = new Map<string, Refusal>();
   /** When a start last failed that can work later, in milliseconds. Until one works. */
   readonly #failedStarts = new Map<string, number>();
@@ -162,14 +167,14 @@ export class Engine {
     };
   }
 
-  /** Since when the database refuses the next decision about a schedule. An outage is no refusal. */
-  findRefusedSince({ id, undecidedFrom }: UndecidedWork): Date | null {
+  /** Why the next decision about a schedule is not saved, and since when. An outage is no reason. */
+  findRefusal({ id, undecidedFrom }: UndecidedWork): Undecided | null {
     const refusal = this.#refusals.get(id);
     if (!refusal) return null;
     // Whatever has decided about this due time since then, also if its confirmation was lost.
     const isDecided =
       refusal.undecidedFrom && refusal.undecidedFrom.getTime() !== undecidedFrom.getTime();
-    return isDecided ? null : refusal.since;
+    return isDecided ? null : refusal;
   }
 
   /** Has to end before the service answers or starts anything. Waits for the database if needed. */
@@ -321,7 +326,7 @@ export class Engine {
     const problem = this.#launchProblems.get(owed.id);
     if (problem) return { reason: 'cannot_be_started', detail: problem.detail };
     const refusal = this.#refusals.get(owed.id);
-    if (refusal?.undecidedFrom === null) return { reason: 'decision_refused' };
+    if (refusal?.undecidedFrom === null) return { reason: refusal.reason };
     if (isStartSaved) return { reason: 'start_not_confirmed' };
     const reason = this.findObstacle(owed);
     if (reason !== 'waits_after_interruptions') return { reason: reason ?? 'unknown' };
@@ -376,11 +381,13 @@ export class Engine {
       this.#refusals.delete(scheduleId);
       return result;
     } catch (error) {
-      if (!(error instanceof DatabaseUnavailable)) {
+      const isAtLimit = error instanceof EndedAtLimit;
+      if (isAtLimit || !(error instanceof DatabaseUnavailable)) {
+        const reason = isAtLimit ? 'decision_timed_out' : 'decision_refused';
         const earlier = this.#refusals.get(scheduleId);
         const isSame = earlier?.undecidedFrom?.getTime() === undecidedFrom?.getTime();
         const since = earlier && isSame ? earlier.since : new Date();
-        this.#refusals.set(scheduleId, { since, undecidedFrom });
+        this.#refusals.set(scheduleId, { reason, since, undecidedFrom });
       }
       throw error;
     }

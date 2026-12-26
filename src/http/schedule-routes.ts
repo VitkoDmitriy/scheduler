@@ -175,10 +175,10 @@ function unknownSchedule(id: string): RequestError {
   return new RequestError(404, 'not_found', `There is no schedule ${id}`);
 }
 
-/** The database refuses to save the next decision, so the schedule stands still. The log says why. */
+/** The next decision cannot be saved, so the schedule stands still. */
 function presentRefusal(schedule: Schedule, engine: Engine) {
-  const since = schedule.state === 'active' ? engine.findRefusedSince(schedule) : null;
-  return since && { ...explainWaiting({ reason: 'decision_refused' }), since: since.toISOString() };
+  const refusal = schedule.state === 'active' ? engine.findRefusal(schedule) : null;
+  return refusal && { ...explainWaiting(refusal), since: refusal.since.toISOString() };
 }
 
 function presentSchedule(schedule: Schedule, engine: Engine) {
