@@ -499,13 +499,16 @@ describe('one owner of the database', { concurrency: true }, () => {
         (await readLog(project, 'proxy')).split('answer held').length - 1;
 
       // The service must not have given up before it was stopped, so that it still trusts the answer.
+      // It gives up after 2 s. So both commands are on their way at the same time, a second apart: it
+      // asks every second, and then it is judged whether a question was held in between.
       await waitUntil('it is held up with a question in flight', async () => {
         await project.waitForHealth(200);
-        const [lossesBefore, heldBefore] = [await countLosses(), await countHeld()];
-        await signalProxy('SIGUSR2');
-        await waitUntil('the answer is held', async () => (await countHeld()) > heldBefore);
-        await project.compose('pause', 'scheduler');
-        if ((await countLosses()) === lossesBefore) return true;
+        const [lossesBefore, heldBefore] = await Promise.all([countLosses(), countHeld()]);
+        const arming = signalProxy('SIGUSR2');
+        await sleep(1_000);
+        await Promise.all([arming, project.compose('pause', 'scheduler')]);
+        const [losses, held] = await Promise.all([countLosses(), countHeld()]);
+        if (losses === lossesBefore && held > heldBefore) return true;
         await project.compose('unpause', 'scheduler');
         return false;
       });
