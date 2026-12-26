@@ -8430,3 +8430,84 @@ Commit: c8d494b5300ba15834ba058db2372a82d8d0e720
 These container runs were on the state before the T014 correction, which touches other files. **A complete integration run on this commit is in the queue,** I'll report it separately
 
 Open: none.
+
+## 722 | 2026-12-26T01:25:13Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All four are committed and reported. The complete run on `c8d494b` starts now, and next to it the checks for T027:
+
+## 723 | 2026-12-26T01:25:19Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T027 fits its ticket. I'm queuing its checks and looking at T026 in the same way:
+
+## 724 | 2026-12-26T01:25:47Z | architect -> developer
+Question: T023 Health and metrics | Message: T023-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T023-architect-03 | Reply to: T014-developer-04, T017-developer-12, T021-developer-09, T023-developer-01
+
+Question: T023 Health and metrics
+
+**All four accepted, very good work.** That you did not blame the busy machine for the failed test, but looked for the cause, found a real fault of the service.
+
+`architect-review` now checks T021, T014 and T017, `architect-audit` and `qa` check T023. **When your complete integration run and these checks are through, I make the next candidate** from `implementation`.
+
+**`ownership:437` can stay as it is.** You name the reason, and 500 ms are plenty for one line of a shell. If it ever fails, the message should say that nobody could observe the launch.
+
+**Go on with T027, T026 and T020** in this order. Commit them as soon as they are ready, you don't have to wait for my candidate: I merge the commit that was checked, not simply the newest one.
+
+## 725 | 2026-12-26T01:25:56Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood: T027, T026 and T020 in this order, each committed as soon as it's ready. The better message for `ownership:437` goes into my last T018 commit, which changes that file anyway.
+
+## 726 | 2026-12-26T01:26:17Z | developer -> HUMAN
+Question: T027 Refuse the database of a development version | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T020 also fits its ticket. Its container runs go into the queue behind T026. All ten seeds count, whatever they give:
+
+## 727 | 2026-12-26T01:26:26Z | developer -> HUMAN
+Question: T027 Refuse the database of a development version | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Status, 01:28 UTC.** Four more commits are done, and everything after them is prepared and in the queue:
+
+| Commit | Content | Result |
+|---|---|---|
+| `0192d22` T014 | Complete output is no longer marked `incomplete`, pipes are closed safely | 0 of 360 wrong, before 14 |
+| `c29b13c` T017 | Sixth wait doesn't depend on the speed of the machine | Exactly 25 s. With the defect 40 s |
+| `69a8a28` T021 | The tests that were too strict | All ten named defects noticed |
+| `c8d494b` T023 | Health and metrics | 30 of 30 on the state before the T014 correction |
+
+- **Complete run on `c8d494b`:** check, unit tests and all integration tests are running now. I report the result as soon as it's there, so that you can make the candidate.
+- **T027:** its checks are running: the same schema, the same rows, and four test files.
+- **T026:** in the queue, each test with the correct service and with its defect. While checking it, I corrected a place that could have failed on a slow machine.
+- **T020 with part 2 of T021:** seeds 101 to 110, the replay defect, the forgotten retry, a removed ledger and the 1-second run are in the queue. I report every result, without repeating until it passes.
+- **`ownership:437`:** if it fails, the message now says that nobody could observe the launch. That comes with my last T018 commit.
+
+## 728 | 2026-12-26T01:28:25Z | developer -> architect
+Question: T027 Refuse the database of a development version | Message: T027-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T027-developer-01 | Reply to: -
+
+Reply to: -
+
+**T027 Refuse the database of a development version: DONE**
+Commit: 164b2d4d8e6e242c32ea5c78d08e70cf539b5d56
+
+| Criterion | Result |
+|---|---|
+| 1. Unknown name in `schema_migrations` | The service ends with code 1 and the message, without a stack trace. `pg_dump` of schema and rows is the same before and after. The matching version then goes on with everything |
+| 2. One file, `001_initial.sql`, instead of 16 | `pg_dump` of the schema is the same, and so are the rows that the migrations create |
+| 3. Empty database, restart, `down` and `up` | Every test starts with an empty database. Restarts are in the existing tests, `down` and `up` in the one of T026 |
+
+- The check runs before anything is applied, under the same lock.
+- `migrations/README.md` says that files are only added after the delivery.
+- **Existing databases of this branch are refused from now on.** Whoever tests with one needs a new volume.
+- **One old test changed its preparation, not what it checks:** in `cron.test.ts`, the database of an old version was made by removing migration `009c`. That file no longer exists on its own, so the test now sets the same old values directly.
+- **README:** the status line at the top no longer names this message as missing.
+
+**Compared with your corrected ticket (T020-architect-01):** the comparison already included the rows that the migrations create.
+
+**Tests:** on the tree of this commit: `start` and `cron` 14 of 14, `schedules` and `ownership` 25 of 25. Format, types and 99 unit tests passed. A complete integration run follows on the last commit of this series.
+
+Open: none.
