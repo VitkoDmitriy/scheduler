@@ -15,6 +15,9 @@ describe('a start that is committed after the death of the service', () => {
   });
   after(() => project.remove());
 
+  // The next owner already waits for the late COMMIT when it raises its number, before the recovery
+  // begins. So this test does not show by itself that the recovery waits for the lock of every
+  // schedule. That is a second protection, and the test only fails if both of them are missing.
   test('the recovery sees it, also if the database reads old states by default', async () => {
     const { id, createdAt } = await project.createSchedule({
       command:
