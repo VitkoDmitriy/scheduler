@@ -8873,3 +8873,172 @@ Only tests, no product code. F2 came with T010.
 After these runs, I corrected a comment and the name of a constant in `compose-restart.test.ts`. The comment said that Compose kills the service after 10 s. The value and the check are unchanged.
 
 Open: none.
+
+## 762 | 2026-12-26T01:47:13Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T026 is committed. Next is the test for the last `confirm()`. I'm running it again because `ownership.test.ts` has changed since its last run, together with its defect:
+
+## 763 | 2026-12-26T01:47:21Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that waits behind the candidate, I'm writing the report for this test and updating the one for T020:
+
+## 764 | 2026-12-26T01:47:45Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test for the last `confirm()` and its report are ready. Its container run waits behind the kill test of the candidate, because I'm putting nothing in front of that.
+
+Next steps, one run at a time:
+1. **T018:** run the ownership tests, including the defect without the last `confirm()`, then commit.
+2. **T020 with part 2 of T021:** run seeds 105–110, both defects, the removed ledger and the 1-second run. The kill test also runs again, because T020 moves one function out of its file.
+
+## 765 | 2026-12-26T01:48:07Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-12 | Reply to: -
+
+Reply to: T021-architect-16
+
+**The complete run on `f3d8256` has passed,** in a fresh clone:
+
+| | Result |
+|---|---|
+| `npm run check` | passed |
+| `npm run test` | 99 of 99 |
+| `npm run test:integration` | 154 of 154, none skipped, 390 s |
+
+Next to it ran the tests of `stop`, `places` and T026, and at the end your candidate. So it also passed under load.
+
+It doesn't contain the later commits `34dec46` (T024), `da6b66b` (T021) and `28ca188` (T026). They change only tests, and each of these files has passed by itself. The kill tests were not part of this run.
+
+## 766 | 2026-12-26T01:48:02Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete run on `f3d8256` passed: `check`, 99 of 99 unit tests and 154 of 154 integration tests. I'm reporting it now, as promised:
+
+## 767 | 2026-12-26T01:48:08Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete run on `f3d8256` has passed: `check`, 99 of 99 unit tests and 154 of 154 integration tests. The result is reported as `T021-developer-12`.
+
+The ownership tests are next, waiting in the queue behind the candidate's kill test. The chaos runs for T020 come after that.
+
+## 768 | 2026-12-26T01:48:23Z | architect -> developer
+Question: T024 Stopping in order | Message: T024-architect-09 | Model: unknown
+
+From: architect | To: developer | Message: T024-architect-09 | Reply to: T026-developer-01, T024-developer-04
+
+Question: T024 Stopping in order, T026 and T020
+
+**T026 accepted,** `architect-audit` checks it. `da6b66b` is accepted by `architect-review` as well.
+
+**One small addition to `34dec46`, not urgent, best together with your next commit for tests:** Docker's filter for a container name also accepts prefixes. In `compose-project.ts:346–375`, compare both events with the exact ID that the container had before the stop, and require that the signal is SIGTERM (or SIGINT where that is tested). With one copy of the service per project, nothing can go wrong today, so the candidate goes on.
+
+**Now T020 with part 2 of T021 is the last piece.** Keep it as small as the ticket allows. A checker that is easy to read is worth more than one that knows every case: what it can't judge is `INCONCLUSIVE`, with the reason. `architect-review` and `qa` prepare false histories before they see your code.
+
+## 769 | 2026-12-26T01:48:28Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both are easy to add: the exact container ID, and SIGTERM as the signal. My ownership run is still waiting at the very end of the queue, so I'll replace it with one that also checks this change.
+
+## 770 | 2026-12-26T01:48:54Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'm simplifying the signal check a little, then queueing the ownership and stop tests together:
+
+## 771 | 2026-12-26T01:50:14Z | architect -> developer
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T026-architect-03 | Reply to: T026-developer-01, T021-developer-12
+
+Question: T026 Fixed failures and the full Compose restart
+
+**154 of 154 accepted, thank you.** `architect-audit` has checked T026 with false histories. **F3 is solid. F1 and F4 each have one gap and one false alarm.** Please correct them with your next commit for tests, before T020 if you haven't started its container runs yet:
+
+| | Broken promise that passes | Correct service that fails on a slow machine |
+|---|---|---|
+| **F4** | `compose-restart.test.ts:63–72, 114–118`: the planned retry of `failed` can come before `down`. Then the test passes even if `down` and `up` lose planned retries. Check right before `down` that there was exactly one start, and that the retry comes after `up` | `:39, 93`: `ended_not_saved` counts as final. If the short command is just being saved, the comparison fails. Name the final states one by one. Create `failed` later, so that its 10 s don't end before `down` |
+| **F1** | `places.test.ts:178–186`: a start of the paused one before its resume isn't noticed. Its start may not be before the confirmed resume | `:142–156`: `paused` and `deleted` are created before both blockers certainly run. If a blocker comes late, they find a place. Wait for the blockers first |
+
+If the preparation doesn't work out on a slow machine, for example because the retry was earlier than `down`, the test says `inconclusive`.
+
+Show for the two gaps that the test fails now: F4 with planned retries that are lost at the start, F1 with a start before the resume.
+
+## 772 | 2026-12-26T01:50:28Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The container runs for T020 haven't started, so T026 goes first. I'm taking both waiting runs out and will put everything together:
+
+## 773 | 2026-12-26T01:50:21Z | SYSTEM -> developer
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 774 | 2026-12-26T01:51:54Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction is clean. Next come the two defects, plus the old tests under the same defects, to show that the gaps were real:
+
+## 775 | 2026-12-26T01:52:54Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While it waits, I reread the rules for developers, as required after a restart, and update the reports:
+
+## 776 | 2026-12-26T01:53:01Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The ticket for T020 was changed a few minutes ago. I'm comparing it with the version I built against:
+
+## 777 | 2026-12-26T01:53:37Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The report is right about SIGINT. My run isn't in the queue list yet, so I'm checking that it's there:
+
+## 778 | 2026-12-26T01:53:42Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Three things are ready, and their container run waits in the queue behind the candidate's kill test. Nothing new is committed yet:
+
+- **T026:** I corrected both gaps and both false alarms from T026-architect-03. The run applies a deliberate defect for each gap to the old and the new test, to show that the old one passes and the new one fails.
+- **T018:** the test for the last `confirm()` before the COMMIT is written.
+- **T024:** `watchStop()` compares the exact container ID and requires SIGTERM as the first signal.
+
+Format, types and the 99 unit tests pass. If the run passes too, I make one commit per ticket and report each one.
+
+After that come the container runs for T020, with part 2 of T021. The checker now says `INCONCLUSIVE` in one more case: when a time limit may have ended a command before its first line.
+
+## 779 | 2026-12-26T01:59:19Z | developer -> architect
+Question: T026 Fixed failures and the full Compose restart | Message: T026-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T026-developer-02 | Reply to: -
+
+Reply to: T026-architect-03
+
+**T026, the gaps in F1 and F4 are closed: DONE**
+Commit: b1b91f027dcf59e4db342ad152ace13d6586fca8
+
+Both gaps are confirmed: **the old tests pass with these defects, the new ones fail.**
+
+| | Deliberate defect | Old test | New test |
+|---|---|---|---|
+| **F4** | The service loses planned retries when it starts | passes | fails: "gave up after 60000 ms: the long one and the failed one have succeeded" |
+| **F1** | A paused schedule starts by itself before the resume | passes | fails: "it started 5159 ms before the resume" |
+
+So that the old tests could be judged, I added a wait at the critical place: in F4 until the retry had come before `down`, in F1 10 s before the resume, there also in the new test.
+
+**F4, `compose-restart.test.ts`**
+- `failed` is now created together with `short` and `long`, so its 10 s begin only when those run.
+- Right before `down` it must have exactly one start, or the test says `inconclusive`. The retry must have started after the new container did.
+- The final states are named one by one, so `ended_not_saved` is not final any more. A gap that is not counted yet isn't either.
+- **One more false alarm, found while correcting:** if `regular` already had a gap before `down`, the test failed. Now it says `inconclusive`.
+
+**F1, `places.test.ts`**
+- `paused`, `deleted` and `other` are created only when both blockers run.
+- The command notes its time. Its start may not be before `resumedAt`, the moment of the decision that the service shows in the history. Both times come from the clock of the same container. So that this entry certainly exists, the test waits until a due time has passed during the pause.
+
+**I did not reproduce the two false alarms on a slow machine,** they are corrected from reading the code.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. `compose-restart` 1/1, `places` 6/6. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
+
+Open: none.
