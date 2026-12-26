@@ -1,0 +1,85 @@
+[turn] qa13-hide1 shared from 07:29:32Z, asked 07:27:17Z
+07:29:32.880 cpu {'container': 'scheduler-qa-o8-cd2ee736-db-1', 'n': '1000000000'}
+07:29:32.936 cpu {'container': 'scheduler-qa-o8-cd2ee736-scheduler-1', 'n': '1000000000'}
+07:29:32.999 gate {'t': 1798270172997, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}
+07:29:33.052 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:29:33.069 scheduler {'started': '2026-12-26T07:24:53.375345546Z', 'pid': 6305, 'status': 'running'}
+07:29:33.124 locks {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 99}]}
+07:29:33.179 api {'path': '/schedules', 'status': 201, 'body': {'id': '0ec99162-88c8-49b4-bfd6-fca8aa0d03b7', 'name': 'hide1-silent0', 'command': 'read up rest </proc/uptime; read stat </proc/$$/stat; stamp=$(date +%s%N); printf "%s %s %s %s %s\\n" "$stamp" "$up
+07:29:33.180 gate {'t': 1798270173179, 'op': 'arm', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:29:33.514 gate {'t': 1798270173512, 'op': 'status', 'armed': True, 'waiting': [40794], 'delay': [], 'ended': []}
+07:29:33.531 gate {'t': 1798270173529, 'op': 'flush', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:29:34.397 gate {'t': 1798270174394, 'op': 'status', 'armed': True, 'waiting': [41986], 'delay': [], 'ended': []}
+07:29:34.414 gate {'t': 1798270174411, 'op': 'flush', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:29:34.429 gate {'t': 1798270174426, 'op': 'status', 'armed': True, 'waiting': [40794], 'delay': [], 'ended': []}
+07:29:34.445 staged {'due': '2026-12-26 07:29:34.176+00', 'id': '0ec99162-88c8-49b4-bfd6-fca8aa0d03b7', 'db_us': '1798270174443083'}
+07:29:34.542 file {'stage': 'staged', 'name': 'hide1-silent0', 'rows': []}
+07:29:34.544 gate {'t': 1798270174542, 'op': 'delay', 'armed': True, 'waiting': [40794, 41986], 'delay': [43300], 'ended': []}
+07:29:34.545 held {'before': '1798270174543312', 'acquired': '1798270174544129', 'holder': '126', 'old': '99'}
+07:29:34.547 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 126}], 'stamp': '1798270174546013'}
+07:29:34.808 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:29:36.973 gate {'t': 1798270176969, 'op': 'open', 'armed': False, 'waiting': [], 'delay': [43300], 'ended': [43300]}
+07:29:37.160 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:29:37.267 file {'stage': 'seen0', 'name': 'hide1-silent0', 'rows': []}
+07:29:37.270 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 126}], 'stamp': '1798270177269088'}
+07:29:37.935 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:29:38.602 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:29:39.270 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:29:39.365 file {'stage': 'seen3', 'name': 'hide1-silent0', 'rows': []}
+07:29:39.369 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 126}], 'stamp': '1798270179367205'}
+07:29:39.370 gate {'t': 1798270179368, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}
+07:29:39.372 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 126}], 'stamp': '1798270179370646'}
+07:29:39.373 release {'before': 1798270179371594}
+07:29:39.383 interval {'name': 'hide1-silent0', 'lo': 1798270174544129, 'hi': 1798270179371594, 'inside': []}
+07:29:39.549 owner-verified {'last_poll': 1798270179532895, 'db_upper': 1798270179546921, 'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 129}]}
+07:29:39.629 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:29:39.631 locks {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 129}]}
+07:29:39.655 scheduler {'started': '2026-12-26T07:24:53.375345546Z', 'pid': 6305, 'status': 'running'}
+07:29:39.656 owner-after {'data': ('129', '34138955'), 'same': True}
+07:29:40.615 file {'stage': 'after', 'name': 'hide1-silent0', 'rows': [{'us': 1798270179540478, 'up': 657.23, 'key': '0ec99162-88c8-49b4-bfd6-fca8aa0d03b7/2026-12-26T07:29:34.176Z', 'tick': 65723, 'age_ms': 0.0}, {'us': 1798270179558108, 'up': 657.25, 'key': '0ec
+07:29:40.616 interval {'name': 'hide1-silent0', 'lo': 1798270174544129, 'hi': 1798270179371594, 'inside': []}
+07:29:40.617 gate {'t': 1798270180615, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}
+07:29:40.695 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:29:40.700 api {'path': '/schedules/0ec99162-88c8-49b4-bfd6-fca8aa0d03b7', 'status': 200, 'body': {'id': '0ec99162-88c8-49b4-bfd6-fca8aa0d03b7', 'name': 'hide1-silent0', 'command': 'read up rest </proc/uptime; read stat </proc/$$/stat; stamp=$(date +%s%N); pri
+07:29:40.704 api {'path': '/schedules/0ec99162-88c8-49b4-bfd6-fca8aa0d03b7/history', 'status': 200, 'body': {'awaiting': None, 'entries': [{'type': 'occurrence', 'dueAt': '2026-12-26T07:29:40.176Z', 'acceptedAt': '2026-12-26T07:29:40.190Z', 'circumstances': {'pr
+07:29:40.754 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:29:40.772 scheduler {'started': '2026-12-26T07:24:53.375345546Z', 'pid': 6305, 'status': 'running'}
+07:29:40.822 locks {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 129}]}
+07:29:40.880 api {'path': '/schedules', 'status': 201, 'body': {'id': '28559a73-dfbc-48a8-aba0-0105e20ce4d2', 'name': 'hide1-silent1', 'command': 'read up rest </proc/uptime; read stat </proc/$$/stat; stamp=$(date +%s%N); printf "%s %s %s %s %s\\n" "$stamp" "$up
+07:29:40.882 gate {'t': 1798270180880, 'op': 'arm', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:29:40.996 gate {'t': 1798270180994, 'op': 'status', 'armed': True, 'waiting': [41986], 'delay': [], 'ended': []}
+07:29:41.011 gate {'t': 1798270181009, 'op': 'flush', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:29:42.023 gate {'t': 1798270182020, 'op': 'status', 'armed': True, 'waiting': [42002], 'delay': [], 'ended': []}
+07:29:42.040 gate {'t': 1798270182038, 'op': 'flush', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:29:42.070 gate {'t': 1798270182067, 'op': 'status', 'armed': True, 'waiting': [40794], 'delay': [], 'ended': []}
+07:29:42.083 gate {'t': 1798270182080, 'op': 'flush', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:29:42.100 gate {'t': 1798270182097, 'op': 'status', 'armed': True, 'waiting': [41986], 'delay': [], 'ended': []}
+07:29:42.115 staged {'due': '2026-12-26 07:29:41.877+00', 'id': '28559a73-dfbc-48a8-aba0-0105e20ce4d2', 'db_us': '1798270182112746'}
+07:29:42.229 file {'stage': 'staged', 'name': 'hide1-silent1', 'rows': []}
+07:29:42.231 gate {'t': 1798270182229, 'op': 'delay', 'armed': True, 'waiting': [41986], 'delay': [45588], 'ended': []}
+07:29:42.233 held {'before': '1798270182230595', 'acquired': '1798270182231591', 'holder': '144', 'old': '129'}
+07:29:42.235 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 144}], 'stamp': '1798270182233991'}
+07:29:42.360 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:29:42.362 gate {'t': 1798270182360, 'op': 'open', 'armed': False, 'waiting': [], 'delay': [45588], 'ended': [45588]}
+07:29:42.547 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:29:42.654 file {'stage': 'seen0', 'name': 'hide1-silent1', 'rows': [{'us': 1798270182364465, 'up': 660.05, 'key': '28559a73-dfbc-48a8-aba0-0105e20ce4d2/2026-12-26T07:29:41.877Z', 'tick': 66005, 'age_ms': 0.0}]}
+07:29:42.657 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 144}], 'stamp': '1798270182655883'}
+07:29:42.657 ALERT {'name': 'hide1-silent1', 'since': 1798270182231591, 'rows': [{'us': 1798270182364465, 'up': 660.05, 'key': '28559a73-dfbc-48a8-aba0-0105e20ce4d2/2026-12-26T07:29:41.877Z', 'tick': 66005, 'age_ms': 0.0}]}
+07:29:42.658 gate {'t': 1798270182657, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': [45588]}
+07:29:42.661 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 144}], 'stamp': '1798270182659326'}
+07:29:42.661 release {'before': 1798270182660254}
+07:29:42.672 interval {'name': 'hide1-silent1', 'lo': 1798270182231591, 'hi': 1798270182660254, 'inside': [{'us': 1798270182364465, 'up': 660.05, 'key': '28559a73-dfbc-48a8-aba0-0105e20ce4d2/2026-12-26T07:29:41.877Z', 'tick': 66005, 'age_ms': 0.0}]}
+ALERT hide1-silent1 [{'us': 1798270182364465, 'up': 660.05, 'key': '28559a73-dfbc-48a8-aba0-0105e20ce4d2/2026-12-26T07:29:41.877Z', 'tick': 66005, 'age_ms': 0.0}]
+07:29:42.674 owner-verified {'last_poll': 1798270182671229, 'db_upper': 1798270182672941, 'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 145}]}
+07:29:42.723 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:29:42.725 locks {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 145}]}
+07:29:42.743 scheduler {'started': '2026-12-26T07:24:53.375345546Z', 'pid': 6305, 'status': 'running'}
+07:29:42.743 owner-after {'data': ('145', '34138955'), 'same': True}
+07:29:43.646 file {'stage': 'after', 'name': 'hide1-silent1', 'rows': [{'us': 1798270182364465, 'up': 660.05, 'key': '28559a73-dfbc-48a8-aba0-0105e20ce4d2/2026-12-26T07:29:41.877Z', 'tick': 66005, 'age_ms': 0.0}, {'us': 1798270183002019, 'up': 660.69, 'key': '285
+07:29:43.647 interval {'name': 'hide1-silent1', 'lo': 1798270182231591, 'hi': 1798270182660254, 'inside': [{'us': 1798270182364465, 'up': 660.05, 'key': '28559a73-dfbc-48a8-aba0-0105e20ce4d2/2026-12-26T07:29:41.877Z', 'tick': 66005, 'age_ms': 0.0}]}
+ALERT hide1-silent1 [{'us': 1798270182364465, 'up': 660.05, 'key': '28559a73-dfbc-48a8-aba0-0105e20ce4d2/2026-12-26T07:29:41.877Z', 'tick': 66005, 'age_ms': 0.0}]
+07:29:43.648 gate {'t': 1798270183647, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}
+07:29:43.708 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:29:43.712 api {'path': '/schedules/28559a73-dfbc-48a8-aba0-0105e20ce4d2', 'status': 200, 'body': {'id': '28559a73-dfbc-48a8-aba0-0105e20ce4d2', 'name': 'hide1-silent1', 'command': 'read up rest </proc/uptime; read stat </proc/$$/stat; stamp=$(date +%s%N); pri
+07:29:43.715 api {'path': '/schedules/28559a73-dfbc-48a8-aba0-0105e20ce4d2/history', 'status': 200, 'body': {'awaiting': None, 'entries': [{'type': 'occurrence', 'dueAt': '2026-12-26T07:29:42.877Z', 'acceptedAt': '2026-12-26T07:29:42.993Z', 'circumstances': {'pr
+07:29:43.715 gate {'t': 1798270183715, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}

@@ -129,7 +129,7 @@ Required by the lead engineer (`llm-log/architect.md`, entry 624). With the real
 | O5 | Second instance on the same database | It ends with a clear message. Nothing was changed, started or marked | T018 |
 | O6 | Database back, with results that are known but not saved | Saved, not repeated | T018 |
 | O7 | The service is killed during the outage | Repeated with the same key. Nothing else is lost | T018 |
-| O8 | The connection with the lock is cut, the others stay | Nothing starts and nothing is saved until the lock is back. A running command isn't repeated | T018 |
+| O8 | The connection with the lock is cut, the others stay | Once the service has handled the loss, or 2 s after it has sent its last question that was answered, no command is launched and no change begins until its ownership is proven again ([details and exceptions](../decisions/q08-2-stopping-and-outages.md#how-long-a-proof-of-ownership-counts)). A running command isn't repeated | T018 |
 | O9 | HTTP before the first ownership and while it is lost | 503 for every change. Before the first ownership 503 for everything | T018 |
 | O10 | Database restarted while a second instance waits | Whoever gets the lock goes on, the other one ends. Record how long both ran commands, if at all | T018 |
 | O11 | A clean-up that hangs, then recovers | Visible after a second with reason and time, no new start, other schedules on time, continues by itself | T005 |

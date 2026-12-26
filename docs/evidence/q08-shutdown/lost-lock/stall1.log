@@ -1,0 +1,87 @@
+[turn] qa13-stall1 shared from 07:26:51Z, asked 07:25:11Z
+07:26:52.015 cpu {'container': 'scheduler-qa-o8-cd2ee736-db-1', 'n': '1000000000'}
+07:26:52.071 cpu {'container': 'scheduler-qa-o8-cd2ee736-scheduler-1', 'n': '1000000000'}
+07:26:52.139 gate {'t': 1798270012137, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}
+07:26:52.192 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:26:52.210 scheduler {'started': '2026-12-26T07:24:53.375345546Z', 'pid': 6305, 'status': 'running'}
+07:26:52.258 locks {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 55}]}
+07:26:52.312 api {'path': '/schedules', 'status': 201, 'body': {'id': '5bbccff7-8b4e-40bd-9d21-97807e20ce24', 'name': 'stall1-ackfirst0', 'command': 'read up rest </proc/uptime; read stat </proc/$$/stat; stamp=$(date +%s%N); printf "%s %s %s %s %s\\n" "$stamp" "
+07:26:52.313 gate {'t': 1798270012312, 'op': 'arm', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:26:52.997 gate {'t': 1798270012995, 'op': 'status', 'armed': True, 'waiting': [56354], 'delay': [], 'ended': []}
+07:26:53.017 gate {'t': 1798270013014, 'op': 'flush', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:26:53.496 gate {'t': 1798270013493, 'op': 'status', 'armed': True, 'waiting': [51100], 'delay': [], 'ended': []}
+07:26:53.514 gate {'t': 1798270013512, 'op': 'flush', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:26:53.532 gate {'t': 1798270013529, 'op': 'status', 'armed': True, 'waiting': [56354], 'delay': [], 'ended': []}
+07:26:53.547 staged {'due': '2026-12-26 07:26:53.309+00', 'id': '5bbccff7-8b4e-40bd-9d21-97807e20ce24', 'db_us': '1798270013545849'}
+07:26:53.654 file {'stage': 'staged', 'name': 'stall1-ackfirst0', 'rows': []}
+07:26:53.702 gate {'t': 1798270013701, 'op': 'open', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}
+07:26:53.751 held {'before': '1798270013748396', 'acquired': '1798270013749531', 'holder': '81', 'old': '55'}
+07:26:53.754 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 81}], 'stamp': '1798270013752603'}
+07:26:59.667 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 81}], 'stamp': '1798270019666478'}
+07:26:59.668 thaw-request {'db_us': '1798270019667534'}
+07:26:59.697 thawed {'db_us': '1798270019695985'}
+07:26:59.914 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:00.022 file {'stage': 'seen0', 'name': 'stall1-ackfirst0', 'rows': []}
+07:27:00.025 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 81}], 'stamp': '1798270020024619'}
+07:27:00.560 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:01.091 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:01.621 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:02.162 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:02.261 file {'stage': 'seen4', 'name': 'stall1-ackfirst0', 'rows': []}
+07:27:02.264 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 81}], 'stamp': '1798270022262965'}
+07:27:02.266 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 81}], 'stamp': '1798270022265017'}
+07:27:02.266 release {'before': 1798270022265721}
+07:27:02.276 interval {'name': 'stall1-ackfirst0', 'lo': 1798270013749531, 'hi': 1798270022265721, 'inside': []}
+07:27:02.406 owner-verified {'last_poll': 1798270022393431, 'db_upper': 1798270022404657, 'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 83}]}
+07:27:02.464 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:27:02.466 locks {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 83}]}
+07:27:02.484 scheduler {'started': '2026-12-26T07:24:53.375345546Z', 'pid': 6305, 'status': 'running'}
+07:27:02.484 owner-after {'data': ('83', '34138955'), 'same': True}
+07:27:03.543 file {'stage': 'after', 'name': 'stall1-ackfirst0', 'rows': [{'us': 1798270022406021, 'up': 500.1, 'key': '5bbccff7-8b4e-40bd-9d21-97807e20ce24/2026-12-26T07:26:53.309Z', 'tick': 50009, 'age_ms': 10.0}, {'us': 1798270022425261, 'up': 500.12, 'key': '
+07:27:03.544 interval {'name': 'stall1-ackfirst0', 'lo': 1798270013749531, 'hi': 1798270022265721, 'inside': []}
+07:27:03.545 gate {'t': 1798270023544, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}
+07:27:03.625 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:27:03.628 api {'path': '/schedules/5bbccff7-8b4e-40bd-9d21-97807e20ce24', 'status': 200, 'body': {'id': '5bbccff7-8b4e-40bd-9d21-97807e20ce24', 'name': 'stall1-ackfirst0', 'command': 'read up rest </proc/uptime; read stat </proc/$$/stat; stamp=$(date +%s%N); 
+07:27:03.631 api {'path': '/schedules/5bbccff7-8b4e-40bd-9d21-97807e20ce24/history', 'status': 200, 'body': {'awaiting': None, 'entries': [{'type': 'occurrence', 'dueAt': '2026-12-26T07:27:03.309Z', 'acceptedAt': '2026-12-26T07:27:03.461Z', 'circumstances': {'pr
+07:27:03.677 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:27:03.695 scheduler {'started': '2026-12-26T07:24:53.375345546Z', 'pid': 6305, 'status': 'running'}
+07:27:03.743 locks {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 83}]}
+07:27:03.804 api {'path': '/schedules', 'status': 201, 'body': {'id': '80b29da9-8137-4482-8412-bc1caba8a422', 'name': 'stall1-cutfirst1', 'command': 'read up rest </proc/uptime; read stat </proc/$$/stat; stamp=$(date +%s%N); printf "%s %s %s %s %s\\n" "$stamp" "
+07:27:03.805 gate {'t': 1798270023804, 'op': 'arm', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:27:04.728 gate {'t': 1798270024727, 'op': 'status', 'armed': True, 'waiting': [56354], 'delay': [], 'ended': []}
+07:27:04.745 gate {'t': 1798270024743, 'op': 'flush', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:27:04.931 gate {'t': 1798270024929, 'op': 'status', 'armed': True, 'waiting': [51100], 'delay': [], 'ended': []}
+07:27:04.946 gate {'t': 1798270024944, 'op': 'flush', 'armed': True, 'waiting': [], 'delay': [], 'ended': []}
+07:27:04.958 gate {'t': 1798270024957, 'op': 'status', 'armed': True, 'waiting': [56354], 'delay': [], 'ended': []}
+07:27:04.973 staged {'due': '2026-12-26 07:27:04.802+00', 'id': '80b29da9-8137-4482-8412-bc1caba8a422', 'db_us': '1798270024972222'}
+07:27:05.032 file {'stage': 'staged', 'name': 'stall1-cutfirst1', 'rows': []}
+07:27:05.066 held {'before': '1798270025064330', 'acquired': '1798270025065223', 'holder': '98', 'old': '83'}
+07:27:05.068 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 98}], 'stamp': '1798270025067267'}
+07:27:05.117 gate {'t': 1798270025115, 'op': 'open', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}
+07:27:07.381 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 98}], 'stamp': '1798270027378777'}
+07:27:07.383 thaw-request {'db_us': '1798270027381348'}
+07:27:07.452 thawed {'db_us': '1798270027450658'}
+07:27:07.667 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:07.770 file {'stage': 'seen0', 'name': 'stall1-cutfirst1', 'rows': []}
+07:27:07.773 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 98}], 'stamp': '1798270027772199'}
+07:27:08.306 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:08.844 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:09.376 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:09.914 api {'path': '/healthz', 'status': 503, 'body': {'error': {'code': 'ownership_uncertain', 'message': 'The service lost its lock in the database and does not know yet whether it is still the only one. Until then nothing is started or changed'}}}
+07:27:10.015 file {'stage': 'seen4', 'name': 'stall1-cutfirst1', 'rows': []}
+07:27:10.018 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 98}], 'stamp': '1798270030017452'}
+07:27:10.020 check-lock {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': 'qa-clock', 'ip': None, 'pid': 98}], 'stamp': '1798270030019667'}
+07:27:10.021 release {'before': 1798270030020542}
+07:27:10.033 interval {'name': 'stall1-cutfirst1', 'lo': 1798270025065223, 'hi': 1798270030020542, 'inside': []}
+07:27:10.177 owner-verified {'last_poll': 1798270030160458, 'db_upper': 1798270030175193, 'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 99}]}
+07:27:10.254 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:27:10.256 locks {'locks': [{'a': 0, 'b': 34138955, 'g': True, 'k': 1, 'n': '', 'ip': '172.18.0.3', 'pid': 99}]}
+07:27:10.280 scheduler {'started': '2026-12-26T07:24:53.375345546Z', 'pid': 6305, 'status': 'running'}
+07:27:10.280 owner-after {'data': ('99', '34138955'), 'same': True}
+07:27:11.289 file {'stage': 'after', 'name': 'stall1-cutfirst1', 'rows': [{'us': 1798270030171531, 'up': 507.86, 'key': '80b29da9-8137-4482-8412-bc1caba8a422/2026-12-26T07:27:04.802Z', 'tick': 50786, 'age_ms': 0.0}, {'us': 1798270030187178, 'up': 507.88, 'key': '
+07:27:11.289 interval {'name': 'stall1-cutfirst1', 'lo': 1798270025065223, 'hi': 1798270030020542, 'inside': []}
+07:27:11.290 gate {'t': 1798270031289, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}
+07:27:11.347 api {'path': '/healthz', 'status': 200, 'body': {'status': 'ok'}}
+07:27:11.351 api {'path': '/schedules/80b29da9-8137-4482-8412-bc1caba8a422', 'status': 200, 'body': {'id': '80b29da9-8137-4482-8412-bc1caba8a422', 'name': 'stall1-cutfirst1', 'command': 'read up rest </proc/uptime; read stat </proc/$$/stat; stamp=$(date +%s%N); 
+07:27:11.354 api {'path': '/schedules/80b29da9-8137-4482-8412-bc1caba8a422/history', 'status': 200, 'body': {'awaiting': None, 'entries': [{'type': 'occurrence', 'dueAt': '2026-12-26T07:27:10.802Z', 'acceptedAt': '2026-12-26T07:27:10.824Z', 'circumstances': {'pr
+07:27:11.355 gate {'t': 1798270031353, 'op': 'reset', 'armed': False, 'waiting': [], 'delay': [], 'ended': []}

@@ -580,6 +580,20 @@ After a database outage, each schedule goes on as soon as its own result is save
 | Decision: "1A approved. Keep per-schedule recovery after database outages." | `architect.md`, entry 1402 |
 | Text | [Q08-2](../docs/decisions/q08-2-stopping-and-outages.md#only-one-instance-owns-the-installation), DESIGN.md, README.md |
 
+## Q08-2-R2
+
+How long a proof of ownership counts, and what a single service does until it notices that its lock is gone. This corrects the promise of [Q08-2](#q08-2) and of the check O8. The service has not changed.
+
+| What | Where |
+|---|---|
+| Found by `architect-review` by reading, for a second service | `architect.md`, entry 1401, decision 2 |
+| Conditional decision: "2A conditionally approved … Any violation during supported single-instance recovery is a release blocker." | `architect.md`, entry 1402 |
+| Test by `qa`: an early launch with one service, nothing repeated | `qa.md`, entry 288, [evidence](../docs/evidence/q08-shutdown/README.md#a-lock-that-is-lost-unnoticed) |
+| Question to the lead engineer, asked again | `architect.md`, entry 1422 |
+| Decision: "2A is approved. Correct O8, Q08-2, README.md and DESIGN.md." | `architect.md`, entry 1474 |
+| Wording checked by `architect-review` in two rounds | `architect.md`, entries 1484 and 1487 |
+| Text | [Q08-2](../docs/decisions/q08-2-stopping-and-outages.md#how-long-a-proof-of-ownership-counts), [O8](../docs/tasks/mandatory-checks.md#stopping-outage-and-ownership), DESIGN.md, README.md |
+
 ## Q09
 
 **Cron, intervals, time zones and daylight saving.** Decision ID: Q09. Approved version: v2, with the conditions of entry 538. Status: approved.

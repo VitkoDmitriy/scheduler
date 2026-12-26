@@ -259,7 +259,7 @@ GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). Ther
 Every function that the assignment asks for is there. These limits remain:
 
 - **A healthy command can starve while another one keeps crashing the service.** Only an operator can end that, see [above](#when-the-service-keeps-crashing).
-- **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while. For up to 2 seconds, the old one can even still start a command, in rare cases one that has already succeeded.
+- **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while. Until the old one notices, normally after about 2 seconds, it can even still start a command, in rare cases one that has already succeeded. With only one, losing the lock unnoticed for a moment repeats nothing.
 - **Long commands were never tested in a crash loop.** The tests use commands of up to 10 seconds, for hours there are only calculations.
 - **There is no login, and nothing deletes old history.** Both were left out on purpose. Both would come first before several people use it.
 - **Commands share memory, processor, disk and network.** One can slow down or harm the others.

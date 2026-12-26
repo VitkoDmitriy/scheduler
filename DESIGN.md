@@ -72,7 +72,7 @@ Once a pause or deletion is confirmed, no command of this schedule is launched a
 
 - **Stop:** running commands get 8 s, including clean-up and saving. What is cut off is interrupted, not failed.
 - **Database away:** running commands finish, nothing new starts, and known results are saved later. Afterwards each schedule goes on as soon as its own result is saved, not only when all are.
-- **Second instance:** a lock in the database keeps it from doing anything. This protects against a start by mistake. It doesn't make several instances safe.
+- **Second instance:** a lock in the database keeps it from doing anything. This protects against a start by mistake. It doesn't make several instances safe. An owner that loses its lock launches nothing more once it notices, or once its last proof is 2 s old. Without a second service, a launch before that repeats nothing.
 
 [Details](docs/decisions/q08-2-stopping-and-outages.md)
 
@@ -128,7 +128,7 @@ One loop asks every 200 ms and at once after a change. Sleeping until the next k
 ## Known limits
 
 - **Commands can be repeated,** also after a planned stop if they need more than 8 s.
-- **Two instances are not supported.** If a second one takes over while the first can't reach the database, commands of both can overlap until those of the first one end. For up to 2 s, the first one can even still start a command, in rare cases one that has already succeeded.
+- **Two instances are not supported.** If a second one takes over while the first can't reach the database, commands of both can overlap until those of the first one end. The first one can even still start a command, in rare cases one that has already succeeded, as long as its last proof of ownership counts: 2 s, and longer if its process or machine is suspended at the wrong moment. [Details](docs/decisions/q08-2-stopping-and-outages.md#how-long-a-proof-of-ownership-counts)
 - **Results that aren't saved yet are lost if the service dies during a database outage, or right after it.** The commands then run again with the same key.
 - **A healthy command can starve** during a crash loop that nobody ends.
 - **Memory, processor, disk and network are shared.** One command can slow down or harm the others.

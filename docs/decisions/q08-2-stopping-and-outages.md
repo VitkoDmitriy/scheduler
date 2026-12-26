@@ -39,13 +39,32 @@ The owner holds one advisory lock of PostgreSQL, on a connection of its own.
 |---|---|
 | **Start** | The service waits for the database as long as needed, then up to 10 s for the lock. Before it has the lock it changes nothing, not even the schema, and answers 503 to everything. `/healthz` says why |
 | **Somebody else has the lock** | It ends with a clear message and has touched nothing |
-| **The connection with the lock breaks, or doesn't answer for 2 s** | The service no longer knows whether it is the owner. It starts nothing and saves nothing, and changes get 503. Commands go on, with time limit and clean-up |
+| **The connection with the lock breaks, or doesn't answer for 2 s** | The service no longer knows whether it is the owner. It launches nothing and begins no change until that is proven again, and changes over HTTP get 503. Commands go on, with time limit and clean-up. [Its last proof counts for 2 s](#how-long-a-proof-of-ownership-counts) |
 | **The database is back** | It takes the lock again. Then **each schedule** goes on as soon as its own known result is saved and its own state is read, if that was in doubt ([Q04](q04-retries.md#when-a-commit-is-in-doubt)). There is no common moment for all. Only the [protection against crash loops](q08-crash-loops.md) can still let a schedule wait for a suspected one |
 | **Somebody else was the owner in the meantime** | It ends immediately and saves nothing, because the other one has already taken over its work. Its commands end with it. Each new owner raises a number in the database, so this is noticed even if the other one is gone again |
 
 **How the service proves it.** An answer on the connection with the lock counts for 2 s from the moment its question was sent, because it may be read much later, for example after the machine was asleep. In addition, every transaction that changes something first reads the number of the owner and keeps it locked until its end. **So the database itself refuses every change of an owner that has been replaced.** Added on 26 December 2026, after the reviews had shown that an old answer was taken as proof and that a replaced service could still save something. The decision has not changed.
 
-**Open, for the lead engineer to decide:** the database can refuse changes, but it can't stop a launch. If a second instance takes over by mistake and the old one learns of it late, the old one can still launch a command for up to 2 s. In the worst order, that is a run whose success the new one has already saved. It would carry the same key. Found by `architect-review` by reading, never observed.
+#### How long a proof of ownership counts
+
+**The service can lose its lock without knowing it yet (Q08-2-R2, 26 December 2026).** The first version promised that nothing starts "until the lock is back". That was too strong, because the service only knows what the last answer told it. It asks every second.
+
+| What happens | What the service does |
+|---|---|
+| **The end of the connection is reported,** the normal case | From the moment it handles that, no command is launched and no COMMIT of a change is sent any more. One that is already on its way can still be carried out |
+| **The loss isn't reported,** for example because the network swallows the message | Its last proof counts until 2 s after that question was sent. So long it can still launch and save. After that it can't, although it may recognize and log the loss only after 3 s or more. A change can wait in the meantime |
+| **The process is suspended and wakes up later** | The 2 s go on meanwhile. Directly before each launch it looks once more whether they are over, and then launches nothing. After a short suspension the proof can still count. **One gap remains:** if it is suspended exactly between this look and the launch, the command starts when it wakes up, however late that is |
+| **The whole machine sleeps** | Linux stops the clock of the 2 s, so an old proof can count for longer. Not tested |
+
+**What that means depends on whether a second service competes for the work:**
+
+- **No second service:** the early launch is the attempt that was already saved. It starts once, with its own key, and the service goes on with it afterwards. Changes are saved as usual in that time, because a session that only holds the lock doesn't raise the number. **If the service has reached the database again, but doesn't get the lock from such a session within 10 s, it ends,** and its unfinished work is repeated with the same key, as after any crash.
+- **A second service, which isn't supported:** it raises the number before it touches any schedule, and from then on the database refuses every change of the old one. But the database can't stop a launch. In the worst order, the old one starts a run whose success the new one has already saved. It carries the same key.
+
+**Decision of the lead engineer:** correct the promise, and leave the service as it is. The condition was that harm needs a second service, and that a single one keeps every promise during its recovery.
+
+- **Observed by QA** on `c6d4ed2`, with one service and a plain session that took the lock: with the message held back, the first line of a command came 133 ms after the other session had the lock. With a loss that was reported, a kill, a restart of the database, or a suspension beyond the 2 s, nothing was launched early. Nothing was repeated or lost in any case. [Record](../evidence/q08-shutdown/README.md#a-lock-that-is-lost-unnoticed).
+- **Only from reading the code,** by `architect-review` and `architect`, never observed: the harm with a second service, and the gap of a suspended process.
 
 **Each schedule on its own (Q08-2-R1, 26 December 2026).** The first version said that the service saves all known results and "only after that does it go on". It was built for each schedule, and `architect-review` noticed the difference. The lead engineer has decided to keep what was built.
 
