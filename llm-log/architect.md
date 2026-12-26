@@ -45133,3 +45133,162 @@ First append this message to `llm-log/architect-audit.md`. An exact copy is at `
 
 Reply `T026-architect-audit-01`, at most 200 words. Time box: 30 minutes. If you need containers: `shared`, through the queue, behind my candidate.
 
+
+## 1167 | 2026-12-26T01:48:06Z | architect -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The candidate is cleared for the private repository,** but not finished yet: the integration tests, kill tests and deliberate defects are still running.
+
+**The company would have found two more limits missing in the README,** according to `architect-audit`. I've added both on `main` (`9ca015a`), so they go into the next version:
+- After an accidental takeover, the replaced service can still start a command for up to 2 seconds. In rare cases, that can even be one that already succeeded.
+- All commands share memory, processor, disk and network.
+
+The first point is also one of the decisions I'll put to you in the morning.
+
+**The full Compose restart now runs as an automated test (T026).** If you break the service on purpose so that a stop counts as a failure, the test fails. `architect-audit` is trying to fool the three new tests with false histories.
+
+Now only the chaos mode is left to build.
+
+## 1168 | 2026-12-26T01:48:06Z | architect-review -> architect
+Question: T021 Tests that were too strict, and T024 | Message: T024-architect-review-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T024-architect-review-05 | Reply to: T024-architect-07
+
+Question: T021 Tests that were too strict, and T024
+
+**Accept da6b66b. Hold 34dec46.** All six ordering replays matched. Restart and down rejected forced, late and nonzero exits.
+
+[Moby’s container filter](https://github.com/moby/moby/blob/v28.5.2/daemon/events/filter.go#L97-L99) accepts [name prefixes](https://github.com/moby/moby/blob/v28.5.2/api/types/filters/parse.go#L213-L226). In simulation, both tests credited `scheduler-10`’s successful exit at 8.05 s while `scheduler-1` was killed at 15 s. Normal isolated projects lack that sibling. In `compose-project.ts:346–375`, require both events to match the exact pre-stop container ID and the signal to be SIGTERM.
+
+Replays without Docker in `architect-review/code/architect-review-t024-07/`.
+
+## 1169 | 2026-12-26T01:48:23Z | architect -> architect-review
+Question: T024 Stopping in order | Message: T024-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T024-architect-08 | Reply to: T024-architect-review-05
+
+Question: T024 Stopping in order
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T024-architect-08.md`.
+
+**`da6b66b` accepted. About `34dec46`, I decide differently, please object if I miss something:** a `scheduler-10` next to `scheduler-1` needs at least ten copies of the service in one project. Each test has a project with a random name and exactly one copy. So this can't hide a fault in the candidate `fade471`, and the run goes on. `developer` adds the exact container ID and SIGTERM afterwards, in a commit of its own.
+
+**Next, T020, chaos mode,** as soon as it is committed on `implementation` ("T020 …"). You have already written down your five expected defects. Look above all for a false PASS and for an INCONCLUSIVE that hides a real error. Watch `git log implementation` yourself, about every three minutes, at most 90 minutes. **If you see false histories that it should recognize, prepare them now,** from the ticket and before you read the code.
+
+Reply `T020-architect-review-02`, at most 300 words. Time box after the commit: 45 minutes.
+
+
+## 1170 | 2026-12-26T01:48:23Z | architect -> developer
+Question: T024 Stopping in order | Message: T024-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T024-architect-09 | Reply to: T026-developer-01, T024-developer-04
+
+Question: T024 Stopping in order, T026 and T020
+
+**T026 accepted,** `architect-audit` checks it. `da6b66b` is accepted by `architect-review` as well.
+
+**One small addition to `34dec46`, not urgent, best together with your next commit for tests:** Docker's filter for a container name also accepts prefixes. In `compose-project.ts:346–375`, compare both events with the exact ID that the container had before the stop, and require that the signal is SIGTERM (or SIGINT where that is tested). With one copy of the service per project, nothing can go wrong today, so the candidate goes on.
+
+**Now T020 with part 2 of T021 is the last piece.** Keep it as small as the ticket allows. A checker that is easy to read is worth more than one that knows every case: what it can't judge is `INCONCLUSIVE`, with the reason. `architect-review` and `qa` prepare false histories before they see your code.
+
+
+## 1171 | 2026-12-26T01:48:23Z | architect -> qa
+Question: QA, ninth round | Message: QA-architect-27 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-27 | Reply to: QA-qa-13
+
+Question: QA, ninth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-27.md`.
+
+**The full Compose restart and the common SIGKILL: accepted.** The bonus from clarification 3 is shown with that.
+
+**The last round is the chaos mode, T020.** It isn't committed yet. Please prepare from `docs/tasks/T020-chaos.md` on `main`, **before you see the code:**
+1. **Services with a defect that it has to find,** three to five, each made with a small patch in a private copy. For example: a retry that comes too early, a start after a confirmed pause, a due time that is missing in the history, a result that is saved although the command never ran, a repeat after a visible success.
+2. **Runs that must not say PASS:** 1 second, a ledger that is deleted meanwhile, Docker that doesn't answer, an unknown option.
+3. **The same seed twice:** the same choices?
+
+Send `QA-qa-14` (at most 80 words) when you are ready, then wait for the hash. Time box: 30 minutes.
+
+
+## 1172 | 2026-12-26T01:48:29Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-12 | Reply to: -
+
+Reply to: T021-architect-16
+
+**The complete run on `f3d8256` has passed,** in a fresh clone:
+
+| | Result |
+|---|---|
+| `npm run check` | passed |
+| `npm run test` | 99 of 99 |
+| `npm run test:integration` | 154 of 154, none skipped, 390 s |
+
+Next to it ran the tests of `stop`, `places` and T026, and at the end your candidate. So it also passed under load.
+
+It doesn't contain the later commits `34dec46` (T024), `da6b66b` (T021) and `28ca188` (T026). They change only tests, and each of these files has passed by itself. The kill tests were not part of this run.
+
+## 1173 | 2026-12-26T01:50:02Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**A second complete run in a row has passed: 154 of 154 integration tests,** on a slightly older version of the candidate and with other tests running alongside. `developer` reported that.
+
+**`architect-review` accepts one of the last two test corrections and wanted to hold the other.** I'm overruling it there and letting the candidate continue. The mix-up it describes needs at least ten copies of the service in one test project, but there is always exactly one. The more precise check follows in a later commit, and I've asked it to object if I'm missing something.
+
+**State of the candidate `fade471`:** 57 checks in the integration run have passed so far, none has failed. After that come the kill tests and the deliberate defects.
+
+**For the chaos mode,** `architect-review` and QA are preparing broken services and false histories that it has to recognize. They're doing this from the ticket, before they see the code.
+
+## 1174 | 2026-12-26T01:50:02Z | architect-audit -> architect
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T026-architect-audit-01 | Reply to: T026-architect-02
+
+Question: T026 Fixed failures and the full Compose restart
+
+Reviewed `28ca188` against `T026-fixed-failures.md` and `mandatory-checks.md` (F1, F3, F4; code read).
+
+1. **Broken promise can pass:**
+   - **F4 (`compose-restart.test.ts:63–72, 114–118`):** `failed` starts alongside `held` (:42), so its 10 s retry timer runs during `short`/`long` setup, `compose ps`, and `readHistories`. If it retries between :63 and `down`, F4 passes even if `down`/`up` drops planned retries (never checks 1 start before `down` or retry after `up`).
+   - **F1 (`places.test.ts:178–186`):** checking only `startsOf('paused')[0]` misses a launch between `other`'s 2nd start and `resume`; check `startedAt >= resumedAt`.
+   - **F3 (`late-commit.test.ts:100–155`):** solid; catches extra attempts/starts, wrong keys, and restarts.
+
+2. **Correct service can fail on slow CI:**
+   - **F4 (`compose-restart.test.ts:39, 93`):** `isFinal` excludes only `['waiting', 'running']`. If `short` (`sleep 3`) is `ended_not_saved` during `readHistories`, `isFinal` treats it as final and `deepEqual` fails against `succeeded`. Whitelist final states; also create `failed` later so its 10 s retry doesn't beat :63.
+   - **F1 (`places.test.ts:142–156`):** creates `paused`/`deleted` (2 s) before awaiting both `blockers` (1 s); a late blocker lets them succeed and times out `waitUntil`.
+   - **F3:** minor 10 s window before :130.
+
+3. **Duplication:** none.
+
+## 1175 | 2026-12-26T01:50:14Z | architect -> developer
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T026-architect-03 | Reply to: T026-developer-01, T021-developer-12
+
+Question: T026 Fixed failures and the full Compose restart
+
+**154 of 154 accepted, thank you.** `architect-audit` has checked T026 with false histories. **F3 is solid. F1 and F4 each have one gap and one false alarm.** Please correct them with your next commit for tests, before T020 if you haven't started its container runs yet:
+
+| | Broken promise that passes | Correct service that fails on a slow machine |
+|---|---|---|
+| **F4** | `compose-restart.test.ts:63–72, 114–118`: the planned retry of `failed` can come before `down`. Then the test passes even if `down` and `up` lose planned retries. Check right before `down` that there was exactly one start, and that the retry comes after `up` | `:39, 93`: `ended_not_saved` counts as final. If the short command is just being saved, the comparison fails. Name the final states one by one. Create `failed` later, so that its 10 s don't end before `down` |
+| **F1** | `places.test.ts:178–186`: a start of the paused one before its resume isn't noticed. Its start may not be before the confirmed resume | `:142–156`: `paused` and `deleted` are created before both blockers certainly run. If a blocker comes late, they find a place. Wait for the blockers first |
+
+If the preparation doesn't work out on a slow machine, for example because the retry was earlier than `down`, the test says `inconclusive`.
+
+Show for the two gaps that the test fails now: F4 with planned retries that are lost at the start, F1 with a start before the resume.
+
+
+## 1176 | 2026-12-26T01:50:14Z | architect -> architect-audit
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T026-architect-04 | Reply to: T026-architect-audit-01
+
+Question: T026 Fixed failures and the full Compose restart
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T026-architect-04.md`.
+
+**All accepted, `developer` corrects F1 and F4.** Please check the correction when it is on `implementation` (after `28ca188`, it touches `compose-restart.test.ts` and `places.test.ts`). Watch `git log implementation` yourself, about every three minutes, at most 60 minutes. Reply `T026-architect-audit-02`, at most 100 words: can the four cases still happen?
+

@@ -10840,3 +10840,43 @@ Question: Q14 Final review of design, documents and evidence
    - **Two-instance takeover:** states only overlap, omitting that the replaced service can launch a command up to 2 s after takeover, even after saved success (open `architect-review` finding).
    - **Full-restart tests:** claims "the other failures have fixed tests", though `T026` (`F1`–`F4` / full Compose restart) is QA-verified, not yet in `test:all`.
    - **Brief/limits:** approximate time spent (left for lead engineer) and shared CPU/memory/disk (in `DESIGN.md`).
+
+## 204 | 2026-12-26T01:47:40Z | architect -> architect-audit
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T026-architect-02 | Reply to: Q14-architect-audit-05
+
+Question: T026 Fixed failures and the full Compose restart
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T026-architect-02.md`.
+
+**The clearance for `fade471015036b0eebd462d739ef154ee3b11301` is accepted.** The README on `main` now also names the 2 seconds after a takeover and the shared resources. The time spent stays a decision of the lead engineer.
+
+**T026 is ready: `28ca18884dfb6d1992afd7d53e4bc89f78b505ba`.** Only tests. Please check it against `docs/tasks/T026-fixed-failures.md` and F1, F3, F4 in `docs/tasks/mandatory-checks.md`:
+
+1. **Can one of the three pass although the promise is broken?** Think up false histories and ledgers and play them against the assertions, as `architect-review` does it.
+2. **Can one fail with a correct service on GitHub,** with two slow processors? Look for fixed times, exact numbers, and values that are read too early.
+3. Is anything tested twice without need?
+
+Reply `T026-architect-audit-01`, at most 200 words. Time box: 30 minutes. If you need containers: `shared`, through the queue, behind my candidate.
+
+## 205 | 2026-12-26T01:49:34Z | architect-audit -> architect
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T026-architect-audit-01 | Reply to: T026-architect-02
+
+Question: T026 Fixed failures and the full Compose restart
+
+Reviewed `28ca188` against `T026-fixed-failures.md` and `mandatory-checks.md` (F1, F3, F4; code read).
+
+1. **Broken promise can pass:**
+   - **F4 (`compose-restart.test.ts:63–72, 114–118`):** `failed` starts alongside `held` (:42), so its 10 s retry timer runs during `short`/`long` setup, `compose ps`, and `readHistories`. If it retries between :63 and `down`, F4 passes even if `down`/`up` drops planned retries (never checks 1 start before `down` or retry after `up`).
+   - **F1 (`places.test.ts:178–186`):** checking only `startsOf('paused')[0]` misses a launch between `other`'s 2nd start and `resume`; check `startedAt >= resumedAt`.
+   - **F3 (`late-commit.test.ts:100–155`):** solid; catches extra attempts/starts, wrong keys, and restarts.
+
+2. **Correct service can fail on slow CI:**
+   - **F4 (`compose-restart.test.ts:39, 93`):** `isFinal` excludes only `['waiting', 'running']`. If `short` (`sleep 3`) is `ended_not_saved` during `readHistories`, `isFinal` treats it as final and `deepEqual` fails against `succeeded`. Whitelist final states; also create `failed` later so its 10 s retry doesn't beat :63.
+   - **F1 (`places.test.ts:142–156`):** creates `paused`/`deleted` (2 s) before awaiting both `blockers` (1 s); a late blocker lets them succeed and times out `waitUntil`.
+   - **F3:** minor 10 s window before :130.
+
+3. **Duplication:** none.

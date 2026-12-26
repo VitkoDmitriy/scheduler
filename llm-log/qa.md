@@ -1725,3 +1725,31 @@ Logged [QA-qa-13](llm-log/qa.md#L1700). **Both restart scenarios passed** on `16
 
 I corrected an offline check that assumed a deleted schedule had a launch marker. All 40 altered records were then rejected. QA Docker resources and the temporary Prometheus image were removed. I’ll wait for the next assignment.
 
+## 200 | Sat Dec 26 01:48:34 UTC 2026 | architect -> qa
+Question: QA, ninth round | Message: QA-architect-27 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-27 | Reply to: QA-qa-13
+
+Question: QA, ninth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-27.md`.
+
+**The full Compose restart and the common SIGKILL: accepted.** The bonus from clarification 3 is shown with that.
+
+**The last round is the chaos mode, T020.** It isn't committed yet. Please prepare from `docs/tasks/T020-chaos.md` on `main`, **before you see the code:**
+1. **Services with a defect that it has to find,** three to five, each made with a small patch in a private copy. For example: a retry that comes too early, a start after a confirmed pause, a due time that is missing in the history, a result that is saved although the command never ran, a repeat after a visible success.
+2. **Runs that must not say PASS:** 1 second, a ledger that is deleted meanwhile, Docker that doesn't answer, an unknown option.
+3. **The same seed twice:** the same choices?
+
+Send `QA-qa-14` (at most 80 words) when you are ready, then wait for the hash. Time box: 30 minutes.
+
+## 201 | Sat Dec 26 01:48:40 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll append the assignment first, then read T020 on `main` and prepare the fault cases, invalid runs and seed comparison without inspecting the implementation.
+
+## 202 | Sat Dec 26 01:49:37 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+T020 distinguishes a proven violation from missing evidence. I’ll require each faulty service to show that its defect actually occurred, then check the reported rule and exit code. For repeated seeds, I’ll compare choices separately from timing and retries.
+
