@@ -651,7 +651,7 @@ describe('one owner of the database', { concurrency: true }, () => {
     test('it ends with a clear message, and has changed, started and marked nothing', async () => {
       const started = await project.serviceStart();
       const { id } = await project.createSchedule({
-        command: command('second', 25),
+        command: command('second', untilSign('second-end')),
         intervalSeconds: 5,
       });
       await waitForLines(project, 'second', 1);
@@ -673,6 +673,7 @@ describe('one owner of the database', { concurrency: true }, () => {
       assert.deepEqual(states(entry), ['running'], 'the running command was not marked');
       assert.equal(await countStarts(project, 'second'), 1);
       await project.request('DELETE', `/schedules/${id}`);
+      await project.giveSign('second-end');
     });
 
     test('the database restarts while it waits: one of them goes on, the other one ends', async (t) => {
