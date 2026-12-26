@@ -104,17 +104,20 @@ describe('places', { concurrency: true }, () => {
       await watched;
 
       const histories = await Promise.all(schedules.map(({ id }) => project.history(id)));
-      const runs = await readRuns('crowd', killedAt);
+      // Only work with a place gets an attempt, so every attempt starts, also the interrupted. The
+      // newest ones are saved a moment before their commands note the start.
+      let runs: Awaited<ReturnType<typeof readRuns>> = [];
+      const hasStarted = (name: string, { dueAt, attempts = [] }: Json) =>
+        runs.filter((run) => run.name === name && run.dueTime === dueAt).length >= attempts.length;
+      await waitUntil('every attempt has started', async () => {
+        runs = await readRuns('crowd', killedAt);
+        return histories.every((history, index) =>
+          history.every((entry) => hasStarted(`s${index}`, entry)),
+        );
+      });
       for (const { from } of runs) {
         const together = runs.filter((other) => other.from <= from && other.to > from).length;
         assert.ok(together <= PLACES, `${together} commands at once`);
-      }
-      // Only work with a place gets an attempt, so every attempt has started, also the interrupted.
-      for (const [index, history] of histories.entries()) {
-        for (const { dueAt, attempts = [] } of history) {
-          const own = runs.filter(({ name, dueTime }) => name === `s${index}` && dueTime === dueAt);
-          assert.ok(own.length >= attempts.length, `s${index} due ${dueAt}`);
-        }
       }
       // Only a command that ran during the whole answer has taken a place for certain. Shortly
       // before its first line and after its last one, nobody outside can tell.
