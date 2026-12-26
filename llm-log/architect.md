@@ -55825,3 +55825,342 @@ commit and have the final diff independently verified.
 
 Continue autonomously. Do not push.
 
+
+## 1663 | 2026-12-26T18:56:24Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-47 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-47 | Reply to: Q14-architect-audit-17
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to your log. **The lead engineer asked for two last editorial changes (`llm-log/architect.md`, entry 1662). Please verify the final difference `15559124d199e8de15dd89ea924488b082289965..26b1566ffe6a430925d08de44e113bed2cbf9da9`.** This is exactly the version that the lead engineer would push. Read only.
+
+1. **README.md, "Execution guarantee":** the new sentences have exactly the wording of entry 1662, and are true for `src/runs.ts` (`accept`), `src/engine.ts` (`run`) and Q03.
+2. **`llm-log/README.md` in the first person:** all eight examples, quotations, entry numbers, links and commits are unchanged. **Does any sentence with "I" claim more than the named entry shows,** or give the lead engineer something that an agent did? Is the statement about AI wording in prompts as clear as before? Compare the changed sentences with the entries.
+3. **Also the seven last wording fixes,** which nobody has checked since: `git diff 7ef725c ab0b526`, against `Q14-architect-review-19` in `llm-log/architect-review.md`.
+4. No other document changed, nothing outside README.md and `llm-log/`. Logs only added to. No secret or personal data that is new, also not in the messages of the commits.
+
+Reply `Q14-architect-audit-18`, at most 120 words, beginning with **"Push: yes"** or **"Push: no"** and the full SHA. Time box: 10 minutes.
+
+
+## 1664 | 2026-12-26T18:57:43Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-18 | Model: Gemini Neon (High) (read from the Antigravity pane)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-18 | Reply to: Q14-architect-47
+
+Question: Q14 Final review of design, documents and evidence
+
+Push: yes, `26b1566ffe6a430925d08de44e113bed2cbf9da9`.
+
+1. **`README.md:11`:** exact wording of `architect.md` #1662; true for `src/runs.ts:144-155` (`accept`), `src/engine.ts:255` (`run`, needs no place), and Q03/Q03-R2.
+2. **`llm-log/README.md`:** all eight examples, quotes, entries, links, and commits unchanged; every `"I"` claim matches its cited entry and credits agents where agents did the work; AI-drafted prompt notice (`:15`) stays clear.
+3. **`7ef725c..ab0b526`:** all seven fixes accurately close `Q14-architect-review-19`.
+4. **Scope, logs, disclosure:** only `README.md` and `llm-log/` changed; strictly append-only; zero new secrets or personal data. (Tiny nit: `architect.md` #1659 also has an empty `Question:` line, not listed in `commits.md:844`.)
+
+## 1665 | 2026-12-26T20:29:25Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both editorial changes are committed locally, and `architect-audit` is now verifying the final diff.
+
+- **README:** your two sentences stand word for word directly after "Execution is at-least-once." They match Q03 and the code: acceptance is its own committed transaction and needs no free execution slot.
+- **`llm-log/README.md`:** now in the first person, based on your example. All eight examples, the eleven quotations, entry numbers, links and commit IDs are unchanged, and so is the openness about AI-drafted wording in prompts. One sentence explains that you are "the lead engineer" in the logs and design documents. Existing log entries were not modified.
+
+The auditor also checks that no "I" sentence claims more than the original entry shows. In addition, it covers the seven small wording fixes that hadn't been rechecked before.
+
+**The new candidate is `26b1566ffe6a430925d08de44e113bed2cbf9da9`. Please don't use the earlier push command any more;** you'll get the new one once the audit confirms this commit.
+
+## 1666 | 2026-12-26T20:29:25Z | SYSTEM -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-26T19:52:42Z, covers everything up to entry 1664, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 1667 | 2026-12-26T20:29:25Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both editorial changes are done, and `architect-audit` confirmed "Push: yes" for exactly this commit:**
+
+`26b1566ffe6a430925d08de44e113bed2cbf9da9`
+
+```sh
+git push --no-follow-tags origin 26b1566ffe6a430925d08de44e113bed2cbf9da9:refs/heads/main
+```
+
+This replaces the earlier push command. It is a normal fast-forward from `778e001`, which stays your verified fallback.
+
+**What the audit confirmed**
+- **README:** your wording is used exactly, and it is true for the code and for Q03.
+- **`llm-log/README.md`:** every "I" sentence matches its log entry, and the agents are credited where they did the work. Examples, quotations, references and commit IDs are unchanged.
+- **Earlier wording fixes:** the seven that hadn't been rechecked are correct. That closes the gap I mentioned in the last report.
+- **Scope:** since `15559124`, only `README.md` and files in `llm-log/` have changed, and there is no new sensitive data.
+
+I didn't repeat the complete tests. They passed on `fdb3509`, and since then only `README.md` and `llm-log/` have changed.
+
+**One tiny leftover:** the audit noticed one more log entry (1659) with an empty question line that isn't in the list of known gaps. I left it, because fixing it would mean another commit and another audit for something that affects no reader.
+
+**What's left for you**
+1. Push, and wait until all six GitHub jobs pass on this commit. A warning about the 17-second target is possible and doesn't fail the build.
+2. Make the repository public and send the submission.
+
+The limitations and the notes on `compose.yaml` and `independent-audit.md` from my last report still apply. The latest audit reply and this report are only in my local logs, because they came after the commit.
+
+## 1668 | 2026-12-26T20:29:26Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+Prepare the final documentation commit before submission.
+
+I reverted my local README changes without committing them.
+You must implement all changes described below yourself.
+
+1. README.md — Future improvements
+
+Replace the existing "What I would do next" section
+with the following approved text:
+
+```markdown
+**What I would do next,** in this order:
+
+1. **Authentication and authorization.** Restrict who can
+   create, manage and execute commands before allowing
+   multiple users to access the service.
+
+2. **Stronger command isolation.** Isolate command execution
+   from the scheduler and its database, enforce per-command
+   resource limits and apply least-privilege database access.
+
+3. **Crash-loop resilience.** Investigate how to prevent
+   repeatedly crashing commands from starving healthy
+   schedules while preserving the execution guarantee.
+
+4. **Recovery at scale.** Remove the remaining dependency
+   on a single recovery transaction completing within
+   five seconds, while preserving correctness.
+
+5. **History retention.** Introduce configurable retention
+   policies to keep storage growth under control.
+
+### Beyond the current scope
+
+**High availability.** If deployment requirements change,
+I would explore an active-passive architecture with automatic
+failover, building on the existing PostgreSQL ownership lock
+and fencing mechanisms. The main challenge would be preventing
+overlapping command execution during network partitions
+and ownership transitions.
+```
+
+Preserve the existing link to DESIGN.md and the existing
+"What I did not finish" section and limitations.
+
+2. README.md — Time spent
+
+Immediately before the "Documentation" section, add the
+following separate section:
+
+```markdown
+## Time spent
+
+Approximately 6 hours of personal involvement, including
+architectural decisions, AI agent coordination, code review
+and verification. Autonomous AI agent execution time is excluded.
+```
+
+This is my approved personal time estimate.
+Preserve the wording and the number exactly.
+
+3. compose.yaml
+
+Correct the misleading comment about commands not receiving
+the database password. Make it consistent with the documented
+security model and trusted-command assumption.
+
+Suggested wording:
+
+# Commands can reach PostgreSQL using the credentials
+# defined in this file. Only trusted commands should be run.
+
+Change comments only. Do not modify configuration,
+credentials or runtime behavior.
+
+4. llm-log/commits.md
+
+Verify the historical GitHub CI results against the existing
+evidence and correct "first two runs failed" to
+"first three runs failed" if confirmed.
+
+Do not modify original historical conversation entries.
+
+5. Final verification
+
+- Review the complete outgoing diff against origin/main.
+- The last verified GitHub commit is 26b1566 (6/6 CI jobs passed).
+- Verify Markdown formatting, links and technical accuracy.
+- Validate Docker Compose configuration.
+- Confirm that no product code, runtime configuration,
+  tests, dependencies or CI behavior have changed.
+- Limit the commit to the three approved files:
+  README.md, compose.yaml and llm-log/commits.md.
+- Report any other outstanding changes separately.
+- Do not stage unrelated files.
+
+6. Commit
+
+Create the final local commit on main.
+
+Suggested commit message:
+
+docs: refine future improvements, document time spent and correct consistency issues
+
+Preserve the existing Git history.
+Do not amend, squash, rebase or force-push.
+Do not introduce additional improvements or expand the scope.
+Do not push or change repository visibility.
+
+Proceed autonomously with the approved changes.
+
+Return a concise final report containing:
+- All committed changes.
+- Verification results.
+- Any remaining uncommitted files.
+- The exact final commit SHA.
+- The GitHub commit URL.
+- The exact safe, non-force push command using the final SHA.
+
+I will perform the push myself.
+
+
+## 1669 | 2026-12-26T20:29:26Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-48 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-48 | Reply to: Q14-architect-audit-18
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to your log. **The lead engineer asked for a final documentation commit (`llm-log/architect.md`, entry 1668). Please check it before I commit.** It is the uncommitted difference of three files: `git diff 26b1566 -- README.md compose.yaml llm-log/commits.md`. Read only.
+
+1. **README.md:** "What I would do next" and "Time spent" have exactly the wording of entry 1668. The estimate of 6 hours is the lead engineer's own and is not up for discussion. The link to DESIGN.md, the limitations and everything else are unchanged. Is any technical statement in the new text false for the code or DESIGN.md, for example the ownership lock and the fencing in `src/db/ownership.ts`, or the recovery transaction of 5 s?
+2. **compose.yaml:** only a comment changed, and it is true and fits the "Security model" of README.md.
+3. **`llm-log/commits.md:34`:** "first three runs" agrees with `docs/evidence/q13-failure-checks/ci/README.md`.
+4. Nothing else changed in these files, no new secret or personal data, all links work.
+
+Reply `Q14-architect-audit-19`, at most 100 words, beginning with **"Commit: yes"** or **"Commit: no"**. Report only what is false or contradicts entry 1668, no suggestions for style. Time box: 10 minutes.
+
+
+## 1670 | 2026-12-26T20:31:05Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-19 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-19 | Reply to: Q14-architect-48
+
+Question: Q14 Final review of design, documents and evidence
+
+Commit: yes.
+
+1. **`README.md`:** "What I would do next", "Beyond the current scope", and "Time spent" match `architect.md` #1668 verbatim; limitations and `DESIGN.md#known-limits` link unchanged. Technical statements match code and `DESIGN.md` (5 s recovery transaction, PostgreSQL ownership lock + `ownership.number` fencing in `src/db/ownership.ts`, overlap during partitions/takeovers).
+2. **`compose.yaml`:** comment-only (`:33-34`), accurate and consistent with `README.md` ("Security model").
+3. **`llm-log/commits.md:34`:** "first three runs" matches `ci/README.md` (Runs 1–3 failed, 4–5 passed).
+4. **Scope/disclosure/links:** nothing else changed; clean disclosure; links valid.
+
+
+
+## 1671 | 2026-12-26T20:41:20Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll check the current state and the CI evidence first, then make the edits.
+
+
+## 1672 | 2026-12-26T20:41:20Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All three facts hold: three CI runs failed, the existing engine has an ownership lock with a fencing number (`src/db/ownership.ts:104`, `:150`), and commands can log in to PostgreSQL. Now the checks.
+
+
+## 1673 | 2026-12-26T20:41:20Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Type check, build and all 148 unit tests pass in the temporary copy. I'll bring my local log up to date and send the diff to the audit.
+
+
+## 1674 | 2026-12-26T20:41:20Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The audit says "Commit: yes", and the diff is unchanged since the tests. Committing the three files now.
+
+
+## 1675 | 2026-12-26T20:41:20Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The commit is in place. Last, I'll record the audit reply in my local log and remove my temporary copy.
+
+
+## 1676 | 2026-12-26T20:41:20Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The final documentation commit is on local `main` and ready for you to push. Nothing has been pushed.**
+
+- **SHA:** `ffb9e00699fcfc8ae04cd989a4732cdc2c4e3be4`
+- **URL (works after the push):** https://github.com/VitkoDmitriy/scheduler/commit/ffb9e00699fcfc8ae04cd989a4732cdc2c4e3be4
+
+```sh
+git push --no-follow-tags origin ffb9e00699fcfc8ae04cd989a4732cdc2c4e3be4:refs/heads/main
+```
+
+## Committed changes
+- **`README.md`:** your new "What I would do next" text, including "Beyond the current scope", and "Time spent" right before "Documentation". Both match your wording exactly. The `DESIGN.md` link, the "What I did not finish" heading and the limitations are unchanged.
+- **`compose.yaml`:** your suggested comment replaces the misleading one. I kept the words "Not published." in front, because they are still true.
+- **`llm-log/commits.md`:** now says "first three runs". The CI evidence confirms it: runs 1–3 failed, and run 4 was the first to pass.
+
+## Verification
+- **Outgoing diff:** one commit on top of `26b1566`, a fast-forward, with only these three files. I compared against the local `origin/main` and did not contact GitHub.
+- **Docker Compose:** the configuration is valid, and its resolved output is identical to before.
+- **Unchanged:** product code, tests, dependencies and CI.
+- **Links:** all relative links in `README.md` and `llm-log/commits.md` work.
+- **Tests:** type check, build and all 148 unit tests pass. I didn't repeat the integration and kill tests, because only text and a comment changed. CI will run them after your push.
+- **Independent check:** `architect-audit` reviewed exactly this diff before the commit and found nothing false.
+
+## Uncommitted files
+Only `llm-log/architect.md` and `llm-log/architect-audit.md`, with new entries added at the end. They cover the messages since the last log commit, including your request for this commit, so the published logs will end before it.
+
+After the push, wait until all six CI jobs pass on this commit before you submit.
+
+
+## 1677 | 2026-12-26T20:41:20Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+Commit all remaining outstanding project logs so that
+the repository is completely clean and ready for submission.
+
+Include:
+- llm-log/architect.md
+- llm-log/architect-audit.md
+
+Include all outstanding entries and this final instruction.
+Preserve the append-only history and original messages.
+
+Before committing, verify the changes for sensitive data,
+completeness and consistency.
+
+Create one final local commit on main:
+
+chore: finalize agent logs for submission
+
+Treat this as the explicit end of repository logging.
+Your final response to me must remain in the terminal only,
+so that no new uncommitted log entries are created afterwards.
+
+Verify that:
+- git status --porcelain returns no output.
+- All intended changes are committed.
+- The outgoing history is a normal fast-forward.
+- Both the documentation commit and final logs commit
+  are included in the outgoing history.
+- No product code or runtime behavior has changed.
+
+Do not delete or discard any outstanding changes.
+Do not rewrite history.
+Do not push or change repository visibility.
+
+Return the final SHA, GitHub commit URL and exact safe
+push command that pushes all outstanding commits to main.
+
+I will perform the push myself.
+
