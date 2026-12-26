@@ -38,7 +38,7 @@ The most important ones that were found and corrected after the parts had been f
 |---|---|---|
 | **A service that was held up could go on although another one had taken over.** It read an old answer as proof of its ownership | `architect-audit`, who also showed it on the running service. `architect-review` found a second way to the same result by reading the code | `ac2f675`, `52e2159` |
 | A command could still start, and a due time be accepted, just after the signal to stop | Reviews of the code | `ac2f675` |
-| **A healthy schedule could stand still.** If the database kept refusing the start of another one, that one got the free place again and again | `architect-review`, reading the code. `developer` then showed it on the service: 60 s without a run | `e722cf7` |
+| **A healthy schedule could stand still.** If the database kept refusing the start of another one, that one got the free place again and again | `architect-review`, reading the code. `developer` then showed it on the service: 60 s without a run. That correction was too weak for a slow database or several refused schedules, which `architect-review` found when reading all changes together | `e722cf7`, `64ff733` |
 | Each failed preparation of a command left files open, until the service would have run out of them | `architect-review`, reading the code | `81fe71b` |
 | A complete output was marked as incomplete if the service was held up for more than 100 ms, in 14 of 360 tries | A failed test, examined by `developer` | `0192d22` |
 | A running command could be reported as not started if closing its pipes failed | Review of the same correction | `0192d22` |

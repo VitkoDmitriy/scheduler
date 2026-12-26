@@ -43,6 +43,8 @@ Both are the same for every attempt of an occurrence: first attempt, retry, reco
 
 **Whoever has waited longest is next, among those that are eligible.** The only exception are suspects after repeated crashes: one at a time, the shortest last run first ([Q08](q08-crash-loops.md)). *Eligible* means that nothing but a place is missing: the schedule is active and has accepted work, a planned time has come, and its last run is cleaned up. **All of this together.** Everything else is left out of the choice. It can hold up others only by a place that it still occupies.
 
+**Whether a start works is only known after trying.** If it fails for a passing reason, for example because the database refuses to save it, the schedule goes to the end of the queue, as if it had begun to wait at that moment. So a schedule that can't start holds up nobody, however many there are. The service forgets this when a command was started, or when it restarts itself.
+
 | Work | Eligible from, if nothing else is missing | Waits since |
 |---|---|---|
 | Newly accepted | The acceptance | Its due time, or the end of the last run if that is later |
