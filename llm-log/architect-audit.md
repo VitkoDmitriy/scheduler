@@ -10751,3 +10751,18 @@ Reviewed `164b2d4` against `docs/tasks/T027-development-databases.md` and ran an
    - **Edge case 2 (`src/db/migrate.ts:87–108`):** a foreign `schema_migrations` lacking `name` throws `42703`; `refuseUnknown` omits `isAnswer` wrapping into `MigrationError`, looping every 500 ms.
 
 4. **Message & untouched DB:** clear, actionable, no stack trace. `refuseUnknown` runs before `applyOnce` and `ownership.raiseNumber()`, changing nothing (not `schema_migrations` or `ownership`).
+
+## 198 | 2026-12-26T01:37:10Z | architect -> architect-audit
+Question: T027 Refuse the database of a development version | Message: T027-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T027-architect-02 | Reply to: T027-architect-audit-01
+
+Question: T027 Refuse the database of a development version
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T027-architect-02.md`.
+
+**Accepted, T027 is confirmed.** Your two edge cases stay as they are: they need the database of a completely different program, and the approved rule is only about our own development versions. In both, nothing of the foreign data is changed or deleted.
+
+**Next, please check the corrections of T023** as soon as they are committed on `implementation` (subject "T023 …", after `c8d494b`): the number of waiting runs, the limit of one second for `/metrics`, and the texts. Can either of the new tests pass although the fault is still there? Watch `git log implementation` yourself, about every two minutes, at most 45 minutes.
+
+Reply `T023-architect-audit-02`, at most 120 words: may it go into the candidate?

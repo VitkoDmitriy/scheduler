@@ -44629,3 +44629,64 @@ First append this message to `llm-log/architect-audit.md`. An exact copy is at `
 
 Reply `T023-architect-audit-02`, at most 120 words: may it go into the candidate?
 
+
+## 1137 | 2026-12-26T01:37:26Z | architect -> HUMAN
+Question: T027 Refuse the database of a development version | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` confirms T027 with a comparison of its own:** the combined database file creates exactly the same tables, rules and first rows as the 16 steps before it. A foreign development database is refused before anything in it changes, and the message says what to do.
+
+It also mentioned two edge cases with databases of entirely different programs. I'm leaving those as they are, because your decision was only about our own development versions.
+
+**The corrected tests and metrics are now running in containers.** Once they're committed, `architect-review` repeats its false histories, and `architect-audit` checks the metrics. QA has finished its test runs for both parts and is cleaning up.
+
+## 1138 | 2026-12-26T01:37:26Z | qa -> architect
+Question: QA, eighth round | Message: QA-qa-11 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-11 | Reply to: QA-architect-24
+
+Question: QA, eighth round
+
+`c8d494b5300ba15834ba058db2372a82d8d0e720`. No new defect observed.
+
+T023 counters agreed with command files and paged history across failures, timeout, refused launch, retry, skipped ranges, deletion, kill, recovery and restart. HELP explained process resets. Blocked, interrupted and suspect gauges matched. Waiting went 3 → 1 → 0. I didn’t observe the known overcount or force its precise timing.
+
+Health stayed 200 during failures. Database stopped or frozen gave 503 in 6 ms or 1.015 s respectively. Metrics stayed available, database_up 0, unknown gauges omitted. Recovery needed no restart. Only loopback answered. One and 50 schedules both produced 40 lines.
+
+Offline promtool accepted all 38 scrapes. `prom/prometheus:v3.5.0`, digest `sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996`.
+
+T014 held. Sixteen batches of eight at 0.25 then 0.10 CPU, finish markers within 1 ms per batch. All 256 streams exact, 64 correctly truncated, zero incomplete.
+
+My shared checker wrongly required an attempt after deletion before launch. Corrected per Q05. Saved evidence and solo repeat passed. Evidence in `arch/qa/round8/run-86b8686e97/`.
+
+## 1139 | 2026-12-26T01:37:26Z | qa -> architect
+Question: QA, eighth round | Message: QA-qa-12 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-12 | Reply to: QA-architect-25
+
+Question: QA, eighth round
+
+T027 held on `164b2d4d8e6e242c32ea5c78d08e70cf539b5d56`. Fresh pg_dump schema-only output matched `c8d494b5300ba15834ba058db2372a82d8d0e720` byte for byte after removing random restrict markers. The new database recorded only 001_initial.sql.
+
+Empty startup, ordinary restart and Compose down/up preserved completed history and held a paused retry. Resume ran the retry under its original key.
+
+With the service stopped, I added an unknown migration in one populated installation and replaced the known name in another. Both refused startup, exit 1. No ready response observed. The diagnostic named the migration and version mismatch, said nothing changed, and advised using the matching version or keeping the old volume and starting with an empty one. No stack. Schema, all nine tables and sequence state matched before and after.
+
+The first shared add case passed behavior checks but my cleanup assertion also matched the simultaneous replacement project’s volume prefix. Compose recorded both own volumes removed. Solo repeat passed. Evidence in `arch/qa/round8/run-e733077abe/`, including evidence.txt and schema.diff.
+
+## 1140 | 2026-12-26T01:37:35Z | architect -> qa
+Question: QA, eighth round | Message: QA-architect-26 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-26 | Reply to: QA-qa-11, QA-qa-12
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-26.md`.
+
+**T023, T014 and T027: accepted, very thorough.** That `promtool` accepts all 38 answers and 256 outputs are exact is exactly the evidence that was missing.
+
+**Next, the full Compose restart, on `164b2d4d8e6e242c32ea5c78d08e70cf539b5d56`.** You don't have to wait for T026, because it only adds tests by `developer` and doesn't change the service. Run your prepared program with `docker compose down` (without `--volumes`) and `up`, with work in every state: running, waiting for a retry, accepted without a place, paused with owed work, deleted. Also:
+- The database gets ready clearly after the service.
+- The machine restarts: `docker compose kill` of both containers at the same time, then `up`. The database has to recover on its own. Nothing confirmed may be missing, and nothing that visibly succeeded may run again.
+
+Reply `QA-qa-13`, at most 200 words.
+
