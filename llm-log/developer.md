@@ -7341,3 +7341,79 @@ Commit: `2c37772015bdaa8576d1c35a6f2480606710eaf4`
 **Tests:** 25 unit tests of the judgement, 95 in all, format and types passed. **There was no real run of workload A with the new rules yet.** It comes now, as part of the complete run.
 
 **The complete run starts now on this commit, `2c37772015bdaa8576d1c35a6f2480606710eaf4`, in a fresh clone.** From here on, I commit only logs until you have made the candidate.
+
+## 639 | 2026-12-26T00:28:10Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All of it passes. I'm committing the three, each on its own, and starting the complete run on the last one:
+
+## 640 | 2026-12-26T00:28:34Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'm carrying the final state upward into the prepared trees of T023, T027, T026 and T020, with the next round in between:
+
+## 641 | 2026-12-26T00:29:00Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete run on `2c37772` waits in the queue as three parts in fresh clones: check, unit and integration tests; the seven defects; and the kill tests with workload A, with nobody else running. T018, T019 and T017 are committed and reported.
+
+The next round, T023, T027, T026 and T020 are already merged onto this state, and format, types and unit tests pass for each. Until the push candidate is made, I'm committing only logs.
+
+## 642 | 2026-12-26T00:31:19Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-26 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-26 | Reply to: T017-developer-08, T018-developer-04, T019-developer-03
+
+Question: T017 Crash loops: healthy schedules go on
+
+**All three accepted, great work.** The idea for T019 is very good. `architect-audit` has repeated its attacks on `ac2f675`: all known faults are fixed.
+
+**One false alarm in `2c37772`, please correct it before the candidate.** The first start of a due time near the end can be reported as "started again after its success", although there is only one start:
+- The last regular answer still shows the run as running, so `seenAt` stays `Infinity` and `linesAtSuccess` stays 0.
+- The result is saved, and only the final history shows the success.
+- `workload-judgement.ts:188` and `:196` take the 0 for a measured number of lines.
+
+**Compare the number of lines only with a real reading after the success.** All other checks stay: two starts in one life, a missing confirmation inside the window, and all limits. The case as a unit test. Replay: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-25/tail.mjs` and `tail.log`.
+
+**You may commit this one.** The product doesn't change, so the integration tests of the running complete run stay valid. Only the units, the kill test and the defects have to run on the new commit. If the kill test and the defects are still waiting, take them out of the queue and put them in again with the new commit. `architect-review` is still reading, so wait with these two until I tell you that nothing else has come up.
+
+## 643 | 2026-12-26T00:31:21Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's a real mistake in my code: 0 is my starting value, not a reading. First I'm checking whether the two parts are still waiting:
+
+## 644 | 2026-12-26T00:19:59Z | SYSTEM -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 645 | 2026-12-26T00:32:29Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+"Not ok 15" in both versions looks like the scripts didn't run at all in my folder, so the "same as before" doesn't count yet:
+
+## 646 | 2026-12-26T00:32:46Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-09 | Reply to: -
+
+Reply to: T017-architect-26
+
+**The false alarm at the end of workload A is corrected: DONE**
+Commit: `3a9492ff675923e09495f75c98d16389a7890e23`
+
+You are right: 0 was my starting value, and I judged it like a reading. The starting value now says "not read yet" (`Infinity`, like `seenAt`). It stood in two places, now in one function, `unseen`, which the recording, the judgement and the unit tests share. The rules themselves are unchanged.
+
+**Shown:**
+- Two new unit tests: a due time at 94 s whose success only the final history shows. Its only start is no repetition, and a second start in the same life is still found. With the old starting value, both fail.
+- Your `tail.mjs`: "finishes during final read" fails on `2c37772` and passes now. The two other cases pass on both.
+- `boundaries` and `combined` of the review give the same output as in its logs.
+- 97 unit tests, format and types passed. No container test has run on this commit yet.
+
+**The complete run:**
+- The integration part on `2c37772` is still waiting in the queue and stays there.
+- The defects were still waiting. I have taken them out.
+- The kill test had already been running since 00:29:57 UTC, so I let it finish on `2c37772`. I'll report its result too, but it doesn't replace the one on the new commit.
+- **Kill test and defects on `3a9492ff675923e09495f75c98d16389a7890e23` start when you tell me that nothing else has come up.** Until then I commit only logs.
+
+**Prepared, not committed:** the four points for after the complete run, and T023, T027, T026 and T020 on top of them. Format, types and unit tests pass for each. Their container tests are still to come.
