@@ -252,11 +252,14 @@ describe('whoever cannot start goes to the end of the queue', () => {
         when id = '${blocker.id}' and pg_current_xact_id_if_assigned() is null
         then pg_sleep(1.5) is not null else true end`);
     const isLooking = `select count(*) > 0 from pg_stat_activity where wait_event = 'PgSleep'`;
-    await waitUntil('a slow look', async () => (await project.sql(isLooking)) === 't');
+    // There is a moment between two looks, so asking once is not enough.
+    const waitForSlowLook = () =>
+      waitUntil('a slow look', async () => (await project.sql(isLooking)) === 't');
+    await waitForSlowLook();
     await freePlace();
     await waitUntil('a healthy run', () => is(healthy, 'succeeded'), 20_000);
     assert.equal(await is(refused, 'succeeded'), false, 'still refused');
-    assert.equal(await project.sql(isLooking), 't', 'the looks were slow all the time');
+    await waitForSlowLook();
 
     await project.sql(`
       drop view schedules;
