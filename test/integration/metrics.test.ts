@@ -179,7 +179,7 @@ describe('health and metrics', () => {
 
   test('work that waits for something else than a place is not counted', async () => {
     const untilSign = (name: string) =>
-      `echo x >> /data/${name}; until [ -e /data/${name}-end ]; do sleep 0.05; done`;
+      `echo "$SCHEDULER_DUE_TIME" >> /data/${name}; until [ -e /data/${name}-end ]; do sleep 0.05; done`;
     // The database refuses every start of this one, although there are places.
     const refused = await create({ command: 'true', name: 'refused' });
     await project.sql(
@@ -203,6 +203,7 @@ describe('health and metrics', () => {
     assert.equal((await read())['waiting_occurrences'], 1);
 
     // The result of the one that ends cannot be saved. Its place is free again before that.
+    const service = project.followLog('scheduler');
     const release = await project.holdTransaction(
       `select from schedules where id = '${ending.id}' for update`,
     );
@@ -215,12 +216,25 @@ describe('health and metrics', () => {
       assert.equal((await newest(refused.id)).waiting.reason, 'decision_refused');
       assert.equal(seen['places_taken'], 2);
       assert.deepEqual([seen['waiting_occurrences'], seen['oldest_waiting_seconds']], [0, 0]);
+      await waitUntil('saving has failed once', async () => {
+        const lines = service.read().split('\n');
+        return lines.some((l) => l.includes('could not be saved yet') && l.includes(ending.id));
+      });
     } finally {
+      service.stop();
       await release();
     }
     await waitUntil('it is saved', async () => {
       return (await project.history(ending.id)).at(-1)?.state === 'succeeded';
     });
+    // The next due times can have come meanwhile, so only this one counts.
+    const saved = (await project.history(ending.id)).at(-1)!;
+    assert.deepEqual(
+      saved.attempts.map(({ kind, state, exitCode }: Json) => [kind, state, exitCode]),
+      [['first', 'succeeded', 0]],
+    );
+    const starts = (await project.readLedger('ending')).filter(([due]) => due === saved.dueAt);
+    assert.equal(starts.length, 1, 'its result is known, so it is not repeated');
     const all = [refused, ending, first, second];
     await Promise.all(all.map(({ id }) => project.request('DELETE', `/schedules/${id}`)));
     for (const name of ['first', 'second']) await project.giveSign(`${name}-end`);
