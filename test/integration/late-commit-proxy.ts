@@ -1,11 +1,12 @@
 import { connect, createServer } from 'node:net';
 
 // Stands for a COMMIT that is still on its way when the service dies. It holds back the COMMIT of
-// the second start, also after its sender is gone. It lets it go when the recovery of the next
-// process has asked for the locks, so that it arrives while the recovery waits for them.
+// the second start, also after its sender is gone. It lets it go when the next process has asked to
+// raise the number of the owner, so that it arrives while the new owner waits for the lock on it.
+// Every change holds this lock until its end, so the recovery cannot begin before.
 //
 // It also holds back the fourth start, but changes nothing for that one: the database gives up.
-const RECOVERY = 'from schedules order by id for update';
+const TAKEOVER = 'update ownership set number';
 let starts = 0;
 
 /** As the protocol of PostgreSQL wants it: type, length without the type, text, end. */
@@ -45,11 +46,11 @@ createServer({ allowHalfOpen: true }, (client) => {
       };
       console.log('commit held');
       // Otherwise the database gives up after some seconds, before a slow machine has restarted
-      // the service. From now on, only the next recovery decides when the COMMIT arrives.
+      // the service. From now on, only the next owner decides when the COMMIT arrives.
       database.write(simpleQuery('set local transaction_timeout = 0'));
       return;
     }
-    if (releaseCommit && data.includes(RECOVERY)) {
+    if (releaseCommit && data.includes(TAKEOVER)) {
       setTimeout(releaseCommit, 100);
       releaseCommit = undefined;
     }
