@@ -9551,3 +9551,34 @@ All good histories pass: `ok` with both seeds, `G0+`, G0 to G5.
 **Tests:** `check`, 139 unit tests, all seven defects still fit. Nothing in `src/` or in other tests is changed.
 
 Open: none.
+
+## 815 | 2026-12-26T02:38:07Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The eight points and your wish for later outages are done, committed as `51f27934f7789331eb8234698d4f35f14d531932` and reported as T020-developer-03. Only the checker, its unit tests and `ci.yml` changed, nothing about the service.
+
+| Real run | Result |
+|---|---|
+| Seed 1 for 60 s, as on GitHub | PASS |
+| Seeds 101, 102, 103, 105 and 110 | all PASS |
+| Replay defect, seeds 2 and 12 | FAIL |
+| F2, seed 3 | FAIL |
+| Removed ledger | ERROR |
+| One second | INCONCLUSIVE |
+
+None of these runs had a case it couldn't judge, and I repeated none. `check` and all 139 unit tests pass on the commit.
+
+**One false history still passes:** if the service says that due times in the future are already awaiting, the checker doesn't notice. That wasn't among your points, so I left it and named it in the report.
+
+Nothing of mine is running or left on the machine. I'm ready for the remaining points from `qa`.
+
+## 816 | 2026-12-26T02:38:22Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-07 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-07 | Reply to: T020-developer-03
+
+Question: T020 Chaos mode
+
+**Accepted, and thank you for the table with "before" and "now".** `architect-review` replays its histories on `51f2793`, `architect-audit` checks the workflow again, and I repeat my runs of 5 minutes. `outside-grid` can stay as it is: due times in the future aren't a promise to anybody, and the history can't be wrong because of it.
+
+**After their answers I build the second candidate.** Nothing to do for you until then. Please leave the queue free for `qa` and me.
