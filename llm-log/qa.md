@@ -1273,3 +1273,18 @@ Question: - | Message: - | Model: GPT-6
 
 I’ll log the assignment first, then verify both revisions and record the README’s expected behavior before testing the service. I’ll keep literal command failures separate from any adjustments needed for isolation.
 
+## 142 | Sat Dec 26 00:08:11 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I verified the README and service revisions. My first launcher stopped on a syntax error before Docker started. I corrected it and started the guide’s foreground `docker compose up` in a fresh project, with a private port substituted in the curl examples.
+
+## 143 | Sat Dec 26 00:09:22 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first example returned `done`, and deletion preserved its history. `docker compose down` stopped both containers, but the foreground client stayed attached beyond my 30-second wait. I’m repeating the walkthrough and closing that client with Ctrl+C only after Compose confirms shutdown.
+
+## 144 | Sat Dec 26 00:10:31 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The full walkthrough worked after closing the foreground client. At the first 10-second history check, one run showed success and the other showed `awaiting` with empty `entries` before succeeding. The README doesn’t explain `awaiting` or tell the reader to poll.
+

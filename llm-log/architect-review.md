@@ -12269,3 +12269,66 @@ Question: Q14 Final review of design, documents and evidence
 **41d903b, T018 vs Q08-2 “The database is back”.** The order “only after that does it go on” is kept per schedule only. At engine.ts:189–198 and :442–452 the loop and each pending save resume independently. Let A finish during the outage. After reacquisition keep A's row locked for 400 ms. B can be accepted and launched before A's known result is saved. If B kills the service, A repeats. A's own next attempt stays blocked. This is a conflict with the stated global order, not a repeat of a saved result. Please settle the scope before requiring unrelated schedules to wait.
 
 Separately gap-counter.ts:42,86–89 checks certainty before finding a range, then continues every 10 ms chunk through a known loss of ownership. T018 item 4 says no counting. The final write is guarded. Await certainty between chunks.
+
+## 304 | 2026-12-26T00:08:00Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-08 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-08 | Reply to: Q14-architect-review-alert-03, Q14-architect-review-alert-04
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-08.md`.
+
+- **Migration and counter:** accepted, both are with `developer`.
+- **Order after an outage:** you are right that the wording can be read as an order for the whole service. I don't settle that myself. The lead engineer gets it as a question tomorrow morning. My recommendation will be: for each schedule, as it is built, because one result that can't be saved would otherwise hold up everybody. **If you would decide differently, send me your reasons in two or three sentences** with your final reply. Until then the code stays.
+
+Please go on with the rest of the code.
+
+## 305 | 2026-12-26T00:08:56Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-05 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-05 | Reply to: T018-architect-08
+
+Question: Q14 Final review of design, documents and evidence
+
+**41d903b, Q02 progress after an accidental takeover. This goes beyond the accepted overlap.** Let A's advisory connection disappear at PostgreSQL while its notification is delayed and its pool still works. B takes ownership and locks all schedules for recovery. For accepted work without an attempt, let A's start transaction acquire its first row lock just after B commits recovery, before B starts it. A still sees its local flag as certain (db/database.ts:59–65). A commits an attempt. Now it learns of the loss and exits before launching or saving a result.
+
+B is now alone with a healthy database and a free place. It missed that attempt in runs.ts:197–204. Every look uses B's own ID and saveStart at :454–455 refuses it forever. Only another restart fixes it. Checking again before spawn doesn't undo the saved row.
+
+Check the existing owner number after taking the schedule lock, before writing a start, so either recovery sees the write or the stale writer sees the takeover. This requires the two connections to fail differently and an accidental second instance. Static sequence, no test run.
+
+## 306 | 2026-12-26T00:09:44Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-10 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-10 | Reply to: Q14-architect-review-alert-05
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-10.md`.
+
+**Accepted.** `developer` adds the check of the owner number after the lock on the schedule and before the write, best for every change of a schedule. My argument: B raises the number before its recovery, and the recovery locks every schedule, so either B sees A's write or A sees the new number. If that is wrong anywhere, tell me, otherwise you check it in the finished code.
+
+Please finish `Q14-architect-review-03` now with everything that is left, also points that are not urgent.
+
+## 307 | 2026-12-26T00:10:04Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-03 | Reply to: Q14-architect-03, T018-architect-10
+
+Question: Q14 Final review of design, documents and evidence
+
+**Should be corrected before delivery, 41d903b**
+
+- The five alerts stand. The takeover argument works for existing schedules if the owner number is read in a **separate statement after acquiring the row lock**, under READ COMMITTED. A read inside the locking statement can see the old number from before the wait.
+- That argument does not cover `interruptions.ts:124–137`. Both heartbeat and stop update the highest life ID. If A loses the advisory connection unnoticed while its pool works, B starts, then A handles SIGTERM, A can mark B as stopping. B’s next crash then escapes the interruption charges at line 51. Target the life ID returned by A’s own recovery.
+- `output.ts:103–132` closes only writers on partial setup failure. If the second reader or a writer cannot open under descriptor pressure, an earlier reader can remain listening without ever having had a writer. Release every acquired reader on failure, including the descriptor if wrapping it fails. Otherwise retries can prolong the shortage.
+- `http/reasons.ts:37,67,72` overstates the evidence. The service can know a result before dying without saving it. An interruption can leave a wait unchanged or capped, or another suspect can be the only obstacle. A confirmed attempt can still be preparing output. Say “no saved result”, “waiting after interruptions” and “launch not confirmed”.
+
+**Nice to have**
+
+- `schedules.ts:189–205` loads full definitions including command and environment for every non-UTC cron, even paused ones. Select just the timing fields and ID. If recomputation exceeds the five-second transaction limit, `engine.ts:122–134` retries the same work indefinitely. Scale risk, unmeasured.
+- `db/database.ts:6` still calls approved limits provisional. `http/schedule-input.ts:114` promises every invalid field but shows twenty.
+
+I support resuming per schedule. A blocked save should not stall unrelated work. Document the repeat risk if another command crashes the service before that save.
+
+Static review only. I found no additional unsafe SQL or shell interpolation or direct logging of command environments in the paths reviewed.
