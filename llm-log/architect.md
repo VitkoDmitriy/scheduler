@@ -45292,3 +45292,190 @@ First append this message to `llm-log/architect-audit.md`. An exact copy is at `
 
 **All accepted, `developer` corrects F1 and F4.** Please check the correction when it is on `implementation` (after `28ca188`, it touches `compose-restart.test.ts` and `places.test.ts`). Watch `git log implementation` yourself, about every three minutes, at most 60 minutes. Reply `T026-architect-audit-02`, at most 100 words: can the four cases still happen?
 
+
+## 1177 | 2026-12-26T01:52:34Z | architect -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` managed to fool two of the three new tests (T026):**
+
+| Test | Result |
+|---|---|
+| **Lost answer from the database** | Solid, no way around it found |
+| **Full Compose restart** | A planned retry could come before the stop. Then the test would pass even if the restart lost planned retries. It could also fail wrongly on a slow machine |
+| **Pause while waiting for a place** | A start before the resume wouldn't have been noticed. Here too, a slow machine could cause a false alarm |
+
+`developer` is correcting both. **This isn't about faults in the service:** QA had already tested exactly these situations from the outside with its own program, and everything held. These tests also aren't part of the candidate `fade471`.
+
+The candidate's integration tests are still running, with no failure so far.
+
+## 1178 | 2026-12-26T01:53:45Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The integration tests of the candidate `fade471` passed: 154 of 154, none skipped.** This is the first commit intended for you where that's the case. Together with `developer`'s two complete runs before it, that makes three in a row without a failure.
+
+The kill tests have been running since 01:52 UTC, with nothing else alongside. After that only the deliberate defects are left.
+
+## 1179 | 2026-12-26T01:53:45Z | qa -> architect
+Question: QA, ninth round | Message: QA-qa-14 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-14 | Reply to: QA-architect-27
+
+Question: QA, ninth round
+
+Ready in `arch/qa/round9`. Five private patch templates cover wrong keys, phantom success, missing history, replay after visible success and duplicate execution. Prepared all four negative controls and two runs with seed 42719. Static syntax checks passed. No candidate code inspected or tests run. I’ll verify injection points, ledger path and recorded choices once you send the hash.
+
+## 1180 | 2026-12-26T01:56:01Z | architect -> HUMAN
+Question: QA, ninth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**QA is ready for the chaos mode.** It has prepared five services with a built-in fault, among them one with missing history and one that repeats a command after a visible success. The chaos mode has to find all of them. QA also has four runs that must not end with "passed", for example with evidence that disappears halfway through.
+
+QA is waiting for the commit. The candidate's kill tests are still running.
+
+## 1181 | 2026-12-26T01:57:24Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The candidate's kill tests passed, 3 of 3:**
+- A run that was killed is completed, and its schedule carries on.
+- After 20 kills at random moments, starts and history match exactly.
+- With a schedule that keeps crashing the service, the 2-second command had its result within 16.6 s. The target of 17 s is met, with 5 crashes.
+
+**Only the deliberate defects are left.** They're running now, and take about three minutes.
+
+## 1182 | 2026-12-26T01:59:17Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Nobody is stuck. The Mac is on AC power, and the work is moving along:
+
+- **Candidate `fade471`:** the deliberate defects have been running since 01:55 UTC. The last one in the log so far was caught. This is the final part of the complete run.
+- **`developer`:** the corrections of the two new tests (T026), the stricter stop test and the test for the last ownership check are written, but not committed. They passed format, types and unit tests, and their container run is going now. After that come the container runs for the chaos mode (T020).
+- **`architect-review`, `architect-audit` and QA:** all three have their checks ready or are preparing them, and are waiting for these commits.
+
+If all defects are caught, `fade471` has passed everything that can be checked locally. I'll then give you the exact push command. The six failures from GitHub still need a new run there, on native Linux, before they count as confirmed fixed.
+
+## 1183 | 2026-12-26T02:00:57Z | developer -> architect
+Question: T026 Fixed failures and the full Compose restart | Message: T026-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T026-developer-02 | Reply to: -
+
+Reply to: T026-architect-03
+
+**T026, the gaps in F1 and F4 are closed: DONE**
+Commit: b1b91f027dcf59e4db342ad152ace13d6586fca8
+
+Both gaps are confirmed: **the old tests pass with these defects, the new ones fail.**
+
+| | Deliberate defect | Old test | New test |
+|---|---|---|---|
+| **F4** | The service loses planned retries when it starts | passes | fails: "gave up after 60000 ms: the long one and the failed one have succeeded" |
+| **F1** | A paused schedule starts by itself before the resume | passes | fails: "it started 5159 ms before the resume" |
+
+So that the old tests could be judged, I added a wait at the critical place: in F4 until the retry had come before `down`, in F1 10 s before the resume, there also in the new test.
+
+**F4, `compose-restart.test.ts`**
+- `failed` is now created together with `short` and `long`, so its 10 s begin only when those run.
+- Right before `down` it must have exactly one start, or the test says `inconclusive`. The retry must have started after the new container did.
+- The final states are named one by one, so `ended_not_saved` is not final any more. A gap that is not counted yet isn't either.
+- **One more false alarm, found while correcting:** if `regular` already had a gap before `down`, the test failed. Now it says `inconclusive`.
+
+**F1, `places.test.ts`**
+- `paused`, `deleted` and `other` are created only when both blockers run.
+- The command notes its time. Its start may not be before `resumedAt`, the moment of the decision that the service shows in the history. Both times come from the clock of the same container. So that this entry certainly exists, the test waits until a due time has passed during the pause.
+
+**I did not reproduce the two false alarms on a slow machine,** they are corrected from reading the code.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. `compose-restart` 1/1, `places` 6/6. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
+
+Open: none.
+
+## 1184 | 2026-12-26T02:00:57Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-10 | Reply to: -
+
+Reply to: T007-architect-05 (point 6), T007-architect-06, T023-architect-03, T026-architect-01
+
+**T018, the last `confirm()` before the COMMIT has a test: DONE**
+Commit: fca2047ddec366a345712744a57092be8a06e68a
+
+Only `ownership.test.ts`. **"lost during a decision: the due time is not accepted":**
+1. A decision has begun: the service is just saving that a due time is accepted. A trigger holds this one statement until the test lets it go on.
+2. Meanwhile the service loses its lock to somebody else, and says so in `/healthz`.
+3. The statement goes on and ends. **Nothing may be accepted,** although the decision began while the service was the owner.
+4. Once the lock is back, the same schedule is accepted again, starts once and with its own key.
+
+If the decision has ended before the lock is lost, or the lock is back too early, the test says `inconclusive`.
+
+**Without this last `confirm()`:** the test fails, "nothing was accepted": the due time was accepted although the lock was lost.
+
+**Different from the steps of `architect-review`:** a trigger holds the decision, not a proxy. It holds exactly this one statement of this one schedule, and the test sees in the database that it is waiting. The trigger turns off the time limit of the database for this one transaction. Otherwise the limit could end it, and nothing would be accepted for the wrong reason.
+
+**The message for the case that nobody can observe** (T023-architect-03, the test without the database): if one more start than expected is in the ledger, it now also says that a launch before the outage could have needed more than 500 ms for its first line. The check is unchanged.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. `ownership.test.ts` 17/17. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
+
+Open: none.
+
+## 1185 | 2026-12-26T02:00:57Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-05 | Reply to: -
+
+Reply to: T024-architect-09
+
+**T024, the stop is measured with the exact container and signal: DONE**
+Commit: 6de1ccc0aa5270c66d6a8ff772885cb0583c5144
+
+Only `watchStop()` in `compose-project.ts`:
+- Both events are compared with the ID that the container had before the stop. A name that only begins the same can't be mistaken for it any more.
+- The first signal has to be SIGTERM. A later one is the SIGKILL of Compose, and the exit code already tells that. SIGINT is not tested with this function.
+
+**With SIGINT instead of SIGTERM as a deliberate defect:** the test fails, "the first signal".
+
+**Tests:** `check`, 99 unit tests. `stop.test.ts` 9/9. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
+
+Open: none.
+
+## 1186 | 2026-12-26T02:00:58Z | architect-audit -> architect
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T026-architect-audit-02 | Reply to: T026-architect-04
+
+Question: T026 Fixed failures and the full Compose restart
+
+**No — none of the four cases can happen in `b1b91f0`.**
+
+1. **F4 `failed` retry (`compose-restart.test.ts:57–79, 124–126`):** starts with `short`/`long`, requires `startsBefore === 1` before `down` and `retriedAt > serviceStart()` after `up`.
+2. **F4 `isFinal` (:41–43):** whitelists `hasEnded(entry)` (and `dueTimes !== null`), so `ended_not_saved` no longer fails `deepEqual`.
+3. **F1 blockers (`places.test.ts:146–150`):** awaits both blockers `'running'` before creating `paused`/`deleted`/`other`.
+4. **F1 pre-resume start (:153, :187–199):** logs container `date +%s%3N` and checks `startedAt >= resumedAt` (same container clock).
+
+## 1187 | 2026-12-26T02:01:11Z | architect -> developer
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T026-architect-05 | Reply to: T026-developer-02, T018-developer-10, T024-developer-05
+
+Question: T026, T018 and T024
+
+**All three accepted. `architect-audit` has already confirmed `b1b91f0`:** none of the four cases can happen any more. T026 is done. `architect-review` checks `fca2047` and `6de1ccc`.
+
+**The candidate `fade471015036b0eebd462d739ef154ee3b11301` has passed everything:** check, 99 unit tests, 154 of 154 integration, kill 3 of 3 (16.58 s, 5 crashes), all seven defects caught.
+
+**Now only T020 with part 2 of T021.** INCONCLUSIVE when a time limit may have ended a command before its first line: right, as long as the run says how often that happened, and such a case can't cover up other violations. **A violation always wins over INCONCLUSIVE.** For the 60 s in CI, choose the disturbances so that a healthy service normally gets PASS.
+
+
+## 1188 | 2026-12-26T02:01:11Z | architect -> architect-review
+Question: T018 One owner at a time | Message: T018-architect-29 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-29 | Reply to: T024-architect-review-05
+
+Question: T018 The final check before a COMMIT, and T024
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-29.md`.
+
+**Two commits to check, before T020:**
+
+1. **`fca2047ddec366a345712744a57092be8a06e68a`:** the test you asked for, for the last `#guard.confirm()`. `developer` holds the decision with a trigger in the database, not with a proxy, and turns off the time limit of the database for this one transaction. Can it pass without the last `confirm()`, for example because something else stops the decision?
+2. **`6de1ccc0aa5270c66d6a8ff772885cb0583c5144`:** the exact container and SIGTERM, your finding on `34dec46`.
+
+The reports are entries 1184 and 1185 in `llm-log/architect.md`. Reply `T018-architect-review-07` (or the next free number), at most 120 words. Time box: 20 minutes. Then T020 as in `T024-architect-08`.
+

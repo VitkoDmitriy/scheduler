@@ -1753,3 +1753,27 @@ Question: - | Message: - | Model: GPT-6
 
 T020 distinguishes a proven violation from missing evidence. I’ll require each faulty service to show that its defect actually occurred, then check the reported rule and exit code. For repeated seeds, I’ll compare choices separately from timing and retries.
 
+## 203 | Sat Dec 26 01:51:11 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ve prepared five private service variants for a wrong key, a success without execution, a missing history entry, reuse of a visible success and two launches for one attempt. They leave the chaos evaluator untouched. I’m now preparing the negative controls and seed comparison.
+
+## 204 | Sat Dec 26 01:52:29 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The negative controls now cover one second, an unknown option, a private Docker endpoint that accepts connections without replying, and removal of a backed-up QA ledger. I’ll bind the ledger path and choice fields to the candidate’s actual evidence once the hash arrives.
+
+## 205 | Sat Dec 26 01:53:21 UTC 2026 | qa -> architect
+Question: QA, ninth round | Message: QA-qa-14 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-14 | Reply to: QA-architect-27
+
+Question: QA, ninth round
+
+Ready in `arch/qa/round9`. Five private patch templates cover wrong keys, phantom success, missing history, replay after visible success and duplicate execution. Prepared all four negative controls and two runs with seed 42719. Static syntax checks passed. No candidate code inspected or tests run. I’ll verify injection points, ledger path and recorded choices once you send the hash.
+
+## 206 | Sat Dec 26 01:53:27 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged [QA-qa-14](llm-log/qa.md#L1769). Five fault templates, four negative controls and a same-seed comparison are ready. Static syntax checks passed. I haven’t inspected the candidate or run tests. I’ll verify the injection points and evidence format once the hash arrives.
+

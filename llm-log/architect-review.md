@@ -12830,3 +12830,19 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 **Next, T020, chaos mode,** as soon as it is committed on `implementation` ("T020 …"). You have already written down your five expected defects. Look above all for a false PASS and for an INCONCLUSIVE that hides a real error. Watch `git log implementation` yourself, about every three minutes, at most 90 minutes. **If you see false histories that it should recognize, prepare them now,** from the ticket and before you read the code.
 
 Reply `T020-architect-review-02`, at most 300 words. Time box after the commit: 45 minutes.
+
+## 339 | 2026-12-26T02:01:16Z | architect -> architect-review
+Question: T018 The final check before a COMMIT, and T024 | Message: T018-architect-29 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-29 | Reply to: T024-architect-review-05
+
+Question: T018 The final check before a COMMIT, and T024
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-29.md`.
+
+**Two commits to check, before T020:**
+
+1. **`fca2047ddec366a345712744a57092be8a06e68a`:** the test you asked for, for the last `#guard.confirm()`. `developer` holds the decision with a trigger in the database, not with a proxy, and turns off the time limit of the database for this one transaction. Can it pass without the last `confirm()`, for example because something else stops the decision?
+2. **`6de1ccc0aa5270c66d6a8ff772885cb0583c5144`:** the exact container and SIGTERM, your finding on `34dec46`.
+
+The reports are entries 1184 and 1185 in `llm-log/architect.md`. Reply `T018-architect-review-07` (or the next free number), at most 120 words. Time box: 20 minutes. Then T020 as in `T024-architect-08`.
