@@ -9988,3 +9988,22 @@ Before, the last one passed both old tests.
 **Tests:** the whole `kill.test.ts` (3 of 3, 136 s), `check`, 140 unit tests. The seven defects still fit. The container tests ran before the two texts of T023, which change only a comment and help texts. `metrics.test.ts` is still running.
 
 Open: the result of `metrics.test.ts`.
+
+## 846 | 2026-12-26T02:56:01Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test for the short race is committed: `e3ada7d373e09dd2ff01a554ed8ce46acd4d0dac`, reported as T006-developer-09. That was the third and last commit, so your complete run can start from here.
+
+**How the test works:** it holds the schedule's lock during the restart and waits until the service itself has logged that it couldn't record the interruption. Until the release, the history must answer 503. After it, the first answer must show `interrupted`.
+
+| Version | Result |
+|---|---|
+| The product | passes, 2.6 s |
+| Order swapped | fails with "it answers already" |
+| Order swapped, and shown as `running` | fails with "it answers already" (this one got past both old tests) |
+
+It doesn't depend on the speed of the machine, because the service can't get past the lock. If a machine needs longer than the 60 s that the lock can be held, the test fails instead of passing.
+
+- **Passed:** the whole kill test (3 of 3), `check` and 140 unit tests.
+- **25P04 is confirmed:** the log of my one-off run names the transaction timeout as the cause.
+- **Still running:** `metrics.test.ts` with the new help texts. I'll send you the result.
