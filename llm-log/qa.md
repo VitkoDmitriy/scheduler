@@ -2311,3 +2311,55 @@ Question: - | Message: - | Model: GPT-6
 
 Reported `QA-qa-19`. The single exclusive run passed all 304 tests in 14m34.8s and caught all seven deliberate defects. The same 96 unattached volume IDs were present before and after. No volumes were added or removed from that list.
 
+## 280 | Sat Dec 26 07:17:45 UTC 2026 | architect -> qa
+Question: QA, thirteenth round | Message: QA-architect-38 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-38 | Reply to: QA-qa-19
+
+Question: QA, thirteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-38.md`.
+
+**`QA-qa-19` is accepted, thank you.**
+
+**The third GitHub run, `c6d4ed2`, has failed: 158 of 160 integration tests.** The evidence is unpacked in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3/` (read only; your own files elsewhere): the output of the tests in `test-integration.log` and one log of the service for each project. `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3show.py FILE FROM TO` prints a part of one in order.
+
+1. `output.test.ts:214`: gave up after 60 s waiting for the retry, line 270.
+2. `ownership.test.ts:459`: "started at 1798268367416" (06:59:27.416 UTC), not after the ownership was restored. Probably `scheduler-test-2d74dff3`.
+
+**The lead engineer treats both as possible faults of the service until evidence says otherwise,** and asks in particular whether the second one touches the open 2 s after a takeover, or a normal restart of a single instance. That would block the release.
+
+**Your task, independently of the others: try to break the promise of 2 on the real service, with your own means and not with our test.** One instance only. A command is about to start while the connection with the ownership lock is lost, and somebody else holds the lock. Does it ever start before the lock is back? Then: the same with `docker kill` and a restart in between, and with a restart of the database. Judge by a file that the command writes, with times.
+
+Also with a slow machine, for example two processors for the service and the database. Commit `c6d4ed2`. Use the queue, `shared`. Report `QA-qa-20` as soon as you see a violation, otherwise after 25 minutes, at most 120 words.
+
+## 281 | Sat Dec 26 07:17:45 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment and record my expectations before reading the CI evidence. I’ll use command-written timestamps and an independent lock holder to distinguish a start before ownership returns from a delayed history update.
+
+## 282 | Sat Dec 26 07:19:36 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The suspected CI project logged a successful health check about three seconds after the disputed start. Its first visible ownership warning came about 30 seconds after that start. Those logs don’t establish when the lock changed hands, so I’ll measure that directly in PostgreSQL.
+
+## 283 | Sat Dec 26 07:20:45 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first lock probe stopped before creating work because my reader split a multiline PostgreSQL response. I corrected the reader and removed its waiting session. In the live cut, five schedules stayed quiet while the lock was held and ran after release.
+
+## 284 | Sat Dec 26 07:22:04 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+No early starts appeared in the first six cases, covering a live connection cut, scheduler kill and database restart at normal speed and with one CPU per container. I’ll now delay the database’s commit reply so I can cut ownership after the launch decision is saved but before the command starts.
+
+## 285 | Sat Dec 26 07:23:24 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+`scheduler-test-1c79c119` is a stronger CI match. Its two schedule creations were 54.684 seconds apart, within 8 ms of the failed test’s duration, and a stop followed the second creation. The disputed start preceded the first ownership warning there by 5.854 seconds. The log doesn’t timestamp the actual lock cut.
+
+## 286 | Sat Dec 26 07:25:18 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All six cuts after a committed decision held, including both restart types at both CPU settings. Each first command wrote the original key once, 109–205 ms after the release request. I’ll now test what happens when the service learns about the disconnect late.
+

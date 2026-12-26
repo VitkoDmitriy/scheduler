@@ -1,6 +1,6 @@
 # License and source of the GNU C Library in `report`
 
-**The program `report` in [`architect-review.tar.gz`](../architect-review.tar.gz) contains parts of the GNU C Library (glibc).** It is a helper of one experiment, a statically linked program for Linux on arm64. It is no part of the service, and nothing in this repository runs it. The library and its use are covered by the GNU Lesser General Public License, version 2.1 or later. Copyright 1991-2025 Free Software Foundation, Inc.
+**The program `report` in [`architect-review.tar.gz`](../architect-review.tar.gz) contains parts of the GNU C Library (glibc).** It is a helper of one experiment, a statically linked program for Linux on arm64. It is no part of the service. Only the archived experiment itself starts it. The library and its use are covered by the GNU Lesser General Public License, version 2.1 or later. Copyright 1991-2025 Free Software Foundation, Inc.
 
 | What the license asks for | Where |
 |---|---|

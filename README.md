@@ -206,7 +206,7 @@ curl -i --fail-with-body -X POST http://127.0.0.1:3000/import \
 - **This is only about development versions.** Restarts, `docker compose down` followed by `up`, and a restart of the machine keep the volume with all schedules, the history and owed work. **Only `docker compose down --volumes` deletes them.**
 - **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off. Every run without a saved result starts again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`, that of a paused schedule only after its resume, and that of a deleted one never. That isn't a failure and uses up no retry.
 - **Before planned maintenance with long commands:** pause their schedules, wait until no run in the history has the state `running` or `ended_not_saved`, stop the service, start it again and resume. Due times during the pause are skipped.
-- **When the database is away,** the service stays alive, lets running commands finish and starts nothing new. It saves the results as soon as the database is back. **If the service dies in that time, or right afterwards before a result is saved, that result is lost,** and the command runs again with the same key although it had finished. Each schedule goes on as soon as its own result is saved, without waiting for the others.
+- **When the database is away,** the service stays alive, lets running commands finish and starts nothing new. It saves the results as soon as the database is back. **If the service dies in that time, or right afterwards before a result is saved, that result is lost,** and the command runs again with the same key although it had finished. Each schedule goes on as soon as its own result is saved, not only when all are.
 - **To replace an instance,** for example with a new version or on another machine: stop the old one, check with `docker compose ps --all` that its container has ended, and only then start the new one, after a change of the code with `docker compose up --build`. **Never the other way round.** If the old container can't be reached, end it or its machine first, because its commands may still be running.
 - **Run only one instance per database.** A second one started by mistake waits 10 seconds and ends with a message. **Then stop it with `docker compose stop`,** because Docker starts it again and again, and it would take over as soon as the first one is gone. This is a protection against mistakes, not support for several instances: while the database restarts or a connection breaks, both can run commands at the same time. If the first one can't reach the database but the second one can, that lasts until its commands are finished.
 
@@ -256,7 +256,7 @@ GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). Ther
 
 ## What I did not finish
 
-Every part that the assignment asks for is there. These limits remain:
+Every function that the assignment asks for is there. These limits remain:
 
 - **A healthy command can starve while another one keeps crashing the service.** Only an operator can end that, see [above](#when-the-service-keeps-crashing).
 - **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while. For up to 2 seconds, the old one can even still start a command, in rare cases one that has already succeeded.
@@ -266,3 +266,7 @@ Every part that the assignment asks for is there. These limits remain:
 - **Tested on one Mac with Docker Desktop, and on native Linux only by the [CI](.github/workflows/ci.yml) of this repository.** Not with rootless Docker, remapped users or SELinux.
 
 The reasons are in [DESIGN.md](DESIGN.md#known-limits).
+
+## Work of others
+
+One archive with evidence contains a small program for Linux with parts of the GNU C Library, which is under the GNU Lesser General Public License. The service doesn't use it. [License, notices and source](docs/evidence/q08-crash-loop/measured/results/memory/glibc-source/README.md) are in this repository.

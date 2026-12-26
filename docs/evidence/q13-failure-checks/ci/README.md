@@ -46,13 +46,13 @@ Reported by the lead engineer, who pushes and reads the results. No agent has se
 | E `launch.test.ts:246`, "no kill has cut off a command" | The second and the third kill each interrupted two attempts. The old test counted only occurrences that had already ended, so it didn't see them. Corrected on 25 December 2026: this table first said that no kill had hit a running command | Yes | No | Passed |
 | F `pause.test.ts:56`, `succeeded` instead of `running` | The command had ended by itself before the history was read | Likely | Yes | Passed |
 
-**The delay:** every `docker` command of the tests started 1.5 s late, with 2 processors. On the Mac without it, none of the six failed. Corrected in `0ba7ef2`, eight more tests with the same weakness in `3291761`. **A new run on GitHub is open.**
+**The delay:** every `docker` command of the tests started 1.5 s late, with 2 processors. On the Mac without it, none of the six failed. Corrected in `0ba7ef2`, eight more tests with the same weakness in `3291761`. [Run 3](#run-3-failed) shows them on GitHub.
 
 **Independent checks:**
 - **`architect-review`** read the logs on its own: no violation is established, but these logs alone can't exclude every one. For A and F it calls the cause likely, not proven, because the exact end of the commands isn't in the logs. It built three defects into the service. The corrected tests caught a lost recovery and a retry after a deletion, but not a pause that ends by itself. That test and the one for D were corrected again in `ff8e373`. A pause that ends by itself now fails, and the check of D passed 2 of 2 times with the file of the commands read 2.2 s late. `architect-review` confirmed both with one run each.
 - **QA** repeated kill, deletion and pause on the service with programs of its own, each while the command ran and right after its end, at normal speed and with 0.2 processors each for service and database. All 12 cases held. After the deletion, no retry started.
 
-**All six block the delivery** until they are resolved. That needs a run on GitHub.
+**All six passed in run 3.**
 
 ## A slow machine, simulated before the next run
 
@@ -80,3 +80,28 @@ Many tests were added or changed after run 2. So `developer` ran all integration
 **Seven more places read a correct state too early,** for example "ended, not saved yet" instead of the result. `developer` noticed the first one when a test failed once with five runs side by side, and `architect-review` found two by reading. To find the others, `developer` ran all integration tests twice with a changed service: once every result was saved 1 s later, once every command was launched 1 s after its saved start. Corrected in `67c4f98`, `bfd3241` and `223490a`, the last two after `architect-review` had found that the first correction checked less in two places. The tests that measure how punctual the service is still failed there, as they should.
 
 **This is a simulation on a Mac.** It replaces no run on GitHub.
+
+## Run 3: failed
+
+| | |
+|---|---|
+| Commit | `c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445` |
+| Evidence | The archive of the integration job, 64 files, SHA-256 `cddad327de10d687f0fe7617155e353d2706607c0b3e6ac904cfc25f9e6f9247`, given to `architect` by the lead engineer |
+| Integration tests | **158 of 160 passed,** also the six that had failed in run 2 |
+
+**Both failures are faults of the tests.** `developer`, `architect` and `architect-review` read the logs separately and came to the same order of events. `developer` then got both failures from the old tests on the Mac, with each `docker` command 3 s late.
+
+**1. `ownership.test.ts:459`, "started at …".** The test wants to take the lock away between the decision to start a command and its launch. That time is 5 s. Its own preparation took about 11 s.
+
+| UTC | Event |
+|---|---|
+| 06:59:22.4 | The start is saved, the launch is held back for 5 s |
+| 06:59:27.416 | The command starts. The service has its lock |
+| 06:59:33.270 | The lock is taken away, for the first time in this project |
+| 06:59:42.849 | The same service has it again |
+
+There was one service, no takeover and no restart. So the failure doesn't touch the [2 s after a takeover](../../../decisions/q08-2-stopping-and-outages.md#only-one-instance-owns-the-installation).
+
+**2. `output.test.ts:214`, no retry seen within 60 s.** The test waited until a file had exactly two lines. The first command ran so long that the next due time came before its retry, and both then ran at once. In the replay, two lines existed for 16 ms between two looks, and then there were three. The logs of GitHub don't show the starts themselves, so for that run this is a conclusion.
+
+**The machine was overloaded.** Between 06:59:30 and 07:00:00, 16 test projects ran at once, and a `docker` command took about 3.5 s.

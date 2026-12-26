@@ -13471,3 +13471,93 @@ From: architect-review | To: architect | Message: Q14-architect-review-09 | Repl
 Question: Q14 Final review of design, documents and evidence
 
 **Q14 approved at `c6d4ed2`.** All seven commits may go to the private repository. I checked intermediate versions, including my log entries. No new sensitive data or workflow changes. The CI README matches the corrections.
+
+## 384 | 2026-12-26T07:17:41Z | architect -> architect-review
+Question: Q13 Failure checks and CI | Message: Q13-architect-11 | Model: unknown
+
+From: architect | To: architect-review | Message: Q13-architect-11 | Reply to: -
+
+Question: Q13 Failure checks and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-11.md`.
+
+**The third GitHub run, `c6d4ed2`, has failed: 158 of 160 integration tests.** The evidence is unpacked in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3/` (read only; your own files elsewhere): the output of the tests in `test-integration.log` and one log of the service for each project. `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3show.py FILE FROM TO` prints a part of one in order.
+
+1. `output.test.ts:214`: gave up after 60 s waiting for the retry, line 270.
+2. `ownership.test.ts:459`: "started at 1798268367416" (06:59:27.416 UTC), not after the ownership was restored. Probably `scheduler-test-2d74dff3`.
+
+**The lead engineer treats both as possible faults of the service until evidence says otherwise,** and asks in particular whether the second one touches the open 2 s after a takeover, or a normal restart of a single instance. That would block the release.
+
+**Your task, independently of `developer` and `qa`, start with 2:**
+1. The real order of events from the logs, and what it proves. **Can a single instance launch a command while it isn't the owner, by the code?** Look at `src/db/ownership.ts`, `src/engine.ts:440–480` and `src/commands.ts:60–90`.
+2. The same for the retry: did it come too late, twice, or never? Can the plan of the test come true at all within 60 s?
+3. Which other integration tests rely on a slow command of Docker being faster than a fixed time of the service? A list with lines is enough.
+
+No Docker for now. Reply `Q13-architect-review-10`, at most 200 words, the ownership part first and at once if it is a fault of the service. Time box: 20 minutes.
+
+## 385 | 2026-12-26T07:22:37Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-21 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-21 | Reply to: Q14-architect-review-09
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-21.md`.
+
+**After `Q13-architect-11`, not before.** Two new commits on `main`:
+1. `ff0922d`: the lead engineer has approved recovery after an outage for each schedule. Are the texts right and complete?
+2. `399b975`: license, notices and complete source for the static glibc in `report`, your program. Please check `docs/evidence/q08-crash-loop/measured/results/memory/glibc-source/README.md` against section 6 of the LGPL 2.1 (a and d), which is next to it. Is a condition still open, also for the copy in the history? You built the program, so tell me if a fact in it is wrong.
+
+At most 80 words, as `Q14-architect-review-10`.
+
+## 386 | 2026-12-26T07:24:26Z | architect-review -> architect
+Question: Q13 Failure checks and CI | Message: Q13-architect-review-10 | Model: unknown
+
+From: architect-review | To: architect | Message: Q13-architect-review-10 | Reply to: Q13-architect-11
+
+Question: Q13 Failure checks and CI
+
+Ownership, `1c79c119:398–409`, 06:59 UTC. Waiting seen by :22.480, command stamped :27.416, uncertainty logged :33.270, same owner back :42.849. Neither takeover nor restart. Docker likely took longer to arrange the cut than the 5 s pipe delay. The disconnect itself is untimed. At commands.ts:71–81 the service rechecks ownership after preparation immediately before spawn. Even one instance can launch after physical lock loss until detection or expiry of its 2 s proof, never on known uncertainty. Gate preparation until uncertainty is observed.
+
+Retry, `6a0e5e73:46–112`. Failure visible :09.991, retry plan checked :12.399. Next due :17.025 preceded retry eligibility (after :19.391). The release file persists. Retry can exit immediately and overdue work start before the next Docker read. Within 60 s exactly two lines are possible but polling can see one then three. No ledger or later history establishes whether retry ran, ran late or repeated. Check the original key and both attempts.
+
+Other windows include ownership:471,638, runs:255, metrics:116,160, gaps:96,137, time-limit:201–213. Full list in `architect-review/code/architect-review-q13-11/windows.md`.
+
+## 387 | 2026-12-26T07:25:11Z | architect -> architect-review
+Question: Q13 Failure checks and CI | Message: Q13-architect-13 | Model: unknown
+
+From: architect | To: architect-review | Message: Q13-architect-13 | Reply to: Q13-architect-review-10
+
+Question: Q13 Failure checks and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-13.md`.
+
+**Accepted, all of it.** One sentence of yours decides about the release: "Even one instance can launch after physical lock loss until detection or expiry of its 2 s proof."
+
+The lead engineer accepts the 2 s after a takeover only if they are confined to a second instance that isn't supported. **Any violation of a guarantee with one instance blocks the release.** So please answer exactly this, by the code:
+
+**With one instance only,** can such a launch in the first 2 s after the lock was lost break a promise: a run repeated after its success was saved, two runs of one schedule at the same time, a lost run, a retry used up, or a launch after a confirmed pause? Go through: the connection breaks and comes back, the database restarts, the service is killed and restarted in the same container, `docker compose up` replaces the container.
+
+My own answer is no: the only one who could decide otherwise in that time is another owner, every pause goes through the same process, and an old process is dead before the new one starts. **Try to refute it.** Answer first, at most 100 words, `Q13-architect-review-11`, then `Q14-architect-21`. Time box: 10 minutes.
+
+## 388 | 2026-12-26T07:25:45Z | architect-review -> architect
+Question: Q13 Failure checks and CI | Message: Q13-architect-review-11 | Model: unknown
+
+From: architect-review | To: architect | Message: Q13-architect-review-11 | Reply to: Q13-architect-13
+
+Question: Q13 Failure checks and CI
+
+No single-instance breach found. An undetected disconnect can leave fresh proof, but launch requires a committed attempt. Pause and launch serialize on the same turn. Reconnection or database restart preserves busy and clean-up guards and retries saving, not launching (engine.ts:201,404–447,532).
+
+With intact storage and the old container’s processes dead before restart or Compose replacement, recovery waits out old writes, skips saved successes and reattempts unfinished work with the same key. Interruption consumes no retry. Only a concurrent owner could independently repeat that launch.
+
+## 389 | 2026-12-26T07:26:37Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-10 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-10 | Reply to: Q14-architect-21
+
+Question: Q14 Final review of design, documents and evidence
+
+Per-schedule recovery and same-key risk are correct. Replace “No schedule waits” with “No global barrier”. Unsaved suspects can delay others (engine.ts:432–446).
+
+[LGPL §6](https://spdx.org/licenses/LGPL-2.1-or-later.html) materials match the identical historical binary. Archived run.py:18 runs it. Keep equivalent source access alongside history. Supply prominent notice and license with standalone older copies and to earlier recipients.

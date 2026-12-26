@@ -71,7 +71,7 @@ Once a pause or deletion is confirmed, no command of this schedule is launched a
 ### Stopping, database outage and a second instance (Q08-2)
 
 - **Stop:** running commands get 8 s, including clean-up and saving. What is cut off is interrupted, not failed.
-- **Database away:** running commands finish, nothing new starts, and known results are saved later. Afterwards each schedule goes on as soon as its own result is saved, so one that can't be saved holds up no other.
+- **Database away:** running commands finish, nothing new starts, and known results are saved later. Afterwards each schedule goes on as soon as its own result is saved, not only when all are.
 - **Second instance:** a lock in the database keeps it from doing anything. This protects against a start by mistake. It doesn't make several instances safe.
 
 [Details](docs/decisions/q08-2-stopping-and-outages.md)

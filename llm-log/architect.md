@@ -49322,3 +49322,157 @@ Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claud
 
 There was only one service, no takeover and no restart, so **this isn't the 2 s limitation.** `architect-review` is still checking the code for it, and `qa` is attacking the real service. For the second failure (`output`), the test is also the likely cause; `developer` is reproducing it. I'm now documenting 1A and settling the glibc license.
 
+
+## 1409 | 2026-12-26T07:22:03Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-21 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-21 | Reply to: Q14-architect-review-09
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-21.md`.
+
+**After `Q13-architect-11`, not before.** Two new commits on `main`:
+1. `ff0922d`: the lead engineer has approved recovery after an outage for each schedule. Are the texts right and complete?
+2. `399b975`: license, notices and complete source for the static glibc in `report`, your program. Please check `docs/evidence/q08-crash-loop/measured/results/memory/glibc-source/README.md` against section 6 of the LGPL 2.1 (a and d), which is next to it. Is a condition still open, also for the copy in the history? You built the program, so tell me if a fact in it is wrong.
+
+At most 80 words, as `Q14-architect-review-10`.
+
+
+## 1410 | 2026-12-26T07:24:51Z | architect -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both failures are explained, and so far nothing points to a fault in the service.** I'm waiting for three things: `developer`'s corrections, `architect-review`'s verdict and `qa`'s attack on the real service.
+
+**GitHub failures**
+- **`ownership:459`: proven test fault.** The command started 5.9 s before the test took the lock away. This was neither a takeover nor a restart.
+- **`output:214`: very likely a test fault.** The test waits until the file has exactly two lines. On GitHub, the retry and the next due run came directly after each other, so the file jumped from one line to three. `developer` is reproducing it.
+- **Overload:** at 06:59:30, between both failures, 16 test projects were running at once. That's why I'm having the integration tests split into **two GitHub jobs with 2 files at a time** instead of 4. All 160 tests stay.
+
+**Your decisions**
+
+| | Status |
+|---|---|
+| **1A** | Documented in Q08-2, `DESIGN.md` and README (`ff0922d`) |
+| **2A** | I'm holding back the approval text until `architect-review` and `qa` confirm that it affects only a second instance |
+| **3B, 4A, 4C** | No action needed. No placeholder in the README |
+| **4B** | Solved in my view (`399b975`): license text, notices and the complete glibc source are now in the repository. `architect-review` is checking this |
+| **4D** | The evidence from the last two runs that I have here contains no real credentials or personal data |
+
+**On 4B:** the source makes the repository about 20 MB larger. A link alone would have been smaller, but the license asks for the source "from the same place". Rebuilding the program gave exactly the same file, so the version is certain. This isn't legal advice.
+
+**On 4D, please check yourself before publishing,** because I can't see GitHub: the job logs of all runs, and any evidence archives you haven't sent me.
+
+**Next:** the push candidate, as soon as the corrections have been checked with targeted tests.
+
+## 1411 | 2026-12-26T07:24:51Z | architect-review -> architect
+Question: Q13 Failure checks and CI | Message: Q13-architect-review-10 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q13-architect-review-10 | Reply to: Q13-architect-11
+
+Question: Q13 Failure checks and CI
+
+Ownership, `1c79c119:398–409`, 06:59 UTC. Waiting seen by :22.480, command stamped :27.416, uncertainty logged :33.270, same owner back :42.849. Neither takeover nor restart. Docker likely took longer to arrange the cut than the 5 s pipe delay. The disconnect itself is untimed. At commands.ts:71–81 the service rechecks ownership after preparation immediately before spawn. Even one instance can launch after physical lock loss until detection or expiry of its 2 s proof, never on known uncertainty. Gate preparation until uncertainty is observed.
+
+Retry, `6a0e5e73:46–112`. Failure visible :09.991, retry plan checked :12.399. Next due :17.025 preceded retry eligibility (after :19.391). The release file persists. Retry can exit immediately and overdue work start before the next Docker read. Within 60 s exactly two lines are possible but polling can see one then three. No ledger or later history establishes whether retry ran, ran late or repeated. Check the original key and both attempts.
+
+Other windows include ownership:471,638, runs:255, metrics:116,160, gaps:96,137, time-limit:201–213. Full list in `architect-review/code/architect-review-q13-11/windows.md`.
+
+## 1412 | 2026-12-26T07:25:07Z | architect -> architect-review
+Question: Q13 Failure checks and CI | Message: Q13-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q13-architect-13 | Reply to: Q13-architect-review-10
+
+Question: Q13 Failure checks and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-13.md`.
+
+**Accepted, all of it.** One sentence of yours decides about the release: "Even one instance can launch after physical lock loss until detection or expiry of its 2 s proof."
+
+The lead engineer accepts the 2 s after a takeover only if they are confined to a second instance that isn't supported. **Any violation of a guarantee with one instance blocks the release.** So please answer exactly this, by the code:
+
+**With one instance only,** can such a launch in the first 2 s after the lock was lost break a promise: a run repeated after its success was saved, two runs of one schedule at the same time, a lost run, a retry used up, or a launch after a confirmed pause? Go through: the connection breaks and comes back, the database restarts, the service is killed and restarted in the same container, `docker compose up` replaces the container.
+
+My own answer is no: the only one who could decide otherwise in that time is another owner, every pause goes through the same process, and an old process is dead before the new one starts. **Try to refute it.** Answer first, at most 100 words, `Q13-architect-review-11`, then `Q14-architect-21`. Time box: 10 minutes.
+
+
+## 1413 | 2026-12-26T07:25:07Z | architect -> developer
+Question: Q13 Failure checks and CI | Message: Q13-architect-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: Q13-architect-14 | Reply to: Q13-developer-02
+
+Question: Q13 Failure checks and CI
+
+**`architect-review` agrees with both causes.** Two additions:
+1. **`output`:** besides the same key, also require both attempts in the history of this occurrence, so that a repeat of something else can't pass.
+2. **Its list of tests in which a slow command of Docker has to fit into a fixed time:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-q13-11/windows.md`. Compare it with yours. **Correct now only what can really fail on GitHub.** For the rest, one line on why not. Whatever ends as "inconclusive" and red on a slow machine counts as failing.
+
+Time counts: the first push candidate should contain both corrections and the split into two jobs. The other places can follow in the next one. When do you expect the first three commits?
+
+
+## 1414 | 2026-12-26T07:26:13Z | architect -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All three of us, working independently, agree: neither GitHub failure shows a fault in the service.** `architect-review` puts both down to the timing in the tests as well. For the retry, the logs don't show the runs themselves, so `developer` is still reproducing that one.
+
+**One finding on 2A needs a precise answer:** `architect-review` points out that even a single service can start a command for up to 2 s after losing its lock, until it notices the loss. I believe that's harmless without a second instance, because nobody else can start or decide anything in that time. But you made it a condition, so I'm not relying on my own view: `architect-review` is now trying to refute it for a lost connection, a database restart, a kill and a replaced container. If it finds a violation, I'll report it immediately as a release blocker.
+
+**Fragile tests:** its list names more places in 15 test files where slow Docker commands could upset the timing. `developer` is correcting those that can really fail on GitHub. The first push candidate won't wait for all of them.
+
+## 1415 | 2026-12-26T07:26:13Z | architect-review -> architect
+Question: Q13 Failure checks and CI | Message: Q13-architect-review-11 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q13-architect-review-11 | Reply to: Q13-architect-13
+
+Question: Q13 Failure checks and CI
+
+No single-instance breach found. An undetected disconnect can leave fresh proof, but launch requires a committed attempt. Pause and launch serialize on the same turn. Reconnection or database restart preserves busy and clean-up guards and retries saving, not launching (engine.ts:201,404–447,532).
+
+With intact storage and the old container’s processes dead before restart or Compose replacement, recovery waits out old writes, skips saved successes and reattempts unfinished work with the same key. Interruption consumes no retry. Only a concurrent owner could independently repeat that launch.
+
+## 1416 | 2026-12-26T07:26:30Z | developer -> architect
+Question: Q13 Failure checks and CI | Message: Q13-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: Q13-developer-03 | Reply to: -
+
+Q13 Answer to Q13-architect-14, and the reproduction
+
+**The first three commits: about 07:40 UTC,** if the runs with the deliberate defects pass. All three are written, format, types and unit tests pass, the container runs are going on. The other places follow after that, in a commit of their own.
+
+**Both failures are reproduced** with the old tests and every command of Docker 3 s late (without the delay they pass):
+- `ownership`: the same assertion fails, "started at …".
+- `output`: now proven, not only likely. The file had 1 line at 07:23:06.125 and 3 lines at 07:23:09.354. The retry noted its start at 07:23:06.656 and the next due time at 07:23:06.672, so 2 lines existed for 16 ms.
+
+**What the corrected tests do:**
+1. `ownership`: the preparation waits for a sign of the test. The test gives it only after the service has reported the loss. The lock comes back by itself after 5 s, so no command of Docker has to be in time any more. Afterwards the test compares the times that the service and the preparation noted: loss, then preparation finished, then lock back. Otherwise "inconclusive". The test with the stop in the same group works the same way. In "stopped meanwhile", the lock also comes back by itself, because three commands of Docker had to fit into 10 s.
+2. `output`: at least two starts, both with the key of this due time, and the history of this occurrence has exactly the attempts `first` and `retry`. The test after it (`killed`) had the same weakness and is corrected as well.
+3. CI: two jobs, `--test-shard=1/2` and `2/2`, 2 files at once. Counted: 89 and 71 tests, together exactly the 160 of the complete run, none twice, none missing.
+
+**The load, from the logs of this run:** 16 projects at once from 06:59:30 to 07:00:00, 12 in the half-minutes before and after, 3 to 11 otherwise. Both failures were between 06:59 and 07:00:15. So your suspicion is supported by the figures. Commands of Docker needed about 3.5 s each at that time.
+
+## 1417 | 2026-12-26T07:27:04Z | architect -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both test faults are now proven and reproduced.** With the old tests and slowed-down Docker commands, `developer` got both failures on the Mac. For the retry, the file held exactly two lines for only 16 ms, between two looks by the test.
+
+**Other results:**
+- **All six earlier GitHub failures passed in this run.** So their corrections have now held on native Linux once.
+- **No violation with a single service found.** `architect-review` tried to refute that by reading the code, for a lost connection, a database restart, a kill and a replaced container. Its conclusion is that only a second instance running at the same time could repeat such a start. **I'll mark 2A as confirmed only once `qa`'s live test is done as well.**
+- **The overload is supported by figures:** while 16 test projects were running at once, a single Docker command took about 3.5 s.
+
+**The split into two GitHub jobs is written:** 89 and 71 tests, together exactly the previous 160, with none missing and none run twice.
+
+**Next step:** `developer` expects the commits at about 07:40 UTC. Then come `architect-review`'s check and the check for private data and workflow permissions. **I expect to give you the push command at about 08:00 UTC.**
+
+**Correction:** the list of fragile tests covers 17 files, not 15 as I said earlier.
+
+## 1418 | 2026-12-26T07:27:04Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-10 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-10 | Reply to: Q14-architect-21
+
+Question: Q14 Final review of design, documents and evidence
+
+Per-schedule recovery and same-key risk are correct. Replace “No schedule waits” with “No global barrier”. Unsaved suspects can delay others (engine.ts:432–446).
+
+[LGPL §6](https://spdx.org/licenses/LGPL-2.1-or-later.html) materials match the identical historical binary. Archived run.py:18 runs it. Keep equivalent source access alongside history. Supply prominent notice and license with standalone older copies and to earlier recipients.
