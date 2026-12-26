@@ -197,11 +197,14 @@ describe('output of commands', { concurrency: true }, () => {
 
     const start = async (ledger: string, retries: number) => {
       const { id } = await project.createSchedule({
-        command: `echo "$(id -u) $SCHEDULER_IDEMPOTENCY_KEY $(date +%s%3N)" >> /data/${ledger}
+        // The uptime comes first and last: Node.js starts later than the shell.
+        command: `${noteUptime(`${ledger}-uptime`)}
+          echo "$(id -u) $SCHEDULER_IDEMPOTENCY_KEY $(date +%s%3N)" >> /data/${ledger}
           ${noteClocks(`${ledger}-clocks`)}
           echo before; until [ -e /data/${ledger}-end ]; do sleep 0.05; done; echo last >&2
           ${noteClocks(`${ledger}-clocks`)}
-          date +%s%3N >> /data/${ledger}-ends; exit 7`,
+          date +%s%3N >> /data/${ledger}-ends
+          ${noteUptime(`${ledger}-uptime`)}; exit 7`,
         intervalSeconds: 20,
         retries,
       });
@@ -254,11 +257,9 @@ describe('output of commands', { concurrency: true }, () => {
         assert.ok(seenAfter >= 90 && seenAfter < 600, `saved ${seenAfter} ms after the end`);
 
         assert.equal(attempt.exitCode, 7);
-        const [first = [], last = []] = await project.readLedger('held-clocks');
-        const commandMs = Number(last[1]) - Number(first[1]);
-        const tooLong = attempt.durationMs - commandMs;
-        // The service rounds to whole ms.
-        assert.ok(tooLong > -1, `${-tooLong} ms less than the command has noted itself`);
+        const tooLong = attempt.durationMs - (await project.readUptimeBetween('held-uptime'));
+        const isWhole = tooLong > -UPTIME_ERROR_MS;
+        assert.ok(isWhole, `${-tooLong} ms less than the command has noted itself`);
         // Both were known at the end already, so the wait that came afterwards is not in them.
         assert.deepEqual(
           [attempt.endedAt, attempt.durationMs],
@@ -267,7 +268,9 @@ describe('output of commands', { concurrency: true }, () => {
         // Measured with two clocks of the service, so a slow machine makes both longer. The end was
         // about 100 ms before the result, so a duration that contains the wait does not fit to it.
         // The command knows by how much the time of day was corrected meanwhile.
-        const correctedMs = Number(last[0]) - Number(first[0]) - commandMs;
+        const [first = [], last = []] = await project.readLedger('held-clocks');
+        const correctedMs =
+          Number(last[0]) - Number(first[0]) - (Number(last[1]) - Number(first[1]));
         const fromStartToEnd = Date.parse(attempt.endedAt) - Date.parse(attempt.startedAt);
         const differenceMs = attempt.durationMs - (fromStartToEnd - correctedMs);
         assert.ok(Math.abs(differenceMs) < 50, `${differenceMs} ms more than between both times`);
