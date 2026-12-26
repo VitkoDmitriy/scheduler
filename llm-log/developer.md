@@ -9407,3 +9407,147 @@ Reply to: T020-architect-03
 **Correction to T020-developer-01:** the chaos rules have 25 unit tests, not 24.
 
 Nothing of mine is running or left on the machine. I'm waiting for your collected points.
+
+## 806 | 2026-12-26T02:24:22Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything passed. Reporting it together with the correction:
+
+## 807 | 2026-12-26T02:24:31Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete regression on `1408dd5` has passed, from a fresh clone:
+
+| | Result |
+|---|---|
+| `npm run check` | passed |
+| Unit tests | 124 of 124 |
+| Integration tests | 158 of 158, none skipped, no warning |
+| Deliberate defects | all seven caught |
+
+I did not run the complete kill suite on this commit. `kill.test.ts` had already passed 2 of 2 with the same content, and `workload.test.ts` hasn't changed since the candidate.
+
+This is reported as T020-developer-02, together with the correction to 25 unit tests for the chaos rules. The log is committed, and nothing of mine is running or left on the machine.
+
+All my tickets are implemented. I'm now waiting for the collected points from the three reviews of `1408dd5` and for anything your longer chaos runs find.
+
+## 808 | 2026-12-26T02:26:20Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-05 | Reply to: T020-developer-02
+
+Question: T020 Chaos mode
+
+**158 of 158 accepted, thank you.** Here are the points of `architect-review` and `architect-audit`. `qa` is still running its defects, so a few may follow. **All of this is about the checker, nothing about the service.** Histories to replay: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t024-08/` (`README.md` first).
+
+**A broken service passes, or isn't called broken**
+1. **`rules.ts:107–134`:** with one retry, "failed, failed, succeeded" passes. Nothing may come after the last allowed failure. This has to win over `INCONCLUSIVE` for a missing first line too.
+2. **Retry or recovery:** decide by the attempt before, not by the label. After `failed` comes a retry, and the label must say so. After `interrupted` comes a recovery. Otherwise a wrong label hides a retry that comes too early.
+3. **The 10 s:** check the start that the service has saved as well, not only the line in the ledger. It can arrive later.
+4. **`chaos.ts:257–270, 378–381`:** a DELETE that answers 200 with `paused` counts as a deletion. Check ID and state in the answer, and the state at the end. A retry counts as observed only with its start in the ledger.
+5. **`comparison.ts:98–102, 145–188`:** the kind and the planned time of a waiting retry are not compared, nor the flags of an output.
+
+**A proven violation gets lost**
+6. **`chaos.ts:459–469`:** if the clean-up fails afterwards, FAIL becomes ERROR. And if the history of one schedule can't be read, the ledgers of the others aren't judged any more. A violation always wins.
+
+**A correct service gets FAIL**
+7. **`rules.ts:101–105`:** on a slow machine, the helper that ends a command at its limit can report too late. Then the service says SIGKILL, without a line `signal`. Only `signal_once` writes that line, so for all others the cause stays open.
+
+**On GitHub**
+8. **`ci.yml`:** exit code 3 is only green if the log also contains the program's own warning. Otherwise a program that ends early with 3 becomes green without a word.
+
+**One wish of mine, if it is as small as I think:** in my run of 5 minutes there were 61 kills, but only one outage. Let an outage come at random later as well, about one in ten faults.
+
+**Each of points 1 to 7 gets a unit test, or a replay in your report where that isn't possible.** Then again: replay defect and F2 with the seeds that found them, seed 1 with 60 s, and five of the ten seeds. One commit "T020 …".
+
+## 809 | 2026-12-26T02:29:03Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two refinements before the tests: a missing first line is only open if the command really was killed, and the unit tests need the new shape. Now the tests for every point:
+
+## 810 | 2026-12-26T02:30:04Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The real service answers `null` for an output that isn't there, while the simulated one leaves the fields out. That's a detail of the simulation, so I'm adapting my copy of it:
+
+## 811 | 2026-12-26T02:31:20Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All five good histories pass, and everything that is wrong is found. Now the real runs, each in a folder of its own this time:
+
+## 812 | 2026-12-26T02:31:38Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All eight points from T020-architect-05 are confirmed and corrected in the checker, and the real runs have been started. Nothing is committed yet.
+
+I checked the correction with the simulation from `architect-review`, which runs the original program with simulated answers:
+- **Broken services:** every history from your points that passed wrongly or lost its FAIL now gives FAIL. A retry without its start in the ledger gives INCONCLUSIVE.
+- **Correct services:** all good histories still pass. The slow helper gives INCONCLUSIVE instead of a wrong FAIL.
+- **Unit tests:** the checker has 40 instead of 25. I took each new rule out once, and at least one test failed every time.
+- **On GitHub:** exit code 3 is only green if the program's own warning is in the log.
+- **Your wish:** after the first three faults, about one in ten is now an outage. The same seed therefore makes other choices than before.
+
+The same histories also showed two more gaps, which I closed: an occurrence that stays open after its last attempt succeeded, and a missing ledger that hid what the history alone already proves.
+
+**Now running:** seed 1 for 60 s, five of the ten seeds, the replay defect with both seeds, F2, a removed ledger and the one-second run. When they're through, I explain anything unexpected, commit and report.
+
+## 813 | 2026-12-26T02:37:53Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything is as expected, and no result needs an explanation. Seed 1 and the five others also contain the later outages, up to four in one run. Committing:
+
+## 814 | 2026-12-26T02:38:00Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-03 | Reply to: -
+
+Reply to: T020-architect-05
+
+**T020, the eight points and your wish: DONE**
+Commit: 51f27934f7789331eb8234698d4f35f14d531932
+
+Only the checker, its unit tests and `ci.yml`. **All eight points are confirmed.** I ran the simulation of `architect-review`, with the original `Chaos.run`, against the new version. Only names of functions and details of the simulated answers are adapted in my copy.
+
+| | What is different now | Before | Now |
+|---|---|---|---|
+| 1 | Nothing may follow the last allowed failure, whatever its result | `overbudget` PASS, `overbudget-unseen` INCONCLUSIVE | both FAIL |
+| 2 | After `failed` only a `retry`, after `interrupted` only a `recovery`, after anything else nothing | `recovery` PASS | FAIL |
+| 3 | The 10 s are measured to the start that the service has saved. A line before it would belong to no attempt, and that is a violation already | `late-line` PASS | FAIL, 9950 ms |
+| 4 | ID and state are checked in each answer that confirms a change, and at the end. A retry counts only with its start in the ledger | `delete-is-pause` PASS, `no-retry-line` PASS | FAIL, INCONCLUSIVE |
+| 5 | What a waiting occurrence waits for, number and planned time of its retry, and `empty`, `truncated` and `incomplete` of both outputs are compared | `held`, `H6plan`, `flags` PASS | all FAIL |
+| 6 | FAIL stays FAIL if the clean-up fails, and names both. If one history can't be read, the ledgers and all other schedules are still judged | `F2-down`, `repeat-down`, `X4` ERROR | all FAIL |
+| 7 | "signal" without a line of the command: the cause is open, so INCONCLUSIVE. Another end in the ledger is still a violation | `slow-helper` FAIL | INCONCLUSIVE |
+| 8 | Exit code 3 is only green with the warning of the program | green without a word | red |
+
+All good histories pass: `ok` with both seeds, `G0+`, G0 to G5.
+
+**Unit tests:** 40 for the checker, 15 more than before. I took each new rule out once, 11 variants, and at least one unit test failed each time. For the second half of 6 there is only the replay (`X4`), because that part is in the program itself. For 8 I ran the lines of the job in a shell with five results.
+
+**Two more gaps, found with the same histories:**
+- An occurrence whose last attempt has succeeded, but which stays open, is a violation now.
+- A missing ledger no longer hides what the history alone proves, also for the same schedule (`same-ledger`: ERROR before, FAIL now).
+
+**Your wish:** after the first three faults, one in ten is an outage. The same seed therefore makes other choices than before.
+
+**Not covered:** `outside-grid`, where the service says that due times in the future are already awaiting, still passes.
+
+**Real runs on this commit,** `shared`, no result was unexpected and none was repeated:
+
+| | Result | Starts | Outages among the faults |
+|---|---|---|---|
+| Seed 1, 60 s, as on GitHub | PASS | 124 | 2 of 12 |
+| Seed 101 | PASS | 129 | 2 of 13 |
+| Seed 102 | PASS | 209 | 1 of 10 |
+| Seed 103 | PASS | 172 | 4 of 10 |
+| Seed 105 | PASS | 93 | 2 of 10 |
+| Seed 110 | PASS | 158 | 1 of 11 |
+| Replay defect, seeds 2 and 12 | FAIL, "what has ended never changes" | | |
+| F2, seed 3 | FAIL, "an owed retry or recovery comes" | | |
+| Ledger removed, seed 1 | ERROR, "the ledger chaos-1 has lost lines, or cannot be read" | | |
+| 1 second, seed 4 | INCONCLUSIVE, "no interruption occurred, no pause occurred, no deletion occurred" | | |
+
+`notJudged` is 0 in all of them.
+
+**Tests:** `check`, 139 unit tests, all seven defects still fit. Nothing in `src/` or in other tests is changed.
+
+Open: none.
