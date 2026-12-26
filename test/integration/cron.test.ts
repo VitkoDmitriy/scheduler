@@ -369,11 +369,14 @@ describe('cron', { concurrency: true }, () => {
       const assertAll = async () => {
         for (const [id, entries] of expected) assert.deepEqual(await read(id), entries);
         const starts = async (ledger: string) =>
-          (await readStarts(project, ledger)).map(({ dueTime, key }) => [dueTime, key]);
+          (await readNoted(project, ledger)).map(({ dueTime, key }) => [dueTime, key]);
         const start = (id: string, dueTime: string) => [dueTime, `${id}/${dueTime}`];
         assert.deepEqual(await starts('done'), [start(done, iso(latest))]);
         assert.deepEqual(await starts('owed'), [start(owed, completed), start(owed, iso(latest))]);
-        for (const ledger of ['resumed', 'deleted']) assert.deepEqual(await starts(ledger), []);
+        // Whoever starts creates its file. If the files cannot be listed, that proves nothing.
+        const files = (await project.compose('exec', '-T', 'observer', 'ls', '/data')).split('\n');
+        const started = ['done', 'owed', 'resumed', 'deleted'].filter((it) => files.includes(it));
+        assert.deepEqual(started, ['done', 'owed'], 'the others have not started');
         for (const id of [done, owed, resumed]) {
           const { body } = await project.get(`/schedules/${id}`);
           assert.equal(body.nextDueAt, iso(latest + DAY_MS));
