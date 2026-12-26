@@ -162,10 +162,12 @@ describe('places', { concurrency: true }, () => {
         create('deleted', 2),
         create('other', 3),
       ]);
+      let newcomers: Json[] = [];
       await waitUntil('all three wait for a place', async () => {
-        const entries = await Promise.all([paused, deleted, other].map(({ id }) => oldest(id)));
-        return entries.every((entry) => entry?.waiting?.reason === 'no_place');
+        newcomers = await Promise.all([paused, deleted, other].map(({ id }) => oldest(id)));
+        return newcomers.every((entry) => entry?.waiting?.reason === 'no_place');
       });
+      for (const { attempts } of newcomers) assert.deepEqual(attempts, [], 'no attempt yet');
       const { dueAt } = await oldest(paused.id);
       const answers = await Promise.all([
         project.post(`/schedules/${paused.id}/pause`, undefined),

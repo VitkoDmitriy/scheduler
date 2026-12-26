@@ -31,12 +31,20 @@ createServer((client) => {
   const database = connect({ host: 'db', port: 5432 });
   /** What the database has answered to the request that was held back, until that is complete. */
   let lockAnswer: string | undefined;
+  /** What the service has sent since the last answer. A request can arrive in several pieces. */
+  let request = '';
   let isSavingSecondStart = false;
   let answersFrom = Promise.resolve();
   let requestsFrom = Promise.resolve();
 
   client.on('data', (data) => {
-    if (data.includes('from schedules where id = $1 for update')) {
+    const earlier = request;
+    request += data.toString('latin1');
+    /** Whether all of these texts are there now, and were not before this piece. */
+    const isCompleted = (...texts: string[]) =>
+      texts.every((text) => request.includes(text)) &&
+      !texts.every((text) => earlier.includes(text));
+    if (isCompleted('from schedules where id = $1 for update')) {
       decisions += 1;
       if (decisions === 1) {
         console.log(`lock held back ${Date.now()}`);
@@ -48,7 +56,7 @@ createServer((client) => {
           });
       }
     }
-    if (data.includes('update attempts') && data.includes('exit_code')) {
+    if (isCompleted('update attempts', 'exit_code')) {
       results += 1;
       if (results === 1) {
         requestsFrom = requestsFrom
@@ -58,13 +66,13 @@ createServer((client) => {
           });
       }
     }
-    if (data.includes('from occurrences') && data.includes(HELD_LIMIT)) {
+    if (isCompleted('from occurrences', HELD_LIMIT)) {
       answersFrom = answersFrom.then(() => sleep(HOLD_MS));
     }
-    if (data.includes('insert into attempts')) {
+    if (isCompleted('insert into attempts')) {
       starts += 1;
       isSavingSecondStart = starts === 2;
-    } else if (isSavingSecondStart && data.includes('commit')) {
+    } else if (isSavingSecondStart && isCompleted('commit')) {
       isSavingSecondStart = false;
       answersFrom = answersFrom
         .then(() => sleep(HOLD_MS))
@@ -75,6 +83,7 @@ createServer((client) => {
     requestsFrom = requestsFrom.then(() => void database.write(data));
   });
   database.on('data', (data) => {
+    request = '';
     if (lockAnswer !== undefined) {
       lockAnswer += data.toString('latin1');
       // The end of an answer. T: the transaction goes on. E: it has failed.
