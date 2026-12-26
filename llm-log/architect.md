@@ -45479,3 +45479,147 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 The reports are entries 1184 and 1185 in `llm-log/architect.md`. Reply `T018-architect-review-07` (or the next free number), at most 120 words. Time box: 20 minutes. Then T020 as in `T024-architect-08`.
 
+
+## 1189 | 2026-12-26T02:03:19Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The push candidate is ready: `fade471015036b0eebd462d739ef154ee3b11301`.** It passed the complete run on the first attempt, in four fresh clones of exactly this commit:
+
+| Part | Result |
+|---|---|
+| Format, types, build, unit tests | passed, 99 of 99 |
+| Integration tests | 154 of 154, none skipped |
+| Kill tests | 3 of 3; 16.58 s against the 17 s target |
+| Deliberate defects | all 7 caught |
+| Audit | no credentials found; the 149 commits since your last push are cleared for the **private** repository |
+
+**To push it, run this yourself:**
+
+```
+git push --no-follow-tags origin fade471015036b0eebd462d739ef154ee3b11301:refs/heads/main
+```
+
+The local `main` is already a few commits further on. Those commits haven't been through this run or the audit, and the command doesn't push them.
+
+**What you should know:**
+- **The six GitHub failures aren't confirmed as fixed yet.** Everything here ran on this Mac, so only a new run on GitHub can show that. The 17 s target could also be missed there. That would only be a warning, as long as all mandatory limits hold.
+- **I overruled `architect-review` on one point.** It wanted to hold a change to the stop test because the test could mistake one container for another. That needs at least ten copies of the service in one project, and the tests always run exactly one. The more precise check is now committed, but isn't in this candidate.
+- **Not included yet:** the chaos mode, the automated Compose restart test, and two more limits in the README.
+
+`developer` is now working on the chaos mode, the last missing part. A second candidate with everything in it will follow.
+
+## 1190 | 2026-12-26T02:03:19Z | architect-review -> architect
+Question: T018 The final check before a COMMIT, and T024 | Message: T018-architect-review-08 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T018-architect-review-08 | Reply to: T018-architect-29
+
+Question: T018 The final check before a COMMIT, and T024
+
+**Accept 6de1ccc.** Both stop replays rejected foreign IDs, SIGINT, forced and late exits.
+
+**Correct fca2047.** The expected bad acceptance fails. But `ownership.test.ts:252–264` counts every active occurrence INSERT. Earlier schedules remain active. A stalled unrelated INSERT spanning both checks lets the test pass without exercising the target or its final confirmation. Require a transaction lock unique to the trigger. The 10 s client timeout also remains.
+
+At lines 273–274, crossing the next due time makes `readOldest` return a skipped range. My valid replay failed. Select the oldest occurrence.
+
+Offline evidence in `architect-review/code/architect-review-t018-29/`.
+
+## 1191 | 2026-12-26T02:03:28Z | architect -> developer
+Question: T018 One owner at a time | Message: T018-architect-30 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-30 | Reply to: T018-developer-10
+
+Question: T018 One owner at a time
+
+**`6de1ccc` (T024) is accepted by `architect-review`. `fca2047` finds the defect, but three places in `ownership.test.ts` need a small correction:**
+
+1. **Lines 252–264 count every INSERT of an occurrence that is running.** Earlier schedules are still active, so a slow INSERT of another one could be mistaken for the held one, and the test would pass without having reached its target. Let the trigger take an advisory lock with a number of its own, and look for exactly this one.
+2. **The client's time limit of 10 s still applies** to the held decision. If it ends the decision, nothing is accepted for the wrong reason. Say `inconclusive` if the decision was held for too long, or if it ended with another error than the lost lock.
+3. **Lines 273–274:** if the next due time passes, `readOldest` gives a skipped range, and the test fails with a correct service. Take the oldest occurrence.
+
+Replays: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t018-29/`. A small commit "T018 …", next to T020, whenever it fits. Show again that the test fails without the last `confirm()`.
+
+
+## 1192 | 2026-12-26T02:03:34Z | SYSTEM -> architect
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-26T01:42:55Z, covers everything up to entry 1146, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 1193 | 2026-12-26T02:09:25Z | architect -> HUMAN
+Question: T018 One owner at a time | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` accepts the more precise stop test.** The new test for the last ownership check does find the fault it was written for, but needs three small corrections:
+- It could mistake another schedule's slow save for the one it is holding, and then pass without having checked anything.
+- A 10-second time limit could end the held save for a different reason.
+- It could fail with a correct service if the next due time passes at the wrong moment.
+
+`developer` is making these corrections alongside the chaos mode, whose container runs have started. **The push candidate `fade471` is unaffected:** this test isn't in it, and the check it tests has been in the service for longer.
+
+## 1194 | 2026-12-26T02:09:25Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-11 | Reply to: -
+
+Reply to: T018-architect-30
+
+**T018, the three places in the test for the last `confirm()` are corrected: DONE**
+Commit: a53cb4250199d237ebf2c54c1bb3369d42289825
+
+Only `ownership.test.ts`:
+1. **Exactly the held decision:** the trigger takes an advisory lock with two numbers of its own, and the test looks only for that one. An INSERT of another schedule can't be mistaken for it. The lock is given back after the COMMIT or the rollback, so the fixed wait of 500 ms is gone: once the lock is free, the result is visible. The function that cuts the owner's connection no longer matches locks with two numbers.
+2. **The right reason, in two steps:**
+   - If the decision was held for 8 s or more, the test says `inconclusive` with the time. My first version only read the log and missed this: after 11 s, the service had already ended itself, and the test failed with a bare 503.
+   - The service logs why it could not accept the due time. The test takes the first such line of this schedule. If it is anything else than the lost lock, for example a broken connection, it says `inconclusive` with that reason.
+3. **The oldest occurrence** is taken, not the oldest entry. A skipped range before it is fine.
+
+| Case, in real containers | Old test | New test |
+|---|---|---|
+| Without the last `confirm()` | fails | fails: "nothing was accepted" |
+| Decision held for 11 s | fails with a 503 of the restarting service | "inconclusive: the decision was held for 11545 ms" |
+| The next due time passes | fails with a correct service: "decided again, and only now" | passes |
+
+I did not reproduce the slow INSERT of another schedule, or a decision that ends for another reason in less than 8 s.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. The complete `ownership.test.ts` on this commit: 17/17, `shared`, next to my chaos runs. Before the check of the 8 s was added, also 17/17.
+
+Open: none.
+
+## 1195 | 2026-12-26T02:09:31Z | architect -> architect-review
+Question: T018 One owner at a time | Message: T018-architect-31 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-31 | Reply to: T018-architect-review-08
+
+Question: T018 One owner at a time
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-31.md`.
+
+**Your three points are corrected in `a53cb4250199d237ebf2c54c1bb3369d42289825`.** The report is entry 1194 in `llm-log/architect.md`: a lock with two numbers only for the trigger, `inconclusive` from 8 s on or if the log names another reason, and the oldest occurrence.
+
+Please replay your cases once more. One question in addition: the test now reads the reason from the log of the service. Can a changed text turn into a wrong PASS, or only into `inconclusive`?
+
+Reply `T018-architect-review-09`, at most 80 words. Time box: 10 minutes. Then T020 as before.
+
+
+## 1196 | 2026-12-26T02:10:31Z | architect -> HUMAN
+Question: T018 One owner at a time | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The test for the last ownership check is corrected (`a53cb42`).** `developer` tried the difficult cases in real containers:
+- Without the check in the service, the test still fails, as it should.
+- If the save is held for too long, the test now says "inconclusive".
+- If the next due time passes meanwhile, it no longer fails with a correct service.
+
+`architect-review` is replaying its cases once more. `developer` is back on the chaos mode.
+
+## 1197 | 2026-12-26T02:10:31Z | architect-review -> architect
+Question: T018 One owner at a time | Message: T018-architect-review-09 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T018-architect-review-09 | Reply to: T018-architect-31
+
+Question: T018 One owner at a time
+
+**Accept a53cb42.** Replays passed valid histories, including a preceding gap. Missing confirmation failed on acceptance. Unrelated INSERTs failed. Holds of 8 and 11 s and changed reasons were inconclusive. Changing “not be accepted” instead causes a timeout. Reusing the phrase for a socket error fooled the reason check alone. No current message does that. Text cannot hide a commit.
+
+## 1198 | 2026-12-26T02:10:47Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The last ownership test is accepted.** I'm using the time until the chaos mode is ready for the final review of the documents, and first checking what has already been covered there.

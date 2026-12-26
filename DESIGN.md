@@ -128,7 +128,7 @@ One loop asks every 200 ms and at once after a change. Sleeping until the next k
 ## Known limits
 
 - **Commands can be repeated,** also after a planned stop if they need more than 8 s.
-- **Two instances are not supported.** If a second one takes over while the first can't reach the database, commands of both can overlap until those of the first one end.
+- **Two instances are not supported.** If a second one takes over while the first can't reach the database, commands of both can overlap until those of the first one end. For up to 2 s, the first one can even still start a command, in rare cases one that has already succeeded.
 - **Results that can't be saved are lost if the service dies during a database outage.** The commands then run again.
 - **A healthy command can starve** during a crash loop that nobody ends.
 - **Memory, processor, disk and network are shared.** One command can slow down or harm the others.
