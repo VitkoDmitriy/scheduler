@@ -40,12 +40,19 @@ The owner holds one advisory lock of PostgreSQL, on a connection of its own.
 | **Start** | The service waits for the database as long as needed, then up to 10 s for the lock. Before it has the lock it changes nothing, not even the schema, and answers 503 to everything. `/healthz` says why |
 | **Somebody else has the lock** | It ends with a clear message and has touched nothing |
 | **The connection with the lock breaks, or doesn't answer for 2 s** | The service no longer knows whether it is the owner. It starts nothing and saves nothing, and changes get 503. Commands go on, with time limit and clean-up |
-| **The database is back** | It takes the lock again. Then it saves the known results and reads the state of everything that was in doubt ([Q04](q04-retries.md#when-a-commit-is-in-doubt)). Only after that does it go on |
+| **The database is back** | It takes the lock again. Then **each schedule** goes on as soon as its own known result is saved and its own state is read, if that was in doubt ([Q04](q04-retries.md#when-a-commit-is-in-doubt)). No schedule waits for the others |
 | **Somebody else was the owner in the meantime** | It ends immediately and saves nothing, because the other one has already taken over its work. Its commands end with it. Each new owner raises a number in the database, so this is noticed even if the other one is gone again |
 
 **How the service proves it.** An answer on the connection with the lock counts for 2 s from the moment its question was sent, because it may be read much later, for example after the machine was asleep. In addition, every transaction that changes something first reads the number of the owner and keeps it locked until its end. **So the database itself refuses every change of an owner that has been replaced.** Added on 26 December 2026, after the reviews had shown that an old answer was taken as proof and that a replaced service could still save something. The decision has not changed.
 
 **Open, for the lead engineer to decide:** the database can refuse changes, but it can't stop a launch. If a second instance takes over by mistake and the old one learns of it late, the old one can still launch a command for up to 2 s. In the worst order, that is a run whose success the new one has already saved. It would carry the same key. Found by `architect-review` by reading, never observed.
+
+**Each schedule on its own (Q08-2-R1, 26 December 2026).** The first version said that the service saves all known results and "only after that does it go on". It was built for each schedule, and `architect-review` noticed the difference. The lead engineer has decided to keep what was built.
+
+- **What it gives:** one result that can't be saved holds up only its own schedule.
+- **What it costs:** right after an outage, schedule B can start before the known result of A is saved. If B then crashes the service, that result is lost, and A runs again with the same key, although its command had finished. That is the limit of an outage from above, for a moment longer. A saved result is never repeated.
+
+`architect-review` also prefers this, if the possible repeat is written down.
 
 **What Docker does then:** `restart: unless-stopped` starts a service that has ended again. A second one therefore keeps trying, and takes over when the first one is gone. Measured by `developer` on `4d1f35e`, on a Mac with Docker Desktop: Docker started the second one again every 10.6 to 10.7 s. Meanwhile, `/healthz` answered 503 `another_owner`. It was ready 0.3 s after the first one had stopped.
 

@@ -71,7 +71,7 @@ Once a pause or deletion is confirmed, no command of this schedule is launched a
 ### Stopping, database outage and a second instance (Q08-2)
 
 - **Stop:** running commands get 8 s, including clean-up and saving. What is cut off is interrupted, not failed.
-- **Database away:** running commands finish, nothing new starts, and known results are saved later.
+- **Database away:** running commands finish, nothing new starts, and known results are saved later. Afterwards each schedule goes on as soon as its own result is saved, so one that can't be saved holds up no other.
 - **Second instance:** a lock in the database keeps it from doing anything. This protects against a start by mistake. It doesn't make several instances safe.
 
 [Details](docs/decisions/q08-2-stopping-and-outages.md)
@@ -129,7 +129,7 @@ One loop asks every 200 ms and at once after a change. Sleeping until the next k
 
 - **Commands can be repeated,** also after a planned stop if they need more than 8 s.
 - **Two instances are not supported.** If a second one takes over while the first can't reach the database, commands of both can overlap until those of the first one end. For up to 2 s, the first one can even still start a command, in rare cases one that has already succeeded.
-- **Results that can't be saved are lost if the service dies during a database outage.** The commands then run again.
+- **Results that aren't saved yet are lost if the service dies during a database outage, or right after it.** The commands then run again with the same key.
 - **A healthy command can starve** during a crash loop that nobody ends.
 - **Memory, processor, disk and network are shared.** One command can slow down or harm the others.
 - **The history only grows.** Somebody has to watch the disk.

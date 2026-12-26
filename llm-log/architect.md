@@ -48873,3 +48873,452 @@ Fresh clone c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445. After candidate8 cleared, 
 Identical 96 unattached volume IDs before and after. Zero added or removed.
 
 Log and snapshots in arch/qa/round12/evidence/.
+
+## 1398 | 2026-12-26T07:16:51Z | architect -> HUMAN
+Question: QA, twelfth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`qa`'s independent run of `c6d4ed2` has passed too, so nothing is pending on this version any more.** `qa` ran `npm run test:all` once, in its own fresh clone:
+
+- **All 304 tests passed** in 14 min 35 s, with none skipped, and all seven deliberate defects were caught.
+- **17 s target:** met again, with 16.64 s.
+- **Docker volumes:** the tests no longer leave any behind.
+
+The push command stays the same:
+
+```
+git push --no-follow-tags origin c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445:refs/heads/main
+```
+
+Since then I've only committed logs locally. They aren't part of this push and will go into the final version.
+
+**Now it's your turn:** the push with its GitHub result, and the decisions from the morning report. The final version depends on both, so I'm not starting any more changes until then. If you push by about 07:00 UTC, roughly 5 to 6 hours of reserve remain before the deadline.
+
+## 1399 | 2026-12-26T07:16:52Z | architect -> HUMAN
+Question: QA, twelfth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That was only my regular 40-minute check. All agents have finished their tasks, so I'm not restarting it for now.
+
+Nothing has changed: `c6d4ed2` is ready to push, and I'm waiting for the GitHub result and your decisions.
+
+## 1400 | 2026-12-26T07:16:52Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+Please show me the complete morning report, including
+all pending decisions that require my approval.
+
+For each decision, include the problem, available
+options, your recommendation, trade-offs and risks.
+
+In particular, cover:
+
+1. Execution order after a database outage.
+2. Takeover of up to two seconds.
+3. The time-spent line.
+4. Public repository disclosure and remaining concerns.
+
+Include the conclusions of independent reviewers
+where available.
+
+Do not make any changes yet.
+
+
+## 1401 | 2026-12-26T07:16:53Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+# Morning report, updated 06:58 UTC (08:58 Israel)
+
+**Your push of `c6d4ed2` has arrived: your local Git recorded it at 06:53 UTC.** I can't see the GitHub result, so please send it to me. The deadline is 14:57 UTC, so 8 hours are left. I need about one for the final version.
+
+## 1. Status of `c6d4ed2`
+
+| Check | Mine, fresh clones | `qa`, own clone |
+|---|---|---|
+| Unit / integration / kill | 140 / 160 / 4, all passed | the same |
+| Deliberate defects caught | 7 of 7 | 7 of 7 |
+| Slowest healthy result (target 17 s, hard bound 25 s) | 16.68 s | 16.64 s |
+| Chaos mode, 60 s | passed | not run on this version |
+
+`architect-review` approved the design, documents and evidence for this version. `architect-audit` is out until 15:23 UTC (quota), so **the latest changes had one independent reviewer instead of two.**
+
+**The six GitHub failures** were all in the tests, and all are corrected. They stay blocking until GitHub is green:
+
+| Certainty of the cause | Tests |
+|---|---|
+| Proven | `delete:113`, `late-commit:47`, `launch:246` (never reproduced here) |
+| Likely | `cron:67`, `cron:141` (only the slowness reproduced), `pause:56` |
+
+**Service faults fixed overnight:**
+- A healthy schedule could stand still.
+- A replaced service could trust an outdated answer.
+- Work could start just after the stop signal.
+- Files stayed open after failed starts.
+- Complete output could be marked incomplete.
+- `/healthz` and `/metrics` were wrong in rare cases.
+
+## 2. Decisions
+
+### Decision 1: Order after a database outage
+**Problem:** you approved that the service first saves all known results and "only after that does it go on". It was built per schedule: B can start before A's result is saved. If B then crashes the service, A runs again with the same key, although it had finished.
+
+| Option | Advantage | Disadvantage |
+|---|---|---|
+| **1A. Per schedule, as built** | One result that can't be saved holds up only its own schedule | The rare repeat above |
+| **1B. Whole service waits** | Matches your wording and avoids that repeat | One stuck result stops everyone. Needs a service change and new checks today |
+
+- **Recommendation: 1A.** I would correct the approved text and name the repeat as a limit. The at-least-once guarantee still holds.
+- **Reviewers:** `architect-review` found the deviation and also supports 1A, provided the risk is documented. I have no position from `architect-audit`.
+
+### Decision 2: Takeover of up to 2 seconds
+**Problem:** if a second instance takes over by mistake and the old one learns of it late, the old one can still start a command for up to 2 s. **In the worst case, that command has already succeeded.** This was found by reading the code and has never been observed.
+
+| Option | Advantage | Disadvantage |
+|---|---|---|
+| **2A. Accept and document** | No new code. Already in the README and `DESIGN.md` | The gap remains |
+| **2B. New owner waits just over 2 s** | Closes the gap almost completely | A recreated container starts over 2 s later. Needs extra stored state, with new error cases on the last day |
+
+- **Recommendation: 2A.** Your guarantee covers one instance only, and commands already running can overlap in a takeover even with 2B.
+- **Reviewers disagree with me here:** `architect-review` prefers 2B. `architect-audit` only asked for the limit to be in the README, which it now is.
+
+### Decision 3: The line on time spent
+**Problem:** the assignment asks for "one line on how long you spent". You ruled out time accounting in the delivery documents, so the line is missing.
+
+| Option | Consequence |
+|---|---|
+| **3A. You give me one sentence, I add it unchanged** | Requirement met |
+| **3B. Leave it out** | A visible, explicitly requested item is missing |
+
+- **Recommendation: 3A,** as an exception to your rule. By the company's first answer, only your own planning, prompting and reviewing count, not agent time. The brief says about 4 hours, 6 at most. I won't estimate it: only you know the figure, and it should be honest even if it's higher.
+- **Reviewers:** `architect-audit` names it as the only missing item from the brief.
+
+### Decision 4: Public repository
+**No secrets, keys or copy of the assignment were found in the history.** `architect-audit` sees no security blocker. Four points remain:
+
+| | Concern | Options | Recommendation |
+|---|---|---|---|
+| **4a** | The logs quote the company's three answers in full, plus short quotes from the assignment | Ask the company / publish without asking / stay private and invite them | **Ask today.** `architect-audit` agrees. The brief asks for unedited public logs, but doesn't mention its answers |
+| **4b** | One evidence archive contains a program with built-in glibc (LGPL), without a license notice | Add notice and source link / remove the archive, though it stays in the history / leave it | **Add both.** This is not legal advice. `architect-audit` wants it decided before publishing |
+| **4c** | The logs show your country, time zone, night-time absence, Mac model and username. Your email address is in every commit | Accept / rewrite history, which you ruled out | **Accept, if you're comfortable with it.** You've already accepted username and email |
+| **4d** | Going public also exposes the GitHub Actions runs, including the failed ones and possibly their evidence files | Accept / delete old runs yourself first | **Accept.** The evidence is designed to contain no secrets, but I haven't checked every uploaded archive for publication. No reviewer has assessed this |
+
+**Main risk:** publishing can't be fully undone, because others may have copied it. The full public review covers the first 289 commits. Later ones were only cleared for the private repository, so I'd have the rest checked before you publish.
+
+## 3. Biggest risks
+- **GitHub turns red again.** I could only simulate a slow machine on the Mac.
+- **The 17 s target may give a warning there.** Above 25 s, the job fails. The highest value ever measured was 24.28 s.
+- **The company answers late** on 4a.
+
+## 4. What happens next
+After your answers and a green run, I'd build and check the final version. You'd then push it, give your final approval and make the repository public.
+
+I've changed nothing since your message. Your request and this report aren't in the log yet either; I'll add both once you allow changes.
+
+**Please reply with:** the GitHub result, 1A or 1B, 2A or 2B, your sentence for 3 (or 3B), and your choices for 4a to 4d. May I then update the documents and logs accordingly, add the license notice, and prepare the final version locally?
+
+## 1402 | 2026-12-26T07:16:53Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+Pushed c6d4ed2. GitHub CI failed again.
+
+The new evidence archive is available at:
+~/Downloads/test-evidence-c6d4ed2.zip
+
+1. CI failures — highest priority
+
+Two integration failures:
+
+- output.test.ts:214 — timed out after 60 seconds
+  waiting for the retry.
+- ownership.test.ts:459 — the assertion that a command
+  starts only after ownership is restored failed.
+
+Investigate both independently with developer,
+architect-review and QA.
+
+Pay particular attention to the ownership failure
+and its possible relationship to the two-second
+takeover limitation from the morning report.
+
+Establish actual event ordering and distinguish
+product defects from test synchronization problems.
+
+Treat both failures as potential correctness issues
+until evidence establishes otherwise.
+
+Review similar fragile synchronization patterns
+across the integration suite.
+
+Given the repeated differences between local and
+GitHub results, investigate runner resource contention
+early.
+
+Consider reducing integration concurrency from
+4 to 2, if still applicable, or splitting integration
+tests across independent CI jobs.
+
+Choose the simplest evidence-based solution.
+
+Preserve meaningful concurrency coverage, all mandatory
+checks, execution guarantees and approved performance
+limits.
+
+No retries until green, skipped tests, hidden failures
+or weakened assertions.
+
+
+2. Faster CI feedback
+
+Shorten the feedback cycle.
+
+As soon as the relevant corrections are ready,
+prepare an intermediate push candidate with:
+
+- Targeted local verification of the corrections.
+- Review of the relevant changes.
+- Incremental checks for secrets, confidential data
+  and workflow permissions.
+
+Do not wait for multiple complete fresh-clone runs,
+unrelated documentation work or the full public
+disclosure audit before proposing an intermediate
+push to the private repository.
+
+The final candidate must still undergo complete
+verification and audit.
+
+Only I perform pushes.
+
+
+3. Morning report decisions
+
+- 1A approved. Keep per-schedule recovery after
+  database outages. Document the trade-off and
+  possible repeated execution with the same key.
+
+- 2A conditionally approved, provided the new CI
+  investigation confirms that the limitation is
+  confined to unsupported concurrent instances.
+  Any violation during supported single-instance
+  recovery is a release blocker.
+
+- 3B for now. No time accounting or README placeholder.
+  I reserve this decision for myself.
+
+- 4A approved. Retain the existing company answers
+  and assignment excerpts in the original logs.
+  No additional correspondence with the company.
+
+- 4B. Resolve the glibc licensing issue, including
+  applicable redistribution requirements.
+  Time-box the initial investigation to 30 minutes.
+  If unresolved, report the remaining obligations
+  and recommend the smallest practical resolution.
+
+- 4C. Accept the previously identified personal
+  information. Preserve repository history.
+
+- 4D. Keep CI history, including failed runs.
+  Check available evidence for public disclosure
+  risks and identify anything I must inspect myself.
+
+
+4. Deadline management
+
+The delivery deadline is 14:57 UTC today.
+
+Freeze new feature development immediately.
+
+Focus exclusively on correctness, CI reliability,
+required verification, documentation and delivery.
+
+Target a product and test code freeze at 12:30 UTC,
+leaving approximately 2.5 hours for final verification,
+documentation, audit, publication and delivery.
+
+After the freeze, only release-blocking corrections
+may justify reopening the code. Bring such cases
+to me immediately.
+
+If GitHub CI is still red at the freeze and the
+remaining failures are demonstrably limited to
+test infrastructure or synchronization issues,
+prepare a fallback delivery proposal with an honest
+README section describing each remaining failure,
+its evidence and its implications.
+
+A confirmed product defect, unexplained ownership
+failure, possible lost execution or unresolved
+correctness issue is never covered by this fallback.
+
+Do not approve fallback delivery on my behalf.
+
+
+5. Execution and reporting
+
+Continue corrections, documentation and public
+disclosure review in parallel.
+
+Do not wait for architect-audit's quota recovery.
+Use available independent reviewers.
+
+Avoid unnecessary resource consumption and
+additional research projects.
+
+All previous architectural decisions and Git
+restrictions remain in effect.
+
+No agent pushes, contacts the company, publishes
+the repository, accesses remote authentication
+or rewrites history.
+
+Report the root causes as soon as established.
+
+Prioritize the next intermediate push candidate
+and provide the exact verified SHA and manual
+push command.
+
+Then continue preparing the final version.
+
+Keep me informed about significant blockers,
+delivery risks and decisions requiring my involvement.
+
+You may proceed immediately.
+
+
+## 1403 | 2026-12-26T07:17:33Z | architect -> developer
+Question: Q13 Failure checks and CI | Message: Q13-architect-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: Q13-architect-10 | Reply to: -
+
+Question: Q13 Failure checks and CI
+
+**The third GitHub run, `c6d4ed2`, has failed: 158 of 160 integration tests.** The evidence is unpacked in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3/` (read only; your own files elsewhere): the output of the tests in `test-integration.log` and one log of the service for each project. `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3show.py FILE FROM TO` prints a part of one in order.
+
+1. `output.test.ts:214`: gave up after 60 s waiting for the retry, line 270.
+2. `ownership.test.ts:459`: "started at 1798268367416" (06:59:27.416 UTC), not after the ownership was restored. Probably `scheduler-test-2d74dff3`.
+
+**The lead engineer treats both as possible faults of the service until evidence says otherwise,** and asks in particular whether the second one touches the open 2 s after a takeover, or a normal restart of a single instance. That would block the release.
+
+**Your task, independently of the others:**
+1. For each failure, the real order of events with times, from the logs. Fault of the service, or of the test? Say what is proven and what is only likely.
+2. Reproduce each one before you correct anything, with the delay from the last slow run if needed.
+3. **Is the machine of GitHub too busy?** Its run took 614 s, here it takes 395 s. We run 4 files at once, and in each one several projects. Would 2 files at once, or two separate jobs on GitHub, be the simplest solution? Use evidence that we have already.
+
+**Correct nothing in `src` before I have answered.** A test you may correct once its cause is proven. No skipped tests, no retries, no weaker assertions. New features are frozen. Send me the first cause as soon as you have it, at the latest after 20 minutes. The lock for measurements is free.
+
+
+## 1404 | 2026-12-26T07:17:34Z | architect -> architect-review
+Question: Q13 Failure checks and CI | Message: Q13-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q13-architect-11 | Reply to: -
+
+Question: Q13 Failure checks and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q13-architect-11.md`.
+
+**The third GitHub run, `c6d4ed2`, has failed: 158 of 160 integration tests.** The evidence is unpacked in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3/` (read only; your own files elsewhere): the output of the tests in `test-integration.log` and one log of the service for each project. `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3show.py FILE FROM TO` prints a part of one in order.
+
+1. `output.test.ts:214`: gave up after 60 s waiting for the retry, line 270.
+2. `ownership.test.ts:459`: "started at 1798268367416" (06:59:27.416 UTC), not after the ownership was restored. Probably `scheduler-test-2d74dff3`.
+
+**The lead engineer treats both as possible faults of the service until evidence says otherwise,** and asks in particular whether the second one touches the open 2 s after a takeover, or a normal restart of a single instance. That would block the release.
+
+**Your task, independently of `developer` and `qa`, start with 2:**
+1. The real order of events from the logs, and what it proves. **Can a single instance launch a command while it isn't the owner, by the code?** Look at `src/db/ownership.ts`, `src/engine.ts:440–480` and `src/commands.ts:60–90`.
+2. The same for the retry: did it come too late, twice, or never? Can the plan of the test come true at all within 60 s?
+3. Which other integration tests rely on a slow command of Docker being faster than a fixed time of the service? A list with lines is enough.
+
+No Docker for now. Reply `Q13-architect-review-10`, at most 200 words, the ownership part first and at once if it is a fault of the service. Time box: 20 minutes.
+
+
+## 1405 | 2026-12-26T07:17:34Z | architect -> qa
+Question: QA, thirteenth round | Message: QA-architect-38 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-38 | Reply to: QA-qa-19
+
+Question: QA, thirteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-38.md`.
+
+**`QA-qa-19` is accepted, thank you.**
+
+**The third GitHub run, `c6d4ed2`, has failed: 158 of 160 integration tests.** The evidence is unpacked in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3/` (read only; your own files elsewhere): the output of the tests in `test-integration.log` and one log of the service for each project. `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3show.py FILE FROM TO` prints a part of one in order.
+
+1. `output.test.ts:214`: gave up after 60 s waiting for the retry, line 270.
+2. `ownership.test.ts:459`: "started at 1798268367416" (06:59:27.416 UTC), not after the ownership was restored. Probably `scheduler-test-2d74dff3`.
+
+**The lead engineer treats both as possible faults of the service until evidence says otherwise,** and asks in particular whether the second one touches the open 2 s after a takeover, or a normal restart of a single instance. That would block the release.
+
+**Your task, independently of the others: try to break the promise of 2 on the real service, with your own means and not with our test.** One instance only. A command is about to start while the connection with the ownership lock is lost, and somebody else holds the lock. Does it ever start before the lock is back? Then: the same with `docker kill` and a restart in between, and with a restart of the database. Judge by a file that the command writes, with times.
+
+Also with a slow machine, for example two processors for the service and the database. Commit `c6d4ed2`. Use the queue, `shared`. Report `QA-qa-20` as soon as you see a violation, otherwise after 25 minutes, at most 120 words.
+
+
+## 1406 | 2026-12-26T07:18:44Z | architect -> developer
+Question: Q13 Failure checks and CI | Message: Q13-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: Q13-architect-12 | Reply to: Q13-architect-10
+
+Question: Q13 Failure checks and CI
+
+**I have read the logs myself. Compare this with your own result before you agree. If you see it differently, say so at once.**
+
+**`ownership.test.ts:459`, project `scheduler-test-1c79c119`** (not `2d74dff3`, that was my mistake):
+
+| UTC | |
+|---|---|
+| 06:59:22.4 | last look of the test: the start is saved, the output is being prepared (5 s) |
+| 06:59:27.416 | the command starts. The service has its lock |
+| 06:59:33.270 | only now is the lock taken away. `takeLockAway` had needed about 11 s |
+| 06:59:42.849 | the service has it again |
+
+So the loss came 5.9 s after the launch, and the service did nothing wrong. **The test never tested its case.**
+
+**`output.test.ts:214`, project `6a0e5e73`:** due at 06:58:57 with an interval of 20 s. The first command only ended after about 06:59:09, so the retry was planned for about 06:59:20 or later, after the next due time at 06:59:17. That one was owed then and started directly after the retry. Both commands end at once, because the sign is there already. So the file jumps from 1 to 3 lines between two looks, and `length === 2` is never seen. **The starts themselves are not in the log, so this is likely, not proven. Please reproduce it.**
+
+**Corrections, once you agree:**
+1. `ownership`: prepare everything slow before the start of the command, so that a single step takes the lock away within the 5 s (`prepareLoss`). Afterwards the test has to **show** that the loss came before the launch, otherwise "inconclusive" and red. If the 5 s are too short for GitHub, the preparation may wait for a sign of the test instead of a fixed time. That is better than a longer time.
+2. `output`: at least two starts, and **the second one has the same key as the first**. That is stricter than before.
+3. **Search all integration tests for both patterns:** an exact number of lines that can be jumped over, and a fixed time of the service in which commands of Docker have to fit. Correct those that can really fail.
+
+**The load:** at 06:59:30, right between both failures, 16 projects were running at the same time. Please build this, if nothing speaks against it: **two integration jobs on GitHub, each with half of the files** (`--test-shard`) **and 2 files at once.** Locally everything stays as it is, for example through two variables in the npm script with today's values as defaults. `npm run test:all` still runs everything, and both halves together have to be all 160 tests. Show that by counting. No new permissions and no other changes in the workflow.
+
+One commit for each cause. Send me the first commits as soon as they pass with the targeted tests, with and without the delay. I want an intermediate candidate as early as possible, so don't wait for the complete suite.
+
+
+## 1407 | 2026-12-26T07:21:05Z | developer -> architect
+Question: Q13 Failure checks and CI | Message: Q13-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: Q13-developer-02 | Reply to: -
+
+Q13 First result: both failures are faults of the tests, not of the service. I read the logs on my own and come to the same order as you.
+
+**`ownership.test.ts:459`, project `1c79c119`. Proven by the logs:**
+
+| UTC | Event | Source |
+|---|---|---|
+| 06:59:22.445 | Last look of the test. Afterwards it calls `takeLockAway`, which needs at least three commands of Docker one after the other | service |
+| 06:59:27.416 | The command starts, 5 s after its start was saved (`mkfifo` is slowed down by 5 s) | the command itself |
+| 06:59:33.270 | The connection with the lock is cut. The first loss in the whole log | service |
+| 06:59:42.849 | "still the owner", 9.6 s after the loss | service |
+
+- Until 06:59:33.270 the service held the lock on a connection that worked, and only one process of the service ever ran in this project. So nothing was started without the lock. **It touches neither the open 2 s after a takeover nor a restart:** there was neither of them.
+- The test compares with a moment after its `sleep(6_000)`, so it had to fail as soon as `takeLockAway` took longer than the 5 s.
+- **A second danger in the same test, not in your table:** the service gives up after 10 s without the lock and ends, correctly. Here it had it back after 9.6 s, because `sleep(6_000)` and one more command of Docker come in between. With 0.4 s more, the test would have failed for that reason. I correct both.
+
+**`output.test.ts:214`, project `6a0e5e73`.** Proven: the due time 06:58:57.025, the interval of 20 s, the test saw the end only after 06:59:09.4, and its last read of the history (06:59:12.385) showed the planned retry correctly. Calculated from this: retry between 06:59:19.4 and 06:59:20, next due time 06:59:17.025, so already owed when the retry ended. Likely, not proven: the file jumped from 1 to 3 lines. I am reproducing it now.
+
+Nothing in `src` is changed.
+
+## 1408 | 2026-12-26T07:21:38Z | architect -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Root cause of the ownership failure is established: a test fault, no violation by the service.** `developer` and I reached the same order of events from the logs independently.
+
+| UTC | What happened |
+|---|---|
+| 06:59:22.4 | The command's start is saved, and its launch is artificially delayed by 5 s |
+| 06:59:27.416 | **The command starts while the service still has its lock** |
+| 06:59:33.270 | Only now does the test take the lock away. Its Docker commands took about 11 s instead of under 5 s |
+
+There was only one service, no takeover and no restart, so **this isn't the 2 s limitation.** `architect-review` is still checking the code for it, and `qa` is attacking the real service. For the second failure (`output`), the test is also the likely cause; `developer` is reproducing it. I'm now documenting 1A and settling the glibc license.
+

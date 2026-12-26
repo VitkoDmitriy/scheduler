@@ -569,6 +569,17 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Where `architect` was wrong:** it had told the lead engineer before the decision on Q08 that the limit holds up to 0.64 s for each restart. One order of starts was missing in that calculation. It had also given wrong crash counts for workload A, 7 or 8 against 42 or 43 instead of 5 or 6 against 40 or 41, because the table counted two stops by the test program ([architect-review.md](architect-review.md), T017-architect-review-alert-04).
 - **Recorded in:** [DESIGN.md](../DESIGN.md#crash-loops-q08), [hard bound](../docs/evidence/q08-crash-loop/hard-bound/README.md), [T017](../docs/tasks/T017-crash-loop.md), [mandatory checks](../docs/tasks/mandatory-checks.md#crash-loops).
 
+## Q08-2-R1
+
+After a database outage, each schedule goes on as soon as its own result is saved. This changes one sentence of [Q08-2](#q08-2).
+
+| What | Where |
+|---|---|
+| Found by `architect-review` | `architect-review.md`, entries 303 and 307 |
+| Question to the lead engineer | `architect.md`, entries 1353 and 1401, decision 1 |
+| Decision: "1A approved. Keep per-schedule recovery after database outages." | `architect.md`, entry 1402 |
+| Text | [Q08-2](../docs/decisions/q08-2-stopping-and-outages.md#only-one-instance-owns-the-installation), DESIGN.md, README.md |
+
 ## Q09
 
 **Cron, intervals, time zones and daylight saving.** Decision ID: Q09. Approved version: v2, with the conditions of entry 538. Status: approved.
