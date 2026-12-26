@@ -94,7 +94,7 @@ async function main(): Promise<void> {
 
   await ownership.take();
   await migrateWhenReachable(config.databaseUrl, ownership, log);
-  await ownership.raiseNumber(database);
+  await ownership.raiseNumber();
   await engine.recover();
   ready = true;
   await Promise.all([

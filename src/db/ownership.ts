@@ -1,12 +1,12 @@
 import { setImmediate as nextLook, setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
-import { Client } from 'pg';
+import { Client, type QueryResult } from 'pg';
 import { withLimits } from './connection.ts';
 import {
   DatabaseUnavailable,
   describeError,
+  isAnswer,
   type ChangeGuard,
-  type Database,
   type Queries,
 } from './database.ts';
 
@@ -21,8 +21,11 @@ const WATCH_EVERY_MS = 1_000;
 const ANSWER_LIMIT_MS = 2_000;
 /** Its limit is the one of `failWithoutAnswer`. This one only has to be longer. */
 const WATCH_QUERY = { text: 'select 1', query_timeout: 10 * ANSWER_LIMIT_MS };
-/** After about 8 s without a sign of life, PostgreSQL gives up the connection and its lock. */
-const KEEPALIVES = {
+const SERVER_SETTINGS = {
+  // Whoever waits for a lock on this connection also holds up the question whether it still works.
+  lock_timeout: 500,
+  default_transaction_read_only: 'off',
+  // After about 8 s without a sign of life, PostgreSQL gives up the connection and its lock.
   tcp_keepalives_idle: 4,
   tcp_keepalives_interval: 2,
   tcp_keepalives_count: 2,
@@ -131,25 +134,31 @@ export class Ownership implements ChangeGuard {
     }
   }
 
-  /** Has to come before anything of an earlier owner is changed. */
-  async raiseNumber(database: Database): Promise<void> {
+  /**
+   * Has to come before anything of an earlier owner is changed. On the connection with the lock:
+   * whatever PostgreSQL carries out there, nobody else can be the owner at that moment.
+   */
+  async raiseNumber(): Promise<void> {
     for (;;) {
       await this.whenCertain();
+      const holder = this.#holder;
+      if (!holder) continue;
+      let raised: QueryResult<{ number: string }>;
       try {
-        // If the answer is lost, it is raised once more. Nobody else can hold the lock meanwhile.
-        const [row] = await database.transaction((queries) =>
-          queries.query<{ number: string }>(
-            'update ownership set number = number + 1 returning number::text as number',
-          ),
+        // If the answer is lost, it is raised once more. That only skips a number.
+        raised = await holder.query(
+          'update ownership set number = number + 1 returning number::text as number',
         );
-        if (!row) throw new Error('the number of the owner is missing');
-        this.#number = row.number;
-        return;
       } catch (error) {
-        if (!(error instanceof DatabaseUnavailable)) throw error;
+        if (isAnswer(error)) throw error;
         this.#log.warn({ err: error }, 'cannot take over the database yet');
         await sleep(CONNECT_AGAIN_AFTER_MS);
+        continue;
       }
+      const [row] = raised.rows;
+      if (!row) throw new Error('the number of the owner is missing');
+      this.#number = row.number;
+      return;
     }
   }
 
@@ -229,7 +238,7 @@ export class Ownership implements ChangeGuard {
 
   #createClient(): Client {
     const client = new Client({
-      ...withLimits(this.#url, KEEPALIVES),
+      ...withLimits(this.#url, SERVER_SETTINGS),
       connectionTimeoutMillis: CONNECT_LIMIT_MS,
       query_timeout: ANSWER_LIMIT_MS,
       keepAlive: true,
