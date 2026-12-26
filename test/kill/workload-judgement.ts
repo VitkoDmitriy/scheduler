@@ -71,6 +71,8 @@ export type Entry =
   | {
       readonly type: 'occurrence';
       readonly due: number;
+      /** The same as the API writes it. The commands have to get exactly this text. */
+      readonly dueTime: string;
       readonly attempts: readonly {
         readonly state: string;
         /** By the service. For an interrupted one, the decision before the launch. */
@@ -223,10 +225,13 @@ function judgeStories(
   const newest = Math.max(...accepted.map(({ due }) => due));
   for (const { due, at, dueTime, key } of lines) {
     const what = `${ledger}, due at ${due} s: a start at ${at} s`;
-    check(key === `${id}/${dueTime}`, `${what} with a wrong key`);
+    const entry = accepted.find((one) => one.due === due);
+    // Another text for the same moment would be another key for whoever receives it.
+    const text = entry?.dueTime ?? dueTime;
+    check(dueTime === text, `${what} with ${dueTime} instead of ${text}`);
+    check(key === `${id}/${text}`, `${what} with a wrong key`);
     // What is newer than the history was read after it.
-    const isKnown = due > newest || accepted.some((entry) => entry.due === due);
-    check(isKnown, `${what}, but it was never accepted`);
+    check(due > newest || entry !== undefined, `${what}, but it was never accepted`);
   }
 
   for (const entry of entries) {

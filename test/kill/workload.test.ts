@@ -200,6 +200,7 @@ describe('healthy schedules next to one that comes with a crash each time', () =
         : {
             type: 'occurrence',
             due: at(Date.parse(entry.dueAt)),
+            dueTime: entry.dueAt,
             state: entry.state,
             attempts: entry.attempts.map(({ state, startedAt }: Json) => {
               return { state, startedAt: at(Date.parse(startedAt)) };

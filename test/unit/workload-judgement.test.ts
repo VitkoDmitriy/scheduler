@@ -37,7 +37,7 @@ function succeeded(due: number, startedAt: readonly number[]): Entry {
     const isLast = index === startedAt.length - 1;
     return { state: isLast ? 'succeeded' : 'interrupted', startedAt: time };
   });
-  return { type: 'occurrence', due, state: 'succeeded', attempts };
+  return { type: 'occurrence', due, dueTime: `T${due}`, state: 'succeeded', attempts };
 }
 
 /** What a command writes at its start. */
@@ -331,6 +331,17 @@ describe('the judgement of workload A', () => {
       assert.deepEqual(problems, ['medium, due at 54 s: a start at 54.05 s with a wrong key']);
     });
 
+    test('a repetition that gets the same due time written in another way', () => {
+      const change = withRecord('culprit', ({ id, starts }) => ({
+        starts: starts.with(-1, { at: 91.35, due: 0, dueTime: 'T0.0', key: `${id}/T0.0` }),
+      }));
+      const what = 'culprit, due at 0 s: a start at 91.35 s with';
+      assert.deepEqual(problemsOf({ change }), [
+        `${what} T0.0 instead of T0`,
+        `${what} a wrong key`,
+      ]);
+    });
+
     test('a start for a due time that is not in the history', () => {
       const problems = problemsOf({
         change: withRecord('medium', ({ starts }) => ({
@@ -384,6 +395,7 @@ describe('the judgement of workload A', () => {
           {
             type: 'occurrence',
             due: 0,
+            dueTime: 'T0',
             state: 'waiting',
             attempts: STARTS.slice(0, 5).map((at) => ({ state: 'interrupted', startedAt: at })),
           },
