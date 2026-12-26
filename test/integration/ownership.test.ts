@@ -182,7 +182,20 @@ describe('one owner of the database', { concurrency: true }, () => {
       await project.waitForHealth(200);
     });
     after(() => project.remove());
-    afterEach(() => endOthers(project));
+    afterEach(async () => {
+      // One test holds back a decision. If it fails early, that decision would go on waiting.
+      await project.sql(
+        `begin;
+         do $$ begin
+           if to_regclass('go_on') is not null then insert into go_on default values; end if;
+         end $$;
+         commit;
+         drop trigger if exists held on occurrences;
+         drop function if exists wait_for_test;
+         drop table if exists go_on`,
+      );
+      await endOthers(project);
+    });
 
     test('nothing starts and nothing is saved, and a running command is not repeated', async () => {
       const started = await project.serviceStart();
@@ -340,9 +353,6 @@ describe('one owner of the database', { concurrency: true }, () => {
       assert.equal(attempts.length, 1);
       assert.equal((await readLines(project, 'decision'))[0]?.key, `${id}/${dueAt}`);
       await project.request('DELETE', `/schedules/${id}`);
-      await project.sql(
-        'drop trigger held on occurrences; drop function wait_for_test; drop table go_on',
-      );
     });
 
     test('somebody else was the owner meanwhile: it ends and saves nothing', async () => {
