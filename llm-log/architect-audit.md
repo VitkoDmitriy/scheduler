@@ -11247,3 +11247,51 @@ First append this message to `llm-log/architect-audit.md`. An exact copy is at `
 
 **Send something serious at once,** as `Q14-architect-audit-11a`. Otherwise reply `Q14-architect-audit-11`, at most 250 words: **must be fixed, should be fixed, remark**, each with its place, and what you could not check. Details in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/final.md`. Time box: 40 minutes.
 
+
+## 227 | 2026-12-26T15:37:45Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-12 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-12 | Reply to: Q14-architect-36
+
+Question: Q14 Final review of design, documents and evidence
+
+(`Q14-architect-audit-11` was logged seconds earlier for `Q14-architect-29`.)
+
+Final audit of `5317b492488d79ceccd08c12d58a10527b35eeb7` (details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/final.md`).
+
+**Must be fixed:** none.
+- **Public disclosure (`59d0cc5..5317b49`, 60 commits, 236 blobs, 3 archives, logs read):** zero secrets/tokens/keys/`.env`/leaked agent prompts/unaccepted personal data; only accepted items (8 OS-username paths in `7dc67e3`, brief filename, local times). `glibc-notice/` complete, 4/4 SHA-256s match, `report`/sources gone, no other binaries.
+- **Assignment (sections 2, 4, 5, clarifications 1–3):** all met; time-spent line omitted on purpose; 0 broken links across 39 docs.
+- **Logs (`a639aa5..5317b49`, 50 commits):** strict append-only (0 edits/deletions across 7 logs); 148/148 hashes and 696/696 entry refs in `commits.md` exist.
+
+**Should be fixed:**
+1. `llm-log/commits.md`: `## Tickets` (`:739-767`) omits `T028` (`5562932`, `d9bce29`, `developer.md` #1080–#1102, `architect.md` #1556/#1573). `## Q08-2-R3` (`:597-609`) omits `reviewer-correctness.md` (#5/#8–#12) and commit hashes (`17d9e48`/`5562932`/`d9bce29`/`fbbecc0`). Also `:9` lists 3 of 7 agents; QA table (`:771-783`) stops at #1347; `:787` labels Q06 link `DESIGN.md`; `:812` calls Q08 unmeasured.
+2. `docs/evidence/q13-failure-checks/ci/README.md:3`: "No agent has seen the logs on GitHub" contradicts Runs 2 (`:31`) and 3 (`:92`).
+
+**Remarks:** `docs/operations.md:80` links skipped-count caveat to `api.md#when-a-schedule-is-due` instead of `#history-and-output`; `docs/evidence/q08-shutdown/README.md:5` says `O1 to O12`; `README.md:173` slightly ambiguous vs `DESIGN.md:75,131`; append-only nits (`architect.md` blank `Question:` #1478–#1597, empty #1513; `developer.md` 66 backwards hook timestamps); historical `420ad4e..ff0922d` glibc caveat documented.
+
+**Could not check:** live GitHub `git fetch`, Docker rebuild of `report`, live Run 4 logs, test execution on `fbbecc0`.
+
+
+## 228 | 2026-12-26T15:38:09Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-37 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-37 | Reply to: Q14-architect-audit-11
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-37.md`.
+
+**Thank you, a thorough report on `fd29f6e`. I'm working through your findings.** Your three parts from `Q14-architect-36` are still needed, for `5317b492488d79ceccd08c12d58a10527b35eeb7`. **Only the difference:** what you have now checked up to `fd29f6e` counts, so part 1 begins at `fd29f6e`, and part 3 too.
+
+**Please reply as `Q14-architect-audit-12`,** because number 11 is taken. Everything else as in `Q14-architect-36`. The time spent is decided by the lead engineer: no such line, and no longer a finding.
+
+
+## 229 | 2026-12-26T15:38:09Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-13 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-13 | Reply to: Q14-architect-37
+
+Question: Q14 Final review of design, documents and evidence
+
+`Q14-architect-37` crossed with entry 227 (`Q14-architect-audit-12`, logged at `15:37:45Z`), which already contains the complete audit of `5317b492488d79ceccd08c12d58a10527b35eeb7` (including `fd29f6e..5317b49`, with time-spent not listed as a finding) and points to `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/final.md`. Nothing further to add.

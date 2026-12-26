@@ -614,6 +614,9 @@ The start with very many schedules. This changes how [Q08-2](#q08-2) recovers, n
 | Decision: "Approved. Proceed with approach B for ENG-10." The shared transaction has to be measured first | `architect.md`, entry 1554 |
 | Measurement: the shared transaction reaches 5 s with 29,999 interrupted attempts. Stop, and a new question | `architect.md`, entries 1562 to 1569 |
 | Decision: "Approved. Proceed with approach B including the bulk save" | `architect.md`, entry 1570 |
+| Independent review: accepted, one gap in a test | `reviewer-correctness.md`, entries 8 to 12 |
+| Measurement before and after | `architect.md`, entries 1583 and 1591 |
+| Commits | `17d9e48` the decision, `5562932` the change, `d9bce29` a stronger test, `fbbecc0` the merge |
 | Ticket | [T028](../docs/tasks/T028-start-with-many-schedules.md) |
 | Text | [Q08-2](../docs/decisions/q08-2-stopping-and-outages.md#the-start-with-many-schedules) |
 
@@ -795,6 +798,8 @@ Each commit begins with the number of its ticket. The numbers are entries of the
 | 1223 | The chaos mode found all five services that QA had broken on purpose. A wrong option ended with the exit code of a broken rule | `03ba139` |
 | 1246 | Following the README: one metric explained wrongly, the other port missing where it is needed, and commands that don't show the answer the text speaks of | `3e3fe8d` |
 | 1347 | Each run of all tests left two volumes without a name behind | `294cd20` |
+| 1568 | With very many schedules and little processor time, the service didn't get ready (QA-14-01, QA-15-01) | `5562932` |
+| 1604 | A README example named a script that no fresh installation has | `57c84e7` |
 
 The reports 694, 726, 992 and 1330 found nothing to correct.
 
@@ -812,11 +817,11 @@ The reports 694, 726, 992 and 1330 found nothing to correct.
 | The start with very many schedules | [Q08-2-R3](#q08-2-r3) | `5562932`, `d9bce29` |
 | The README followed literally in a fresh installation | [qa.md](qa.md), QA-qa-25 | `57c84e7` |
 
-**Known gaps of the logs.** They stay as they were written. Some entries of `architect.md` have an empty line for the question (1029, 1478, 1479, 1482, 1490, 1494, 1496). In `developer.md`, 66 entries have a time before that of the entry above. They carry the time at which the message was written, but were added later, mostly messages in the chat and automatic summaries. Automatic summaries of the context are named, but their text is left out.
+**Known gaps of the logs.** They stay as they were written. Some entries of `architect.md` have an empty line for the question (1029, 1478, 1479, 1482, 1490, 1494, 1496, 1590, 1597), and entry 1513 is empty by mistake. The message it meant is entry 1514. In `developer.md`, 66 entries have a time before that of the entry above. They carry the time at which the message was written, but were added later, mostly messages in the chat and automatic summaries. Automatic summaries of the context are named, but their text is left out.
 
 ## Cumulative complexity
 
-What we have to build, and which engine could take it over. Looked at again after every decision that adds to it. The findings that reopen Q06 are in [DESIGN.md](../docs/decisions/q06-engine.md#when-we-would-decide-again).
+What we have to build, and which engine could take it over. Looked at again after every decision that adds to it. The findings that reopen Q06 are in [the decision](../docs/decisions/q06-engine.md#when-we-would-decide-again).
 
 | What we build | Needed since | Could take it over |
 |---|---|---|

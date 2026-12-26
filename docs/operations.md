@@ -77,7 +77,7 @@ curl -i --fail-with-body -X POST http://127.0.0.1:3000/import \
 
 - **Anyone who can reach the port can run commands in the container.** There is no login. The port is therefore only open on the machine itself (`127.0.0.1`, port 3000 or the one in `SCHEDULER_PORT`). **Commands run in the same container, so they can always reach it.** Run only commands you trust.
 - **`/healthz`** says whether the service and its database work. It says nothing about your commands.
-- **`/metrics`** has totals for Prometheus, for example how many attempts failed, how many runs wait for a place, and how old the oldest interrupted run is. A failed attempt can still succeed as a retry, and one that reached its time limit has a number of its own. The counters start at 0 with each start of the service and can miss a rare event. **The history is exact,** apart from [the number of skipped due times](api.md#when-a-schedule-is-due) in one rare case. Which schedule is blocked, and why, is in `GET /schedules`.
+- **`/metrics`** has totals for Prometheus, for example how many attempts failed, how many runs wait for a place, and how old the oldest interrupted run is. A failed attempt can still succeed as a retry, and one that reached its time limit has a number of its own. The counters start at 0 with each start of the service and can miss a rare event. **The history is exact,** apart from [the number of skipped due times](#history-and-output) in one rare case. Which schedule is blocked, and why, is in `GET /schedules`.
 
 ## History and output
 
