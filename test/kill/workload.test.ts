@@ -3,8 +3,10 @@ import { appendFile } from 'node:fs/promises';
 import { availableParallelism, loadavg } from 'node:os';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { isDeepStrictEqual } from 'node:util';
 import { ComposeProject, hasEnded, waitUntil, type Json } from '../integration/compose-project.ts';
 import {
+  CLOCKS_S,
   CULPRIT,
   HARD_LIMIT_S,
   HEALTHY,
@@ -21,8 +23,6 @@ import {
 // Runs workload A and records it. What it has to show is in workload-judgement.ts.
 
 const ALL = [CULPRIT, ...HEALTHY];
-/** How far the clocks of the test and of the containers can be apart. */
-const CLOCKS_S = 0.05;
 
 describe('healthy schedules next to one that comes with a crash each time', () => {
   let project: ComposeProject;
@@ -36,7 +36,7 @@ describe('healthy schedules next to one that comes with a crash each time', () =
   test('they get their results in time, and so does the other one after the last crash', async () => {
     const ids = new Map<string, string>();
     for (const { ledger, seconds } of ALL) {
-      const command = `echo "$(date +%s%3N) $SCHEDULER_DUE_TIME" >> /data/${ledger}; sleep ${seconds}`;
+      const command = `echo "$(date +%s%3N) $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/${ledger}; sleep ${seconds}`;
       ids.set(ledger, (await project.createSchedule({ command, intervalSeconds: 3_600 })).id);
     }
     await project.compose('stop', '--timeout', '5', 'scheduler');
@@ -54,8 +54,8 @@ describe('healthy schedules next to one that comes with a crash each time', () =
 
     const at = (time: number) => (time - zero) / 1_000;
     const readStarts = async (ledger: string) =>
-      (await project.readLedger(ledger)).map(([time, dueTime = '']) => {
-        return { at: at(Number(time)), due: at(Date.parse(dueTime)) };
+      (await project.readLedger(ledger)).map(([time, dueTime = '', key = '']) => {
+        return { at: at(Number(time)), due: at(Date.parse(dueTime)), dueTime, key };
       });
     const nameOf = new Map([...ids].map(([ledger, id]) => [id, ledger]));
     const load = [loadavg()[0] ?? NaN];
@@ -64,11 +64,27 @@ describe('healthy schedules next to one that comes with a crash each time', () =
     // at all the time.
     const sights = new Map(ALL.map(({ ledger }) => [ledger, new Map<number, Sight>()]));
     const readings: Promise<void>[] = [];
+    // Every occurrence as it was shown last. It stays one for ever, and a success never changes.
+    const occurrences = new Map(ALL.map(({ ledger }) => [ledger, new Map<string, Json>()]));
+    const compare = (ledger: string, entries: Json[]) => {
+      const shown = occurrences.get(ledger);
+      for (const [dueAt, earlier] of shown ?? []) {
+        const now = entries.find((entry) => entry.type === 'occurrence' && entry.dueAt === dueAt);
+        const isKept = now?.acceptedAt === earlier.acceptedAt;
+        const isSame = earlier.state !== 'succeeded' || isDeepStrictEqual(now, earlier);
+        const sight = sights.get(ledger)?.get(at(Date.parse(dueAt)));
+        if (sight && !(isKept && isSame)) sight.changedAt ??= at(Date.now());
+      }
+      for (const entry of entries) {
+        if (entry.type === 'occurrence') shown?.set(entry.dueAt, entry);
+      }
+    };
     const look = async (ledger: string) => {
       const askedAt = at(Date.now());
       const { status, body } = await project.get(`/schedules/${ids.get(ledger)}/history?limit=100`);
       if (status !== 200) return;
       const seenAt = at(Date.now());
+      compare(ledger, body.entries);
       const ofLedger = sights.get(ledger);
       for (const { type, dueAt, state } of body.entries) {
         if (type !== 'occurrence') continue;
@@ -195,9 +211,16 @@ describe('healthy schedules next to one that comes with a crash each time', () =
     const schedules = new Map<string, Recorded>();
     for (const { ledger } of ALL) {
       // Before the file, so that the starts of everything that has ended are in it.
-      const entries = (await read(ledger)).map(readEntry);
+      const history = await read(ledger);
+      compare(ledger, history);
+      const entries = history.map(readEntry);
       const starts = await readStarts(ledger);
-      schedules.set(ledger, { entries, starts, sights: sights.get(ledger) ?? new Map() });
+      schedules.set(ledger, {
+        id: ids.get(ledger) ?? '',
+        entries,
+        starts,
+        sights: sights.get(ledger) ?? new Map(),
+      });
     }
     const { problems, missedTarget, slowest, waits } = judge({
       crashes: crashes.map((crash, index) => ({ ...crash, decidedAt: decided[index] ?? NaN })),

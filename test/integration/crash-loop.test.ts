@@ -111,21 +111,22 @@ describe('crash loop', { concurrency: true }, () => {
         // The service says itself when it decided. The clock of Docker shows that it is this start.
         assert.ok(decided >= serviceStart && decided <= saved, `decided after ${since(decided)}`);
         assert.ok(saved - serviceStart < START_LIMIT_MS, `the start took ${since(saved)}`);
+        const until = decided + waitMs;
+        const shown = schedule.waitsAfterInterruptions;
         if (waitMs === 0) {
-          assert.equal(schedule.waitsAfterInterruptions, null);
-          continue;
+          assert.equal(shown, null);
+        } else {
+          assert.equal(Date.parse(shown?.until) - decided, waitMs, 'it counts from the decision');
+          const { state, waiting } = oldest;
+          assert.equal(state, 'waiting');
+          assert.equal(waiting.for, 'recovery');
+          assert.equal(waiting.reason, 'waits_after_interruptions');
+          assert.equal(Date.parse(waiting.until), until);
+          assert.equal(
+            waiting.detail,
+            `the wait grows with each interruption: ${interruptions} interrupted attempts. The cause is unknown`,
+          );
         }
-        const until = Date.parse(schedule.waitsAfterInterruptions?.until);
-        assert.equal(until - decided, waitMs, 'the wait counts from the decision');
-        const { state, waiting } = oldest;
-        assert.equal(state, 'waiting');
-        assert.equal(waiting.for, 'recovery');
-        assert.equal(waiting.reason, 'waits_after_interruptions');
-        assert.equal(Date.parse(waiting.until), until);
-        assert.equal(
-          waiting.detail,
-          `the wait grows with each interruption: ${interruptions} interrupted attempts. The cause is unknown`,
-        );
         await waitForStarts(project, 'loop', interruptions + 1);
         const next = (await readStarts(project, 'loop')).at(-1)?.time ?? 0;
         const late = next - until;
@@ -133,7 +134,7 @@ describe('crash loop', { concurrency: true }, () => {
         const started = (await readFirst()).attempts[interruptions];
         const launched = Date.parse(started?.startedAt) - until;
         console.log(
-          `the next command is launched ${launched} ms and writes ${late} ms after the wait`,
+          `the next command is launched ${launched} ms and writes ${late} ms after the wait of ${waitMs} ms`,
         );
         assert.ok(launched >= 0, `launched ${launched} ms after the end of the wait`);
         assert.ok(late >= 0 && late < TOLERANCE_MS, `${late} ms after the end of the wait`);

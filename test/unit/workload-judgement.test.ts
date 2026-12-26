@@ -6,6 +6,8 @@ import {
   type Entry,
   type Evidence,
   type Recorded,
+  type Sight,
+  type Start,
 } from '../kill/workload-judgement.ts';
 
 // Gives recorded evidence to the judging part of workload A. It is made up, but close to a real run
@@ -13,6 +15,8 @@ import {
 
 const STARTS = [0.05, 1.55, 3.05, 16.7, 28.3, 49.9];
 const WAITS = [0, 0, 5, 10, 20, 40];
+
+type Attempt = Extract<Entry, { type: 'occurrence' }>['attempts'][number];
 
 /** Undefined: skipped. Otherwise when the first answer with the success was there. */
 type SeenAt = number | undefined;
@@ -35,7 +39,17 @@ function succeeded(due: number, startedAt: readonly number[]): Entry {
   return { type: 'occurrence', due, state: 'succeeded', attempts };
 }
 
-function record(period: number, seconds: number, seen: readonly SeenAt[]): Recorded {
+/** What a command writes at its start. */
+const line = (ledger: string, at: number, due: number): Start => {
+  return { at, due, dueTime: `T${due}`, key: `id-of-${ledger}/T${due}` };
+};
+
+function record(
+  ledger: string,
+  period: number,
+  seconds: number,
+  seen: readonly SeenAt[],
+): Recorded {
   const entries: Entry[] = [];
   const lines: { at: number; due: number; seenAt: number }[] = [];
   for (const [index, seenAt] of seen.entries()) {
@@ -44,14 +58,16 @@ function record(period: number, seconds: number, seen: readonly SeenAt[]): Recor
       entries.push({ type: 'skipped', first: due, last: due });
       continue;
     }
-    const at = Math.max(due, seenAt - seconds - 0.05);
+    // In whole milliseconds, like every recorded time.
+    const at = Math.round(Math.max(due, seenAt - seconds - 0.05) * 1_000) / 1_000;
     entries.push(succeeded(due, [at]));
     lines.push({ at, due, seenAt });
   }
   const sights = lines.map(({ due, seenAt }, index) => {
     return [due, { seenAt, missingAt: seenAt - 0.07, linesAtSuccess: index + 1 }] as const;
   });
-  return { entries, sights: new Map(sights), starts: lines.map(({ at, due }) => ({ at, due })) };
+  const starts = lines.map(({ at, due }) => line(ledger, at, due));
+  return { id: `id-of-${ledger}`, entries, sights: new Map(sights), starts };
 }
 
 function evidence({ medium = {}, completedAfter = 2.1, lastStart = 91.35, change }: Changes = {}) {
@@ -71,15 +87,16 @@ function evidence({ medium = {}, completedAfter = 2.1, lastStart = 91.35, change
   });
   const seenAt = lastStart + completedAfter;
   const culprit: Recorded = {
+    id: 'id-of-culprit',
     entries: [succeeded(0, [...STARTS, lastStart])],
     sights: new Map([[0, { seenAt, missingAt: seenAt - 0.07, linesAtSuccess: 7 }]]),
-    starts: [...STARTS, lastStart].map((at) => ({ at, due: 0 })),
+    starts: [...STARTS, lastStart].map((at) => line('culprit', at, 0)),
   };
   const schedules = new Map([
     ['culprit', culprit],
-    ['fast', record(2, 0.2, fastSeen)],
-    ['medium', record(6, 2, mediumSeen)],
-    ['long', record(30, 10, [14.6, 40.2])],
+    ['fast', record('fast', 2, 0.2, fastSeen)],
+    ['medium', record('medium', 6, 2, mediumSeen)],
+    ['long', record('long', 30, 10, [14.6, 40.2])],
   ]);
   const complete: Evidence = { crashes, schedules, owed: 0 };
   return change ? change(complete) : complete;
@@ -107,7 +124,8 @@ describe('the judgement of workload A', () => {
   test('a target that is missed is only a warning, the limit is not', () => {
     const { problems, missedTarget } = judge(evidence({ medium: { 0: 17.25 } }));
     assert.deepEqual([problems.length, missedTarget.length], [0, 1]);
-    assert.match(problemsOf({ medium: { 0: 25.2 } })[0] ?? '', /medium, due at 0 s.*limit is 25 s/);
+    const late = { 0: 25.2, 12: undefined, 18: undefined, 24: 27.5 };
+    assert.match(problemsOf({ medium: late })[0] ?? '', /medium, due at 0 s.*limit is 25 s/);
   });
 
   test('a result that was saved after the window does not count for it', () => {
@@ -121,16 +139,20 @@ describe('the judgement of workload A', () => {
     const [problem, ...others] = problemsOf({ completedAfter: 6 });
     assert.match(problem ?? '', /the last result, from its start: saved between 5\.93 and 6\.00 s/);
     assert.deepEqual(others, []);
+    // The first line of the command came later than its launch, as the history shows it.
+    const change = withRecord('culprit', () => ({ entries: [succeeded(0, [...STARTS, 91.31])] }));
+    assert.match(problemsOf({ completedAfter: 4.99, change })[0] ?? '', /the last result, from/);
     // The last question without it was asked in time, so nobody knows.
     assert.match(problemsOf({ completedAfter: 5.03 })[0] ?? '', /inconclusive/);
   });
 
   test('a start after a visible success', () => {
     const repeat = withRecord('medium', ({ starts }) => ({
-      starts: [...starts, { at: 51.52, due: 48 }],
+      starts: [...starts, line('medium', 51.52, 48)],
     }));
     assert.deepEqual(problemsOf({ change: repeat }), [
       'medium, due at 48 s: started again at 51.52 s, after its success',
+      'medium, due at 48 s: a start at 51.52 s without an attempt',
     ]);
   });
 
@@ -139,7 +161,194 @@ describe('the judgement of workload A', () => {
       starts: starts.filter(({ due }) => due !== 54),
     }));
     assert.deepEqual(problemsOf({ change: remove }), [
-      'medium, due at 54 s: a success without a start in the file',
+      'medium, due at 54 s: a success without a start of its own in the file',
+    ]);
+  });
+
+  describe('of one due time, in the history and in the ledger', () => {
+    /** Changes the entry, the sight and the starts of one due time. */
+    const story = (
+      ledger: string,
+      due: number,
+      change: (one: { attempts: Attempt[]; starts: Start[]; sight: Sight }) => void,
+    ) =>
+      problemsOf({
+        change: withRecord(ledger, ({ entries, sights, starts }) => {
+          const entry = entries.find((one) => one.type === 'occurrence' && one.due === due);
+          const all = structuredClone(new Map(sights));
+          const sight = all.get(due);
+          assert.ok(entry?.type === 'occurrence' && sight);
+          const attempts = structuredClone([...entry.attempts]);
+          const changed = { attempts, starts: [...starts], sight };
+          change(changed);
+          // An additional line also counts for every success after it.
+          for (const other of all.values()) {
+            if (other !== sight) other.linesAtSuccess += changed.starts.length - starts.length;
+          }
+          return {
+            entries: entries.map((one) => (one === entry ? { ...entry, attempts } : one)),
+            sights: all,
+            starts: changed.starts,
+          };
+        }),
+      });
+    const SUCCESS = 'medium, due at 0 s: a success without a start of its own in the file';
+
+    test('an interrupted attempt before the success is right, with and without a line', () => {
+      const early = { state: 'interrupted', startedAt: 0.05 };
+      assert.deepEqual(
+        story('medium', 0, ({ attempts }) => void attempts.unshift(early)),
+        [],
+      );
+      const withLine = story('medium', 0, ({ attempts, starts, sight }) => {
+        attempts.unshift(early);
+        starts.unshift(line('medium', 0.06, 0));
+        sight.linesAtSuccess += 1;
+      });
+      assert.deepEqual(withLine, []);
+    });
+
+    test('the line of an interrupted attempt is no evidence for the success', () => {
+      const problems = story('medium', 0, ({ attempts, starts }) => {
+        attempts.unshift({ state: 'interrupted', startedAt: 0.05 });
+        starts[0] = line('medium', 0.06, 0);
+      });
+      assert.deepEqual(problems, [SUCCESS]);
+    });
+
+    test('a success whose attempts were all interrupted', () => {
+      const problems = story('medium', 0, ({ attempts }) => {
+        attempts.splice(0, 1, { state: 'interrupted', startedAt: 14.55 });
+      });
+      assert.ok(problems.includes('medium, due at 0 s: succeeded, but its attempts: interrupted'));
+    });
+
+    test('two starts without a kill between them, also before the first answer', () => {
+      for (const at of [54.06, 56.05]) {
+        const problems = story('medium', 54, ({ starts, sight }) => {
+          starts.push(line('medium', at, 54));
+          sight.linesAtSuccess += 1;
+        });
+        assert.deepEqual(problems, ['medium, due at 54 s: 2 starts without a kill between them']);
+      }
+    });
+
+    test('a retry, although none is configured', () => {
+      const problems = story('medium', 0, ({ attempts, starts, sight }) => {
+        attempts.unshift({ state: 'failed', startedAt: 0.05 });
+        starts.unshift(line('medium', 0.06, 0));
+        sight.linesAtSuccess += 1;
+      });
+      assert.deepEqual(problems, [
+        'medium, due at 0 s: succeeded, but its attempts: failed, succeeded',
+      ]);
+    });
+
+    test('a start that no attempt explains', () => {
+      const problems = story('medium', 0, ({ starts, sight }) => {
+        starts.unshift(line('medium', 0.06, 0));
+        sight.linesAtSuccess += 1;
+      });
+      assert.deepEqual(problems, ['medium, due at 0 s: a start at 0.06 s without an attempt']);
+    });
+
+    test('a success that is shown before the command can have ended', () => {
+      const problems = story('medium', 54, ({ sight }) => {
+        Object.assign(sight, { seenAt: 55, missingAt: 54.95 });
+      });
+      assert.deepEqual(problems, ['medium, due at 54 s: a success after 0.95 s of 2 s']);
+    });
+
+    test('a visible success that changes, in a later answer or in the final history', () => {
+      const inAnswer = story('medium', 54, ({ sight }) => void (sight.changedAt = 58));
+      assert.deepEqual(inAnswer, ['medium, due at 54 s: it has changed at 58 s']);
+      const change = withRecord('medium', ({ entries }) => ({
+        entries: entries.map((entry): Entry =>
+          entry.type === 'occurrence' && entry.due === 54
+            ? { type: 'skipped', first: 54, last: 54 }
+            : entry,
+        ),
+      }));
+      const GONE = 'medium, due at 54 s: accepted once, but gone at the end';
+      assert.ok(problemsOf({ change }).includes(GONE));
+      const failed = withRecord('medium', ({ entries }) => ({
+        entries: entries.map((entry): Entry =>
+          entry.type === 'occurrence' && entry.due === 54 ? { ...entry, state: 'failed' } : entry,
+        ),
+      }));
+      const CHANGED = 'medium, due at 54 s: succeeded once, but failed at the end';
+      assert.ok(problemsOf({ change: failed }).includes(CHANGED));
+    });
+
+    test('accepted, and skipped after a kill', () => {
+      const change = (given: Evidence) =>
+        withRecord('medium', ({ sights }) => ({
+          sights: new Map([
+            ...sights,
+            [48, { seenAt: Infinity, missingAt: 48.1, linesAtSuccess: 0 }],
+          ]),
+        }))(given);
+      assert.deepEqual(problemsOf({ medium: { 48: undefined }, change }), [
+        'medium, due at 48 s: accepted once, but gone at the end',
+      ]);
+    });
+
+    test('an interruption without a death of the service', () => {
+      // After the last kill, and between two kills.
+      for (const [due, startedAt] of [
+        [54, 54.01],
+        [36, 36.01],
+      ] as const) {
+        const problems = story('medium', due, ({ attempts }) => {
+          attempts.unshift({ state: 'interrupted', startedAt });
+        });
+        const what = `medium, due at ${due} s: interrupted, although nobody killed the service`;
+        assert.deepEqual(problems, [what]);
+      }
+    });
+
+    test('the key of another due time', () => {
+      const problems = story('medium', 54, ({ starts }) => {
+        starts.splice(-1, 1, { ...line('medium', 54.05, 54), key: 'id-of-medium/T48' });
+      });
+      assert.deepEqual(problems, ['medium, due at 54 s: a start at 54.05 s with a wrong key']);
+    });
+
+    test('a start for a due time that is not in the history', () => {
+      const problems = problemsOf({
+        change: withRecord('medium', ({ starts }) => ({
+          starts: [...starts, line('medium', 58.5, 6)],
+        })),
+      });
+      assert.deepEqual(problems, [
+        'medium, due at 6 s: a start at 58.5 s, but it was never accepted',
+      ]);
+    });
+
+    test('a start while an earlier due time is still unfinished', () => {
+      const problems = story('medium', 54, ({ attempts, starts }) => {
+        attempts.splice(0, 1, { state: 'succeeded', startedAt: 50 });
+        starts.splice(-1, 1, line('medium', 50.01, 54));
+      });
+      assert.ok(
+        problems.includes('medium, due at 54 s: started at 50.01 s, while 48 s was unfinished'),
+      );
+      // Its command needs 2 s, whatever the answers have shown.
+      const early = story('medium', 48, ({ attempts, starts, sight }) => {
+        attempts.splice(0, 1, { state: 'succeeded', startedAt: 52.99 });
+        starts.splice(-2, 1, line('medium', 53, 48));
+        Object.assign(sight, { seenAt: 55, missingAt: 54 });
+      });
+      assert.deepEqual(early, [
+        'medium, due at 54 s: started at 54.05 s, while 48 s was unfinished',
+      ]);
+    });
+  });
+
+  test('a due time that is skipped, although nothing stood in its way', () => {
+    const change = withRecord('long', () => record('long', 30, 10, [14.6, undefined]));
+    assert.deepEqual(problemsOf({ change }), [
+      'long, due at 30 s: skipped, although nothing of it ran for 30.0 s',
     ]);
   });
 
@@ -153,9 +362,17 @@ describe('the judgement of workload A', () => {
   test('another due time, although the interrupted one is still owed', () => {
     const replace = (given: Evidence): Evidence => ({
       ...withRecord('culprit', ({ starts }) => ({
-        entries: [succeeded(27, [91.35])],
+        entries: [
+          succeeded(27, [49.9, 91.35]),
+          {
+            type: 'occurrence',
+            due: 0,
+            state: 'waiting',
+            attempts: STARTS.slice(0, 5).map((at) => ({ state: 'interrupted', startedAt: at })),
+          },
+        ],
         sights: new Map([[27, { seenAt: 93.4, missingAt: 93.3, linesAtSuccess: 7 }]]),
-        starts: starts.map(({ at }, index) => ({ at, due: index < 5 ? 0 : 27 })),
+        starts: starts.map(({ at }, index) => line('culprit', at, index < 5 ? 0 : 27)),
       }))(given),
       owed: 27,
     });

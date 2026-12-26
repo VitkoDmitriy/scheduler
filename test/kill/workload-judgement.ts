@@ -21,6 +21,8 @@ export const HEALTHY = [
   { ledger: 'medium', period: 6, seconds: 2, atLeast: { from: 30, until: 56, results: 4 } },
   { ledger: 'long', period: 30, seconds: 10 },
 ];
+/** How far the clocks of the test and of the containers can be apart. */
+export const CLOCKS_S = 0.05;
 export const CULPRIT = { ledger: 'culprit', period: 3, seconds: 2 };
 
 /** What the answers have shown about one result. */
@@ -31,12 +33,17 @@ export interface Sight {
   missingAt: number;
   /** How many lines the ledger had when it was read after that first answer. */
   linesAtSuccess: number;
+  /** When a later answer no longer fitted: no such occurrence any more, or another success. */
+  changedAt?: number;
 }
 
 /** A line that a command has written at its start. */
 export interface Start {
   readonly at: number;
   readonly due: number;
+  /** As the command got them. */
+  readonly dueTime: string;
+  readonly key: string;
 }
 
 export interface Shown {
@@ -70,8 +77,10 @@ export type Entry =
 
 /** What was recorded about one schedule. */
 export interface Recorded {
+  /** The ID of the schedule. */
+  readonly id: string;
   readonly entries: readonly Entry[];
-  /** By due time. Only what an answer has shown. */
+  /** By due time, every occurrence that an answer has shown. */
   readonly sights: ReadonlyMap<number, Sight>;
   /** All lines of its ledger, which the service cannot see. */
   readonly starts: readonly Start[];
@@ -118,7 +127,9 @@ export function judge({ crashes, schedules, owed }: Evidence): Judgement {
     crashes.length >= fewest && crashes.length <= most,
     `${crashes.length} crashes, not ${fewest} to ${most}`,
   );
-  for (const [ledger, recorded] of schedules) judgeSuccesses(ledger, recorded, check);
+  for (const schedule of [CULPRIT, ...HEALTHY]) {
+    judgeStories(schedule, find(schedule.ledger), crashes, check);
+  }
   const missedTarget: string[] = [];
   const slowest = new Map<string, { results: number; seconds: number; limit: string }>();
   for (const healthy of HEALTHY) {
@@ -135,19 +146,93 @@ export function judge({ crashes, schedules, owed }: Evidence): Judgement {
 
 type Check = (isMet: boolean, what: string) => void;
 
-/** A success needs a start in the file, and nothing of it starts after it was visible. */
-function judgeSuccesses(ledger: string, { entries, sights, starts }: Recorded, check: Check): void {
+/** History and ledger have to tell the same story about every due time. */
+function judgeStories(
+  { ledger, period, seconds }: typeof CULPRIT,
+  { id, entries, sights, starts }: Recorded,
+  crashes: readonly AfterCrash[],
+  check: Check,
+): void {
+  // A new process decides about what was interrupted only when the old one is certainly dead.
+  const lifeOf = (time: number) => crashes.filter(({ decidedAt }) => decidedAt < time).length;
+  const lines = starts.map((start, index) => ({ ...start, index, life: lifeOf(start.at) }));
+
+  /** Not before that, the command of a success can have ended. */
+  const ends = new Map<number, number>();
+
   for (const entry of entries) {
-    if (entry.type !== 'occurrence' || entry.state !== 'succeeded') continue;
-    const { due } = entry;
-    const { seenAt = Infinity, linesAtSuccess: lines = 0 } = sights.get(due) ?? {};
-    // Never seen by the answers: in the window that is a problem of its own, and later it says nothing.
-    if (seenAt === Infinity) continue;
-    const isOwn = (start: Start) => start.due === due;
+    if (entry.type !== 'occurrence') continue;
+    const { due, state } = entry;
     const what = `${ledger}, due at ${due} s`;
-    check(starts.slice(0, lines).some(isOwn), `${what}: a success without a start in the file`);
-    const again = starts.slice(lines).filter(isOwn);
-    check(again.length === 0, `${what}: started again at ${again[0]?.at} s, after its success`);
+    const own = lines.filter((line) => line.due === due);
+    for (const life of new Set(own.map((line) => line.life))) {
+      const count = own.filter((line) => line.life === life).length;
+      check(count === 1, `${what}: ${count} starts without a kill between them`);
+    }
+
+    // No retries are configured, so only a kill can be followed by another attempt.
+    const states = entry.attempts.map((attempt) => attempt.state);
+    const isLastRight =
+      state === 'succeeded'
+        ? states.at(-1) === 'succeeded'
+        : !['succeeded', 'failed'].includes(states.at(-1) ?? '');
+    const isRight = isLastRight && states.slice(0, -1).every((one) => one === 'interrupted');
+    check(isRight, `${what}: ${state}, but its attempts: ${states.join(', ')}`);
+    const lives = entry.attempts.map(({ startedAt }) => lifeOf(startedAt));
+    const isDeath = (life: number, index: number) =>
+      states[index] !== 'interrupted' || (life < crashes.length && life !== lives[index + 1]);
+    check(lives.every(isDeath), `${what}: interrupted, although nobody killed the service`);
+    if (state !== 'succeeded') continue;
+
+    // Without a sight, it was due after the window, or that is a problem of its own there.
+    const { seenAt = Infinity, linesAtSuccess = Infinity } = sights.get(due) ?? {};
+    const last = own.find(({ life }) => life === lives.at(-1));
+    check(last !== undefined, `${what}: a success without a start of its own in the file`);
+    const ran = seenAt - (last?.at ?? -Infinity);
+    check(
+      ran >= seconds - CLOCKS_S,
+      `${what}: a success after ${ran.toFixed(2)} s of ${seconds} s`,
+    );
+    const again = own.find(({ index }) => index >= linesAtSuccess);
+    check(!again, `${what}: started again at ${again?.at} s, after its success`);
+    ends.set(due, (last?.at ?? -Infinity) + seconds);
+    const strange = own.find(({ life }) => !lives.includes(life));
+    check(!strange, `${what}: a start at ${strange?.at} s without an attempt`);
+  }
+
+  const accepted = entries.flatMap((entry) => (entry.type === 'occurrence' ? [entry] : []));
+  for (const [due, { seenAt, missingAt, changedAt }] of sights) {
+    const what = `${ledger}, due at ${due} s`;
+    const entry = accepted.find((one) => one.due === due);
+    check(entry !== undefined, `${what}: accepted once, but gone at the end`);
+    const isKept = seenAt === Infinity || !entry || entry.state === 'succeeded';
+    check(isKept, `${what}: succeeded once, but ${entry?.state} at the end`);
+    check(changedAt === undefined, `${what}: it has changed at ${changedAt} s`);
+    // One after the other: nothing later starts while this one was certainly not finished.
+    const end = Math.max(missingAt - CLOCKS_S, ends.get(due) ?? -Infinity);
+    const early = lines.find((line) => line.due > due && line.at < end);
+    const other = `${ledger}, due at ${early?.due} s`;
+    check(!early, `${other}: started at ${early?.at} s, while ${due} s was unfinished`);
+  }
+
+  const newest = Math.max(...accepted.map(({ due }) => due));
+  for (const { due, at, dueTime, key } of lines) {
+    const what = `${ledger}, due at ${due} s: a start at ${at} s`;
+    check(key === `${id}/${dueTime}`, `${what} with a wrong key`);
+    // What is newer than the history was read after it.
+    const isKnown = due > newest || accepted.some((entry) => entry.due === due);
+    check(isKnown, `${what}, but it was never accepted`);
+  }
+
+  for (const entry of entries) {
+    if (entry.type !== 'skipped') continue;
+    // Skipped only if the next due time came before this one could be accepted.
+    const { last: due } = entry;
+    const before = accepted.filter((one) => one.due < due).map((one) => sights.get(one.due));
+    const freeFrom = Math.max(due, ...before.map((sight) => sight?.seenAt ?? Infinity));
+    const free = due + period - freeFrom;
+    const what = `${ledger}, due at ${due} s: skipped`;
+    check(free <= SPARE_S, `${what}, although nothing of it ran for ${free.toFixed(1)} s`);
   }
 }
 
@@ -328,18 +413,16 @@ function judgeGrowth(
 }
 
 /** What is owed after the last crash completes by itself. */
-function judgeCompletion({ entries, sights, starts }: Recorded, owed: number, check: Check): void {
+function judgeCompletion({ entries, sights }: Recorded, owed: number, check: Check): void {
   const last = entries.find((entry) => entry.type === 'occurrence' && entry.due === owed);
   const sight = sights.get(owed);
-  const start = starts.findLast(({ due }) => due === owed);
-  if (last?.type !== 'occurrence' || !sight || !start) {
+  const success = last?.type === 'occurrence' ? last.attempts.at(-1) : undefined;
+  if (!success || !sight) {
     check(false, `the last result, due at ${owed} s, was never seen`);
     return;
   }
-  // The end of the command says nothing about when its result was saved.
-  const late = describeLate(sight, start.at, COMPLETED_S);
+  // The end of the command says nothing about when its result was saved, and its first line only
+  // comes some time after the launch.
+  const late = describeLate(sight, success.startedAt, COMPLETED_S);
   check(!late, `the last result, from its start: ${late}`);
-  const states = last.attempts.map(({ state }) => state);
-  const isRight = states.slice(0, -1).every((state) => state === 'interrupted');
-  check(isRight && last.state === 'succeeded', `the last result: ${states.join(', ')}`);
 }
