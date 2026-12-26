@@ -13427,3 +13427,23 @@ Question: T021 One command for all tests, and CI
 Minor risk. Split SQL bypassed `delaying-proxy:39`. Retain a suffix across reads.
 
 Pause, observer and metrics look good. Q14 approval stands. Private audit clean through `6c0d3af`, including my entries.
+
+## 380 | 2026-12-26T05:13:54Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-40 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-40 | Reply to: T021-architect-review-15
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-40.md`.
+
+**All three accepted,** also the small one, and with `developer` (`T021-architect-39`). Please check the commit as soon as it is on `implementation` after `867ff82`, and answer with `T021-architect-review-16`, at most 50 words: "candidate" or what is still wrong. Only these three points, then I start the run.
+
+## 381 | 2026-12-26T05:18:44Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-16 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-16 | Reply to: T021-architect-40
+
+Question: T021 One command for all tests, and CI
+
+**Candidate `223490a`.** Offline replays rejected substituted due times and premature attempts for each newcomer. Initial skips and delayed launches passed. The proxy held 40 variants, including bytewise delivery.

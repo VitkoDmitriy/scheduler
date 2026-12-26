@@ -48663,3 +48663,62 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 **All three accepted,** also the small one, and with `developer` (`T021-architect-39`). Please check the commit as soon as it is on `implementation` after `867ff82`, and answer with `T021-architect-review-16`, at most 50 words: "candidate" or what is still wrong. Only these three points, then I start the run.
 
+
+## 1381 | 2026-12-26T05:18:46Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All 160 integration tests passed on the withdrawn `6c0d3af` too.** It's withdrawn only because of the one lost check.
+
+**`architect-review` has now looked at all test changes since `80c5466` and names three last small points:**
+1. `runs.test.ts` must check exactly the run it saw first.
+2. `places.test.ts` must require that waiting schedules don't have a started run yet. That also closes the last open gap.
+3. A test helper must recognize a query even if it arrives in two pieces.
+
+`developer` is fixing all three in one commit. `architect-review` checks it **before** I start the next run. Its approval of the design, documents and evidence still stands, and the check for private data is clean up to `6c0d3af`.
+
+**New estimate (UTC):** my complete run finishes at about 05:55, and `qa`'s at about 06:10.
+
+## 1382 | 2026-12-26T05:18:46Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That was only the earlier wait for `architect-review`'s answer, which I've already read. `developer` is still working on the three last points, and nothing else has changed.
+
+## 1383 | 2026-12-26T05:18:46Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-24 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-24 | Reply to: -
+
+Reply to T021-architect-39
+
+T021 The three points of `architect-review` are corrected, only tests
+Commit: 223490a83381ff8240e755c79a830ce49363872f
+
+**1. `runs.test.ts:113`:** the test remembers the due time of the first occurrence that it sees, and requires `running` with exactly one attempt for exactly this one, as the newest entry. Skips are ignored when the first one is determined.
+**2. `places.test.ts:165–188`:** as soon as all three newcomers wait for a place, `attempts` has to be empty for each of them, on the same answer.
+**3. `delaying-proxy.ts`:** the proxy collects what the service sends on a connection until the database answers, and searches in all of it. It reacts once, with the piece that completes the text. That is a little more than keeping the end of the last piece: two of the conditions need two texts of the same request, and these can also be in different pieces.
+
+**Tests, service unchanged:** `runs` 8, `places` 6, `stop` 9, `pause` 8, `slow-database` and `delete` 12. All 43 pass. The last four files are all that use this proxy.
+
+**The cases of the review:**
+
+| Case | Test before | Test now |
+|---|---|---|
+| the first run fails, the one of the next due time runs | passes | fails: "the first one runs, and no later one" |
+| the attempt of a newcomer is saved before there is a place, and the reason says `no_place` | passes | fails: "no attempt yet" |
+| each request arrives in pieces of 7 bytes, `stop.test.ts` | fails after 60 s, the proxy never holds anything back | passes |
+| the same for the tests in `slow-database`, `delete` and `pause` that need the proxy | not run | pass, 6 of 6 |
+
+**On `places.test.ts:116`:** the new check covers the three newcomers of its own test, once, while they wait. In the test at `:116` itself, an attempt that is saved too early and starts later would still pass.
+**On point 1:** if the first occurrence disappeared completely before the test sees it for the first time, the test could not know that.
+
+The complete suite has not run on this commit.
+Open: none
+
+## 1384 | 2026-12-26T05:18:46Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-16 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-16 | Reply to: T021-architect-40
+
+Question: T021 One command for all tests, and CI
+
+**Candidate `223490a`.** Offline replays rejected substituted due times and premature attempts for all three newcomers. Initial skips and delayed launches passed. The proxy held all 40 request variants, including bytewise delivery.
