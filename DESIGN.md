@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next. It gives the whole picture on a few pages. Each decision has its own file with the options, the reasons, the evidence and all details. **If this page and a decision file differ, the decision file counts.**
 
-**Status:** Q01 to Q13 and Q15 are decided. The service is complete, what it lacks is under [Known limits](#known-limits). Open: Q14, the final review. The [decision index](llm-log/commits.md) links every decision to its discussion and commit. Words with a fixed meaning are in the [glossary](GLOSSARY.md).
+**Status:** Q01 to Q13 and Q15 are decided. The service is complete, what it lacks is under [Known limits](#known-limits). Open: Q14, the final review. The [decision index](llm-log/commits.md) links every decision to its discussion and commit. Words with a fixed meaning are in the [glossary](GLOSSARY.md). "The lead engineer" is the author of this submission, who made every decision. "The team" are the AI agents that did the research, the code and the reviews.
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3: agent time doesn't count as working time, an existing engine is allowed if this document gives the reasons, and killing and restarting the application process is enough.
 
@@ -37,6 +37,24 @@ flowchart LR
 4. **Recover.** After a restart, every attempt without a saved result is marked as interrupted, and the same due time gets a new attempt with the same key.
 
 **PostgreSQL holds the only truth.** The service keeps nothing in memory that a restart would need, except results that it can't save because the database is away. Every decision about a schedule is one short transaction. It first makes sure that this service is still the owner, then locks the schedule, and only then reads its state. That settles what a lost answer or a COMMIT in doubt has left open.
+
+## Where to find it in the code
+
+About 5,000 lines of TypeScript in `src/`. Begin with `engine.ts`, which has the loop and the four steps above, and `runs.ts`, which has the transaction of each step. The tables are in [001_initial.sql](migrations/001_initial.sql), with their rules as constraints.
+
+| Part | Code in `src/` | Decided in | Tests |
+|---|---|---|---|
+| **The loop:** which run starts next, recovery | `engine.ts`, `turns.ts`, `waiting-order.ts` | Q03, Q07, Q15 | `runs`, `places`, [`kill`](test/kill/kill.test.ts) |
+| **Changes of state,** each in one transaction | `runs.ts`, `schedules.ts`, `skipped.ts`, `retries.ts` | Q02 to Q05 | `kill`, `pause`, `delete`, `retries`, `late-commit` |
+| **When something is due** | `cron.ts`, `due-times.ts`, `gaps.ts`, `gap-counter.ts` | Q09 | `cron`, `due-times`, `gaps` |
+| **Processes:** launch, time limit, clean-up | `commands.ts`, `time-limit.ts`, `clean-up.ts`, `killer.ts`, `launch-failures.ts`, `start-check.ts` | Q07 | `launch`, `time-limit`, `isolation` |
+| **Crash loops:** the rules, and what they need from the database | `crash-loops.ts`, `interruptions.ts` | Q08 | `crash-loop`, `crash-loops`, [`workload`](test/kill/workload.test.ts) |
+| **Database:** limits, the lock of the owner, migrations | `db/` | Q08-2 | `ownership`, `slow-database`, `migrations` |
+| **History and output** | `history.ts`, `output.ts`, `outputs.ts` | Q10 | `output`, `runs` |
+| **HTTP:** routes, checks of the input, errors, metrics | `http/`, `request-keys.ts`, `counters.ts` | Q11, Q12 | `http`, `schedules`, `request-keys`, `export-import`, `metrics` |
+| **Start and stop** | `main.ts`, `config.ts` | Q08-2 | `start`, `stop`, `compose-restart` |
+
+The tests are in `test/kill/`, `test/integration/` (the real service in containers) and `test/unit/`. The chaos mode is in `test/chaos/`. Each check that a decision requires has an identifier, such as O8. The list of [mandatory checks](docs/tasks/mandatory-checks.md) says which ticket covers it, and the [decision index](llm-log/commits.md) which commits belong to it.
 
 ## The decisions
 
@@ -80,11 +98,13 @@ Once a pause or deletion is confirmed, no command of this schedule is launched a
 
 A command can take down the service each time it runs, for example by using up the memory. Without protection, healthy commands that need longer than the time between two crashes never finish.
 
+**This goes beyond the brief.** The lead engineer made it a requirement. The problem comes from the guarantee itself: every restart runs the harmful command again. The simple solution, only growing waits, missed the limits in 5 of 45 runs, so a few rules were added. They are pure functions in `crash-loops.ts`, called R3d there and in the evidence, and can be replaced without touching the rest.
+
 - **Commands run out of memory before the service does,** as far as Linux follows our hint. This is best effort and isolates nothing.
-- **Whoever is interrupted repeatedly waits longer and longer,** 5, 10, 20 s and so on, and such schedules take turns, with a few exceptions so that nobody waits forever for others. In the test workload, that made 5 or 6 crashes out of 40 or 41 [M].
+- **Whoever is interrupted repeatedly waits longer and longer,** 5, 10, 20 s and so on, and such schedules take turns, with a few exceptions so that nobody waits forever for others. In the test workload, that made 5 or 6 crashes out of 40 or 41 (measured).
 - **A suspect is not the culprit.** The service says who was interrupted, never who caused it.
 
-**Known exception, approved by the lead engineer:** while the crashes go on and nobody steps in, a healthy command can starve. Once they stop, everything that is owed runs by itself. The [README](README.md#when-the-service-keeps-crashing) says what an operator can do.
+**Known exception, approved by the lead engineer:** while the crashes go on and nobody steps in, a healthy command can starve. Once they stop, everything that is owed runs by itself. The [Operations](docs/operations.md#when-the-service-keeps-crashing) says what an operator can do.
 
 **17 s is a target, not a guarantee.** One healthy command of 2 s should have its result within 17 s in this workload. That depends on milliseconds and on how fast the service restarts, and was missed on the real service, once with 24.28 s until the end of the command, under load. So CI shows a miss as a warning. 25 s and 5 to 10 crashes are hard bounds, and correctness is never only a warning. [Details](docs/decisions/q08-crash-loops.md), [ADR 0009](docs/adr/0009-growing-waits-after-repeated-crashes.md), [hard bounds](docs/evidence/q08-crash-loop/hard-bound/README.md)
 
@@ -94,7 +114,7 @@ Croner reads the expressions: five fields with numbers, `*`, lists, ranges and s
 
 ### History and output (Q10)
 
-The history is kept for good. Of the output, the last 8 KiB of stdout and of stderr are kept for the latest 100 completed attempts of a schedule. A schedule that runs every second needs roughly 9 GiB a year by estimate [C], without a fixed ceiling. [Details](docs/decisions/q10-history-and-output.md)
+The history is kept for good. Of the output, the last 8 KiB of stdout and of stderr are kept for the latest 100 completed attempts of a schedule. A schedule that runs every second needs roughly 9 GiB a year (calculated), without a fixed ceiling. [Details](docs/decisions/q10-history-and-output.md)
 
 ### HTTP contract, health and metrics (Q11)
 
@@ -123,7 +143,7 @@ One loop asks every 200 ms and at once after a change. Sleeping until the next k
 | **Accept a due time only when a place is free** (Q03-R1) | Starts were not sooner, and a waiting due time could be lost in a crash |
 | **End a command by its process group** | A process in a new session survives and overlaps with the next attempt |
 | **Give up after three crashes** | Drops accepted work because of somebody else's crash |
-| **A fairer order after crashes** (AR) | The only one that breaks all known cycles of starvation, on paper. Never built, and it would have reopened Q06 |
+| **A fairer order after crashes** (called AR in the evidence) | The only one that breaks all known cycles of starvation, on paper. Never built, and it would have reopened Q06 |
 
 ## Known limits
 
@@ -132,6 +152,8 @@ One loop asks every 200 ms and at once after a change. Sleeping until the next k
 - **Results that aren't saved yet are lost if the service dies during a database outage, or right after it.** The commands then run again with the same key.
 - **A healthy command can starve** during a crash loop that nobody ends.
 - **Memory, processor, disk and network are shared.** One command can slow down or harm the others.
+- **Very many cron schedules on a slow machine can keep the service from getting ready.** At the start, one transaction locks all schedules and calculates the due times outside UTC again. PostgreSQL ends it after 5 s, and the next try begins from zero. `qa` measured it with 29,999 schedules, the most that are possible: 1.4 s for the whole start on the Mac, but no success in 10 tries with a quarter of a processor. With more processor it was ready after 1.2 s, and no schedule was lost or changed.
+- **A clock that jumps ahead and is corrected later leaves out due times,** because what is decided stays. [Details](docs/decisions/q09-cron.md#what-we-will-do)
 - **The history only grows.** Somebody has to watch the disk.
 - **Tested** on one Mac with Docker Desktop, and on native Linux in CI as far as [its record](docs/evidence/q13-failure-checks/ci/README.md) says. Not tested: rootless Docker, remapped users, SELinux.
 

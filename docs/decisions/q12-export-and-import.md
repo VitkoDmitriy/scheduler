@@ -19,7 +19,7 @@
 - **A repeat and a second import are different things.** With the same [`Idempotency-Key`](q11-http-contract.md) and the same bytes, the original answer comes back and nothing is created. With a new key or none, the same document creates independent copies.
 - **Each environment has its own identities.** The key of a run contains the ID of the schedule. With new IDs, a receiver never mistakes the work of one environment for the work of the other.
 
-**Unfinished work stays where it is.** There is no automatic move and no handover between two running environments. The [README](../../README.md#export-and-import) describes how to move by hand.
+**Unfinished work stays where it is.** There is no automatic move and no handover between two running environments. The [Operations](../operations.md#export-and-import) describes how to move by hand.
 
 ## Why
 

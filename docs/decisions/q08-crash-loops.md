@@ -32,7 +32,7 @@ First, when a protection is good enough (Q08-1, [below](#how-it-was-judged-q08-1
 
 **3. What stays exactly as it was.** Accepted work is never dropped. Attempts never overlap. A crash uses up no retry. Nothing runs again after its success is saved, and a saved failure is followed only by its planned retries. Same key, same due time, complete history. Pause and deletion work during every wait. **Once the crashes stop and the database is there, everything that is owed runs by itself, without an operator.**
 
-**4. The status says why something waits:** a fixed code, the number of interruptions, and the end of the wait if it is known. `/metrics` has the number of schedules that wait for this reason and the age of the oldest unfinished interrupted occurrence. What to do then is in the [README](../../README.md#when-the-service-keeps-crashing).
+**4. The status says why something waits:** a fixed code, the number of interruptions, and the end of the wait if it is known. `/metrics` has the number of schedules that wait for this reason and the age of the oldest unfinished interrupted occurrence. What to do then is in the [Operations](../operations.md#when-the-service-keeps-crashing).
 
 ### What this changes in earlier decisions
 

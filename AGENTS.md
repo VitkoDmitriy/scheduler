@@ -1,3 +1,11 @@
+## Working on this repository
+
+- Begin with [README.md](README.md), then [DESIGN.md](DESIGN.md), which says where to find what in the code. If DESIGN.md and a file in `docs/decisions/` disagree, the decision file counts.
+- Before a commit: `npm run check` and `npm test`. After a change of behavior also `npm run test:all`, which needs Docker and about 15 minutes.
+- Don't edit `llm-log/`, except for adding entries, and don't rewrite the history of Git.
+
+**Everything below was written for the agents that built this project.** It names roles, branches, scripts and folders that exist only on the machine where that happened. It stays as a record of how the work was done.
+
 ## Agent skills
 
 ### Issue tracker

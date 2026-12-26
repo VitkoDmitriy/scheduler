@@ -93,7 +93,7 @@ The last case needs a second instance and a broken network at the same time. We 
 |---|---|
 | A second service that starts by mistake changes nothing while the first one has its lock | "Never two at the same time." That would need the old commands to stop at the moment the lock is lost, wherever they run |
 
-**To replace an instance on purpose:** stop the old one, wait until its container is gone, then start the new one. Never start the new one first. The [README](../../README.md#stopping-updates-and-outages) has the steps.
+**To replace an instance on purpose:** stop the old one, wait until its container is gone, then start the new one. Never start the new one first. The [Operations](../operations.md#stopping-updates-and-outages) has the steps.
 
 ### Time limits
 

@@ -241,7 +241,7 @@ The same messages carry the correction to Q02. It has its own decision ID, Q02-R
 - **Disagreement, decided by the lead engineer:** `architect-review` preferred a switch with always 2 retries.
 - **Position changed in the reviews:** `architect` first preferred that a newer due time ends the wait.
 - **Evidence:** [retries](../docs/evidence/q04-retries/README.md), [COMMIT in doubt](../docs/evidence/q04-commit-in-doubt/README.md).
-- **Recorded in:** [DESIGN.md, Retries and backoff](../DESIGN.md#retries-and-backoff-q04), [README.md](../README.md#retries), [ADR 0003](../docs/adr/0003-schedule-stays-busy-while-a-retry-waits.md), [ADR 0004](../docs/adr/0004-lock-the-schedule-first.md), [GLOSSARY.md](../GLOSSARY.md).
+- **Recorded in:** [DESIGN.md, Retries and backoff](../DESIGN.md#retries-and-backoff-q04), [API details](../docs/api.md#retries), [ADR 0003](../docs/adr/0003-schedule-stays-busy-while-a-retry-waits.md), [ADR 0004](../docs/adr/0004-lock-the-schedule-first.md), [GLOSSARY.md](../GLOSSARY.md).
 
 ## Q02-R2
 
@@ -303,7 +303,7 @@ The same messages carry two revisions with their own decision IDs and commits: Q
 - **Not reviewed or reproduced:** the experiment for point 2 (`races.py`) was run by `architect` only.
 - **Positions changed in the reviews:** `architect-audit` first preferred that a pause cancels retries, and accepted one launch after a confirmation.
 - **Evidence:** [pause, resume and delete](../docs/evidence/q05-pause-delete/README.md).
-- **Recorded in:** [DESIGN.md, Pause, resume and delete](../DESIGN.md#pause-resume-and-delete-q05), [README.md](../README.md#pause-resume-and-delete), [ADR 0005](../docs/adr/0005-pause-holds-owed-work-delete-ends-it.md), [GLOSSARY.md](../GLOSSARY.md).
+- **Recorded in:** [DESIGN.md, Pause, resume and delete](../DESIGN.md#pause-resume-and-delete-q05), [API details](../docs/api.md#pause-resume-and-delete), [ADR 0005](../docs/adr/0005-pause-holds-owed-work-delete-ends-it.md), [GLOSSARY.md](../GLOSSARY.md).
 
 ## Q02-R3
 
@@ -441,7 +441,7 @@ The same messages carry a revision with its own decision ID and commit: [Q03-R2]
 - **Positions of the reviewers:** `architect-review` preferred 4 places, `architect-audit` 8.
 - **Withdrawn on the way:** cgroups as an additional protection, a pool of numbers, a process prepared for the clean-up, 6 hours as the default.
 - **Evidence:** [cleaning up](../docs/evidence/q07-commands/README.md), [boundaries](../docs/evidence/q07-boundaries/README.md) with [v6](../docs/evidence/q07-boundaries/proposal-v6.md), [places, limits and causes](../docs/evidence/q07-places/README.md) with [v8](../docs/evidence/q07-places/proposal-v8.md).
-- **Recorded in:** [DESIGN.md, Running commands](../DESIGN.md#running-commands-q07), [ADR 0007](../docs/adr/0007-one-user-number-per-schedule.md), [README.md](../README.md#what-a-command-can-rely-on), [GLOSSARY.md](../GLOSSARY.md).
+- **Recorded in:** [DESIGN.md, Running commands](../DESIGN.md#running-commands-q07), [ADR 0007](../docs/adr/0007-one-user-number-per-schedule.md), [API details](../docs/api.md#what-a-command-can-rely-on), [GLOSSARY.md](../GLOSSARY.md).
 
 ## Q03-R2
 
@@ -526,7 +526,7 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **Accepted afterwards by the lead engineer** ([architect.md](architect.md) 640): 503 before the first ownership with the port open, as long as nothing protected happens before, and the immediate end if another instance has taken over. **Required in addition:** the end of the old instance and of its commands is tested (O13), and the remaining overlap is documented.
 - **Disagreement:** `architect-review` preferred the lock on a file, `architect-audit` the lock in the database or none. Shown to the lead engineer.
 - **Evidence:** [live runs](../docs/evidence/q08-shutdown/README.md), one each, not reproduced.
-- **Recorded in:** [DESIGN.md](../DESIGN.md#stopping-database-outage-and-a-second-instance-q08-2), [README.md](../README.md#stopping-updates-and-outages), [T018](../docs/tasks/T018-ownership-outage.md), [T024](../docs/tasks/T024-shutdown.md), [mandatory checks](../docs/tasks/mandatory-checks.md#stopping-outage-and-ownership).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#stopping-database-outage-and-a-second-instance-q08-2), [Operations](../docs/operations.md#stopping-updates-and-outages), [T018](../docs/tasks/T018-ownership-outage.md), [T024](../docs/tasks/T024-shutdown.md), [mandatory checks](../docs/tasks/mandatory-checks.md#stopping-outage-and-ownership).
 
 ## Q08
 
@@ -552,7 +552,7 @@ It was discussed together with Q07, so its messages are in the table of [Q07](#q
 - **What `architect-audit` contributed:** the simulator, the first memory experiment, and the check of the test service.
 - **Where `architect` was wrong:** it told the lead engineer that 3 of 18 groups of the repetition were left, but there were 5. It used the wrong variant of R3e in one calculation, found by `architect-review`. Its short question (692) named one exception, but not that the 17 s margin is small enough to be missed on a slower machine. The restatement (723) does.
 - **Evidence:** [comparison](../docs/evidence/q08-crash-loop/decision/README.md), [measured version and results](../docs/evidence/q08-crash-loop/measured/README.md), [starvation](../docs/evidence/q08-crash-loop/starvation/README.md).
-- **Recorded in:** [DESIGN.md](../DESIGN.md#crash-loops-q08), [ADR 0009](../docs/adr/0009-growing-waits-after-repeated-crashes.md), [README.md](../README.md#when-the-service-keeps-crashing), [T017](../docs/tasks/T017-crash-loop.md), [T025](../docs/tasks/T025-memory-score.md), [mandatory checks](../docs/tasks/mandatory-checks.md#crash-loops).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#crash-loops-q08), [ADR 0009](../docs/adr/0009-growing-waits-after-repeated-crashes.md), [Operations](../docs/operations.md#when-the-service-keeps-crashing), [T017](../docs/tasks/T017-crash-loop.md), [T025](../docs/tasks/T025-memory-score.md), [mandatory checks](../docs/tasks/mandatory-checks.md#crash-loops).
 
 ## Q08-R1
 
@@ -614,7 +614,7 @@ How long a proof of ownership counts, and what a single service does until it no
 - **Disagreement:** `architect-audit` first wanted to accept more syntax and to check time zones against the list of Node.js. That list lacks valid names such as `Europe/Kyiv`. It accepted both changes.
 - **Found while recording:** a fixed time in a gap that ends at midnight has no run on that day (Nuuk). `architect-review` had measured it, and `architect` had not mentioned it to the lead engineer before the decision.
 - **Evidence:** [overview](../docs/evidence/q09-cron/README.md).
-- **Recorded in:** [DESIGN.md](../DESIGN.md#cron-intervals-and-time-zones-q09), [README.md](../README.md#when-a-schedule-is-due), [T013](../docs/tasks/T013-cron.md).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#cron-intervals-and-time-zones-q09), [API details](../docs/api.md#when-a-schedule-is-due), [T013](../docs/tasks/T013-cron.md).
 
 ## Q10
 
@@ -634,7 +634,7 @@ How long a proof of ownership counts, and what a single service does until it no
 - **Decision:** the history stays as long as the database. The last 8 KiB of stdout and stderr each, for the latest 100 completed attempts of a schedule.
 - **Conditions of the lead engineer:** bounded memory. Truncated, incomplete, expired, unavailable and empty are told apart. Growth and its limits in DESIGN.md, what it means for operation in README.md.
 - **Evidence:** [end of the output](../docs/evidence/q10-output/README.md), [growth](../docs/evidence/review-archive/q10/growth/README.md), measured once.
-- **Recorded in:** [DESIGN.md](../DESIGN.md#history-and-output-q10), [README.md](../README.md#history-and-output), [GLOSSARY.md](../GLOSSARY.md), [T014](../docs/tasks/T014-output.md).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#history-and-output-q10), [Operations](../docs/operations.md#history-and-output), [GLOSSARY.md](../GLOSSARY.md), [T014](../docs/tasks/T014-output.md).
 
 ## Q07-R1
 
@@ -663,7 +663,7 @@ How long a proof of ownership counts, and what a single service does until it no
 - **Disagreement:** optional or required. Shown to the lead engineer, who chose optional.
 - **Changed since Q07:** which schedules block places is shown in the list of schedules, not in the metrics, which only count them.
 - **Evidence:** [analysis](../docs/evidence/review-archive/q11/create/README.md) on paper. Not tested yet.
-- **Recorded in:** [DESIGN.md](../DESIGN.md#http-contract-health-and-metrics-q11), [README.md](../README.md#creating-a-schedule-safely), [GLOSSARY.md](../GLOSSARY.md), [T016](../docs/tasks/T016-http-contract.md), [T023](../docs/tasks/T023-health-metrics.md).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#http-contract-health-and-metrics-q11), [API details](../docs/api.md#creating-a-schedule-safely), [GLOSSARY.md](../GLOSSARY.md), [T016](../docs/tasks/T016-http-contract.md), [T023](../docs/tasks/T023-health-metrics.md).
 
 ## Q12
 
@@ -679,7 +679,7 @@ How long a proof of ownership counts, and what a single service does until it no
 - **Decision:** definitions only. An import creates new schedules with new IDs, all paused, all or nothing, up to 1 MiB.
 - **Clarifications of the lead engineer:** a repeat with the original key recovers the original outcome, and an intentional import with a new key may create copies. Document the limits of moving, the risk of two active sets, and secrets in plain text. No automatic migration, no handover between running environments.
 - **Evidence:** [analysis](../docs/evidence/review-archive/q12/import/README.md) on paper. Not tested yet.
-- **Recorded in:** [DESIGN.md](../DESIGN.md#export-and-import-q12), [README.md](../README.md#export-and-import), [T015](../docs/tasks/T015-export-import.md).
+- **Recorded in:** [DESIGN.md](../DESIGN.md#export-and-import-q12), [Operations](../docs/operations.md#export-and-import), [T015](../docs/tasks/T015-export-import.md).
 
 ## Q13
 

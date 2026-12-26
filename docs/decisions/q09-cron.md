@@ -45,6 +45,10 @@ So a caller must not wait for the number. `scheduler_skipped_due_times_total` co
 
 **What is saved stays.** Accepted due times and gaps are never calculated again. New time zone data affects only what isn't decided yet. For that, the next due time is calculated again at every start. **One known limitation, accepted by the lead engineer:** if a long gap is still being counted when the service is ended, and it comes back with other time zone data, `dueTimes` of this gap is counted by the new data and can be wrong. **How far off is not bounded.** In the calculated examples it was 2,760 instead of 2,820, and in another one no due time was left at all, so the number stays unknown for good. First and last due time and the reason were saved before and stay right. The number is only shown, in the history and in the total of `/metrics`. No decision about a start, a retry or a recovery uses it.
 
+**Two consequences of "what is saved stays":**
+- **New time zone data can run the same appointment twice.** A daily run at 02:30 is finished. Then the service restarts with new data, by which this day's 02:30 is a later moment that is still ahead. That is a new due time, with another key, so the key doesn't reveal the repeat. Very rare: the new data has to change that very day.
+- **A clock that jumps ahead leaves out due times.** An hourly schedule has run at 11:00. At 11:20 the clock jumps to 13:20: the run of 13:00 starts at once, and 12:00 is recorded as skipped. If the clock is then corrected, nothing runs at the real 12:00 and 13:00, and the next run is at 14:00. Nothing runs twice. This follows from the code and was not tested.
+
 ## Why
 
 The lead engineer approved the library, the syntax, the rules for clock changes and the anchored intervals, and asked to keep fixed times and steps apart, to decide with the calculation of the library instead of `match()`, and to keep long counts off the critical path.
