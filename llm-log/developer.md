@@ -9042,3 +9042,31 @@ So that the old tests could be judged, I added a wait at the critical place: in 
 **Tests:** `check`, 99 unit tests, all seven defects still fit. `compose-restart` 1/1, `places` 6/6. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
 
 Open: none.
+
+## 780 | 2026-12-26T01:59:20Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-10 | Reply to: -
+
+Reply to: T007-architect-05 (point 6), T007-architect-06, T023-architect-03, T026-architect-01
+
+**T018, the last `confirm()` before the COMMIT has a test: DONE**
+Commit: fca2047ddec366a345712744a57092be8a06e68a
+
+Only `ownership.test.ts`. **"lost during a decision: the due time is not accepted":**
+1. A decision has begun: the service is just saving that a due time is accepted. A trigger holds this one statement until the test lets it go on.
+2. Meanwhile the service loses its lock to somebody else, and says so in `/healthz`.
+3. The statement goes on and ends. **Nothing may be accepted,** although the decision began while the service was the owner.
+4. Once the lock is back, the same schedule is accepted again, starts once and with its own key.
+
+If the decision has ended before the lock is lost, or the lock is back too early, the test says `inconclusive`.
+
+**Without this last `confirm()`:** the test fails, "nothing was accepted": the due time was accepted although the lock was lost.
+
+**Different from the steps of `architect-review`:** a trigger holds the decision, not a proxy. It holds exactly this one statement of this one schedule, and the test sees in the database that it is waiting. The trigger turns off the time limit of the database for this one transaction. Otherwise the limit could end it, and nothing would be accepted for the wrong reason.
+
+**The message for the case that nobody can observe** (T023-architect-03, the test without the database): if one more start than expected is in the ledger, it now also says that a launch before the outage could have needed more than 500 ms for its first line. The check is unchanged.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. `ownership.test.ts` 17/17. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
+
+Open: none.
