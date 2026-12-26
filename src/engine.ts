@@ -20,8 +20,8 @@ const SIGN_OF_LIFE_EVERY_MS = 1_000;
 const KILL_REPORT_MS = 100;
 /** How often a stop looks whether everything has ended. */
 const STOP_LOOK_EVERY_MS = 20;
-/** After a launch that failed for lack of resources or for an unknown reason. */
-const LAUNCH_AGAIN_AFTER_MS = 1_000;
+/** After a start that did not work, but can work later. Meanwhile, others have a chance. */
+const START_AGAIN_AFTER_MS = 1_000;
 
 /** What keeps an accepted occurrence from starting. */
 export type Obstacle = 'last_run_not_cleaned_up' | 'waits_after_interruptions' | 'no_place';
@@ -76,8 +76,8 @@ export class Engine {
   /** Suspects that are being started or are running, until their result is saved (Q08). */
   readonly #suspects = new Set<string>();
   /**
-   * Resolved when something has changed that can allow a start. Never after an error or without a
-   * change: work that cannot be done would then keep the loop busy.
+   * Resolved when something has changed that can allow a start. Never without a change, and after an
+   * error only if its schedule waits: work that cannot be done would then keep the loop busy.
    */
   #change = Promise.withResolvers<void>();
   /** The latest attempt that this process has decided on, by schedule. */
@@ -335,7 +335,6 @@ export class Engine {
         return;
       }
       if ('permanentReason' in outcome) {
-        this.#leavePlace(scheduleId);
         await this.#handleLaunchFailure(scheduleId, attemptId, outcome);
         // Saved like a result, so the next due time or another suspect can follow.
         if (outcome.permanentReason) this.#change.resolve();
@@ -364,6 +363,11 @@ export class Engine {
     } catch (error) {
       // Nothing was started. The next look decides again.
       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
+      // Refused only for this schedule. If the database is away, nobody else could start either.
+      const isRefused = !(error instanceof DatabaseUnavailable);
+      if (isRefused && this.#places.get(scheduleId) === 'reserved') {
+        await this.#letOthersGoFirst(scheduleId);
+      }
     } finally {
       this.#busy.delete(scheduleId);
       this.#suspects.delete(scheduleId);
@@ -409,16 +413,23 @@ export class Engine {
   ): Promise<void> {
     this.#log.warn({ scheduleId, permanentReason, detail }, 'a command could not be started');
     if (permanentReason) {
+      this.#leavePlace(scheduleId);
       await this.#saveUntilItWorks(scheduleId, () =>
         this.#runs.saveNotStarted(scheduleId, attemptId, permanentReason, detail),
       );
       this.#attempts.delete(scheduleId);
       this.#launchProblems.delete(scheduleId);
     } else {
-      // The next decision reads the state again and finds the same attempt. Others may go first.
-      this.#suspects.delete(scheduleId);
-      if (!this.#isStopping) await sleep(LAUNCH_AGAIN_AFTER_MS);
+      // The next decision reads the state again and finds the same attempt.
+      await this.#letOthersGoFirst(scheduleId);
     }
+  }
+
+  /** Otherwise, whoever has waited longest and cannot start would always be the next one again. */
+  async #letOthersGoFirst(scheduleId: string): Promise<void> {
+    this.#suspects.delete(scheduleId);
+    this.#leavePlace(scheduleId);
+    if (!this.#isStopping) await sleep(START_AGAIN_AFTER_MS);
   }
 
   async #cleanUp({ id, userNumber }: Schedule): Promise<void> {

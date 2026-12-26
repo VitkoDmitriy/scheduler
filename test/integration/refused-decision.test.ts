@@ -103,3 +103,74 @@ describe('a decision that the database refuses again and again', () => {
     }
   });
 });
+
+describe('refused decisions while only one place is free', () => {
+  let project: ComposeProject;
+  before(async () => {
+    project = await ComposeProject.create(
+      'test/integration/compose.observer.yaml',
+      'test/integration/compose.two-places.yaml',
+    );
+    await project.compose('up', '--detach', '--build');
+    await project.waitForHealth(200);
+  });
+  after(() => project.remove());
+
+  test('a healthy schedule gets the place, and the refused ones follow when it ends', async () => {
+    const create = (command: string, intervalSeconds: number) =>
+      project.createSchedule({ command, intervalSeconds });
+    const NOTE = 'echo "$SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/';
+    const blocker = await create('while ! [ -e /data/free ]; do sleep 0.05; done', 1);
+    const isRunning = async () => (await project.history(blocker.id))[0]?.state === 'running';
+    await waitUntil('one place is taken', isRunning);
+
+    // More of them than free places, and all of them have waited longer than the healthy one.
+    const unstarted = await Promise.all(['a', 'b', 'c'].map((name) => create(NOTE + name, 3)));
+    const unaccepted = await create(`${NOTE}d`, 3);
+    const refuse = (table: string, ids: string[]) =>
+      `alter table ${table} add constraint refuse_${table}
+        check (schedule_id not in ('${ids.join("','")}')) not valid;`;
+    const ids = unstarted.map(({ id }) => id);
+    await project.sql(refuse('attempts', ids) + refuse('occurrences', [unaccepted.id]));
+    const refused = [...unstarted, unaccepted];
+    const readRefusals = () =>
+      Promise.all(
+        refused.map(async ({ id }) => (await project.get(`/schedules/${id}`)).body.refusedDecision),
+      );
+    await waitUntil('all are refused', async () => !(await readRefusals()).includes(null));
+    const refusals = await readRefusals();
+
+    const healthy = await create(`${NOTE}healthy`, 1);
+    const countSuccesses = async () =>
+      (await project.history(healthy.id)).filter(({ state }) => state === 'succeeded').length;
+    await waitUntil('three healthy runs', async () => (await countSuccesses()) >= 3, 15_000);
+    // They are tried again, but not all the time.
+    const countTries = async () =>
+      (await project.compose('logs', '--no-color', 'scheduler')).split('could not be advanced')
+        .length;
+    const [from, triesBefore] = [Date.now(), await countTries()];
+    await sleep(5_000);
+    const [seconds, tries] = [(Date.now() - from) / 1_000, (await countTries()) - triesBefore];
+    assert.ok(tries >= 3, 'each of them keeps its chance');
+    assert.ok(tries <= 3 * (seconds + 1), `${tries} tries in ${seconds} s`);
+    assert.deepEqual(await readRefusals(), refusals, 'refused all the time');
+    assert.ok(await isRunning(), 'the other place was taken all the time');
+
+    await project.sql(
+      ['attempts', 'occurrences']
+        .map((table) => `alter table ${table} drop constraint refuse_${table};`)
+        .join(' '),
+    );
+    // The healthy one goes on every second. Nevertheless, everyone gets the place now.
+    for (const [index, { id, createdAt }] of refused.entries()) {
+      const name = 'abcd'.charAt(index);
+      const first = new Date(Date.parse(createdAt) + 3_000).toISOString();
+      await waitUntil(`the run of ${name}`, async () => {
+        return (await project.history(id)).some(({ state }) => state === 'succeeded');
+      });
+      const [start] = await project.readLedger(name);
+      // What was accepted before is still owed. Of the others, only the latest one runs.
+      if (name !== 'd') assert.deepEqual(start, [first, `${id}/${first}`]);
+    }
+  });
+});
