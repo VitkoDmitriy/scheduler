@@ -233,8 +233,12 @@ export class ComposeProject {
   async killService(whileItIsDown?: () => Promise<void>): Promise<void> {
     const before = await this.serviceStart();
     await this.kill();
-    await whileItIsDown?.();
-    await this.compose('start', 'scheduler');
+    try {
+      await whileItIsDown?.();
+    } finally {
+      // Also after a failure: the next test needs the service.
+      await this.compose('start', 'scheduler');
+    }
     await this.#waitForNewStart(before);
   }
 
