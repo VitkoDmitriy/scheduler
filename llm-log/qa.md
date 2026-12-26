@@ -1288,3 +1288,28 @@ Question: - | Message: - | Model: GPT-6
 
 The full walkthrough worked after closing the foreground client. At the first 10-second history check, one run showed success and the other showed `awaiting` with empty `entries` before succeeding. The README doesn’t explain `awaiting` or tell the reader to poll.
 
+## 145 | Sat Dec 26 00:12:16 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The two-environment move succeeded, including a pending retry. The guide leaves two cases unclear. A never-run schedule has no state to check, and the newest history entry can be a skipped range. I also confirmed that export omits the default working directory despite the README saying it writes every default.
+
+## 146 | Sat Dec 26 00:13:48 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All 26 history entries matched the command ledger and paged consistently through `nextCursor`. Keyed creation and import also held across concurrent requests, dropped replies and restarts. The README’s `npm ci` and `npm run check` passed with Node 24.
+
+## 147 | Sat Dec 26 00:15:02 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I reproduced a migration limit twice. A 1,048,576-byte creation succeeds, but wrapping that single definition for import adds 28 bytes even after removing defaults. The service returns 413. Splitting a larger export worked when each individual definition fit.
+
+## 148 | Sat Dec 26 00:16:19 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I observed `running`, `ended_not_saved`, `waiting`, `unknown` and recovery through the public API. I’m now checking output expiration and pagination past 100 entries. My first duplicate-service fixture failed to load in Compose, so I rebuilt it from the resolved service settings.
+
+## 149 | Sat Dec 26 00:18:13 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The 102-run check confirmed exact output tails, expiration at completion 101 and complete history after deletion. I also reproduced two operational surprises. The import example’s curl command exited 0 on HTTP 409, and Compose restarted a rejected second instance that later took ownership. The README’s full test command is now queued with my installations stopped.
+

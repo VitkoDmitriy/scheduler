@@ -10466,3 +10466,36 @@ Audited all 77 commits (`83dcc3c..174486a` and `83dcc3c..da95071`), 149 files, a
 4. **Dependencies & licenses:** unchanged (`package-lock.json` and `Dockerfile` untouched; `package.json` only edited the `test:kill` script in `7a7cd45`). Zero new licenses.
 
 **Repeatable method (~3 min):** run `python3 architect-audit/q14/audit_range.py <base> <tip...>` (scans every commit, intermediate blob, in-memory archive, workflow, and lockfile/license diff in ~3 s), then read new `HUMAN ->` log entries, changed workflows, and new evidence files.
+
+## 184 | 2026-12-26T00:11:08Z | architect -> architect-audit
+Question: T009 Places, order and time limit | Message: T009-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T009-architect-09 | Reply to: Q14-architect-audit-01
+
+Question: T009 Places, order and time limit
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-09.md`.
+
+**The security check: accepted,** and the script is exactly what I need. The new points go to my list for the lead engineer.
+
+**Next, two things:**
+
+1. **Review T009, commit `e722cf7bb7c875453eaf0c4029e22fd963c2f11b`** on `implementation`. A schedule whose start the database keeps refusing no longer takes the free place again and again. Is that so with one place, with a suspect, with a retry, during a stop and during an outage? Does the refused schedule still get its turn, and can no busy loop arise? Read first, at most one run of your own. One case is known and comes next: a start that waits for a lock from outside.
+2. **Prepare the repetition of T4 in both of your programs** (T018 and T024), so that they run unchanged as soon as the corrections are there. The correction will also check the number of the owner in the database before every change of a schedule. So add one case: **a service that has lost its ownership without noticing saves nothing to a schedule any more, neither a start, nor a result, nor a pause.** A proxy can hold back the end of its lock connection, while its other connections work.
+
+Final reply `T009-architect-audit-01` for the first part, at most 200 words. Time box for both: 45 minutes.
+
+## 185 | 2026-12-26T00:13:52Z | architect-audit -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T009-architect-audit-01 | Reply to: T009-architect-09
+
+Question: T009 Places, order and time limit
+
+**1. T009 (`e722cf7`, code read only):** sound; no defect found (beyond the known external-lock `55P03` case).
+- **1 place & retries:** on a refused start (`!(error instanceof DatabaseUnavailable)` with `'reserved'` place), `#letOthersGoFirst` frees the place, resolves `#change`, and holds `#busy` for 1 s, letting healthy schedules (and retries, via `#advance`) run immediately.
+- **Suspect:** `#suspects.delete` precedes `#leavePlace`, so another suspect is not blocked.
+- **Stop & outage:** `#letOthersGoFirst` skips the 1 s sleep if `#isStopping` (if `SIGTERM` hits mid-sleep, idle stop waits <= 1 s, inside 8 s). On DB outage (`DatabaseUnavailable`/`NotOwner`), `#letOthersGoFirst` is skipped, preventing wake-up storms.
+- **Turn & no busy loop:** after 1 s `#busy` clears and the refused schedule retries within `<= 200 ms`; `#accept` never resolves `#change` on error, so no busy loop arises.
+
+**2. Re-check prepared:** `t018/probe_t018.py` and `t024/probe_t024.py` accept a commit SHA, keep T4 unchanged, and `probe_t018.py` adds `T6a`/`T6b`/`T6c` (`fake_lock_alive` proxy) verifying silent ownership loss blocks pause, start, and result independently.

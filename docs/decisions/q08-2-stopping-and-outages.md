@@ -43,6 +43,8 @@ The owner holds one advisory lock of PostgreSQL, on a connection of its own.
 | **The database is back** | It takes the lock again. Then it saves the known results and reads the state of everything that was in doubt ([Q04](q04-retries.md#when-a-commit-is-in-doubt)). Only after that does it go on |
 | **Somebody else was the owner in the meantime** | It ends immediately and saves nothing, because the other one has already taken over its work. Its commands end with it. Each new owner raises a number in the database, so this is noticed even if the other one is gone again |
 
+**How the service proves it.** An answer on the connection with the lock counts for 2 s from the moment its question was sent, because it may be read much later, for example after the machine was asleep. In addition, every transaction that changes something first reads the number of the owner and keeps it locked until its end. **So the database itself refuses every change of an owner that has been replaced.** Added on 26 December 2026, after the reviews had shown that an old answer was taken as proof and that a replaced service could still save something. The decision has not changed.
+
 **What Docker does then:** `restart: unless-stopped` starts a service that has ended again. A second one therefore keeps trying, and takes over when the first one is gone. Measured by `developer` on `4d1f35e`, on a Mac with Docker Desktop: Docker started the second one again every 10.6 to 10.7 s. Meanwhile, `/healthz` answered 503 `another_owner`. It was ready 0.3 s after the first one had stopped.
 
 **This protects against a second start by mistake, not more.** Several instances on purpose are not supported.

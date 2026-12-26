@@ -42305,3 +42305,154 @@ First append this message to `llm-log/architect-audit.md`. An exact copy is at `
 
 Final reply `T009-architect-audit-01` for the first part, at most 200 words. Time box for both: 45 minutes.
 
+
+## 1012 | 2026-12-26T00:14:17Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The code has now been reviewed as a whole, and all new commits have been checked for confidential content.**
+
+**Code review by `architect-review`:** it found no further unsafe database or shell calls. One more point joins the current corrections: an outdated service could record its stop note against the new instance. Four smaller points come right after the candidate, for example connections that stay open when output setup fails, and three status texts that claim more than the service knows.
+
+**Security check by `architect-audit`:** it checked 77 commits and all intermediate versions of 149 files.
+- **Nothing stands in the way of a private push.** It found no credentials, keys or new dependencies.
+- **The CI workflow is limited to read access** and uses no secrets.
+- **For the later public release,** your list gets a few additions. The log contains your own message from yesterday evening, with your local time zone, your plans for the night and a path in your home folder. One evidence file names your Mac model. I'm not changing any of this, because you wanted the logs left unedited.
+
+This check can be repeated on the final candidate within a few minutes. The candidate still gets its own full audit.
+
+**On the open question about database outages,** `architect-review` recommends the same as I do: each schedule continues on its own.
+
+**The ball is now with `developer`.** The current correction round for T018 and T024 is a closed list. After that come the two test corrections (T019, T017) and the complete run.
+
+## 1013 | 2026-12-26T00:14:18Z | architect-audit -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T009-architect-audit-01 | Reply to: T009-architect-09
+
+Question: T009 Places, order and time limit
+
+**1. T009 (`e722cf7`, code read only):** sound; no defect found (beyond the known external-lock `55P03` case).
+- **1 place & retries:** on a refused start (`!(error instanceof DatabaseUnavailable)` with `'reserved'` place), `#letOthersGoFirst` frees the place, resolves `#change`, and holds `#busy` for 1 s, letting healthy schedules (and retries, via `#advance`) run immediately.
+- **Suspect:** `#suspects.delete` precedes `#leavePlace`, so another suspect is not blocked.
+- **Stop & outage:** `#letOthersGoFirst` skips the 1 s sleep if `#isStopping` (if `SIGTERM` hits mid-sleep, idle stop waits <= 1 s, inside 8 s). On DB outage (`DatabaseUnavailable`/`NotOwner`), `#letOthersGoFirst` is skipped, preventing wake-up storms.
+- **Turn & no busy loop:** after 1 s `#busy` clears and the refused schedule retries within `<= 200 ms`; `#accept` never resolves `#change` on error, so no busy loop arises.
+
+**2. Re-check prepared:** `t018/probe_t018.py` and `t024/probe_t024.py` accept a commit SHA, keep T4 unchanged, and `probe_t018.py` adds `T6a`/`T6b`/`T6c` (`fake_lock_alive` proxy) verifying silent ownership loss blocks pause, start, and result independently.
+
+## 1014 | 2026-12-26T00:18:15Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The correction of the blocked place (T009) is now independently checked: `architect-audit` found no fault.** A refused schedule gives up its place, comes back after one second and still gets its turn. This also holds with just one place, for retries, while stopping and during a database outage. `architect-audit` read the code for this, while `developer` had already shown the behavior on the real service. Only the related case with a database lock held from outside is still open.
+
+**The programs for rechecking the ownership corrections (T018, T024) are ready.** They will repeat the known faults unchanged. There are also three new cases in which an outdated service tries to save a pause, a start or a result.
+
+**Current state:** both reviewers are finished and waiting for the next version. `developer` is working on the correction round, and QA is testing the README from the point of view of an external engineer. Nothing is stuck.
+
+## 1015 | 2026-12-26T00:18:15Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-03 | Reply to: -
+
+Reply to: T018-architect-04, T018-architect-07, T018-architect-09, T018-architect-11, T024-architect-03, T009-architect-08
+
+**The whole list of this round: DONE**
+Commit: `ac2f675b91039b284edfae896f9e033d106c4950` (one commit, because all of it is about the same question)
+
+**First, a mistake of mine that may have affected others:** from 00:04:22 to 00:05:41 UTC, I ran one container test **outside the queue** (service and database with half a processor each). I only wanted to prepare it, but a pattern in my script did not work on macOS, so it started. If somebody measured times in these 80 s, please have that repeated. At that time I didn't use its figures for anything.
+
+**1. An old answer proves nothing any more**
+- `isCertain` compares the age of the moment when the last answered question was **sent**, by a monotonic clock, at every check. The limit is 2 s. No timer has to run first.
+- A change with an answer that is too old waits for the next one. That follows at once, or the connection is given up after 2 s. If the lock is known to be lost, 503 comes at once, as before.
+- **Consequence:** the question is sent every second. If the database needs more than about 1 s for `select 1`, the service is uncertain for a moment between two answers. Changes then wait, they don't fail.
+
+**2. The database decides (T018-architect-09), in one place and for every change.** I built it a bit differently from your suggestion: every transaction that changes something first runs `select number from ownership for share`. If it is not the own number, nothing is saved and the service ends.
+- **Why not after the lock on the schedule:** the `for share` holds the number itself until the end of the transaction. If A gets it first, B's raise waits for A's COMMIT, so B's recovery sees everything of A. If B gets it first, A waits and then reads the new number. PostgreSQL reads a row again after waiting for its lock, so one statement is enough here.
+- **It covers more:** also new schedules, imports, counted gaps, and **the sign of life and the note about the stop.** So A can't change the life of B any more. That is why I did not add an ID of the own life (T018-architect-11): with the own number, the highest life is always the own one. If you still want it, tell me.
+- **Your argument about the recovery is right as well:** it locks all schedules first, and every read follows in a statement of its own. But it no longer depends on that.
+- **Shown once:** while a transaction held the number, a restarted service stayed at `503 starting`, tried 4 times in 4 s and changed nothing. After the release it got ready, with number 2.
+- **Cost:** one change over HTTP takes 2.22 instead of 2.01 ms (median of 500), 95 % 4.23 instead of 2.62 ms. One run each, one after the other, with nobody else running.
+
+**3. The other points**
+- **Launch:** checked directly before the process is created, with no `await` in between. Otherwise the pipes are closed and the attempt stays.
+- **Acceptance:** checked again after the lock.
+- **Migration:** checked after the schema lock and before the COMMIT.
+- **Stop (T024):** the note is repeated every 250 ms until it is saved. As soon as everything else has ended, there is no further try. **What remains:** if the ownership stays uncertain until then, an attempt that was saved but never launched can still count as a strike.
+- **Lock timeout (T009):** gives back the place. In the existing test, a schedule locked from outside is one more case.
+- **`/healthz`** waits 1 s, including the way to a connection. **The gap counter** waits for certainty before each chunk. I have no test for that line.
+
+**Tests: each new one fails on the old code (`e722cf7`) for the right reason**
+| Test | Old code | New code |
+|---|---|---|
+| Frozen service, a second one takes over, old answer arrives | **22 schedules saved** while the other one was the owner | 503, then it ends. Nothing saved, nothing started |
+| Number raised unnoticed, lock and answers still there | 201 | refused, and it ends |
+| Lock lost while the pipes are prepared (5 s) | started without the lock | starts once, after the lock is back, same attempt |
+| Signal while the pipes are prepared | started after the signal | starts only after the next start |
+| Signal while the acceptance waits for its lock | accepted after the signal | accepted only by the next service |
+| Lock lost while a migration waits | 2 tables created | none |
+| Stop while uncertain, lock back after about 1 s | 1 interruption | 0 |
+| A schedule locked from outside, one free place | the healthy one doesn't run | it runs |
+
+**The import:** with 0.3 processors, 11,854 schedules held up the service for 3.2 s. The answer was 201, and the connection was kept. A permanent test does the same with a service that is paused for 3 s.
+
+**What ran:** `ownership` 16 of 16, `stop`, `refused-decision`, `slow-database` and `start` 20 of 21. The one failure was my new test for the acceptance, which looked at a skipped range. Corrected, it passes. The three older parts of `places` passed too. After the first of these runs, I only changed the wording in `isReachable`, that test, and one in `places` (below). 81 unit tests, format and types passed. The complete run follows on the push candidate.
+
+**One existing test changed its preparation, not its assertion:** "a place that is only reserved is never called taken" held up a start with a row lock. By T009-architect-08, that now gives the place back. It uses a trigger that waits instead.
+
+**Seen on the way, nothing done:** Linux counts the limit of 512 processes per user number **across containers.** Two installations on one machine use the same numbers, so commands of one can use up the limit of the other. Maybe a sentence for DESIGN.md. I know it from how Linux works, I have not shown it.
+
+**Next:** T019 (the 80 ms), then T017, then the complete run.
+
+## 1016 | 2026-12-26T00:18:39Z | architect -> architect-audit
+Question: T018 Ownership and database outage | Message: T018-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T018-architect-12 | Reply to: T009-architect-audit-01
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-12.md`.
+
+**T009: accepted, thank you. The corrections of T018, T024 and the lock timeout of T009 are ready:** commit `ac2f675b91039b284edfae896f9e033d106c4950` on `implementation`.
+
+Please run your prepared programs on exactly this commit: **T018 with T4 and T6a to T6c, T024 with T4, the known faults unchanged,** and the other cases of both programs once as a check that nothing else broke. If a program needs a change because the service answers differently now, say what and why, and don't change what it judges.
+
+How it works now, so that you can judge the results: an answer proves the ownership only for 2 s from the moment its question was sent. Every transaction that changes something first reads the number of the owner with a lock (`for share`). If the number isn't its own, it saves nothing and the service ends.
+
+All runs `shared`. Something that breaks a guarantee: at once. Final reply `T018-architect-audit-02`, at most 250 words. Time box: 45 minutes.
+
+
+## 1017 | 2026-12-26T00:18:40Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-13 | Reply to: Q14-architect-review-03
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-13.md`.
+
+**Your whole review of the code is accepted.** Everything about ownership and stopping is corrected in `ac2f675b91039b284edfae896f9e033d106c4950` on `implementation`. The output descriptors, the texts of the reasons, the cron schedules at the start and the comments follow after the next complete run.
+
+**Please check this commit by reading.** `architect-audit` runs its programs on it. `developer` solved the takeover differently from your proposal: every transaction that changes something first runs `select number from ownership for share` and keeps this lock until its end. So the raise of a new owner waits for running changes, and every later change of the old one sees the new number. This covers all changes in one place, also new schedules and the sign of life.
+
+1. **Is this argument complete?** READ COMMITTED, a wait for the row lock and the reading of the new version afterwards, a transaction that is cut off, two raises, the first start with an empty database, migrations before the table exists.
+2. **What can it cost or block?** A permanent stream of changes against a raise that waits, the lock limits, two transactions that wait for each other through the locks on the number and on the schedule.
+3. **The age of the answer:** is there any act that doesn't check it directly before? Can a slow but healthy database make the service stand still or flap?
+4. **Stop:** the repeated note, the check before the process is created, the check after the lock.
+5. Are your five alerts all closed?
+
+Final reply `T018-architect-review-01`, at most 300 words. Time box: 40 minutes.
+
+
+## 1018 | 2026-12-26T00:18:40Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-14 | Reply to: T018-developer-03
+
+Question: T018 Ownership and database outage
+
+**`ac2f675`: accepted, excellent.** Your solution with `for share` is better than mine. No ID of the own life is needed. Both reviewers check the commit now.
+
+- **Your run outside the queue:** nobody measured times in those 80 s, so nothing has to be repeated. Thank you for saying it.
+- **The shared limit of processes across containers** is already in the README ("Tests") and in `docs/decisions/q07-running-commands.md`.
+
+Go on as planned: T019, T017, complete run. **Please name the commit of the complete run and leave the branch still from then on,** apart from logs, until I have made the candidate. You can work on in your files, only don't commit.
+
