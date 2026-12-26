@@ -28,6 +28,6 @@
 
 Most of the files belong to one question: how healthy schedules survive a crash loop (`q08-crash-loop`). All measured runs are kept there, also the failed ones.
 
-**Work of others:** one archive contains a small compiled program with parts of the GNU C Library. [Its license and source](q08-crash-loop/measured/results/memory/glibc-source/README.md) are next to it.
+**Work of others:** older commits contain a small compiled program with parts of the GNU C Library, in one archive. [Notice, license, and how to get its source](q08-crash-loop/measured/results/memory/glibc-notice/README.md).
 
 **Background,** kept so that nothing is hidden. Few decisions refer to it: [preliminary research](preliminary/README.md), [raw output of the first experiments](raw-output/README.md), and [the reviewers' own programs and results](review-archive/README.md).

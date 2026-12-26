@@ -269,4 +269,4 @@ The reasons are in [DESIGN.md](DESIGN.md#known-limits).
 
 ## Work of others
 
-One archive with evidence contains a small program for Linux with parts of the GNU C Library, which is under the GNU Lesser General Public License. The service doesn't use it. [License, notices and source](docs/evidence/q08-crash-loop/measured/results/memory/glibc-source/README.md) are in this repository.
+Older commits contain a small program for Linux with parts of the GNU C Library, which is under the GNU Lesser General Public License. It belonged to one experiment. The current version and the service don't contain it. [Notice, license, and how to get the source](docs/evidence/q08-crash-loop/measured/results/memory/glibc-notice/README.md).
