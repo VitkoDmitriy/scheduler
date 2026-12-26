@@ -47,7 +47,7 @@ So a caller must not wait for the number. `scheduler_skipped_due_times_total` co
 
 **Two consequences of "what is saved stays":**
 - **New time zone data can run the same appointment twice.** A daily run at 02:30 is finished. Then the service restarts with new data, by which this day's 02:30 is a later moment that is still ahead. That is a new due time, with another key, so the key doesn't reveal the repeat. Very rare: the new data has to change that very day.
-- **A clock that jumps ahead leaves out due times.** An hourly schedule has run at 11:00. At 11:20 the clock jumps to 13:20: the run of 13:00 starts at once, and 12:00 is recorded as skipped. If the clock is then corrected, nothing runs at the real 12:00 and 13:00, and the next run is at 14:00. Nothing runs twice. This follows from the code and was not tested.
+- **A clock that jumps ahead can leave out due times.** An hourly schedule has run at 11:00. At 11:20 the clock jumps to 13:20. The service accepts 13:00, which starts as soon as a place is free, and records 12:00 as skipped. If the clock is then corrected, nothing new is due at the real 12:00 and 13:00, and the next due time is 14:00. If it is corrected before the service has decided anything, nothing is left out. This follows from the code and was not tested.
 
 ## Why
 

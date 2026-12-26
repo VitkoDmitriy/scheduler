@@ -98,7 +98,7 @@ Once a pause or deletion is confirmed, no command of this schedule is launched a
 
 A command can take down the service each time it runs, for example by using up the memory. Without protection, healthy commands that need longer than the time between two crashes never finish.
 
-**This goes beyond the brief.** The lead engineer made it a requirement. The problem comes from the guarantee itself: every restart runs the harmful command again. The simple solution, only growing waits, missed the limits in 5 of 45 runs, so a few rules were added. They are pure functions in `crash-loops.ts`, called R3d there and in the evidence, and can be replaced without touching the rest.
+**This goes beyond the brief.** The lead engineer made it a requirement. The problem comes from the guarantee itself: every restart runs the harmful command again. Two solutions were compared, both fixed before the measurement. The simpler one, only growing waits, missed the limits in 5 of its 45 runs. The other one, which also lets suspects take turns, was chosen. It is called R3d in the evidence and in `crash-loops.ts`, where its rules are pure functions without clock or database.
 
 - **Commands run out of memory before the service does,** as far as Linux follows our hint. This is best effort and isolates nothing.
 - **Whoever is interrupted repeatedly waits longer and longer,** 5, 10, 20 s and so on, and such schedules take turns, with a few exceptions so that nobody waits forever for others. In the test workload, that made 5 or 6 crashes out of 40 or 41 (measured).
@@ -152,8 +152,8 @@ One loop asks every 200 ms and at once after a change. Sleeping until the next k
 - **Results that aren't saved yet are lost if the service dies during a database outage, or right after it.** The commands then run again with the same key.
 - **A healthy command can starve** during a crash loop that nobody ends.
 - **Memory, processor, disk and network are shared.** One command can slow down or harm the others.
-- **Very many cron schedules on a slow machine can keep the service from getting ready.** At the start, one transaction locks all schedules and calculates the due times outside UTC again. PostgreSQL ends it after 5 s, and the next try begins from zero. `qa` measured it with 29,999 schedules, the most that are possible: 1.4 s for the whole start on the Mac, but no success in 10 tries with a quarter of a processor. With more processor it was ready after 1.2 s, and no schedule was lost or changed.
-- **A clock that jumps ahead and is corrected later leaves out due times,** because what is decided stays. [Details](docs/decisions/q09-cron.md#what-we-will-do)
+- **Very many cron schedules on a slow machine can keep the service from getting ready.** At the start, one transaction locks all schedules and calculates the next due time of each cron schedule outside UTC again. PostgreSQL ends it after 5 s, and the next try begins from zero. `qa` measured it with 29,999 schedules, the most that are possible: 1.4 s for the whole start on the Mac, but no success in 10 tries with a quarter of a processor for the service and an unlimited database. With more processor it was ready after 1.2 s, and no schedule was lost or changed.
+- **A clock that jumps ahead and is corrected later can leave out due times,** because what is decided meanwhile stays. [Details](docs/decisions/q09-cron.md#what-we-will-do)
 - **The history only grows.** Somebody has to watch the disk.
 - **Tested** on one Mac with Docker Desktop, and on native Linux in CI as far as [its record](docs/evidence/q13-failure-checks/ci/README.md) says. Not tested: rootless Docker, remapped users, SELinux.
 

@@ -2,17 +2,19 @@
 
 A service that runs shell commands on a cron expression or an interval, and keeps a record of every run. You register commands over HTTP, PostgreSQL holds the state, and everything starts with Docker Compose.
 
-**The guarantee is at-least-once.** Every due time that the service has accepted is run until one attempt is completed and its result is saved. If the service dies in the middle of a run, the run starts again after the restart, with the same key. So a command can run twice, and it can recognize that by the key.
+**The guarantee is at-least-once.** Every due time that the service has accepted is run until one attempt is completed and its result is saved. If the service dies in the middle of a run, the run starts again after the restart, with the same key. So a command can run twice, and it can recognize that by the key. A pause holds accepted work back, a deletion ends it, and so does a command that can never be launched.
+
+**Whoever can reach the API can run commands in the container.** There is no login, so the port is only open on the machine itself.
 
 | When this happens | The service does this |
 |---|---|
 | It is killed while a command runs | The attempt is recorded as interrupted, and the same due time gets a new one |
-| It was down for several due times | Only the latest one runs. The others are recorded as skipped, with the reason |
-| A command fails | It is recorded as failed, and repeated only if the schedule asks for retries |
-| A command takes longer than its period | Two runs of a schedule never overlap. Afterwards only the latest due time runs |
-| The database is away | Running commands finish, and their results are saved once it is back. Nothing new starts |
+| It was down for several due times | First it finishes what it had accepted before. Of the missed due times only the latest one runs, and the others are recorded as skipped |
+| A command fails, and that is saved | It is repeated only if the schedule asks for retries |
+| A command takes longer than its period | Its next run waits, because runs of a schedule never overlap. Then only the latest due time runs |
+| The database is away | Once it notices, nothing new starts. Running commands finish, and their results are kept in memory until the database is back. If the service dies before that, these commands run again |
 
-The reasons and the limits of this are in [DESIGN.md](DESIGN.md).
+All of this assumes one running instance. The reasons and the exact limits are in [DESIGN.md](DESIGN.md).
 
 ## Quick start
 
@@ -41,7 +43,7 @@ curl http://127.0.0.1:3000/schedules/<id>/history
 
 ## See it recover from a kill
 
-Kill the service while the command from above is running, and start it again:
+Kill the service while the command from above is running, and start it again. The command runs from second 15 to 23 after the creation, and again every 15 seconds:
 
 ```sh
 docker compose kill scheduler && docker compose up -d
@@ -90,21 +92,21 @@ You need Docker, and Node.js 24 or newer. Run `npm ci` first, and stop a running
 
 | Command | What it does | Took |
 |---|---|---|
-| **`npm run test:kill`** | **The kill test** | 3.5 min |
-| `npm run test:kill:defect` | Builds seven deliberate defects into copies of the service, and shows that the kill test catches each one | 3 min |
+| **`npm run test:kill`** | **The kill test** | 4.5 min |
+| `npm run test:kill:defect` | Builds seven deliberate defects into copies of the service, and shows that the kill test catches each one | 3.5 min |
 | `npm run test:all` | All tests, including both above | 14.5 min |
 | `npm run check` | Format, types and build | Seconds |
 | `npm run chaos -- --seconds 60 --seed 123` | Kills the service, stops the database and changes schedules at random. Not part of `test:all` | About 1.5 min |
 
-The times are single runs on a Mac with Docker Desktop. A slower machine needs longer.
+The times are from one complete run on a Mac with Docker Desktop. A slower machine needs longer.
 
-**What [the kill test](test/kill/kill.test.ts) shows:** a run that is killed twice is completed at its third attempt, always with the same key. A run whose success is visible never starts again, and the schedule goes on with its next due times. A second test kills the service 20 times at random moments and then compares every start with the history. **The judge is a file that only the commands write,** so a wrong history can't hide a broken promise.
+**What [the kill test](test/kill/kill.test.ts) shows:** a run that is killed twice is completed at its third attempt, always with the same key. A run whose success is visible never starts again, and the schedule goes on with its next due times. A second test kills the service 20 times at random moments and then checks that every start belongs to an attempt in the history. Work that gets lost before it is started or shown anywhere is not noticed by this one, but by other tests. **The judge is a file that only the commands write,** so a wrong history can't hide a broken promise.
 
-- A test that says `inconclusive` still fails. The machine was too slow for the situation that it wanted to check.
+- A fixed test that says `inconclusive` fails. The situation that it wanted to check did not come about, usually because the machine was too slow.
 - One limit only gives a warning: 17 seconds for a healthy command while another one keeps crashing the service. [Why](DESIGN.md#crash-loops-q08).
-- The chaos mode ends with `PASS` (exit code 0), `FAIL` (1), `ERROR` (2) or `INCONCLUSIVE` (3). [What they mean](docs/decisions/q13-failure-checks.md#what-we-will-do).
+- The chaos mode ends with `PASS` (exit code 0), `FAIL` (1), `ERROR` (2) or `INCONCLUSIVE` (3), which is only a warning on GitHub. [What they mean](docs/decisions/q13-failure-checks.md#what-we-will-do).
 
-[GitHub](.github/workflows/ci.yml) runs all of this on every push, with the parts side by side.
+[GitHub](.github/workflows/ci.yml) runs all of this on every push, with the parts side by side and the chaos mode with seed 1.
 
 ## The API
 
@@ -159,7 +161,7 @@ The [API details](docs/api.md) have all states of a run, all error codes, safe r
 - **Its key and due time** are in `SCHEDULER_IDEMPOTENCY_KEY` and `SCHEDULER_DUE_TIME`, the same for each attempt. If a repeat would do harm, use the key to recognize it. Use the due time instead of the clock, because a run can start late.
 - **It runs in the container of the service,** in a shell, as a user of its own without special rights. Files go to `/data`, which all commands share.
 - **Programs:** the image is `node:24-bookworm-slim`, with a shell, the usual tools of Debian, Perl and Node.js, but without `curl`, `git` or Python. Add what you need to the [Dockerfile](Dockerfile), or put it into `/data`.
-- **It ends after an hour,** unless the schedule has another `timeLimitSeconds`. When it ends, everything that it has left in the background is ended too.
+- **It ends after an hour,** unless the schedule has another `timeLimitSeconds`. The service then kills it. When it ends, everything that it has left in the background is ended too. If that doesn't work, the schedule is shown as blocked, and its next run waits.
 
 [More about this](docs/api.md#what-a-command-can-rely-on).
 
@@ -168,8 +170,8 @@ The [API details](docs/api.md) have all states of a run, all error codes, safe r
 Every function that the assignment asks for is there. These limits remain:
 
 - **A healthy command can starve while another one keeps crashing the service.** Only an operator can end that. [How](docs/operations.md#when-the-service-keeps-crashing).
-- **Very many cron schedules on a slow machine can keep the service from getting ready.** At the start, it calculates all due times outside UTC again, within 5 seconds. 29,999 schedules, the most that are possible, took 1.4 seconds in all on the Mac. With a quarter of a processor they never got through.
-- **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while. Until the old one notices, normally after about 2 seconds, it can even still start a command, in rare cases one that has already succeeded. With only one, losing the lock unnoticed for a moment repeats nothing.
+- **Very many cron schedules on a slow machine can keep the service from getting ready.** At the start, it calculates the next due time of each cron schedule outside UTC again, all of them within 5 seconds. 29,999 schedules, the most that are possible, took 1.4 seconds in all on the Mac. With a quarter of a processor for the service, ten tries in a minute failed.
+- **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while. The old one can even still start a command until it notices the loss, in rare cases one that has already succeeded. Its proof of ownership ends after 2 seconds, but noticing the loss can take longer. With only one, losing the lock unnoticed for a moment repeats nothing.
 - **There is no login, and nothing deletes old history.** Both were left out on purpose.
 - **Commands share memory, processor, disk and network.** One can slow down or harm the others.
 - **Long commands were never tested in a crash loop.** The tests use commands of up to 10 seconds, for hours there are only calculations.
