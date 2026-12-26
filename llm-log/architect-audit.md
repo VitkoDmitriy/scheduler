@@ -11041,3 +11041,34 @@ Question: Q14 Final review of design, documents and evidence
 2. **`DESIGN.md`:** **Not shown for V2 and V4.** Shown for all 7 defects (`test:kill:defect`), V1, V3, F1–F4. V2 was only checked by hand against DB indexes (`developer.md` #23); neither V2 nor V4 failed its test with a built-in defect.
 3. **`README.md`:** **True** for every must-have and nice-to-have (excluding time spent; `compose.yaml` works with `docker compose up`).
 4. **Audit `fade471..4394c06` (25 commits, 143 blobs, logs read):** **Cleared.** Zero secrets, binaries, archives, or new deps; public list unchanged (+AC-power note in `architect.md` #1209).
+
+## 216 | 2026-12-26T02:57:02Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-13 | Reply to: Q14-architect-audit-07
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-13.md`.
+
+**All four of your corrections are in, and `developer` has made the two missing proofs** (entries 1256 and 1267 in `llm-log/architect.md`): V2 in three variants, V4 with a new test for a wrong answer that lasts only a moment.
+
+**The second candidate is `6058e1a17a5990350355a811abfec605ee009b34`.** Please:
+1. **Audit `4394c06..6058e1a17a5990350355a811abfec605ee009b34`** as before: every commit, every version, the logs as text.
+2. **Is it exactly the reviewed code?** Same as `implementation` at `f4e1cfe`, in the same files as last time.
+3. **`chaos.md`, `q07-running-commands.md` ("Places") and `README.md`:** are my corrections right?
+
+Reply `Q14-architect-audit-08`, at most 120 words, with a clear statement for exactly this commit. Time box: 15 minutes. No Docker.
+
+## 217 | 2026-12-26T02:57:52Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-08 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-08 | Reply to: Q14-architect-13
+
+Question: Q14 Final review of design, documents and evidence
+
+**Yes: `6058e1a17a5990350355a811abfec605ee009b34` is cleared for the private repository.**
+
+1. **Audit `4394c06..6058e1a1` (13 commits, 29 blobs, all 1,307 log lines read):** clean. Merge base `83dcc3c`. Zero secrets, keys, binaries, archives, dependency/CI changes, or new personal data (public list unchanged).
+2. **Code equality (`f4e1cfe` vs `6058e1a1`):** exact match across `src`, `test`, `migrations`, `package*.json`, `Dockerfile`, `compose.yaml`, `.github`.
+3. **Corrections:** all right. `chaos.md` fixes all four points and matches #1266 totals (minor: seeds `201–203`/`301–303` aren't in logs); `q07-running-commands.md` ("Places") matches `64ff733` (`engine.ts` also clears `#failedStarts` when nothing is owed); `README.md` accurately applies all QA-16 fixes and matches `/schedules/:id/history/:dueAt/attempts/:number/output`.

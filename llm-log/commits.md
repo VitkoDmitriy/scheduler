@@ -743,6 +743,8 @@ Each commit begins with the number of its ticket. The numbers are entries of the
 | 914 | The README didn't say how to read the output of a command | `50570dc` |
 | 949 | Unknown addresses gave 404 instead of 503 while another service was the owner | `0918d64` |
 | 1050 | The README had several gaps when followed literally. The worst: a failed import looked like a success | `f63449b` |
+| 1223 | The chaos mode found all five services that QA had broken on purpose. A wrong option ended with the exit code of a broken rule | `03ba139` |
+| 1246 | Following the README: one metric explained wrongly, the other port missing where it is needed, and commands that don't show the answer the text speaks of | `3e3fe8d` |
 
 The reports 694, 726 and 992 found nothing to correct.
 

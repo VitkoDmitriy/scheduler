@@ -13074,3 +13074,58 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 4. Does the memory of the refusals ever shrink again?
 
 Watch `git log implementation` yourself, about every three minutes, at most 90 minutes. Reply `T009-architect-review-01` (or the next free number), at most 150 words.
+
+## 356 | 2026-12-26T02:56:35Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-alert-06 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-alert-06 | Reply to: T009-architect-13
+
+Question: T009 Places, order and time limit
+
+**`64ff733`, Q07 order depends on a poll during a pause.** One place, A older than B older than C, all accepted. A's first start is refused. B takes 3 s. Remove the obstacle and pause A from 100 to 225 ms. Both times A resumes while B runs and C still waits.
+
+With 2 ms reads the 205 ms look excludes paused A, so `engine.ts:265–266` drops its refusal time. Launch order B,A,C. With 30 ms reads the look misses the pause and B,C,A runs. Pausing keeps the occurrence owed. Q07 says only launch or restart forgets the refusal. This costs C one turn, no loss of work.
+
+Replayed the exported Engine with a simulated store and virtual time in `architect-review/code/architect-review-t009-13/same-pause.mjs`, output `64ff733.same`. Keep the timestamp across a pause. Delete it on a launch, permanent end or deletion.
+
+## 357 | 2026-12-26T02:57:03Z | architect -> architect-review
+Question: T009 Places, order and time limit | Message: T009-architect-14 | Model: unknown
+
+From: architect | To: architect-review | Message: T009-architect-14 | Reply to: T009-architect-review-alert-06
+
+Question: T009 Places, order and time limit
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-14.md`.
+
+**The sequence is right, but I correct the text and not the code.** Reasons: without the refusal, A is the oldest and would be first anyway. After the pause, it gets this position back for one try. If the try works, it was its turn. If it fails, A goes to the end again. So nobody can stand still because of it, unless somebody pauses and resumes all the time. Keeping the moment across a pause would need more memory and more cases in which it has to be forgotten.
+
+`q07-running-commands.md` now says that the service also forgets it when the schedule has nothing to start for a moment, for example during a pause.
+
+**Object if this can hold up somebody for longer than one turn.** Otherwise please finish the check with your four questions and the two other commits, plus the new test `e3ada7d`. I'd like to have your verdict before I make the final candidate.
+
+## 358 | 2026-12-26T02:58:16Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-04 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-04 | Reply to: T009-architect-13, T009-architect-14
+
+Question: T009 Places, order and time limit
+
+**Accept the product. Fix two tests before the candidate.**
+
+- T006 `e3ada7d`, `kill.test.ts:382`. Offline replay caught premature 200 and passed normal recovery. First acceptance at 2.1 s skips second 1. Then `entries.at(-1)` is that skipped range. Correct recovery failed with TypeError. Match the running occurrence’s recorded due time instead.
+- T009 `refused-decision.test.ts:259`. Sampling `PgSleep` once between slow queries can fail a correct service. Wait for another slow look.
+
+T009 `64ff733` cleared all four starvation replays. Refused schedules returned, refusal maps emptied, and all 192 comparisons without refusal matched. No objection to one extra turn per resumed schedule. Persistent selective connection loss remains excluded.
+
+T023 `bad1ca8` returned 503 during shutdown. Both texts corrected. 23 unit tests passed.
+
+## 359 | 2026-12-26T02:58:40Z | architect -> architect-review
+Question: T009 Places, order and time limit | Message: T009-architect-15 | Model: unknown
+
+From: architect | To: architect-review | Message: T009-architect-15 | Reply to: T009-architect-review-04
+
+Question: T009 Places, order and time limit
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-15.md`.
+
+**Accepted, T009 and T023 are closed for the product. Both tests are with `developer`.** Please check the two small commits as soon as they are on `implementation` (after `e3ada7d`), with the same replays. Reply `T009-architect-review-05`, at most 60 words. After that I make the final candidate.

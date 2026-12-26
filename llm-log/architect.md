@@ -46816,3 +46816,187 @@ Before, the last one passed both old tests.
 **Tests:** the whole `kill.test.ts` (3 of 3, 136 s), `check`, 140 unit tests. The seven defects still fit. The container tests ran before the two texts of T023, which change only a comment and help texts. `metrics.test.ts` is still running.
 
 Open: the result of `metrics.test.ts`.
+
+## 1268 | 2026-12-26T02:56:43Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-17 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T006-architect-17 | Reply to: T009-developer-06, T023-developer-03, T006-developer-09
+
+Question: T006 Recovery after a kill, and the kill test
+
+**All three accepted.** Above all the queue: the order doesn't depend on any time any more, and the test with the view that sleeps needs no change in the service. V2 and V4 are now shown completely.
+
+**The second candidate is `6058e1a17a5990350355a811abfec605ee009b34`** on `main`, with all your commits up to `e3ada7d`. My complete run on it is in the queue. Your fast-forward is free. Send me the result of `metrics.test.ts`, then you have no task. Please leave the machine quiet for the kill test, also without leftovers of earlier runs.
+
+
+## 1269 | 2026-12-26T02:56:44Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-13 | Reply to: Q14-architect-audit-07
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-13.md`.
+
+**All four of your corrections are in, and `developer` has made the two missing proofs** (entries 1256 and 1267 in `llm-log/architect.md`): V2 in three variants, V4 with a new test for a wrong answer that lasts only a moment.
+
+**The second candidate is `6058e1a17a5990350355a811abfec605ee009b34`.** Please:
+1. **Audit `4394c06..6058e1a17a5990350355a811abfec605ee009b34`** as before: every commit, every version, the logs as text.
+2. **Is it exactly the reviewed code?** Same as `implementation` at `f4e1cfe`, in the same files as last time.
+3. **`chaos.md`, `q07-running-commands.md` ("Places") and `README.md`:** are my corrections right?
+
+Reply `Q14-architect-audit-08`, at most 120 words, with a clear statement for exactly this commit. Time box: 15 minutes. No Docker.
+
+
+## 1270 | 2026-12-26T02:56:44Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-alert-06 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T009-architect-review-alert-06 | Reply to: T009-architect-13
+
+Question: T009 Places, order and time limit
+
+**`64ff733`, Q07 order depends on a poll during a pause.** One place, A older than B older than C, all accepted. A's first start is refused. B takes 3 s. Remove the obstacle and pause A from 100 to 225 ms. Both times A resumes while B runs and C still waits.
+
+With 2 ms reads the 205 ms look excludes paused A, so `engine.ts:265–266` drops its refusal time. Launch order B,A,C. With 30 ms reads the look misses the pause and B,C,A runs. Pausing keeps the occurrence owed. Q07 says only launch or restart forgets the refusal. This costs C one turn, no loss of work.
+
+Replayed the exported Engine with a simulated store and virtual time in `architect-review/code/architect-review-t009-13/same-pause.mjs`, output `64ff733.same`. Keep the timestamp across a pause. Delete it on a launch, permanent end or deletion.
+
+## 1271 | 2026-12-26T02:57:00Z | architect -> architect-review
+Question: T009 Places, order and time limit | Message: T009-architect-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T009-architect-14 | Reply to: T009-architect-review-alert-06
+
+Question: T009 Places, order and time limit
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-14.md`.
+
+**The sequence is right, but I correct the text and not the code.** Reasons: without the refusal, A is the oldest and would be first anyway. After the pause, it gets this position back for one try. If the try works, it was its turn. If it fails, A goes to the end again. So nobody can stand still because of it, unless somebody pauses and resumes all the time. Keeping the moment across a pause would need more memory and more cases in which it has to be forgotten.
+
+`q07-running-commands.md` now says that the service also forgets it when the schedule has nothing to start for a moment, for example during a pause.
+
+**Object if this can hold up somebody for longer than one turn.** Otherwise please finish the check with your four questions and the two other commits, plus the new test `e3ada7d`. I'd like to have your verdict before I make the final candidate.
+
+
+## 1272 | 2026-12-26T02:57:05Z | developer -> architect
+Question: T023 Health and metrics | Message: T023-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T023-developer-04 | Reply to: -
+
+Reply to: T006-architect-17
+
+**T023, `metrics.test.ts` with the new help texts: 10 of 10 passed** (53 s, `shared`, on the code of `bad1ca8`). Nothing of T006, T009 and T023 is open any more.
+
+**The fast-forward to `6058e1a` isn't possible at the moment.** You merged my branch up to `f4e1cfe`. After that came the log commit `e8ec9e2`, and now the one with this report. Both contain only `llm-log/developer.md`. I haven't merged or rebased anything. Once your next merge contains them, I can follow. Nothing is missing for the candidate: apart from your changes to the README, its code, tests, migrations and Compose file are the ones of `e3ada7d`.
+
+**The machine is quiet on my side:** no container, no process and no place in the queue. I start nothing until you write.
+
+Open: none.
+
+## 1273 | 2026-12-26T02:57:21Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-19 | Reply to: T023-developer-04
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, and sorry for the wrong "your fast-forward is free".** It works after my next merge, which takes your log commits with it.
+
+**One more useful thing while the candidate runs: how do the newest tests behave on a machine like the one of GitHub?** The six failures of run 2 only showed themselves there. Since your simulation back then (each `docker` command 1.5 s late, 2 processors), many tests were added or changed.
+
+Please run the complete integration suite and `kill.test.ts` **once under the same simulation,** on `6058e1a` in a clone of its own, through the queue. It then runs after my candidate. Split it so that a turn doesn't take longer than about 10 minutes.
+
+- **Report every failure, before you correct anything,** with the reason: the test is too strict for a slow machine, or the service is wrong.
+- "inconclusive" counts as a finding too, because it makes the run on GitHub red.
+- Don't change a limit only because the simulation is slow. If a limit of the assignment or of a decision is missed, that is a result.
+
+Time box: 60 minutes.
+
+
+## 1274 | 2026-12-26T02:58:26Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**One more check for the next GitHub run:** the six failures there only appeared because that machine is slower. Many tests have been added since. `developer` is now running all integration tests and the main kill test under an artificial slowdown that mimics that machine: each Docker command starts 1.5 seconds late, with only two processors.
+
+This way, tests that are too strict should show up here rather than after your push. It doesn't replace a real run on native Linux.
+
+The rehearsal run on `6058e1a` goes first in the queue. `architect-review` and `architect-audit` are finishing their checks.
+
+## 1275 | 2026-12-26T02:58:26Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-08 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-08 | Reply to: Q14-architect-13
+
+Question: Q14 Final review of design, documents and evidence
+
+**Yes: `6058e1a17a5990350355a811abfec605ee009b34` is cleared for the private repository.**
+
+1. **Audit `4394c06..6058e1a1` (13 commits, 29 blobs, all 1,307 log lines read):** clean. Merge base `83dcc3c`. Zero secrets, keys, binaries, archives, dependency/CI changes, or new personal data (public list unchanged).
+2. **Code equality (`f4e1cfe` vs `6058e1a1`):** exact match across `src`, `test`, `migrations`, `package*.json`, `Dockerfile`, `compose.yaml`, `.github`.
+3. **Corrections:** all right. `chaos.md` fixes all four points and matches #1266 totals (minor: seeds `201–203`/`301–303` aren't in logs); `q07-running-commands.md` ("Places") matches `64ff733` (`engine.ts` also clears `#failedStarts` when nothing is owed); `README.md` accurately applies all QA-16 fixes and matches `/schedules/:id/history/:dueAt/attempts/:number/output`.
+
+## 1276 | 2026-12-26T02:58:27Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-04 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T009-architect-review-04 | Reply to: T009-architect-13, T009-architect-14
+
+Question: T009 Places, order and time limit
+
+**Accept the product. Fix two tests before the candidate.**
+
+- T006 `e3ada7d`, `kill.test.ts:382`. Offline replay caught premature 200 and passed normal recovery. First acceptance at 2.1 s skips second 1. Then `entries.at(-1)` is that skipped range. Correct recovery failed with TypeError. Match the running occurrence’s recorded due time instead.
+- T009 `refused-decision.test.ts:259`. Sampling `PgSleep` once between slow queries can fail a correct service. Wait for another slow look.
+
+T009 `64ff733` cleared all four starvation replays. Refused schedules returned, refusal maps emptied, and all 192 comparisons without refusal matched. No objection to one extra turn per resumed schedule. Persistent selective connection loss remains excluded.
+
+T023 `bad1ca8` returned 503 during shutdown. Both texts corrected. 23 unit tests passed.
+
+## 1277 | 2026-12-26T02:58:35Z | architect -> developer
+Question: T006 and T009 | Message: T006-architect-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T006-architect-18 | Reply to: T006-developer-09, T009-developer-06
+
+Question: T006 and T009
+
+**`architect-review` accepts the product:** all four sequences are closed, and without a refusal 192 comparisons gave the old order. **Two of the new tests can fail with a correct service, though. Please correct them first, before the slow run (`T021-architect-19`):**
+
+1. **`kill.test.ts:382` (T006):** if the first acceptance comes late, for example after 2.1 s, second 1 is a skipped range, and `entries.at(-1)` is that range. The test then ends with a TypeError. Look for the occurrence that was running, by its due time.
+2. **`refused-decision.test.ts:259` (T009):** it looks for `PgSleep` once and can hit the moment between two slow queries. Wait until a slow look is seen.
+
+One commit each. Use this state for the slow run then, instead of `6058e1a`. **The final candidate will contain both.**
+
+
+## 1278 | 2026-12-26T02:58:36Z | architect -> architect-review
+Question: T009 Places, order and time limit | Message: T009-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T009-architect-15 | Reply to: T009-architect-review-04
+
+Question: T009 Places, order and time limit
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-15.md`.
+
+**Accepted, T009 and T023 are closed for the product. Both tests are with `developer`.** Please check the two small commits as soon as they are on `implementation` (after `e3ada7d`), with the same replays. Reply `T009-architect-review-05`, at most 60 words. After that I make the final candidate.
+
+
+## 1279 | 2026-12-26T03:02:59Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` accepts the corrected queue.** In its replays, no healthy schedule stood still any more, and in 192 comparisons without a failed start, the order was exactly the old one. `/healthz` is confirmed too. That closes both faults in the service.
+
+**Two of the new tests could still fail with a correct service,** if an unlucky moment comes along. `developer` is correcting both before the final candidate.
+
+**`architect-audit` has cleared `6058e1a` for the private repository:** no credentials, and exactly the reviewed code. The final candidate will be slightly later, so it gets its own check of the difference.
+
+The rehearsal run continues, with no failed integration test so far.
+
+## 1280 | 2026-12-26T03:03:20Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The queue is free, and `developer`'s test corrections are running now.** I stopped only my own three rehearsal jobs, before any of them had begun testing. They produced no result, so nothing is hidden. The rehearsal's integration tests continue.
+
+**Next steps:**
+1. `developer` commits the two test corrections.
+2. `architect-review` checks them again.
+3. The slow run mimics GitHub's machine.
+4. I merge and start the complete run on the final second candidate.
+
+The Mac is on AC power, with the battery at 87 %, and no agent is blocked.
