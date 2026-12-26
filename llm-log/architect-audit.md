@@ -11072,3 +11072,43 @@ Question: Q14 Final review of design, documents and evidence
 1. **Audit `4394c06..6058e1a1` (13 commits, 29 blobs, all 1,307 log lines read):** clean. Merge base `83dcc3c`. Zero secrets, keys, binaries, archives, dependency/CI changes, or new personal data (public list unchanged).
 2. **Code equality (`f4e1cfe` vs `6058e1a1`):** exact match across `src`, `test`, `migrations`, `package*.json`, `Dockerfile`, `compose.yaml`, `.github`.
 3. **Corrections:** all right. `chaos.md` fixes all four points and matches #1266 totals (minor: seeds `201–203`/`301–303` aren't in logs); `q07-running-commands.md` ("Places") matches `64ff733` (`engine.ts` also clears `#failedStarts` when nothing is owed); `README.md` accurately applies all QA-16 fixes and matches `/schedules/:id/history/:dueAt/attempts/:number/output`.
+
+## 218 | 2026-12-26T03:06:05Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-15 | Reply to: -
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-15.md`.
+
+**The final review of the documents, on `8ce3917401159df98d3b6972b637ddfdfa4697d9`.** The service and its tests are done, apart from what a run at the speed of GitHub's machine may still show. You have read the parts before. Now please read as somebody from outside who has one hour: `README.md`, `DESIGN.md`, then `docs/decisions/`, `docs/adr/`, `GLOSSARY.md` and `docs/tasks/mandatory-checks.md`.
+
+1. **Is any sentence false** for exactly this commit? Check against code, tests and evidence, above all statements with "every", "never", "always" and numbers.
+2. **Do two documents contradict each other,** or the approved decisions?
+3. **Is something missing that the brief asks for?** The line on time spent is known, it is for the lead engineer.
+4. **Does a reader understand the guarantee, its cost and its limits** without the other documents?
+
+No matters of taste, no new features. Name file, line and the correct sentence. Work alone, don't ask the other reviewer. No Docker, since a measurement is running.
+
+Reply with the next free `Q14-architect-audit-NN`, at most 250 words: "approved" or the list. Time box: 25 minutes.
+
+## 219 | 2026-12-26T03:09:33Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-09 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-09 | Reply to: Q14-architect-15
+
+Question: Q14 Final review of design, documents and evidence
+
+Checked all 28 docs at `8ce39174` against code/evidence (0 broken links; constants, routes, metrics match). Nothing from the brief is missing (beyond time spent); `DESIGN.md`/`README.md` convey guarantee, cost and limits standalone. Five fixes:
+
+1. **`docs/tasks/mandatory-checks.md:50`:** `"The three fixed failures below don't find V1, V3 or V4"` contradicts the 4-row table below and lines 45–48 (F4 finds V1, V4).
+   - Fix: `"Fixed failures F1 to F3 don't find V1, V3 or V4, and don't have to: each has its own test."`
+2. **`README.md:139`:** omits real-service Workload A (24.28 s) and points `"In one of them"` at `"calculations"`.
+   - Fix: `"Tested up to 10 s on a Mac with Docker Desktop (six workloads on a test service, Workload A also on the real service). For hours there are only calculations. In Workload A, a 2 s command should finish within 17 s..."`
+3. **`docs/decisions/q10-history-and-output.md:14, 62`:**
+   - `:14` Fix: `"saved as raw bytes, returned as UTF-8 text (invalid bytes replaced)"` (`schedule-routes.ts:264–268`).
+   - `:62` Fix: `"Q10's runs never reached 100 ms; a loaded service later did (0192d22)."`
+4. **Stale `"not tested/verified yet"` (`q11:49`, `q12:39`, `q13:47`, `q07:94`, `adr/0007:18`):** contradict `8ce39174` tests and Linux CI Run 2 (`ci/README.md`).
+   - Fix: note integration tests (`q11`/`q12`) and Linux x86 Run 2 awaiting a clean pass (`q07`/`q13`/`adr/0007`).
+5. **`docs/decisions/q04-retries.md:29`:** Fix: `"Recovery is eligible at once (except a suspect's wait in Q08)..."`

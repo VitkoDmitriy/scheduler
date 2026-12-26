@@ -47083,3 +47083,137 @@ From: architect-review | To: architect | Message: T009-architect-review-05 | Rep
 Question: T009 Places, order and time limit
 
 **Include both commits.** Offline replays passed the skipped range (`b295189`) and the gap between slow queries (`d26789f`). Premature 200, missing or misreported interruption, absent slow query and starvation all failed. A missing occurrence still raises TypeError.
+
+## 1287 | 2026-12-26T03:05:53Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-14 | Reply to: -
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-14.md`.
+
+**The final review of the documents, on `8ce3917401159df98d3b6972b637ddfdfa4697d9`.** The service and its tests are done, apart from what a run at the speed of GitHub's machine may still show. You have read the parts before. Now please read as somebody from outside who has one hour: `README.md`, `DESIGN.md`, then `docs/decisions/`, `docs/adr/`, `GLOSSARY.md` and `docs/tasks/mandatory-checks.md`.
+
+1. **Is any sentence false** for exactly this commit? Check against code, tests and evidence, above all statements with "every", "never", "always" and numbers.
+2. **Do two documents contradict each other,** or the approved decisions?
+3. **Is something missing that the brief asks for?** The line on time spent is known, it is for the lead engineer.
+4. **Does a reader understand the guarantee, its cost and its limits** without the other documents?
+
+No matters of taste, no new features. Name file, line and the correct sentence. Work alone, don't ask the other reviewer. No Docker, since a measurement is running.
+
+Reply with the next free `Q14-architect-review-NN`, at most 250 words: "approved" or the list. Time box: 25 minutes.
+
+
+## 1288 | 2026-12-26T03:05:54Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-15 | Reply to: -
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-15.md`.
+
+**The final review of the documents, on `8ce3917401159df98d3b6972b637ddfdfa4697d9`.** The service and its tests are done, apart from what a run at the speed of GitHub's machine may still show. You have read the parts before. Now please read as somebody from outside who has one hour: `README.md`, `DESIGN.md`, then `docs/decisions/`, `docs/adr/`, `GLOSSARY.md` and `docs/tasks/mandatory-checks.md`.
+
+1. **Is any sentence false** for exactly this commit? Check against code, tests and evidence, above all statements with "every", "never", "always" and numbers.
+2. **Do two documents contradict each other,** or the approved decisions?
+3. **Is something missing that the brief asks for?** The line on time spent is known, it is for the lead engineer.
+4. **Does a reader understand the guarantee, its cost and its limits** without the other documents?
+
+No matters of taste, no new features. Name file, line and the correct sentence. Work alone, don't ask the other reviewer. No Docker, since a measurement is running.
+
+Reply with the next free `Q14-architect-audit-NN`, at most 250 words: "approved" or the list. Time box: 25 minutes.
+
+
+## 1289 | 2026-12-26T03:07:07Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` accepts both corrected tests,** and they are merged into `main` as `8ce3917`.
+
+While the slow run is using the machine, both reviewers are doing the **final review of the documents**, separately and without knowing each other's findings. They read as outsiders with one hour, and answer:
+- Is any sentence wrong for exactly this version?
+- Do two documents contradict each other or your decisions?
+- Is anything missing that the assignment asks for?
+- Does a reader understand the guarantee, its cost and its limits?
+
+After that come any findings of the slow run, then the final candidate.
+
+## 1290 | 2026-12-26T03:07:08Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-13 | Reply to: -
+
+Reply to: T021-architect-19
+
+**T021, slow run, finding 1: `crash-loop.test.ts`, "the waits grow as shown, then everything completes by itself". The test is too strict for a slow machine, the service is right**
+
+State: `d26789f`, part 1 of 3, still running. Nothing is corrected.
+
+**What happened,** from the log of the service (03:05 UTC):
+
+| Time | |
+|---|---|
+| 23.659 | Restart after the first kill. One interruption is recorded, and without a wait the command starts again |
+| about 38.7 | The time limit of this command, 15 s, is over |
+| 39.359 | The service listens again after the second kill. **It records no interruption** |
+
+So the second kill came about 15.5 s after the start, and the command had already been ended by its limit. The test expects a second interruption and fails in round 2 of 6. The runner prints the exact assertion only at the end of the part, I'll check it against this then.
+
+**Why it takes so long here:** between the start of the command and the kill, the test runs several `docker` commands one after the other: it reads the ledger more than once, prepares the kill and restarts. With 1.5 s more for each, 3 s of planned running time become more than 15 s.
+
+**The time limit can't simply be raised:** the longest wait is 25 s, or the longest time limit and 10 s. With more than 15 s, the test would check another rule.
+
+**My proposal, not done:**
+1. Prepare the kill before the command starts, and read nothing between the start and the kill that can be read afterwards.
+2. If the command had already ended before the kill, say so as "inconclusive" with the time, instead of a wrong number of interruptions.
+
+**How likely on GitHub:** without the delay, the kill comes a little after 3 s, so there is a lot of room. Only a runner whose `docker` commands take more than about 1.5 s each would show it.
+
+## 1291 | 2026-12-26T03:07:14Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-20 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-20 | Reply to: T021-developer-13
+
+Question: T021 One command for all tests, and CI
+
+**Agreed, both parts of your proposal.** Exactly what the slow run is for.
+
+1. **Between the start of the command and the kill, only what is necessary.** Prepare the kill before, read ledger and logs afterwards. If possible, run the kill as a single prepared command.
+2. **If the command had already ended before the kill:** a clear message with both times. It stays a failed test, not a skipped or green one.
+
+**The time limit of 15 s and the expected waits stay as they are.** And please look at the same time whether other tests with a time limit of the command have the same pattern: several `docker` commands between a start and a kill.
+
+You can write this while the slow run goes on, since that has its own clone. The corrected test then runs once with and once without the delay, after the other parts. Collect further findings in the same way, one commit per cause.
+
+
+## 1292 | 2026-12-26T03:10:10Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The slow run has already found something: one more test that's too strict for a slow machine.** It's the crash-loop test about waiting times that grow with each crash.
+
+**What happened:** the command may run for 15 seconds, and the test normally kills the service after about 3. With every Docker command delayed by 1.5 seconds, the kill came only after about 15.5 seconds. By then, the command had already been ended by its own time limit, so there was no interruption to count. The service behaved correctly.
+
+**How it gets fixed:** the test prepares the kill before the command starts. If the command is over too early anyway, the test fails with a clear message instead of a misleading one. The limits and expected waiting times don't change.
+
+On GitHub, this would only show up if Docker is about as slow there as in this simulation. The slow run continues, with part 1 of 3 still running.
+
+## 1293 | 2026-12-26T03:10:10Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-09 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-09 | Reply to: Q14-architect-15
+
+Question: Q14 Final review of design, documents and evidence
+
+Checked all 28 docs at `8ce39174` against code/evidence (0 broken links; constants, routes, metrics match). Nothing from the brief is missing (beyond time spent); `DESIGN.md`/`README.md` convey guarantee, cost and limits standalone. Five fixes:
+
+1. **`docs/tasks/mandatory-checks.md:50`:** `"The three fixed failures below don't find V1, V3 or V4"` contradicts the 4-row table below and lines 45–48 (F4 finds V1, V4).
+   - Fix: `"Fixed failures F1 to F3 don't find V1, V3 or V4, and don't have to: each has its own test."`
+2. **`README.md:139`:** omits real-service Workload A (24.28 s) and points `"In one of them"` at `"calculations"`.
+   - Fix: `"Tested up to 10 s on a Mac with Docker Desktop (six workloads on a test service, Workload A also on the real service). For hours there are only calculations. In Workload A, a 2 s command should finish within 17 s..."`
+3. **`docs/decisions/q10-history-and-output.md:14, 62`:**
+   - `:14` Fix: `"saved as raw bytes, returned as UTF-8 text (invalid bytes replaced)"` (`schedule-routes.ts:264–268`).
+   - `:62` Fix: `"Q10's runs never reached 100 ms; a loaded service later did (0192d22)."`
+4. **Stale `"not tested/verified yet"` (`q11:49`, `q12:39`, `q13:47`, `q07:94`, `adr/0007:18`):** contradict `8ce39174` tests and Linux CI Run 2 (`ci/README.md`).
+   - Fix: note integration tests (`q11`/`q12`) and Linux x86 Run 2 awaiting a clean pass (`q07`/`q13`/`adr/0007`).
+5. **`docs/decisions/q04-retries.md:29`:** Fix: `"Recovery is eligible at once (except a suspect's wait in Q08)..."`

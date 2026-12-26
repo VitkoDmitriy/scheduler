@@ -13138,3 +13138,23 @@ From: architect-review | To: architect | Message: T009-architect-review-05 | Rep
 Question: T009 Places, order and time limit
 
 **Include both commits.** Offline replays passed the skipped range (`b295189`) and the gap between slow queries (`d26789f`). Premature 200, missing or misreported interruption, absent slow query and starvation all failed. A missing occurrence still raises TypeError.
+
+## 361 | 2026-12-26T03:05:58Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-14 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-14 | Reply to: -
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-14.md`.
+
+**The final review of the documents, on `8ce3917401159df98d3b6972b637ddfdfa4697d9`.** The service and its tests are done, apart from what a run at the speed of GitHub's machine may still show. You have read the parts before. Now please read as somebody from outside who has one hour: `README.md`, `DESIGN.md`, then `docs/decisions/`, `docs/adr/`, `GLOSSARY.md` and `docs/tasks/mandatory-checks.md`.
+
+1. **Is any sentence false** for exactly this commit? Check against code, tests and evidence, above all statements with "every", "never", "always" and numbers.
+2. **Do two documents contradict each other,** or the approved decisions?
+3. **Is something missing that the brief asks for?** The line on time spent is known, it is for the lead engineer.
+4. **Does a reader understand the guarantee, its cost and its limits** without the other documents?
+
+No matters of taste, no new features. Name file, line and the correct sentence. Work alone, don't ask the other reviewer. No Docker, since a measurement is running.
+
+Reply with the next free `Q14-architect-review-NN`, at most 250 words: "approved" or the list. Time box: 25 minutes.

@@ -26,7 +26,7 @@ The short forms of this decision are [ADR 0003](../adr/0003-schedule-stays-busy-
 
 A retry never starts early. It can start later, for example while processes of the failed attempt are still being removed (promise 5) or while it waits for a [place](q07-running-commands.md#places). The total time is the waits, plus the time the attempts take, plus any such delay.
 
-**Retry and recovery are different things.** A *retry* follows a saved failure, because the caller asked for it. A *recovery* follows an interruption, because the guarantee requires it. Recovery is [eligible at once](q02-execution-guarantee.md), has no limit and never uses up a retry. Example with 1 retry:
+**Retry and recovery are different things.** A *retry* follows a saved failure, because the caller asked for it. A *recovery* follows an interruption, because the guarantee requires it. Recovery is [eligible at once](q02-execution-guarantee.md), except for the wait after repeated crashes ([Q08](q08-crash-loops.md)), has no limit and never uses up a retry. Example with 1 retry:
 
 | Start | Cause | Result | Retries started | Saved failures |
 |---|---|---|---|---|

@@ -47,7 +47,7 @@ Decided by the lead engineer on 2026-12-25 (`llm-log/architect.md`, entry 488). 
 | V3 | `launch.test.ts`, "nothing that started is ever shown as not started, also after kills" (T007) | Chaos mode |
 | V4 | `kill.test.ts`, the first answer after the kill (T006). "The service answers nothing until the interruption is saved", for a wrong answer that lasts only a moment (T006). `pause.test.ts`, the same during a pause (T011) | Compose restart (T026) |
 
-The three fixed failures below don't find V1, V3 or V4, and don't have to: each has its own test. Status claims S1 to S4 are checked in the same tests, S5 and S6 with T017.
+The fixed failures F1 to F3 below don't find V1, V3 or V4, and don't have to: each has its own test. Status claims S1 to S4 are checked in the same tests, S5 and S6 with T017.
 
 ## Fixed failures (Q13)
 

@@ -12,7 +12,7 @@
 
 **For each attempt,** each as a fact of its own: kind (first, retry, recovery), start, end, duration, exit code or signal, time limit and whether it was reached, outcome and reason. Unknown stays unknown: an interrupted attempt has no end.
 
-**Output:** the last 8 KiB of stdout and of stderr, separately, as raw bytes. They are saved in the same transaction as the result. They are kept for the latest 100 [completed](../../GLOSSARY.md) attempts of a schedule, and the transaction that adds a new one clears everything beyond.
+**Output:** the last 8 KiB of stdout and of stderr, separately, saved as raw bytes and returned as text. Bytes that are no valid UTF-8 are replaced there. They are saved in the same transaction as the result. They are kept for the latest 100 [completed](../../GLOSSARY.md) attempts of a schedule, and the transaction that adds a new one clears everything beyond.
 
 **What the API says about the output of an attempt**
 
@@ -65,7 +65,7 @@ The team's analysis:
 - 100 attempts cover 16 occurrences that used all 5 retries.
 - `architect-review` recommended to save without waiting, before the newer measurements, which it hasn't seen.
 
-**Limitations we accept:** nothing deletes old history. The output of an interrupted attempt is lost. The 100 ms are a judgment, and no experiment has reached them. Commands should not print secrets, because the output is readable through the API.
+**Limitations we accept:** nothing deletes old history. The output of an interrupted attempt is lost. The 100 ms are a judgment. The experiments for this decision never reached them, the real service did under load: it then took complete output for incomplete, which is corrected (`0192d22`). Commands should not print secrets, because the output is readable through the API.
 
 Evidence: [end of the output](../evidence/q10-output/README.md), [growth of the history](../evidence/review-archive/q10/growth/README.md).
 

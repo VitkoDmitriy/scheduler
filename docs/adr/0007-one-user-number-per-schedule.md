@@ -15,4 +15,4 @@ Before another attempt starts, every process of the last one must be gone, also 
 - Linux counts processes of a number over all containers of a machine. A second installation shares the process limit, and a user of the host with the same number can end these commands.
 - If the clean-up cannot be confirmed, the schedule keeps its place and starts nothing. If all places are blocked, someone has to restart the container.
 - Folders that several schedules share must belong to group 20000.
-- Remapped users and rootless Docker are not supported, and a native Linux host is not verified yet (Q13).
+- Remapped users and rootless Docker are not supported, and a native Linux host is not completely verified yet ([Q13](../decisions/q13-failure-checks.md)).

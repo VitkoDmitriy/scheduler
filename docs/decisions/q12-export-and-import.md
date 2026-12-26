@@ -36,7 +36,7 @@ The team's analysis:
 - A definition says nothing about its surroundings: programs in the container, files in `/data`, working directories, the owner of files, time zone data, and the settings of the service. They have to be prepared at the destination.
 - **The document contains environment variables in plain text,** possibly secrets.
 
-Evidence: [analysis](../evidence/review-archive/q12/import/README.md), on paper. Nothing has been tested yet.
+Evidence: [analysis](../evidence/review-archive/q12/import/README.md), on paper, before the service existed. Since then the integration tests check it on the real service (T015).
 
 ## How it will be checked
 

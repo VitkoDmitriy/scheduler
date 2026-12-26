@@ -47,7 +47,7 @@ The team's analysis:
 
 **Limitation we accept:** a client that sends no key gets no protection and no warning.
 
-Evidence: [analysis](../evidence/review-archive/q11/create/README.md), on paper. Nothing has been tested yet.
+Evidence: [analysis](../evidence/review-archive/q11/create/README.md), on paper, before the service existed. Since then the integration tests check it on the real service (T016).
 
 ## How it will be checked
 
