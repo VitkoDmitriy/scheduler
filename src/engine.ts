@@ -323,10 +323,11 @@ export class Engine {
 
   /** `isStartSaved`: there is an attempt for it, but its command has not been launched. */
   explainWaiting(owed: Owed, isStartSaved: boolean): WaitingReason {
-    const problem = this.#launchProblems.get(owed.id);
-    if (problem) return { reason: 'cannot_be_started', detail: problem.detail };
+    // Always newer than a failed launch, because the decision before that launch has worked.
     const refusal = this.#refusals.get(owed.id);
     if (refusal?.undecidedFrom === null) return { reason: refusal.reason };
+    const problem = this.#launchProblems.get(owed.id);
+    if (problem) return { reason: 'cannot_be_started', detail: problem.detail };
     if (isStartSaved) return { reason: 'start_not_confirmed' };
     const reason = this.findObstacle(owed);
     if (reason !== 'waits_after_interruptions') return { reason: reason ?? 'unknown' };
