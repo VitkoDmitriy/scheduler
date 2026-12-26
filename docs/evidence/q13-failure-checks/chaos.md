@@ -12,7 +12,7 @@ Run by `developer` and `architect` on one Mac with Docker Desktop, other tests o
 | First version, `1408dd5` | 60 s, seeds 1 and 101 to 110 | PASS |
 | First version, `1408dd5` | 300 s, seeds 201, 202, 203: 108 schedules, 1,452 starts | PASS |
 | Corrected version, `51f2793` | 60 s, seeds 1, 101, 102, 103, 105, 110 | PASS |
-| Corrected version, `51f2793` | 300 s, seeds 301 and 302: 67 schedules, 1,061 starts | PASS |
+| Corrected version, `51f2793` | 300 s, seeds 301, 302, 303: 154 kills, 16 outages, 103 schedules, 1,609 starts | PASS |
 
 `qa` ran seed 42719 twice on `1408dd5`: both PASS. The choices were the same as far as both runs got.
 
