@@ -284,11 +284,10 @@ describe('pause and resume', { concurrency: true }, () => {
         intervalSeconds: 1,
         env: { LEDGER: 'late-answer' },
       });
-      // The proxy holds back the answer to the second start for 2.5 s.
+      // The proxy holds back the answer to the second start for 2.5 s, so only the service is asked.
       await waitUntil('a start that is not confirmed yet', async () => {
-        if ((await readStarts(project, 'late-answer')).length !== 1) return false;
-        const [entry] = (await readHistory(project, id)).entries;
-        return entry?.waiting?.reason === 'start_not_confirmed';
+        const runs = (await project.history(id)).filter(({ type }) => type === 'occurrence');
+        return runs.length === 2 && runs[0].waiting?.reason === 'start_not_confirmed';
       });
       const { schedule, sentAt, confirmedAt } = await request(project, id.toUpperCase(), 'pause');
       assert.equal(schedule.id, id);

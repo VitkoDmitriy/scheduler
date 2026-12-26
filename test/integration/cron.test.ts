@@ -114,9 +114,14 @@ describe('cron', { concurrency: true }, () => {
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
       const from = Date.now();
-      await waitUntil('the start', async () => (await readStarts(project, 'long')).length === 1);
-      const [start] = await readStarts(project, 'long');
+      // The next minute can begin between two looks.
+      await waitUntil('the start', async () => (await readStarts(project, 'long')).length >= 1);
+      const [start, ...later] = await readStarts(project, 'long');
       assert.ok(start && start.time - from < 5_000, 'the start did not wait for the count');
+      assert.ok(
+        later.every(({ dueTime }) => dueTime !== start.dueTime),
+        'it started once',
+      );
 
       const readGap = async (): Promise<Json> => {
         const { status, body } = await project.get(`/schedules/${long.id}/history?limit=100`);

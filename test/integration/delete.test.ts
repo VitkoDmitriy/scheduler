@@ -295,11 +295,10 @@ describe('delete', { concurrency: true }, () => {
         intervalSeconds: 1,
         env: { LEDGER: 'removed' },
       });
-      // The proxy holds back the answer to the second start for 2.5 s.
+      // The proxy holds back the answer to the second start for 2.5 s, so only the service is asked.
       await waitUntil('a start that is not confirmed yet', async () => {
-        if ((await countStarts(project, 'removed')) !== 1) return false;
-        const [newest] = await project.history(id);
-        return newest?.waiting?.reason === 'start_not_confirmed';
+        const runs = (await project.history(id)).filter(({ type }) => type === 'occurrence');
+        return runs.length === 2 && runs[0].waiting?.reason === 'start_not_confirmed';
       });
       await requestDeletion(project, id);
 
