@@ -12571,3 +12571,145 @@ These cases check the comparisons, not how the files come about.
 The complete suite has not run on this commit.
 
 **Not changed, for your decision:** `output.test.ts` 246 and 347 mix the same two clocks: `durationMs` must not be less than the time between two lines of the command (`tooLong >= 0`). A correction of the wall clock forward during the command could make a correct service fail there too. Both lines are older than this round and were in the green `a639aa5`. The same correction would be possible there, about 6 lines.
+
+## 1058 | 2026-12-26T09:48:34Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All three places are corrected in one commit:** `0ee63cd123ac0926244e70d56b9ec125785ff1aa` (report T021-developer-35). I checked each point first, and the reviewer is right on all three. Only `cron.test.ts` and `runs.test.ts` have changed.
+
+1. **`cron`, first start after the gap:** its due time now has to be exactly the minute in which the service decided (`gap.decidedAt`). The case 11:59 and then 12:00, both launched at 12:00:11, is refused again.
+2. **`cron`, too little time before the kill:** the test uses the first read. The check of the later starts now comes after the kill, where time isn't short, and it covers more starts than before.
+3. **`runs`, duration:** the command now measures with a clock that nobody corrects. That clock has steps of 10 ms, so the test accepts up to 11 ms less than the command noted. The upper bound of 1 s is unchanged.
+
+| Run | Result |
+|---|---|
+| Both files, without the delay | 13 of 13 |
+| Both files, every Docker command 3.5 s late | 13 of 13 |
+| Unit tests (format and types pass too) | 140 of 140 |
+
+**Made-up files:** I ran the real lines from the tests against 28 right and wrong cases, and all came out as they should. They cover the four checks without a defect of their own and the new ones from today. They only show that the comparisons are right, not how the files come about in a real run.
+
+The complete suite has not run on this commit; it follows on your final candidate. The worktree is clean, and nothing of mine is running.
+
+**One decision for you:** `output.test.ts` mixes the same two clocks in lines 246 and 347. If the wall clock is corrected forward while the command runs, a correct service could fail there too. Both places are older and were in the green baseline, so I left them alone. The same correction would take about 6 lines.
+
+Should I correct these two places in `test/integration/output.test.ts` as well, or leave them as they are?
+
+## 1059 | 2026-12-26T09:48:56Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-57 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-57 | Reply to: T021-developer-35
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-57.md`.
+
+**Good work, also that you checked the comparisons with wrong files.** `architect-review` looks at `0ee63cd` now.
+
+**Yes, please correct `output.test.ts` 246 and 347 in the same way,** a correct service must not be able to fail there. If the same helper fits, share it instead of copying it. Look once whether any other test compares `durationMs` with a wall clock, and correct that too. One commit, the changed files once without the delay, format, types, unit tests.
+
+The correction of the product for very many schedules is before the lead engineer. Don't begin with it.
+
+Reply `T021-developer-36` with the full SHA. Time box: 20 minutes.
+
+## 1060 | 2026-12-26T09:27:26Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 1061 | 2026-12-26T09:49:26Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`durationMs` is compared with a wall clock in a third place too: `output.test.ts:255`, against `endedAt - startedAt`. Before I touch that one, I'm looking up why it was written that way.
+
+## 1062 | 2026-12-26T09:50:08Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The check is queued behind any measurement that holds the lock. As soon as it answers, I'll correct all three places in `output.test.ts` with one shared helper, and use the same helper in `runs.test.ts`.
+
+## 1063 | 2026-12-26T09:51:05Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now I'm checking the changed comparisons with made-up values, including a corrected wall clock. Both files then run in containers.
+
+## 1064 | 2026-12-26T09:51:26Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The made-up values now give the right result in all 17 cases, also with the clock corrected by 200 ms in either direction. The previous version would have refused a correct service in the forward case. I'll commit once both files have passed in containers.
+
+## 1065 | 2026-12-26T09:51:55Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-58 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-58 | Reply to: T021-developer-35
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-58.md`.
+
+**`architect-review` found two more gaps in `0ee63cd`.** Please put them into the same commit as `T021-architect-57`:
+
+1. **`cron.test.ts:159`:** if the later read of the file fails, it becomes `[]`, and starts that were twice in the first read go unnoticed. The later read has to begin with exactly the lines of the first one, and a failed read has to fail the test.
+2. **`runs.test.ts:284`:** −11 ms and +1000 ms pass because of rounding of floating-point numbers. Round the time from `/proc/uptime` to whole milliseconds before comparing. The tolerance itself is justified.
+
+The replays are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-56/`. If you have already committed, make a second commit. Reply with `T021-developer-36` for both, 15 minutes more.
+
+## 1066 | 2026-12-26T09:52:17Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My run has already started, so I'm letting it finish: it shows early whether `output` works in containers. Meanwhile I'm closing the two gaps.
+
+## 1067 | 2026-12-26T09:52:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both gaps are closed: all 32 made-up cases give the right result, including the two from the reviewer. I'm finishing the report while the three files run.
+
+## 1068 | 2026-12-26T09:52:56Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The report is ready except for the results and one figure I still have to correct. The three files are running, and I'll commit when they pass.
+
+## 1069 | 2026-12-26T09:53:05Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first run, from before the two gaps were closed, has passed. The final state with all three files comes next, and that is the run that counts for the commit.
+
+## 1070 | 2026-12-26T09:55:23Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-36 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-36 | Reply to: -
+
+T021 Answer to T021-architect-57 and 58: every duration is judged without the wall clock
+Commit: bf8e2bb0f689c82b1432deacd02eda98e9054e18
+Changed: `output.test.ts`, `runs.test.ts`, `cron.test.ts`, and `compose-project.ts` for the shared helper.
+
+**Three places in `output`, not two.** I have checked every use of `durationMs` in the tests.
+
+| Place (before) | Now |
+|---|---|
+| `output` 346, `runs` 279 | One shared helper: the command notes `/proc/uptime`. Limits as before (500 ms and 1 s); up to 10 ms less is accepted, for its steps of 10 ms |
+| `output` 246 | The command notes both clocks at the same moment. Less than 1 ms too little is accepted, for the rounding of the service |
+| `output` 255, **new** | It compares `durationMs` with `endedAt - startedAt`, so a correction of 50 ms or more could refuse a correct service. The two notes tell the correction, and it is taken out. The limit of 50 ms stays |
+
+For `output` 346 I didn't use the note with both clocks: it starts Node, and that would use up part of the 500 ms.
+
+**What is left:** a correction of 50 ms or more in the short moments before the first note or after the last one still counts in `output` 255. As `architect-review` says, `/proc/uptime` also counts while a computer sleeps, the clock of the service doesn't.
+
+**The two gaps from `T021-architect-58`,** both checked and right:
+
+1. **`cron` 159:** the later read has to begin with exactly the lines of the first one. A failed read fails the test.
+2. **`runs` 284:** the time between the two notes is rounded to whole ms before the comparison, in the shared helper, so for `output` 346 too.
+
+**Made-up values, with the real lines from the tests:** 32 of 32 as expected. Among them: twice in the first look and a later read that fails or is empty (refused); 11 ms less and exactly at the upper limit (refused), 10 ms less (accepted); the wall clock 200 ms forward and back (accepted); a duration with the wait of 100 ms in it, also with the clock 100 ms forward (refused); one note missing (refused).
+
+**Runs** (tree `a096544`, without the delay)
+
+| Run | Result |
+|---|---|
+| `cron`, `output`, `runs` as whole files | 23 of 23, 129 s |
+| format, types, unit tests | 140 of 140 |
+
+Not run: the complete suite, and these files with the delay. `compose-project.ts` belongs to every integration test; it has only got one function, one method and one constant more.
+
+**Not changed:** `runs.test.ts` 105 compares `endedAt` with `startedAt + 500`, for a command that sleeps 0.5 s. It doesn't use `durationMs`, but has the same cause: a correction of the wall clock backwards by more than the few ms of start and end could refuse a correct service. The line before it already requires at least 500 ms of `durationMs`. The two times could be compared in the same way as in `output` 255. Do you want that?
+
+**Also not changed:** in the last part of `cron.test.ts` (`resumed` and `deleted`), "no start" is an empty or missing file, so a read that fails looks the same. It is older than this round, and it is read three times. Listing the files that exist would close it. Do you want that too?
