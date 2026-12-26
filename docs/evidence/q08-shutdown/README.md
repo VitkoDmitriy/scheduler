@@ -2,7 +2,7 @@
 
 **Conclusion:** a planned stop repeated even short commands, an outage was already handled well, and a second container broke the promise that nothing overlaps.
 
-By `architect-audit`, 25 December 2026, with commit `5570a36` on the real service: [script](audit/run_experiments.py), [raw results](audit/live-results.json), [review of version 1](audit/review-q08s.md), [position written before reading](audit/position-before-reading.md). **One run each, not repeated by anyone else.** The finished behavior is tested with O1 to O12 in the [mandatory checks](../../tasks/mandatory-checks.md#stopping-outage-and-ownership).
+By `architect-audit`, 25 December 2026, with commit `5570a36` on the real service: [script](audit/run_experiments.py), [raw results](audit/live-results.json), [review of version 1](audit/review-q08s.md), [position written before reading](audit/position-before-reading.md). **One run each, not repeated by anyone else.** The finished behavior is tested with O1 to O13 in the [mandatory checks](../../tasks/mandatory-checks.md#stopping-outage-and-ownership).
 
 | Situation | Observed |
 |---|---|

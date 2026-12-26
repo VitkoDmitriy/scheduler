@@ -6,7 +6,16 @@ Maps each decision to its prompts, reviews, evidence and commit. Entry numbers r
 git log -1 --format=%H --grep='^Decision-ID: Q01$'
 ```
 
-Agents: `architect` is Claude Opus 5.6, `architect-review` is Codex with GPT-6.3-Astra xhigh, `architect-audit` is Antigravity CLI with Gemini Neon (High). Models were read from the live panes.
+| Agent | Model | What it did |
+|---|---|---|
+| `architect` | Claude Opus 5.6 | Research, proposals, coordination, documents, commits |
+| `architect-review` | Codex with GPT-6.3-Astra xhigh | Independent review and experiments |
+| `architect-audit` | Antigravity CLI with Gemini Neon (High), for a short time on 26 December Claude Sonnet 5.5 (High) | Independent check against the assignment, and what becomes public |
+| `developer` | Claude Opus 5.6 | The service and its tests |
+| `qa` | Codex with GPT-6 | Tests from the outside, measurements |
+| `reviewer-correctness`, `reviewer-engineering` | Claude Opus 5.6 | Fresh reviews at the end, without knowing the earlier work |
+
+Models were read from the live panes or named by the agents themselves.
 
 ## Where to start
 
@@ -770,6 +779,7 @@ Each commit begins with the number of its ticket. The numbers are entries of the
 | T025 | 787 | 297 to 302, 304 to 307, 331, 388 | `e1ecf57`, `7d62b16` |
 | T026 | 1160, 1175, 1187 | 580 to 582, 757 to 761, 769 to 779, 785 | `28ca188`, `b1b91f0` |
 | T027 | – | 726 to 728 | `164b2d4` |
+| T028 | 1556, 1573, 1592 | 1080 to 1102 | `f8fd1a6`, `9d4db8c`, `5562932`, `d9bce29`, `465c22a` |
 <!-- tickets:end -->
 
 **What QA found.** `qa` tested the service only from the outside, without reading its code first. It saw no broken execution guarantee. Its reports are in [architect.md](architect.md), its own steps in [qa.md](qa.md).
@@ -787,6 +797,22 @@ Each commit begins with the number of its ticket. The numbers are entries of the
 | 1347 | Each run of all tests left two volumes without a name behind | `294cd20` |
 
 The reports 694, 726, 992 and 1330 found nothing to correct.
+
+## Q14
+
+**Final review.** The last two reviewers had seen nothing of the earlier work. They wrote down their first judgment before reading any discussion.
+
+| What | Where | Result |
+|---|---|---|
+| Assignment of the two new reviewers | [architect.md](architect.md) 1474 | |
+| First reviews and later revisions, kept apart | [reviewer-correctness.md](reviewer-correctness.md), [reviewer-engineering.md](reviewer-engineering.md) | Both recommend the submission after corrections of the texts |
+| Assessment of all findings, and what the lead engineer chose | [architect.md](architect.md) 1497, 1498, 1514 | A shorter README, a map of the code: `f7ad237`, `d0246bf` |
+| Run 4 on GitHub, the first one without a failure | [evidence](../docs/evidence/q13-failure-checks/ci/README.md) | `16a2867` |
+| A compiled program with parts of glibc in the evidence | [architect.md](architect.md) 1498 | Removed in `d06a3a1` and `caecabd`, with a [notice](../docs/evidence/q08-crash-loop/measured/results/memory/glibc-notice/README.md) how to get the source |
+| The start with very many schedules | [Q08-2-R3](#q08-2-r3) | `5562932`, `d9bce29` |
+| The README followed literally in a fresh installation | [qa.md](qa.md), QA-qa-25 | `57c84e7` |
+
+**Known gaps of the logs.** They stay as they were written. Some entries of `architect.md` have an empty line for the question (1029, 1478, 1479, 1482, 1490, 1494, 1496). In `developer.md`, 66 entries have a time before that of the entry above. They carry the time at which the message was written, but were added later, mostly messages in the chat and automatic summaries. Automatic summaries of the context are named, but their text is left out.
 
 ## Cumulative complexity
 
@@ -815,7 +841,7 @@ What we have to build, and which engine could take it over. Looked at again afte
 | Q06 | The list above | Prototype: PostgreSQL 47 % of a CPU core, 78 to 136 MB. Temporal: 11 % with its server, 416 to 473 MB | Building stands. The CPU had to come down, settled with Q15 |
 | Q07 | Two rows above. In the prototype about 20 lines could go to an engine, and the rest stays ours | Not measured again. Cleaning up after a command at its process limit took 26 to 99 ms | Building stands. The next look is after Q08 |
 | Q15 | One loop in the service, no new part | PostgreSQL 1.2 % of a core with 1,000 schedules, 6.3 % with 20 starts per second | Building stands. The point about CPU from Q06 is settled |
-| Q08 | One module with pure rules, a few columns per schedule, and the times of the last restarts. No new process, no queue. The rules of the measured version take about 60 lines | Not measured in the product yet | Building stands. The findings that would reopen Q06 ([list](../docs/decisions/q06-engine.md#when-we-would-decide-again)) did not come true: no second process, no queue with a state of its own, no coordinator outside the service. A pause is confirmed during a crash loop as long as the service lives long enough to save it. AR would have needed a decision over all schedules |
+| Q08 | One module with pure rules, a few columns per schedule, and the times of the last restarts. No new process, no queue. The rules of the measured version take about 60 lines | The cost was not measured on its own. How it works in the product is tested with T017 | Building stands. The findings that would reopen Q06 ([list](../docs/decisions/q06-engine.md#when-we-would-decide-again)) did not come true: no second process, no queue with a state of its own, no coordinator outside the service. A pause is confirmed during a crash loop as long as the service lives long enough to save it. AR would have needed a decision over all schedules |
 
 ## Pending questions
 

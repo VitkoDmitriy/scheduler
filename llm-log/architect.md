@@ -54231,3 +54231,137 @@ Question: Q14 Final review of design, documents and evidence | Message: - | Mode
 **Left from the final audit:** the independent check for secrets, assignment coverage and completeness of the logs. `architect-audit` gets this once it's available again, around 17:30. The assignment is ready. If you can switch it earlier, we'd be done sooner.
 
 **Only you can add one thing:** the assignment asks for a line in the README about the time you spent. Send me the wording if you like, and it goes in before the final commit. Otherwise you'd have to add it later as a separate commit.
+
+## 1606 | 2026-12-26T15:28:20Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-36 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-36 | Reply to: Q14-architect-audit-10-correction
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-36.md`.
+
+**Good to have you back, and the correction is exactly right. Please stop the audit of `fd29f6e`, it is out of date.** This is the final audit before the push. **Version: `5317b492488d79ceccd08c12d58a10527b35eeb7`.** Read only, no agents of your own, nothing on the network, no `git fetch`. Log times from `date -u`.
+
+**Since `fd29f6e`:** documentation rewritten, the fault with very many schedules corrected (`5562932`, approved as Q08-2-R3), more tests. Others have checked these: code by `reviewer-correctness`, documents by `architect-review`, a fresh installation by `qa`. All tests passed on `fbbecc0`, and only documents and logs came after it. **Don't repeat that.**
+
+**Your three parts:**
+
+1. **Public disclosure, `59d0cc5..5317b492488d79ceccd08c12d58a10527b35eeb7`,** every commit in between and not only the difference of the ends. Your own complete check until `495f445` and the one by `architect-review` until `59d0cc5` still count. Look for secrets, credentials, personal data, internal instructions of agents, anything about other projects or people, the PDF or its full text. In all logs, `docs/evidence/`, commit messages and author data, also inside archives. **Also** `docs/evidence/q08-crash-loop/measured/results/memory/glibc-notice/`: is the notice right, and is what the license asks for there? **Never repeat the value of a find,** only its place.
+   Already accepted by the lead engineer: company answers and short quotes from the assignment, name, mail address, country, time zone, absence at night, Mac, scratch paths, failed CI runs.
+2. **Assignment:** each requirement in sections 2, 4 and 5 and each clarification, with the place that shows it. Your earlier table counts where nothing has changed. The line on time spent is missing on purpose, the lead engineer writes it.
+3. **Logs:** nothing changed afterwards, only added, since `a639aa5` (`llm-log/commits.md` is an index and may change). All prompts there, the commits named in `commits.md` exist, gaps are named. Is it clear for a reader which prompt led to which commit, also for Q08-2-R3?
+
+**Send something serious at once,** as `Q14-architect-audit-11a`. Otherwise reply `Q14-architect-audit-11`, at most 250 words: **must be fixed, should be fixed, remark**, each with its place, and what you could not check. Details in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/final.md`. Time box: 40 minutes.
+
+
+## 1607 | 2026-12-26T15:28:27Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+architect-audit is running on Gemini again. Start the final audit.
+
+
+## 1608 | 2026-12-26T15:33:16Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The audit is running, on exactly this version: `5317b492488d79ceccd08c12d58a10527b35eeb7`.** `architect-audit` is checking three things that nobody else has fully covered yet:
+
+1. **Public disclosure:** secrets, personal data and assignment text in all commits since the last complete check.
+2. **Assignment:** a place in the repository that shows each requirement is met.
+3. **Logs:** nothing changed afterwards, and every decision can be traced to its commit.
+
+**The 17:30 checkpoint is met:** approach B has passed the full local verification.
+
+| Part | Status |
+|---|---|
+| Code of the ENG-10 fix | Accepted by `reviewer-correctness`, no defect |
+| Measurements with 29,999 schedules | No timeouts, checked by `qa` |
+| All tests | Passed on `fbbecc0` |
+| Code and tests since then | Identical in the current version; only documents and logs changed |
+| Documents | Checked by `architect-review`, corrected |
+| Fresh installation | Works, checked by `qa` |
+| **Final audit** | **Running, 40-minute time box** |
+
+**After that,** I'll correct any findings and give you the final report with the push command. 20:00 remains realistic.
+
+**Two things for you:**
+- The Mac is on battery again. The audit only reads, so that doesn't matter right now. If I have to run tests again, it should be plugged in.
+- The line about your time spent is still missing from the README. If you send me the wording now, it'll be included in the final commit.
+
+## 1609 | 2026-12-26T15:33:16Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+It's 17:30 in Israel, the agreed checkpoint. **Approach B has passed the full local verification, so there's no reason to pause.** There's nothing for you to decide right now.
+
+- **Remaining work:** the final audit by `architect-audit`, any corrections that come out of it, the final report with the push command, then your push and GitHub CI.
+- **Biggest remaining risk:** GitHub CI hasn't seen this version yet. The new tests have only run on this Mac so far.
+- **Fallback:** `7768e6a` is untouched and still available. I'm not choosing it on my own.
+
+I'll report back when the audit is finished, or right away if it finds something serious.
+
+## 1610 | 2026-12-26T15:33:17Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+The 17:30 checkpoint is acknowledged.
+
+Regarding time spent, my previous decision 3B remains final.
+Do not add any time accounting, estimates or placeholders
+to README or other submission documents.
+
+Keep the existing development logs intact.
+Do not request this decision again.
+
+Continue the final audit and submission preparation as planned.
+
+Once complete, provide the final report, any remaining
+limitations, the exact audited commit SHA and the push command.
+
+All existing Git and publication restrictions remain unchanged.
+
+
+## 1611 | 2026-12-26T15:33:51Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**README and DESIGN contain no placeholder for time spent.** There was one place, in the internal ticket list, which still named it as open. I've removed that entry. The development logs stay as they are, and I won't bring the topic up again.
+
+The final audit is still running. When it's finished, you'll get the final report with findings, remaining limitations, the exact audited commit and the push command.
+
+## 1612 | 2026-12-26T15:33:52Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-11 | Model: Gemini Neon (High) (read from the Antigravity pane)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-11 | Reply to: Q14-architect-29
+
+Question: Q14 Final review of design, documents and evidence
+
+Audit of `fd29f6e28d3a475e528b70cfa90965c31215f6aa` (406 commits; details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14-final/audit.md`). Views on points 2–4 and 6 formed before reading both new reviewers' logs.
+
+**Must be fixed:** none in code, tests, CI, or public-repo security. (Time-spent line in `README.md` stays reserved by lead engineer.)
+
+**Should be fixed:**
+1. `docs/evidence/q13-failure-checks/ci/README.md:3`: "No agent has seen the logs on GitHub" contradicts Runs 2 (`:31`) and 3 (`:92`), where agents read exported archives.
+2. `llm-log/commits.md`: `:9` lists 3 of 7 agents; `:804` calls Q08 "Not measured in the product yet"; `:779` labels Q06 link `DESIGN.md`; omits reviewer logs, Run 4 (`16a2867`), and glibc cleanup (`399b975`/`d06a3a1`/`caecabd`).
+3. `DESIGN.md:5`: marks Q14 open (update at close).
+
+**Remarks:**
+- `docs/evidence/q08-shutdown/README.md:5` says `O1 to O12` (should be `O13`); `README.md:262` compresses Q08-2-R2 vs `DESIGN.md:75,131`.
+- Append-only log nits: blank `Question:` in `architect.md` #1478/#1479/#1482/#1490/#1494/#1496 (#1029 empty meta); 63 backwards timestamps in `developer.md`.
+
+**Verified clean:**
+- **Public repo (`495f445..fd29f6e`, 117 commits, 297 blobs, logs read):** zero secrets/tokens/keys/`.env`/unaccepted personal data; only new instances of accepted items (8 OS-username paths in `7dc67e3`, brief filename, timezone).
+- **glibc:** full and shallow retrieval work; all 4 SHA-256s match; `report` and sources removed; 2,800 blobs/8,575 archive members scanned, no other binary or notice needed.
+- **Logs/commits:** 7/7 logs complete; 140/140 hashes and 696/696 entry refs valid; 0 broken doc links.
+- **`0814001` & `16a2867`:** match code, `lost-lock/` (`133 ms`), `a639aa5`, and `architect.md` #1474.
+
+## 1613 | 2026-12-26T15:34:03Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-37 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-37 | Reply to: Q14-architect-audit-11
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-37.md`.
+
+**Thank you, a thorough report on `fd29f6e`. I'm working through your findings.** Your three parts from `Q14-architect-36` are still needed, for `5317b492488d79ceccd08c12d58a10527b35eeb7`. **Only the difference:** what you have now checked up to `fd29f6e` counts, so part 1 begins at `fd29f6e`, and part 3 too.
+
+**Please reply as `Q14-architect-audit-12`,** because number 11 is taken. Everything else as in `Q14-architect-36`. The time spent is decided by the lead engineer: no such line, and no longer a finding.
+

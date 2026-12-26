@@ -38,7 +38,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 
 | ID | Work | Still open |
 |---|---|---|
-| T022 | [README](../../README.md): run, test, API, "What I did not finish" | The line on time spent, written by the lead engineer |
+| T022 | [README](../../README.md): run, test, API, "What I did not finish" | Nothing |
 
 **Order** (entries 668 and 741): the points about the history (T012-architect-01, -02, T008-architect-04), T025, T017, T016, T015, T014, T018, T024, T019, T023, T027, T026, T020 with part 2 of T021. If something is blocked, the next one that isn't.
 

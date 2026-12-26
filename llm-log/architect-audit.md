@@ -11197,3 +11197,53 @@ Correction to entry 222 (left unchanged per rule):
 2. **Model switch back.** After `Q14-architect-30` arrived at `09:23:28Z`, the Claude Sonnet 5.5 (High) session stopped before logging it (it had written entry 222 and started the glibc check). The session has now been switched back to **Gemini Neon (High)** (`gemini-4-neon-high`, verified in the session transcript). Entries from 224 onward are written by Gemini Neon (High).
 
 Continuing the audit of `fd29f6e` now.
+
+## 225 | 2026-12-26T15:33:28Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-11 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-11 | Reply to: Q14-architect-29
+
+Question: Q14 Final review of design, documents and evidence
+
+Audit of `fd29f6e28d3a475e528b70cfa90965c31215f6aa` (406 commits; details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14-final/audit.md`). Views on points 2–4 and 6 formed before reading both new reviewers' logs.
+
+**Must be fixed:** none in code, tests, CI, or public-repo security. (Time-spent line in `README.md` stays reserved by lead engineer.)
+
+**Should be fixed:**
+1. `docs/evidence/q13-failure-checks/ci/README.md:3`: "No agent has seen the logs on GitHub" contradicts Runs 2 (`:31`) and 3 (`:92`), where agents read exported archives.
+2. `llm-log/commits.md`: `:9` lists 3 of 7 agents; `:804` calls Q08 "Not measured in the product yet"; `:779` labels Q06 link `DESIGN.md`; omits reviewer logs, Run 4 (`16a2867`), and glibc cleanup (`399b975`/`d06a3a1`/`caecabd`).
+3. `DESIGN.md:5`: marks Q14 open (update at close).
+
+**Remarks:**
+- `docs/evidence/q08-shutdown/README.md:5` says `O1 to O12` (should be `O13`); `README.md:262` compresses Q08-2-R2 vs `DESIGN.md:75,131`.
+- Append-only log nits: blank `Question:` in `architect.md` #1478/#1479/#1482/#1490/#1494/#1496 (#1029 empty meta); 63 backwards timestamps in `developer.md`.
+
+**Verified clean:**
+- **Public repo (`495f445..fd29f6e`, 117 commits, 297 blobs, logs read):** zero secrets/tokens/keys/`.env`/unaccepted personal data; only new instances of accepted items (8 OS-username paths in `7dc67e3`, brief filename, timezone).
+- **glibc:** full and shallow retrieval work; all 4 SHA-256s match; `report` and sources removed; 2,800 blobs/8,575 archive members scanned, no other binary or notice needed.
+- **Logs/commits:** 7/7 logs complete; 140/140 hashes and 696/696 entry refs valid; 0 broken doc links.
+- **`0814001` & `16a2867`:** match code, `lost-lock/` (`133 ms`), `a639aa5`, and `architect.md` #1474.
+
+
+## 226 | 2026-12-26T15:34:00Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-36 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-36 | Reply to: Q14-architect-audit-10-correction
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-36.md`.
+
+**Good to have you back, and the correction is exactly right. Please stop the audit of `fd29f6e`, it is out of date.** This is the final audit before the push. **Version: `5317b492488d79ceccd08c12d58a10527b35eeb7`.** Read only, no agents of your own, nothing on the network, no `git fetch`. Log times from `date -u`.
+
+**Since `fd29f6e`:** documentation rewritten, the fault with very many schedules corrected (`5562932`, approved as Q08-2-R3), more tests. Others have checked these: code by `reviewer-correctness`, documents by `architect-review`, a fresh installation by `qa`. All tests passed on `fbbecc0`, and only documents and logs came after it. **Don't repeat that.**
+
+**Your three parts:**
+
+1. **Public disclosure, `59d0cc5..5317b492488d79ceccd08c12d58a10527b35eeb7`,** every commit in between and not only the difference of the ends. Your own complete check until `495f445` and the one by `architect-review` until `59d0cc5` still count. Look for secrets, credentials, personal data, internal instructions of agents, anything about other projects or people, the PDF or its full text. In all logs, `docs/evidence/`, commit messages and author data, also inside archives. **Also** `docs/evidence/q08-crash-loop/measured/results/memory/glibc-notice/`: is the notice right, and is what the license asks for there? **Never repeat the value of a find,** only its place.
+   Already accepted by the lead engineer: company answers and short quotes from the assignment, name, mail address, country, time zone, absence at night, Mac, scratch paths, failed CI runs.
+2. **Assignment:** each requirement in sections 2, 4 and 5 and each clarification, with the place that shows it. Your earlier table counts where nothing has changed. The line on time spent is missing on purpose, the lead engineer writes it.
+3. **Logs:** nothing changed afterwards, only added, since `a639aa5` (`llm-log/commits.md` is an index and may change). All prompts there, the commits named in `commits.md` exist, gaps are named. Is it clear for a reader which prompt led to which commit, also for Q08-2-R3?
+
+**Send something serious at once,** as `Q14-architect-audit-11a`. Otherwise reply `Q14-architect-audit-11`, at most 250 words: **must be fixed, should be fixed, remark**, each with its place, and what you could not check. Details in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/final.md`. Time box: 40 minutes.
+

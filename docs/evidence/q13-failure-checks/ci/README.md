@@ -1,6 +1,6 @@
 # Runs on GitHub Actions, native Linux
 
-Reported by the lead engineer, who pushes and reads the results. No agent has seen the logs on GitHub.
+Reported by the lead engineer, who pushes and reads the results. No agent has looked at GitHub. For runs 2 and 3, the lead engineer gave `architect` the archive that the run had saved.
 
 ## Run 1: failed
 
