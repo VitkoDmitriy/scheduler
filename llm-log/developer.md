@@ -7417,3 +7417,54 @@ You are right: 0 was my starting value, and I judged it like a reading. The star
 - **Kill test and defects on `3a9492ff675923e09495f75c98d16389a7890e23` start when you tell me that nothing else has come up.** Until then I commit only logs.
 
 **Prepared, not committed:** the four points for after the complete run, and T023, T027, T026 and T020 on top of them. Format, types and unit tests pass for each. Their container tests are still to come.
+
+## 647 | 2026-12-26T00:32:35Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only a data file was missing. With it, both scripts give exactly the review's output, with the old version and with the new one. Now the report:
+
+## 648 | 2026-12-26T00:32:41Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-28 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-28 | Reply to: T017-architect-26
+
+Question: T017 Crash loops: healthy schedules go on
+
+**`architect-review` is finished. All its cases get the right verdict, no other false alarm was found.** T018 (`52e2159`) and T019 (`f2b7f97`) are accepted. Two small points, then nothing holds you up:
+
+1. **`workload-judgement.ts:221`:** if due time and key of a recovery are written as `...00Z` instead of `...00.000Z`, it passes, because the moment is the same. But for a receiver that is another key. Compare the text exactly with the due time from the history.
+2. **T019, comment in `places.test.ts`:** the test is far less sensitive to slowness, but not independent of it. If clean-up and start took 5 s, a correct service would fail. Say it that way.
+
+**Then the kill test and all defects on that commit,** together with the integration tests that are already running on `2c37772`. The product is the same in both. Name the final commit and the seeds in your report, and commit nothing but logs after it.
+
+## 649 | 2026-12-26T00:33:02Z | developer -> HUMAN
+Question: T019 Finding due work: prompt, and no busy loop | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both points are right. The history's own text now goes into the judgement:
+
+## 650 | 2026-12-26T00:33:31Z | developer -> HUMAN
+Question: T019 Finding due work: prompt, and no busy loop | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both are done: the new test fails with the previous judgement and passes now. Two commits, one per ticket, then the kill test and the defects start on the last one:
+
+## 651 | 2026-12-26T00:35:52Z | developer -> HUMAN
+Question: T019 Finding due work: prompt, and no busy loop | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The extra kill test run on `2c37772` has failed. I'm looking at that first:
+
+## 652 | 2026-12-26T00:35:56Z | developer -> HUMAN
+Question: T019 Finding due work: prompt, and no busy loop | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This looks exactly like the false alarm that is corrected in `3a9492f`. Whether it really is one, the ledger and the service log have to show:
+
+## 653 | 2026-12-26T00:36:17Z | developer -> architect
+Question: T019 Finding due work: prompt, and no busy loop | Message: T019-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T019-developer-04 | Reply to: -
+
+Reply to: T017-architect-28
+
+**The comments of the wake-up test say what it still depends on: DONE**
+Commit: `fe5f3b0b24468aeaf1a87f15efeed2cc83e63b65`
+
+`places.test.ts` now says that a clean-up and a start usually take far less than 5 s, but that a machine on which they need this long fails as well. The sentence "Nothing here depends on how fast the machine is" is gone, and the comment in `compose.rare-looks.yaml` no longer claims it either. Only comments have changed.
