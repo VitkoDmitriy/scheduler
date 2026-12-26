@@ -14,6 +14,7 @@ process.once('SIGUSR2', () => {
   lockHold = async () => {
     while (!(await isStopping())) await sleep(20);
   };
+  console.log('waiting for the first decision');
 });
 const isStopping = () =>
   fetch('http://scheduler:3000/healthz')
@@ -28,7 +29,8 @@ let results = 0;
 
 createServer((client) => {
   const database = connect({ host: 'db', port: 5432 });
-  let isLockRequested = false;
+  /** What the database has answered to the request that was held back, until that is complete. */
+  let lockAnswer: string | undefined;
   let isSavingSecondStart = false;
   let answersFrom = Promise.resolve();
   let requestsFrom = Promise.resolve();
@@ -38,11 +40,11 @@ createServer((client) => {
       decisions += 1;
       if (decisions === 1) {
         console.log(`lock held back ${Date.now()}`);
+        lockAnswer = '';
         requestsFrom = requestsFrom
           .then(() => lockHold())
           .then(() => {
             console.log(`lock requested ${Date.now()}`);
-            isLockRequested = true;
           });
       }
     }
@@ -73,14 +75,22 @@ createServer((client) => {
     requestsFrom = requestsFrom.then(() => void database.write(data));
   });
   database.on('data', (data) => {
-    if (isLockRequested) {
-      isLockRequested = false;
-      console.log(`lock ${data.includes('SELECT 1') ? 'granted' : 'not granted'} ${Date.now()}`);
+    if (lockAnswer !== undefined) {
+      lockAnswer += data.toString('latin1');
+      // The end of an answer. T: the transaction goes on. E: it has failed.
+      const end = /Z\0\0\0\x05([TE])/.exec(lockAnswer);
+      if (end) {
+        lockAnswer = undefined;
+        console.log(`lock ${end[1] === 'T' ? 'granted' : 'not granted'} ${Date.now()}`);
+      }
     }
     answersFrom = answersFrom.then(() => void client.write(data));
   });
   client.on('close', () => database.destroy());
-  database.on('close', () => client.destroy());
+  database.on('close', () => {
+    if (lockAnswer !== undefined) console.log(`lock not granted ${Date.now()}`);
+    client.destroy();
+  });
   client.on('error', () => undefined);
   database.on('error', () => undefined);
 }).listen(5432);

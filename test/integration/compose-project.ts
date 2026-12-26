@@ -362,6 +362,17 @@ export class ComposeProject {
     return { stop: () => helper.kill() };
   }
 
+  /** What a container has printed until now. Reading it again needs no further command of Docker. */
+  followLog(service: string): { read: () => string; stop: () => void } {
+    const args = this.#arguments(['logs', '--follow', '--no-color', '--no-log-prefix', service]);
+    const logs = spawn('docker', args, { env: this.#env(), stdio: ['ignore', 'pipe', 'inherit'] });
+    let text = '';
+    logs.stdout.setEncoding('utf8').on('data', (part: string) => {
+      text += part;
+    });
+    return { read: () => text, stop: () => logs.kill() };
+  }
+
   /**
    * To be called before the service is stopped. The returned function says how many milliseconds
    * have passed from the signal to the end of the container, and its exit code, as Docker has noted
