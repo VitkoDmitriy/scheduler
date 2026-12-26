@@ -49760,3 +49760,149 @@ Format, types, unit tests 140 of 140. The delay of 3 s was not repeated for this
 
 **The four commits for the push candidate:** `f518ab6adae5e63e05d7000f8f61efade50b68db`, `fedd96ce82138b5b7dbdd18e7d479310f0c845b4`, `9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e` and this one. The complete suite has not run on any of them.
 Next: the longer list. Its corrections are written, format, types and unit tests pass, no container run yet.
+
+## 1439 | 2026-12-26T07:39:04Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-45 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-45 | Reply to: T021-architect-review-alert-05
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-45.md`.
+
+**The push candidate is `a639aa572a4c0465195c8590346214884e6f8bab`,** with your two points in `7e4cca8`. I'm running both halves once with containers now.
+
+1. **The four corrections** `f518ab6`, `fedd96c`, `9c1cfad`, `7e4cca8`: "push" or what is wrong?
+2. **Audit `c6d4ed2..a639aa572a4c0465195c8590346214884e6f8bab`** for the private repository: credentials, confidential data, unexpected files, and in `ci.yml` permissions, secrets, uploads.
+
+One reply, `T021-architect-review-17`, at most 60 words. Time box: 10 minutes. The lead engineer is waiting for this push.
+
+
+## 1440 | 2026-12-26T07:39:17Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The push candidate is ready: `a639aa572a4c0465195c8590346214884e6f8bab`. Please don't push yet.** These checks are running now, at the same time:
+
+- Format, types, build and unit tests
+- Both halves of the integration tests with real containers, set up as on GitHub
+- `architect-review`'s final verdict on the four corrections, and its check for private data and workflow permissions
+- My own search over the full history
+
+**In it since `c6d4ed2`:** the four test and CI corrections, decision 1A, the glibc license with its source, and the report on the third GitHub run. The service, kill test and chaos mode are unchanged, so I'm not running those two again for this interim version. GitHub does that anyway, and I'll repeat it for the final version.
+
+**I expect to have the push command at about 07:50 UTC,** earlier than planned.
+
+## 1441 | 2026-12-26T07:39:17Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-17 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-17 | Reply to: T021-architect-43
+
+Question: T021 One command for all tests, and CI
+
+Push. After adapting my replay to the new helper scope and retry wait, 7e4cca8 rejected the late-appended early start, duplicate retry, off-cadence and premature starts. Valid later due times and skipped intervals passed.
+
+A correct service can still fail as inconclusive if preparation or stop falls within 500 ms of lock recovery (ownership:432,501).
+
+With inert test bodies, the CI shards covered all 160 (89/71) exactly once. Each failed independently on injection. Permissions and secrets unchanged. No Docker.
+
+## 1442 | 2026-12-26T07:40:12Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` approves the push of the test corrections:** "Push." It replayed the earlier gaps, and the corrected tests now catch all of them. The two GitHub jobs together cover all 160 tests exactly once, and permissions and secrets are unchanged.
+
+**It names one small remaining risk:** if the lock came back less than half a second after a certain step, a correct service would still turn the ownership test red as "inconclusive". The test keeps the lock away for about 5 s, so I consider that unlikely.
+
+Format, types, build and all 140 unit tests have passed. Still running: both halves of the integration tests, and the checks for private data.
+
+## 1443 | 2026-12-26T07:40:25Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-17 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-17 | Reply to: T021-architect-45
+
+Question: T021 One command for all tests, and CI
+
+Push `a639aa5` privately. Four corrections verified by replay. Across 15 commits, including superseded versions and my logs, I found no credentials, confidential data or unexpected files. CI retains read-only permissions, pinned actions, no secrets and seven-day test-evidence uploads on warnings or failures.
+
+
+## 1444 | 2026-12-26T07:40:35Z | SYSTEM -> architect
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-26T04:47:08Z, covers everything up to entry 1352, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 1445 | 2026-12-26T07:40:35Z | SYSTEM -> architect
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-26T07:28:28Z, covers everything up to entry 1418, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 1446 | 2026-12-26T07:41:27Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` has approved the push candidate `a639aa5`, and its audit found nothing.** It checked all 15 commits since your last push and found no credentials, no confidential data and no unexpected files. The GitHub workflow still has read-only permissions and uses no secrets.
+
+| Check on `a639aa5` | Result |
+|---|---|
+| Format, types, build, 140 unit tests | Passed |
+| Review of the four test and CI corrections | Approved |
+| Audit of the changes since `c6d4ed2` | Nothing found |
+| Both halves of the integration tests | Running since 07:39 UTC, no failure so far |
+| My own search over the full history | Running |
+
+**Please don't push yet.** If the last two checks pass, I'll send you the push command right away. I still expect that at about 07:50 UTC.
+
+**One decision from you is still open (2A).** `qa` showed that a single service can still start a command for up to 2 s after losing its lock, without any harm in the tests. That doesn't affect this push.
+
+Do you approve correcting the promise in check O8, decision Q08-2 and `DESIGN.md` to "nothing starts once the service notices the loss, at the latest after 2 s", with 2A thereby confirmed?
+
+## 1447 | 2026-12-26T07:43:52Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**My search over the full history found no problem in `a639aa5`.** The search itself ran through; only my comparison with your last push stopped with an error, so I redid that part.
+
+**New since `c6d4ed2`:**
+- **14 email addresses, all in two official Debian files for glibc** (the license notices and the source description). Debian publishes them there itself, and the license notices have to stay complete. No other changed file contains a new address.
+- **Two large files,** both glibc source archives, the bigger one 20 MB. The next push will therefore take longer.
+- **No new matches for passwords or tokens,** and no additional text from the assignment.
+
+**Integration tests:** 74 result lines so far across both halves, no failure. They're the last check before the push command, so **please wait a little longer.**
+
+## 1448 | 2026-12-26T07:46:18Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The log is intact. **The first half of the integration tests has passed on `a639aa5`:** 89 of 89 tests, none skipped, in 4 min 41 s. It includes the corrected tests' setup as GitHub will run it, with two files at a time.
+
+The second half is still running, without a failure so far. If it passes too, the push command comes next.
+
+## 1449 | 2026-12-26T08:07:43Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**You can push `a639aa5` now.** All the checks planned for this interim version have passed.
+
+```
+git push --no-follow-tags origin a639aa572a4c0465195c8590346214884e6f8bab:refs/heads/main
+```
+
+**Checked on exactly this commit, in fresh clones on this Mac, each run once:**
+
+| Check | Result |
+|---|---|
+| Format, types, build, unit tests | 140 of 140 |
+| Integration tests, split as on GitHub | 89 + 71 = 160 of 160, none skipped |
+| `architect-review`: corrections and audit since `c6d4ed2` | "Push", nothing found |
+| My search over the full history | Nothing blocking |
+
+**In it since `c6d4ed2` (15 commits):**
+- **Both failed GitHub tests are corrected.** They depended on fast Docker commands, and the service wasn't at fault.
+- **Integration tests run in two GitHub jobs,** each with two files at a time.
+- **Documents:** decision 1A, the glibc license with its source, and the report on the third GitHub run.
+
+**Known limits and risks:**
+- **Not run again on this commit:** kill test, deliberate defects and chaos mode. They passed on `c6d4ed2`, and the service and those tests are unchanged since then. GitHub runs all three anyway.
+- **Other fragile tests:** `developer` is still working through that list, so another test could fail on a slow GitHub machine.
+- **2A isn't in it yet:** check O8 still contains the promise that's too strong.
+- **Size:** the push includes about 20 MB of glibc source.
+
+**After the push,** please tell me the result. If a job fails, I need its log and the `test-evidence` archive. If a branch rule requires the job `integration`, change it to `integration-1` and `integration-2`.
+
+**Your decision on 2A is still open.** Do you approve correcting the promise in check O8, decision Q08-2 and `DESIGN.md` to "nothing starts once the service notices the loss, at the latest after 2 s", with 2A thereby confirmed?

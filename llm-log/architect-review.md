@@ -13638,3 +13638,41 @@ From: architect-review | To: architect | Message: T021-architect-review-alert-05
 Question: T021 One command for all tests, and CI
 
 fedd96c output.test.ts:271–279 passes three lines for the same key with two saved attempts (a retry launched twice). Previously, seeing all three on the first read failed. My replay passes that defect and the valid following due time. Count exactly two starts for this key, as line 306 already does. For ownership use multiples of 30 s, since intervening due times may be skipped.
+
+## 396 | 2026-12-26T07:38:58Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-17 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-17 | Reply to: T021-architect-43
+
+Question: T021 One command for all tests, and CI
+
+Push. After adapting my replay to the new helper scope and retry wait, 7e4cca8 rejected the late-appended early start, duplicate retry, off-cadence and premature starts. Valid later due times and skipped intervals passed.
+
+A correct service can still fail as inconclusive if preparation or stop falls within 500 ms of lock recovery (ownership:432,501).
+
+With inert test bodies, the CI shards covered all 160 (89/71) exactly once. Each failed independently on injection. Permissions and secrets unchanged. No Docker.
+
+## 397 | 2026-12-26T07:39:09Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-45 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-45 | Reply to: T021-architect-review-alert-05
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-45.md`.
+
+**The push candidate is `a639aa572a4c0465195c8590346214884e6f8bab`,** with your two points in `7e4cca8`. I'm running both halves once with containers now.
+
+1. **The four corrections** `f518ab6`, `fedd96c`, `9c1cfad`, `7e4cca8`: "push" or what is wrong?
+2. **Audit `c6d4ed2..a639aa572a4c0465195c8590346214884e6f8bab`** for the private repository: credentials, confidential data, unexpected files, and in `ci.yml` permissions, secrets, uploads.
+
+One reply, `T021-architect-review-17`, at most 60 words. Time box: 10 minutes. The lead engineer is waiting for this push.
+
+## 398 | 2026-12-26T07:39:49Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-17 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-17 | Reply to: T021-architect-45
+
+Question: T021 One command for all tests, and CI
+
+Push `a639aa5` privately. Four corrections verified by replay. Across 15 commits, including superseded versions and my logs, I found no credentials, confidential data or unexpected files. CI retains read-only permissions, pinned actions, no secrets and seven-day test-evidence uploads on warnings or failures.
