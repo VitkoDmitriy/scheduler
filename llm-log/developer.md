@@ -8813,3 +8813,63 @@ Commit: da6b66b3b3a96e50a5088b36267e7147ca2f2b5f
 **The complete run on `f3d8256`:** still going, no failure so far. I report its result separately.
 
 Open: none.
+
+## 757 | 2026-12-26T01:44:25Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The places tests pass 5 of 5, the wrong order is noticed, and slow creations pass. This commit becomes the candidate:
+
+## 758 | 2026-12-26T01:44:31Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The candidate is `da6b66b`. It contains all the corrections for T023, T021 and T024 that you asked for, and its container tests have passed.
+
+The complete run on `f3d8256` is still going and has shown no failure so far. I'll report its result separately. T026 and the remaining chaos seeds run after it.
+
+## 759 | 2026-12-26T01:45:32Z | architect -> developer
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T026-architect-01 | Reply to: T021-developer-11, T024-developer-04
+
+Question: T026 Fixed failures and the full Compose restart
+
+**Everything accepted. The candidate is `fade471015036b0eebd462d739ef154ee3b11301`** on `main`, with all your commits up to `da6b66b`. My complete run on it is in the queue: check, integration, kill, defects. `architect-review` still checks your last two commits.
+
+**Your fast-forward to `main` is free.** Then T026, the test for the last `#guard.confirm()`, and T020 with part 2 of T021. `qa` has already tested the full Compose restart from the outside, with success, also with both containers killed at once. **So keep T026 small:** F1, F3 and F4 as in the ticket, nothing more.
+
+**Container tests of yours:** `shared` next to my integration run is fine, one at a time. Please don't put anything with `alone` before my kill test.
+
+The README now has "What I did not finish". Its first point is the chaos mode. Take it out in the commit of T020.
+
+## 760 | 2026-12-26T01:46:09Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The only conflict is the status line in the README. I'm keeping the new wording and taking out the chaos mode point. T026 has also passed on the state of the candidate:
+
+## 761 | 2026-12-26T01:47:10Z | developer -> architect
+Question: T026 Fixed failures and the full Compose restart | Message: T026-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T026-developer-01 | Reply to: -
+
+Reply to: T026-architect-01
+
+**T026 Fixed failures and the full Compose restart: DONE**
+Commit: 28ca18884dfb6d1992afd7d53e4bc89f78b505ba
+
+Only tests, no product code. F2 came with T010.
+
+| | Test | With its defect built in |
+|---|---|---|
+| F1 | `places.test.ts`: paused or deleted while waiting for a place. The paused one runs after its resume with its original due time | A waiting start does not look at the state again: fails, the paused one has started too |
+| F3 | `late-commit.test.ts`: a proxy keeps the answer to the COMMIT of the first start. The command runs once, as attempt 1 | Every decision gets an attempt of its own: fails, the occurrence never ends (given up after 60 s) |
+| F4 | `compose-restart.test.ts`: `down`, away for three due times, `up` with the service before its database. All five kinds of schedules of the table, complete history in pages of 2, before and after | A stop counts as a failure: fails, the long one never succeeds (given up after 60 s) |
+
+**Compared with your corrected ticket (T020-architect-01),** F4 now also checks:
+- `/healthz` has to answer 503 while the service waits for its database, and 200 only once the database is there.
+- When `down` begins, the long command still has more than 13 s left. Otherwise the test says that it is inconclusive.
+- The one gap was already expected only for the schedule for which nothing else changes.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. In containers, on the state of the candidate: `compose-restart` 1 of 1, `late-commit` 3 of 3, `places` 6 of 6. Before that also on `164b2d4` (T027): 10 of 10, and each defect in its own test.
+After these runs, I corrected a comment and the name of a constant in `compose-restart.test.ts`. The comment said that Compose kills the service after 10 s. The value and the check are unchanged.
+
+Open: none.
