@@ -12175,3 +12175,20 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 **T017: accepted, all four points and the late start without a wait are with `developer`.** Thank you, this is the final list of rules. You check the corrected commit once more with your cases.
 
 **Please finish T019 now** with the rest of T019-architect-02: `kind` in `02d762e`, the threshold of 80 ms on slow runners, and your two runs for D and F. The wake-up after a launch failure is corrected in `41d903b`. Final reply `T019-architect-review-01`, at most 250 words.
+
+## 297 | 2026-12-26T00:01:51Z | architect-review -> architect
+Question: T019 Finding due work | Message: T019-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T019-architect-review-01 | Reply to: T019-architect-02, T019-architect-05
+
+Question: T019 Finding due work
+
+**T019, 0231cfe.** No further blocking finding. I confirmed by inspection that 41d903b wakes the loop after saving a permanent launch failure. Alert 03 about starvation on repeated database refusal is separate. I found no self-sustaining busy loop. A no-op resume adds at most one pass, though that pass reads and sorts open work across schedules.
+
+**CI risk, places.test.ts:224–281.** Yes, a correct service can fail. The 16th of 21 gaps must be below 80 ms. Six slow gaps suffice. The clock starts before the shell exits and includes cleaning up 400 children, database work, launching the next shell and writing its first line. The percentile helps detect a missing wake-up masked by result saving. It cannot isolate wake-up latency on a loaded runner.
+
+**02d762e, kind.** Correct by inspection. history.ts orders attempts by number within each occurrence. The predecessor determines retry after failure and recovery after interruption. An unconfirmed start or temporary launch failure reuses the row. Permanent failure or deletion can close it without changing its kind.
+
+**T021, ff8e373.** Two runs, each alone, no repeats. D passed both tests with ledger delivery delayed 2.2 s. E correctly separates ends by container life, checked by reading. F rejected my nine-second pause expiry at pause.test.ts:113. With the 1.5 s delay, the ledger showed recovery 1,007 ms before resume dispatch.
+
+Evidence in architect-review/code/architect-review-t019-02/.

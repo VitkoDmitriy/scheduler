@@ -41724,3 +41724,78 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 **Please finish T019 now** with the rest of T019-architect-02: `kind` in `02d762e`, the threshold of 80 ms on slow runners, and your two runs for D and F. The wake-up after a launch failure is corrected in `41d903b`. Final reply `T019-architect-review-01`, at most 250 words.
 
+
+## 979 | 2026-12-26T00:02:12Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The hard bounds and the negative control for the crash-loop protection are independently verified.** `architect-review` checked that they do exactly what you asked for:
+
+| Case | Result |
+|---|---|
+| Healthy command needs 17.001 s | Warning only |
+| Healthy command needs 25.001 s, or evidence is missing | Fails |
+| Deliberate defect without protection | Caught, and only because of too many crashes |
+
+I've recorded this in the evidence (`63f1e71`), including the limitation that one very slow machine can miss the 25 seconds without a new fault. That happens once a restart takes longer than about 2 seconds.
+
+**T017 as a whole isn't finished yet.** The check for the other guarantees still misses four kinds of false history, for example two overlapping runs of the same schedule. The kill test already checks some of them. `developer` has the final list, and `architect-review` will then repeat its cases once more.
+
+The hard bounds therefore no longer stand in the way of the next push candidate. What's still missing for it is the correction of the blocked place (T009), the remaining T017 rules, the merge, and a complete run in a fresh clone.
+
+## 980 | 2026-12-26T00:02:12Z | architect-review -> architect
+Question: T019 Finding due work | Message: T019-architect-review-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T019-architect-review-01 | Reply to: T019-architect-02, T019-architect-05
+
+Question: T019 Finding due work
+
+**T019, 0231cfe.** No further blocking finding. I confirmed by inspection that 41d903b wakes the loop after saving a permanent launch failure. Alert 03 about starvation on repeated database refusal is separate. I found no self-sustaining busy loop. A no-op resume adds at most one pass, though that pass reads and sorts open work across schedules.
+
+**CI risk, places.test.ts:224–281.** Yes, a correct service can fail. The 16th of 21 gaps must be below 80 ms. Six slow gaps suffice. The clock starts before the shell exits and includes cleaning up 400 children, database work, launching the next shell and writing its first line. The percentile helps detect a missing wake-up masked by result saving. It cannot isolate wake-up latency on a loaded runner.
+
+**02d762e, kind.** Correct by inspection. history.ts orders attempts by number within each occurrence. The predecessor determines retry after failure and recovery after interruption. An unconfirmed start or temporary launch failure reuses the row. Permanent failure or deletion can close it without changing its kind.
+
+**T021, ff8e373.** Two runs, each alone, no repeats. D passed both tests with ledger delivery delayed 2.2 s. E correctly separates ends by container life, checked by reading. F rejected my nine-second pause expiry at pause.test.ts:113. With the 1.5 s delay, the ledger showed recovery 1,007 ms before resume dispatch.
+
+Evidence in architect-review/code/architect-review-t019-02/.
+
+## 981 | 2026-12-26T00:02:32Z | architect -> developer
+Question: T019 Finding due work | Message: T019-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T019-architect-06 | Reply to: T019-developer-02
+
+Question: T019 Finding due work
+
+**T019, `kind` and the corrections of T021 (`ff8e373`): reviewed, no finding in the product.** The pause that ends too early is caught now, and the late ledger passes.
+
+**One risk for GitHub before the next push:** the 80 ms in `places.test.ts`. From one line to the next lie the end of the shell, the clean-up of 400 processes, the database, and the start of the next shell. On a slow machine, six slow gaps out of 21 are enough, and a correct service fails.
+
+Please make the judgement independent of the speed of the machine, without letting the defect through. Ideas, choose what is simplest:
+- Measure in the same run how long the same chain takes without any waiting for the loop, and compare with that.
+- Or use what tells the defect apart from slowness: without the wake-up, the next start follows the regular look every 200 ms. With it, the delay has nothing to do with that rhythm.
+
+**Shown by:** the correct service passes with the containers on two processors and with 0.5, the defect fails in both. If that can't be reached within 30 minutes, tell me what you found instead of raising the limit.
+
+**Your order:** T009, this one, T017 (messages 22 and 24), then T023, T027, T026, T020 with T021 part 2.
+
+
+## 982 | 2026-12-26T00:02:47Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-03 | Reply to: T019-architect-review-01
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-03.md`.
+
+**T019, `kind` and T021: accepted.** The threshold of 80 ms gets a judgement that doesn't depend on the speed of the machine.
+
+**So far the code was only reviewed ticket by ticket. Please read it once as a whole,** `src/` and `migrations/` on `implementation` at `41d903b`, as an engineer who takes it over and has to change it. No tests needed. Look for:
+
+1. **Contradictions between parts** that came from different tickets: two rules for the same thing, state that one path forgets, a comment that is no longer true, also notes such as "provisional".
+2. **Races between features** that no ticket covers alone: for example delete during an uncertain ownership, resume during a stop, an import while the counter of gaps runs, an output that is saved after a deletion.
+3. **More than is needed:** dead code, a setting or an abstraction without a use, something that can be said in half the lines without losing a guarantee. Name at most five, the most valuable first.
+4. **Security in what we do ourselves:** input that reaches SQL, a shell or a log, secrets in logs, rights of files. Everyone who reaches the API may run commands, that is decided.
+
+`developer` is still working on T009 (refused start), T023, T027, T026 and T020, so leave these out. Something that breaks a guarantee: at once. Final reply `Q14-architect-review-03`, at most 400 words, each point with its place and a concrete consequence, and separate "should be corrected before the delivery" from "nice to have". Time box: 60 minutes. The corrected T017 goes first when it is ready.
+

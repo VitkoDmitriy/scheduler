@@ -1192,3 +1192,13 @@ Question: - | Message: - | Model: GPT-6
 
 The isolated outage repeat passed. The scheduler stayed alive, started nothing new, enforced the time limit and removed the detached child. After PostgreSQL returned, it saved the known results and output once, retried the ordinary failure, and continued all affected schedules.
 
+## 134 | Sat Dec 26 00:01:44 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The outage-plus-kill repeat passed. A command that had finished without a saved result ran again on its original key. The previously confirmed success never ran again, and work that became due during the outage resumed.
+
+## 135 | Sat Dec 26 00:02:43 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+QA-18-01 passed on `0918d64`. The waiting instance returned 503 for the unknown address, and the owner returned 404. Cutting only the lock connection also passed on `4d1f35e`. Four existing database connections stayed open, changes returned 503, and no work started or was saved until ownership returned.
+
