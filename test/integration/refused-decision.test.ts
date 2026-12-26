@@ -180,3 +180,88 @@ describe('refused decisions while only one place is free', () => {
     }
   });
 });
+
+describe('whoever cannot start goes to the end of the queue', () => {
+  let project: ComposeProject;
+  let blocker: Json;
+  before(async () => {
+    project = await ComposeProject.create(
+      'test/integration/compose.observer.yaml',
+      'test/integration/compose.two-places.yaml',
+    );
+    await project.compose('up', '--detach', '--build');
+    await project.waitForHealth(200);
+    blocker = await create('sleep 600', 1);
+    await waitUntil('one place is taken', () => is(blocker, 'running'));
+  });
+  after(() => project.remove());
+
+  const create = (command: string, intervalSeconds: number) =>
+    project.createSchedule({ command, intervalSeconds });
+  const is = async ({ id }: Json, state: string) =>
+    (await project.history(id)).some((entry) => entry.state === state);
+  const remove = async (schedules: Json[]) => {
+    for (const { id } of schedules) await project.request('DELETE', `/schedules/${id}`);
+  };
+  /** Takes the last place until all of them are waiting for it. Returns what frees it again. */
+  const takeLastPlace = async (name: string) => {
+    const last = await create(`until [ -e /data/${name} ]; do sleep 0.05; done`, 1);
+    await waitUntil('no place is left', () => is(last, 'running'));
+    await remove([last]);
+    return () => project.giveSign(name);
+  };
+
+  test('four that fail slowly do not keep a healthy one from its turn', async () => {
+    const freePlace = await takeLastPlace('free-1');
+    const refused = await Promise.all([1, 2, 3, 4].map(() => create('true', 1)));
+    for (const one of refused) await waitUntil('it waits', () => is(one, 'waiting'));
+    const healthy = await create('true', 1);
+    await waitUntil('the healthy one waits', () => is(healthy, 'waiting'));
+
+    // Each start of the four fails after half a second, when the service gives up the lock. So the
+    // first one may be tried again before the last one has failed.
+    const ids = refused.map(({ id }) => `'${id}'`).join(', ');
+    const release = await project.holdTransaction(
+      `select from schedules where id in (${ids}) for update`,
+    );
+    try {
+      await freePlace();
+      await waitUntil('a healthy run', () => is(healthy, 'succeeded'), 20_000);
+      for (const one of refused) assert.equal(await is(one, 'succeeded'), false, 'still locked');
+      assert.ok(await is(blocker, 'running'), 'the other place was taken all the time');
+    } finally {
+      await release();
+    }
+    for (const one of refused) await waitUntil('its run', () => is(one, 'succeeded'), 20_000);
+    await remove([...refused, healthy]);
+  });
+
+  test('nor does one that fails while each look for work takes longer than its pause', async () => {
+    const freePlace = await takeLastPlace('free-2');
+    const refused = await create('true', 1);
+    await waitUntil('it waits', () => is(refused, 'waiting'));
+    const healthy = await create('true', 1);
+    await waitUntil('the healthy one waits', () => is(healthy, 'waiting'));
+
+    // Only a look reads the blocker without having locked anything before.
+    await project.sql(`
+      alter table attempts add constraint refuse_attempts
+        check (schedule_id <> '${refused.id}') not valid;
+      alter table schedules rename to real_schedules;
+      create view schedules as select * from real_schedules where case
+        when id = '${blocker.id}' and pg_current_xact_id_if_assigned() is null
+        then pg_sleep(1.5) is not null else true end`);
+    const isLooking = `select count(*) > 0 from pg_stat_activity where wait_event = 'PgSleep'`;
+    await waitUntil('a slow look', async () => (await project.sql(isLooking)) === 't');
+    await freePlace();
+    await waitUntil('a healthy run', () => is(healthy, 'succeeded'), 20_000);
+    assert.equal(await is(refused, 'succeeded'), false, 'still refused');
+    assert.equal(await project.sql(isLooking), 't', 'the looks were slow all the time');
+
+    await project.sql(`
+      drop view schedules;
+      alter table real_schedules rename to schedules;
+      alter table attempts drop constraint refuse_attempts`);
+    await waitUntil('its run', () => is(refused, 'succeeded'), 20_000);
+  });
+});

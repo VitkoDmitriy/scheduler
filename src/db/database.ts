@@ -16,13 +16,14 @@ const ANSWER_LIMIT_MS = 10_000;
 /** For health and metrics, which have to say soon that the database does not answer. */
 const SOON_MS = 1_000;
 
-const LOCK_TIMEOUT = '55P03';
+/** The lock is taken, or the transaction took too long. */
+const ENDED_ALONE = ['55P03', '25P04'];
 
 /** The database gave no usable answer in time. It can be unknown whether a change was saved. */
 export class DatabaseUnavailable extends Error {}
 
-/** Only what was asked for is locked by somebody else. The database works, and nothing was saved. */
-export class LockTimeout extends DatabaseUnavailable {}
+/** The database works, but has ended this one transaction at a limit. Others can go on. */
+export class EndedAtLimit extends DatabaseUnavailable {}
 
 /** Knows whether this service may change the database at the moment. */
 export interface ChangeGuard {
@@ -139,8 +140,8 @@ async function send<Row extends QueryResultRow>(
     return (await target.query<Row>(query)).rows;
   } catch (error) {
     if (isAnswer(error)) throw error;
-    const isLocked = error instanceof DatabaseError && error.code === LOCK_TIMEOUT;
-    const Unavailable = isLocked ? LockTimeout : DatabaseUnavailable;
+    const isAlone = error instanceof DatabaseError && ENDED_ALONE.includes(error.code ?? '');
+    const Unavailable = isAlone ? EndedAtLimit : DatabaseUnavailable;
     throw new Unavailable(describeError(error), { cause: error });
   }
 }
