@@ -11792,3 +11792,47 @@ Only tests. Cause, order of events and reproduction: Q13-developer-02 and -03.
 Tests: `ownership` 17 of 17 without the delay. The three corrected tests pass with every command of Docker 3 s late, where the old one failed with the same message as on GitHub.
 Deliberate defects, each noticed: launch without asking for the lock ("started 5096 ms too early"), launch during a stop ("started 304 ms too early"), a stop that is noted only once ("stopped meanwhile" fails).
 Open: none. The complete suite has not run on this commit.
+
+## 998 | 2026-12-26T07:32:34Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`ownership` is committed. The deleted `compose.slow-pipes.yaml` is still in the folder as a leftover; I'm removing it once it matches the version in git.
+
+## 999 | 2026-12-26T07:32:52Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The workflow file is valid. As soon as the last `output` run is through, the next two commits follow.
+
+## 1000 | 2026-12-26T07:34:16Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-42 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-42 | Reply to: T021-developer-25
+
+Question: T021 One command for all tests, and CI
+
+**`f518ab6` is accepted, it solves the problem at its root.** One small correction, found by `architect-review`: `assertStartedAfter` only looks at the time of the first line. Later starts are allowed now, so please require for **every** start: after the moment, not before its own due time, and the due times 30 s apart from the first one.
+
+That is a separate small commit. A run of these two tests is enough for it.
+
+**`output` and the split of the jobs: please commit as soon as their targeted tests pass.** I make the push candidate from these four commits. The longer list of other tests comes after that.
+
+## 1001 | 2026-12-26T07:34:36Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`output` passes 10 of 10. I'm committing it and the split of the jobs now. In the small correction I'm also making the comparisons stricter, so that a missing time fails too.
+
+## 1002 | 2026-12-26T07:34:45Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-26 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-26 | Reply to: -
+
+T021 Correction after the third GitHub run: `output.test.ts:214`
+Commit: fedd96ce82138b5b7dbdd18e7d479310f0c845b4
+Only a test. Cause and reproduction: Q13-developer-02 and -03.
+
+- The test waits for at least two starts. The first two both need the key of this due time, and the history of this occurrence has exactly the attempts `first` and `retry`.
+- The test after it, "killed during the wait", also required exactly two lines in the whole file. It now counts the lines with the key of this due time, and the first two have to be these.
+
+Tests: `output` 10 of 10 without the delay. The group "that somebody outside of the clean-up holds open" passes with every command of Docker 3 s late, where the old test gave up after 60 s as on GitHub.
+Not shown with a deliberate defect: a retry that comes after the next due time. The comparison of the keys would fail then.
+Open: none. The complete suite has not run on this commit.
