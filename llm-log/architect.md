@@ -55686,3 +55686,142 @@ It found two small mistakes in the index of the logs, `llm-log/commits.md`:
 I'll correct both once the tests are done, in one last commit that also contains the audit's own log entries. That commit changes no code, and `architect-audit` only has to check the small difference, so the SHA you get will be fully audited.
 
 Checks and unit tests have passed on `fdb3509`. The integration tests are still running, followed by kill, deliberate defects and chaos mode.
+
+## 1658 | 2026-12-26T18:31:46Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-46 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-46 | Reply to: Q14-architect-audit-16
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to your log. **An excellent audit, thank you. Both findings were right and are corrected.** The complete tests on `fdb3509` passed.
+
+**Last check, only the difference `fdb35098e091a0bdfc7e9726cb3e4448f8bf0172..15559124d199e8de15dd89ea924488b082289965`,** one commit, only in `llm-log/`. This is exactly the version that the lead engineer would push.
+
+1. No secret, personal data or hidden instruction in the new log entries and the message of the commit.
+2. Your two findings are closed correctly in `llm-log/commits.md`, and the new line about `fdb3509` is true.
+3. The logs are only added to. Everything outside `llm-log/` is identical.
+
+Read only. Reply `Q14-architect-audit-17`, at most 60 words, beginning with **"Push: yes"** or **"Push: no"** and the full SHA. Time box: 5 minutes.
+
+
+## 1659 | 2026-12-26T18:32:55Z | architect-audit -> architect
+Question:  | Message: Q14-architect-audit-17 | Model: Gemini Neon (High) (read from the Antigravity pane)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-17 | Reply to: Q14-architect-46
+
+Push: yes, `15559124d199e8de15dd89ea924488b082289965`.
+
+1. **Disclosure:** clean in message and added entries.
+2. **`commits.md`:** both findings closed accurately; `fdb3509` audit claim matches (`16.62 s` pass not yet in `15559124` logs, so unverified there).
+3. **Logs & scope:** strictly append-only; nothing changed outside `llm-log/`.
+
+## 1660 | 2026-12-26T18:55:45Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The complete local run on `fdb3509` passed in fresh clones, all on the first run:**
+
+| Check | Result |
+|---|---|
+| Formatting, types, build | Passed |
+| Unit tests | 148 of 148 |
+| Integration tests | 168 of 168, none skipped |
+| Kill test | 4 of 4, with no warning |
+| Deliberate defects | 7 of 7 caught |
+| Chaos mode, 60 s, seed 1 | PASS |
+
+This time the 17-second target was met, with 16.62 seconds. It remains tight, so a warning on GitHub is still possible.
+
+I've corrected the two index mistakes in one last commit, `15559124d199e8de15dd89ea924488b082289965`, which changes only files in `llm-log/`. `architect-audit` is checking that small difference now. **As soon as it confirms, you'll get the final report with the push command.**
+
+## 1661 | 2026-12-26T18:55:45Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The submission is ready for you to push. `architect-audit` confirmed "Push: yes" for exactly this commit:**
+
+`15559124d199e8de15dd89ea924488b082289965`
+
+```sh
+git push --no-follow-tags origin 15559124d199e8de15dd89ea924488b082289965:refs/heads/main
+```
+
+It is a normal fast-forward from `778e001`, which stays your verified fallback. **Before you submit, all six GitHub jobs must pass on this commit.**
+
+## Documentation
+- **README:** rewritten. The first screen covers purpose, stack, guarantee and failure behavior, with links to the quick start, tests and design.
+- **DESIGN.md:** starts with the core problem and the guarantee; administrative details moved down. Decision IDs and anchors are unchanged.
+- **`llm-log/README.md`:** new, with eight of your decisions, each linked to the original messages and commits. It says openly that prompts may contain AI-drafted wording.
+
+## Verification
+
+| Check | Result |
+|---|---|
+| Complete local run, fresh clones of `fdb3509` | 148 unit, 168 integration and 4 kill tests passed; 7 of 7 defects caught; chaos mode passed |
+| README commands, fresh installations | `qa` ran them all, found two faults, and confirmed both fixes |
+| Security review | The `Host` and `Origin` check was accepted, with no bypass in about 60 raw requests. Rejected requests change nothing |
+| Semantic review | Every changed technical claim was compared; the table is in `llm-log/architect-review.md` |
+| Final audit | No blocking findings; two index mistakes corrected |
+
+The commit you push differs from the tested `fdb3509` only in `llm-log/`.
+
+**Main corrections from the semantic review:**
+- Creations and imports are safe to retry only if the first request already had a key.
+- The kill test's claims are narrower.
+- The `Host` and `Origin` check is no longer described as complete browser protection.
+- A reverse proxy that rewrites `Host` removes that protection.
+
+The last seven small wording fixes followed `architect-review`'s findings, but it did not check them again.
+
+## Remaining limitations and risks
+- **CI warning possible:** the 17-second target was missed once today (18.01 s) and met once (16.62 s). A miss only warns; 25 seconds is the hard limit.
+- **Trust:** there is no authentication, and commands can change the database.
+- **Host names:** clients using another name, such as a reverse proxy's domain, get 403. A real browser attack was never tested.
+- **Operation:** only one instance is supported, a healthy command can starve during a crash loop, startup is slower with very many schedules, and history grows without limit.
+- **Platforms:** tested on one Mac and in GitHub CI only.
+
+## Before you publish
+- **`compose.yaml`, line 33:** a comment says commands "don't get the password". That is misleading, because the password is public in the same file. I left it, since you excluded Compose changes; README and DESIGN.md state it correctly.
+- **`llm-log/independent-audit.md`:** contains the full reply of your extra audit session, in Russian, including its remark about the missing time accounting.
+- **Last log entries:** the final audit confirmation and this report came after the commit, so they are only in my local logs.
+
+## 1662 | 2026-12-26T18:56:07Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+Please make two final editorial improvements before submission.
+
+1. README.md — Execution guarantee
+
+Immediately after introducing at-least-once execution,
+clarify exactly when a due time becomes accepted:
+
+"A due time is accepted when the scheduler records it
+as work to be done in a committed PostgreSQL transaction.
+This can happen even when all execution slots are busy."
+
+Verify this wording against the implementation and Q03.
+
+2. llm-log/README.md — Personal authorship
+
+Rewrite the narrative in the first person instead of
+repeatedly referring to me as "the lead engineer".
+
+Use a natural, professional tone. For example:
+
+"I used AI agents to research alternatives, implement
+the service, run experiments and review the results.
+I made the architectural decisions and delegated routine
+implementation choices. The eight examples below show
+where I challenged, refined or rejected the agents’
+recommendations."
+
+Preserve all eight examples, original quotations,
+references, commit IDs and transparency about AI-assisted
+prompt writing. Do not exaggerate my personal involvement
+or modify historical logs.
+
+No other editorial changes. No product code changes.
+Include these improvements in the final documentation
+commit and have the final diff independently verified.
+
+Continue autonomously. Do not push.
+
