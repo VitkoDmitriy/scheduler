@@ -11069,3 +11069,111 @@ It happened in two places, once per run each: `compose-restart.test.ts` (early i
 
 The volumes that are already there are untouched. The complete suite has not run, as you said.
 Open: none
+
+## 940 | 2026-12-26T04:38:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The tests no longer leave any volumes behind: `294cd2090d2be611c858bbe683d6b23e96f175db`** (report T021-developer-20). Your guess was right.
+
+- **Origin:** the tests' `observer` container uses the PostgreSQL image without being a database. That image declares a volume of its own, so Docker created a nameless one for it. In `compose-restart.test.ts` and in one test in `stop.test.ts`, `docker compose down` deliberately runs without `--volumes`, because the data has to survive. The observer's volume then stayed behind, once per file and run.
+- **Correction:** one line and a comment in `test/integration/compose.observer.yaml`. The path is now in memory (`tmpfs`), so the volume is never created and nothing has to be deleted. The service, `compose.yaml` and the tests themselves are unchanged.
+- **Shown:** I ran `compose-restart`, `stop`, `schedules` and `start`, with nothing else in the queue. There were 96 volumes without a container before and the same 96 after, and 28 of 28 tests passed.
+
+I haven't touched the volumes that are already there, and the complete suite hasn't run on this commit, as you said. Nothing else is open on my side.
+
+## 941 | 2026-12-26T04:39:30Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-30 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-30 | Reply to: T021-developer-20
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, a correction at the origin in one line.** It is merged into `main` and goes into the next candidate.
+
+**One last thing about `stop.test.ts`, "a due time is not accepted if the signal came before its lock"**, from `T021-architect-review-14`. It must not turn GitHub red without a reason:
+1. **A correct service can get "inconclusive"** if the stop comes before the decision has asked for its lock (you send it 2 s after the creation without looking), or if the reply of the database arrives in several pieces (`data.includes('SELECT 1')`).
+2. **It doesn't notice a missing protection** if the transaction expires after the lock was granted, but before the service has gone on. `architect-review` suggests looking for the aborted acceptance in the log of the service.
+
+Please improve what can be done without a longer wait and without a repetition. Point 1 has priority, for example by letting the proxy itself trigger or report the right moment. If point 2 needs more than a few lines, name it in a comment of the test and leave it.
+
+Verification: this file without and with the delay, and with the defect. Time box: 40 minutes. One commit.
+
+## 942 | 2026-12-26T04:39:48Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both points are right. My plan for them:
+
+1. **The right moment:** the test follows the proxy's log with a single command that is already running. As soon as "lock held back" appears, it sends the stop. That replaces the fixed 2 s and the later log query.
+2. **Reply in several pieces:** the proxy collects the answer up to PostgreSQL's end marker. That marker says itself whether the transaction is still valid.
+3. **Expired transaction:** the service logs every aborted acceptance. One check of that log is enough, so that's only a few lines.
+
+## 943 | 2026-12-26T03:51:17Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 944 | 2026-12-26T04:40:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The trees and replays compile. Now the container runs, in one chain: first the regular ones, then the defects and replays, then this file under the delay.
+
+## 945 | 2026-12-26T04:41:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both points are corrected in a private copy, and nothing is committed yet. The container runs have started in the background.
+
+1. **The right moment (point 1):** the test follows the proxy's log and sends the stop as soon as the proxy says "lock held back". The fixed 2 s are gone.
+2. **Replies in pieces (point 1):** the proxy collects the reply up to PostgreSQL's end marker, which also says whether the transaction is still valid.
+3. **Transaction that expires after the lock (point 2):** the test looks in the service's log for the aborted acceptance and is then "inconclusive". It only took a few lines, so I included it.
+
+Format, types and the 140 unit tests pass. These runs are under way:
+- **Without the delay:** the complete `stop.test.ts`, plus `slow-database`, `delete` and `pause`, which use the same proxy.
+- **A correct service that must stay green:** one that decides 3 s late, and one whose replies arrive in pieces of 7 bytes.
+- **Without the protection against the stop:** alone, and combined with a late decision, replies in pieces, an expired transaction and a request held too long. None of these may pass.
+- **With the delay:** the complete `stop.test.ts`.
+
+I'll commit and report once the results are in.
+
+## 946 | 2026-12-26T04:44:40Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While this runs, the current state: the stop test passed without and with the delay, 9 of 9 each time. It also stays green when the service decides late and when replies arrive in pieces, and it notices the missing protection in both cases.
+
+Two results are still missing: the repeat of `delete.test.ts` with nothing else running, and the corrected replay of the expired transaction. After that I'll commit the stop test and report the failure in the delete test separately.
+
+## 947 | 2026-12-26T04:45:40Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-21 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-21 | Reply to: -
+
+Reply to T021-architect-30
+
+T021 The stop test picks the right moment itself. Both points are corrected, and there is one failure of another test to decide about
+Commit: eb903a67f0db0420453f28cf6877bba20129be63
+
+**1. No red without a reason.** The test follows the log of the proxy and sends the stop as soon as the proxy says "lock held back". The fixed 2 s are gone. The proxy collects the reply of the database up to PostgreSQL's end marker, which also says whether the transaction is still valid. So it does not matter in how many pieces the reply arrives.
+**2. A transaction that expires after the lock.** After the stop, the test looks in the log of the service for the aborted acceptance. If it is there, the result is "inconclusive". These are three lines.
+
+No wait is longer, nothing is repeated, the service is unchanged. Files: `stop.test.ts`, `delaying-proxy.ts`, `compose-project.ts` (new `followLog`).
+
+**`stop.test.ts`:** without the delay 9 of 9, with the delay (`alone`) 9 of 9.
+
+| Case, only the corrected test | Correct service | Without the protection against the stop |
+|---|---|---|
+| nothing else | passes | fails: "accepted at …" |
+| the service decides 3 s later | passes | fails: "accepted at …" |
+| replies in pieces of 7 bytes | passes | fails: "accepted at …" |
+| the reply with the lock arrives 5.2 s late, the transaction expires | "inconclusive: the decision was aborted after it had got its lock" | the same |
+| the request is held 5.1 s longer | not run | "inconclusive: too late for the lock" |
+
+So a correct service still gets "inconclusive" if the machine stands still for about 5 s at this point. Then the test really cannot judge.
+
+My first replay of the expired transaction had no effect, because its delay hit another connection. The result above is from the corrected one.
+
+**A failure in another test, not corrected: `delete.test.ts:179`, "an ID in capital letters is the same schedule".** It failed once while five runs were going on side by side: `ended_not_saved` instead of `succeeded`. Repeated once with `alone`: 9 of 9. The rest of that run passed (`slow-database`, `delete`, `pause`: 19 of 20).
+- **Cause, from reading the test:** it waits until the state is not `running` any more and then expects `succeeded`. In between, the service correctly shows `ended_not_saved` until the result is saved. So it is the test, not the service. This project does not use the proxy, so it does not come from this commit.
+- **It can turn GitHub red.** `delete.test.ts:111` waits in the same way. `metrics.test.ts:68` also treats everything but `running` as settled. I have not checked whether that can fail.
+- **Proposal:** wait for `hasEnded` in both places of `delete.test.ts`, and check `metrics.test.ts:68`. One small commit of its own. Shall I?
+
+The complete suite has not run on this commit.
+Open: your decision about `delete.test.ts`
