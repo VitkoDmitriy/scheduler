@@ -46703,3 +46703,116 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 Watch `git log implementation` yourself, about every three minutes, at most 90 minutes. Reply `T009-architect-review-01` (or the next free number), at most 150 words.
 
+
+## 1262 | 2026-12-26T02:53:50Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` has finished reading all changes together.** Besides the two faults you already know about, nothing has to change before the delivery. With a single instance, it found no further way to lose work, overlap runs, or repeat a run after a saved success. That comes from reading the code, not from a test.
+
+Two inaccurate texts, one in a comment and one in the help for the metrics, will be corrected along with it.
+
+**Now I'm waiting for `developer`'s three commits.** `architect-review` checks each one, and then the complete run on the second candidate starts.
+
+## 1263 | 2026-12-26T02:53:50Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-06 | Reply to: -
+
+Reply to: T009-architect-10, -11 and -12
+
+**T009, whoever cannot start goes to the end of the queue: DONE**
+Commit: 64ff73361a6ce7e9ce048a5448f9494477aa619d
+
+**What is different now:**
+- The engine remembers for each schedule when its start last failed, in memory only. `#fillPlaces` sorts by the later of that moment and `since`, before `chooseStarts`. It forgets the moment when a command was launched, or when a look finds nothing owed.
+- It holds for a refused start, the lock timeout, a temporary launch failure and 25P04. The second of waiting stays, only against a busy loop.
+- **25P04:** `LockTimeout` is called `EndedAtLimit` now and covers both codes. Only the engine asks for it. It still counts as `DatabaseUnavailable`, so HTTP answers 503, and the same attempt ID is used again. A lost connection stays as it was.
+- `chooseStarts` is unchanged.
+
+**Your sentence about two suspects is right.** Every counted interruption sets a deadline, so every suspect has one. After its deadline, a suspect no longer waits for others, and starts before a refused one whose deadline is still to come. If both are past it, the new order decides. Until then, with slow looks, the refused one can win again, at most as long as the deadline allows.
+
+**Tests, in `refused-decision.test.ts`, one place in each:**
+
+| | Before | After |
+|---|---|---|
+| Four older schedules fail after 0.5 s each at a lock, a healthy fifth one waits | "gave up after 20000 ms: a healthy run" | passes, 7 s |
+| Each look takes 1.5 s, one older schedule is refused | "gave up after 20000 ms: a healthy run" | passes, 8 s |
+| 25P04, shown once, not committed | "gave up after 25000 ms: a healthy run" | passes, 10 s |
+
+In the first two, the refused ones also run when the refusal ends. **The database can delay the look without a change to the service:** a view in place of the table `schedules` sleeps when somebody reads it without having locked anything before. The test checks that this really happens.
+
+**Also passed:** all of `refused-decision` (4), `places` (6), `launch` and `slow-database` (9), `stop` (9), `check`, 139 unit tests. The seven defects still fit. The container tests ran with the correction of `/healthz` on top, which comes as the next commit.
+
+Open: the line of the log that names 25P04 is still to come. My one-off test had searched for the wrong text.
+
+## 1264 | 2026-12-26T02:53:50Z | developer -> architect
+Question: T023 Health and metrics | Message: T023-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T023-developer-03 | Reply to: -
+
+Reply to: T009-architect-10 (point 2) and T023-architect-06
+
+**T023, `/healthz` during a stop, and two texts: DONE**
+Commit: bad1ca81d38b32c73676db1911af226edc872085
+
+- **`/healthz`** checks for the stop again right after the database has answered. A unit test begins the stop exactly while the database is asked: 200 before, 503 `stopping` now.
+- **`schedules.ts`:** the comment names the row of the ownership, which is locked first, for share. I checked that in `transaction`.
+- **`metrics.ts`:** "Those that were ended by their time limit are only in timed_out." About a lost answer: "whatever it saved can be missing here", and for skipped due times also "One change can skip a whole range."
+
+**Tests:** `check`, 140 unit tests. `stop.test.ts` (9 of 9) ran with the check in `/healthz`, but before the two texts. `metrics.test.ts` is running now, you get the result with T006.
+
+## 1265 | 2026-12-26T02:55:35Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both faults in the service are corrected:**
+
+- **Nobody stands still any more (`64ff733`).** A schedule whose start fails now goes to the end of the queue. `developer` tried three difficult cases on the real service: four refused schedules at once, a slow database, and a start that always takes too long. Before the correction, the healthy schedule never got its turn in the 20 to 25 seconds of the test. Now it runs in all three.
+- **`/healthz` (`bad1ca8`)** now reports "stopping" even if the signal arrives during the check.
+
+I've read the change in the code. Without a failed start, the order of the queue stays exactly the approved one. The rule is now also described in the decision record.
+
+**Still missing:** the small test for the short moment after a restart, and `architect-review`'s check of all three.
+
+## 1266 | 2026-12-26T02:56:06Z | architect -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All three long chaos runs with the corrected checker passed.** In 15 minutes of faults, the service was killed 154 times and lost its database 16 times, while 103 schedules started 1,609 commands. Every rule held, and there was nothing the checker couldn't judge.
+
+These runs were on the service before the queue correction. The second candidate therefore gets a chaos run of its own, with the exact command that GitHub will use.
+
+`developer` is still working on the last small test, and `architect-review` is checking the correction.
+
+## 1267 | 2026-12-26T02:56:06Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-09 | Reply to: -
+
+Reply to: T006-architect-16
+
+**T006, the test for the short race: DONE**
+Commit: e3ada7d373e09dd2ff01a554ed8ce46acd4d0dac
+
+**New in `kill.test.ts`:** "the service answers nothing until the interruption is saved, however long that takes". Only this file is changed.
+
+1. A command runs. The container is killed, and while it is down, the test locks the row of the schedule.
+2. The service starts. **The test waits until the service itself has logged that it could not record the interruption.** So it is certain that the service is up and has tried.
+3. As long as the lock is held, the history has to answer 503 `starting`.
+4. After the release, the first answer shows `interrupted`.
+
+**It doesn't depend on the speed of the machine:** the service can't get past the lock, so the wrong answer lasts as long as the test needs. The lock is held for at most 60 s. If a machine needs longer, the test fails with a message about the lock, it doesn't pass.
+
+| | Result |
+|---|---|
+| The product | passes, 2.6 s |
+| Your order swapped, otherwise the product | fails: "it answers already", with the attempt as `outdated`, 3 s |
+| The same, shown as `running` | fails: "it answers already", with the attempt as `running`, 3 s |
+
+Before, the last one passed both old tests.
+
+**Still owed from T006-developer-08: V2, "starts the command twice".** "After 20 kills", alone, with `KILL_SEED=1`, fails as it should: attempt 1 has two starts within 2 ms, the second one with the lock `taken` ("2 !== 1", 33 s). So V2 is found in all three variants.
+
+**Still owed from T009-developer-06: 25P04.** The log says "terminating connection due to transaction timeout", as `EndedAtLimit`, in `saveStart`. The healthy schedule ran, and the slow one followed with the same single attempt.
+
+**Tests:** the whole `kill.test.ts` (3 of 3, 136 s), `check`, 140 unit tests. The seven defects still fit. The container tests ran before the two texts of T023, which change only a comment and help texts. `metrics.test.ts` is still running.
+
+Open: the result of `metrics.test.ts`.

@@ -13055,3 +13055,22 @@ Question: Q14 Final review of design, documents and evidence
 - Correct the lock-order comment at `schedules.ts:144`. The ownership row is locked for share before the schedule is locked for update.
 
 By inspection I found no further path to lost work, overlap or repetition after saved success under the single-instance assumption.
+
+## 355 | 2026-12-26T02:52:33Z | architect -> architect-review
+Question: T009 Places, order and time limit | Message: T009-architect-13 | Model: unknown
+
+From: architect | To: architect-review | Message: T009-architect-13 | Reply to: Q14-architect-review-05
+
+Question: T009 Places, order and time limit
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-13.md`.
+
+**Accepted as a whole, and very valuable:** four faults that no single ticket has shown. The two texts are with `developer` as well.
+
+**Please check the corrections as soon as they are on `implementation`** (after `b0bf072`): "T009 …", "T023 …", and "T006 …", a new test for an interrupted attempt that is shown wrongly only for a moment after the restart. For T009 above all:
+1. Can a healthy schedule still stand still, in one of your four sequences or a new one?
+2. Can a refused one be forgotten, or lose its position after the refusal has ended?
+3. Is the order without a refusal exactly the old one?
+4. Does the memory of the refusals ever shrink again?
+
+Watch `git log implementation` yourself, about every three minutes, at most 90 minutes. Reply `T009-architect-review-01` (or the next free number), at most 150 words.
