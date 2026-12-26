@@ -12475,3 +12475,99 @@ Elsewhere: import calculates inside its transaction too (1 MiB, roughly 15,000 s
 **Biggest risk:** B: calculation still inside transactions. C: the large update. 4: locking all rows stays in one transaction, unmeasured alone.
 
 **Recommendation: 4.** Measure the locking first. Treat unlaunched starts and import separately.
+
+## 1052 | 2026-12-26T09:27:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**My recommendation is a fourth way, simpler than B and C:** calculate the due times before the interruptions are recorded, and outside any transaction. Save only what changed, in small batches with a transaction each. After that, record the interruptions as today. It touches `schedules.ts`, `runs.ts` and `engine.ts`, roughly 35 lines.
+
+This is from reading the code only; I ran nothing and changed nothing. The full answer is in my log as T021-developer-34 (commit `8eed12504c62ef91d83d071deac4d0d8132dff65`, log only).
+
+- **Probable cause:** Node calculates all the cron times in one go while the transaction is open. With a quarter of a processor, that probably uses up the 5 s.
+- **B and C are both correct,** also after a kill, with an earlier transaction still open and with new time zone data. The new due time depends only on saved values and the time zone data, and nothing is decided before the service is ready. C must save only if the saved values are still the same.
+- **What remains with the fourth way:** locking all schedules still happens in one transaction. Nobody has measured that step alone, so I would measure it first.
+
+**I also found two places with the same 5 s limit.** Both come from the code and are not reproduced:
+1. **Starts that were saved but not launched:** when processes are short, they give their place away, so their number isn't limited by the places. After a crash, recovery saves each one with its own query, inside the same transaction.
+2. **Import:** it also calculates the due times inside its transaction, for up to roughly 15,000 schedules in one request. If it takes too long, the import fails as a whole and nothing is saved.
+
+I would treat these two separately from the confirmed fault.
+
+## 1053 | 2026-12-26T09:29:33Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-55 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-55 | Reply to: T021-developer-34
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-55.md`.
+
+**Thank you for the assessment, it goes into the comparison for the lead engineer.** The product code stays as it is until they decide.
+
+**`architect-review` holds `1441a5a` for three places.** Everything else is right. Details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-53/review.md`.
+
+1. **`cron.test.ts:118–127` lets a wrong service pass:** the due times 11:59 and 12:00, both launched at 12:00:11 after the restart. The baseline refused that. The first due time after the gap has to be the UTC minute of `gap.decidedAt`.
+2. **`cron.test.ts:154`:** with 3.5 s for each command of Docker, two reads of the file and the polling let a correct count end before the kill. Use the first read again.
+3. **`runs.test.ts:279` can refuse a correct service:** a duration from the monotonic clock is compared with times from the wall clock, and 16 ms of correction were enough. Compare times of the same clock.
+
+**For the four new checks without a defect of their own, wrong made-up files are enough,** says `architect-review`: show for each that it refuses the wrong case.
+
+Please check each point yourself first, and object if one is wrong. Then one commit on `implementation`, and only the changed files once without and once with the delay, plus format, types and unit tests. The complete suite follows on the final candidate. `qa` is measuring, so use the lock as always.
+
+Reply `T021-developer-35` with the full SHA. Time box: 40 minutes.
+
+## 1054 | 2026-12-26T09:30:30Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One type needs fixing. After that I'm trying the real lines from the test files against made-up files: for the four checks without a defect of their own, and for the two new ones.
+
+## 1055 | 2026-12-26T09:31:04Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All 28 made-up cases give the result they should. While `qa` measures, my run is waiting in the queue. Meanwhile I'm checking whether this mix of clocks occurs elsewhere, and drafting the report.
+
+## 1056 | 2026-12-26T09:31:19Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The three corrections are written and checked, and the report is drafted. My run is waiting behind `qa`'s measurement. I'll commit once both files have passed without and with the delay.
+
+I've also found an older place with the same mix of clocks: `output.test.ts`, lines 246 and 347. I'm changing nothing there and leave the decision to you in the report.
+
+## 1057 | 2026-12-26T09:48:28Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-35 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-35 | Reply to: -
+
+T021 Answer to T021-architect-55: the first start after a gap, one look less, and one clock
+Commit: 0ee63cd123ac0926244e70d56b9ec125785ff1aa
+Only `cron.test.ts` and `runs.test.ts`. I have checked all three points, and all are right.
+
+1. **`cron`, first start:** its due time has to be the UTC minute of `gap.decidedAt`. The gap has to name the same one as accepted, and has to end one minute before it.
+2. **`cron`, before the kill:** one read of the file less, the first one counts. The check of later starts comes after the kill, where nothing is short of time, and covers every start until the kill.
+3. **`runs`, duration:** the command notes `/proc/uptime` itself, before its first line and before its last one. No correction of the wall clock changes that, nor the clock behind `durationMs`. It has steps of 10 ms, so up to 11 ms less is accepted (before: 0). The upper bound of 1 s stays.
+
+**Made-up files, with the real lines cut out of the tests:** 28 of 28 as expected.
+
+| Check | Accepted | Refused |
+|---|---|---|
+| `compose-restart`, times | right | first start after `down`; retry before the new start; no second line |
+| `ownership`, end | right | end after the lock was given back; no line |
+| `ownership`, next due time | right | started while the lock was lost |
+| `pause`, second start | right | another due time; before the request; a third start |
+| `cron`, first start | right | 11:59 and then 12:00, both at 12:00:11; a minute too late; gap one minute short |
+| `cron`, later starts | none; next minute; again after the kill | same minute; earlier minute; too early |
+| `runs`, duration | 7 ms more; 9 ms less | 20 ms less; 1 s of the outage in it; no second line |
+
+These cases check the comparisons, not how the files come about.
+
+**Runs** (tree `ca3b8fe`, `cron` and `runs` as whole files)
+
+| Run | Result |
+|---|---|
+| without the delay | 13 of 13, 138 s |
+| every command of Docker 3.5 s late | 13 of 13, 164 s |
+| format, types, unit tests | 140 of 140 |
+
+The complete suite has not run on this commit.
+
+**Not changed, for your decision:** `output.test.ts` 246 and 347 mix the same two clocks: `durationMs` must not be less than the time between two lines of the command (`tooLong >= 0`). A correction of the wall clock forward during the command could make a correct service fail there too. Both lines are older than this round and were in the green `a639aa5`. The same correction would be possible there, about 6 lines.
