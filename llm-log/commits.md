@@ -691,6 +691,20 @@ The start with very many schedules. This changes how [Q08-2](#q08-2) recovers, n
 - **Evidence:** [analysis](../docs/evidence/review-archive/q11/create/README.md) on paper. Not tested yet.
 - **Recorded in:** [DESIGN.md](../DESIGN.md#http-contract-health-and-metrics-q11), [API details](../docs/api.md#creating-a-schedule-safely), [GLOSSARY.md](../GLOSSARY.md), [T016](../docs/tasks/T016-http-contract.md), [T023](../docs/tasks/T023-health-metrics.md).
 
+## Q11-R1
+
+Foreign hosts and origins are refused, and what commands can do to the database is written down. This adds to [Q11](#q11).
+
+| What | Where |
+|---|---|
+| Observations of a separate audit that the lead engineer had started | `independent-audit.md`, entry 3 |
+| Order to look at them before any editorial work | `architect.md`, entry 1622 |
+| Tested separately by `architect-review` and `architect-audit` | `architect.md`, entries 1625 and 1626 |
+| Question to the lead engineer, recommending a check of `Host` only | `architect.md`, entry 1627 |
+| Decision: "I approve option B with the addition of Origin validation". The access of commands to the database is accepted and documented | `architect.md`, entry 1628 |
+| Ticket | [T029](../docs/tasks/T029-host-and-origin.md) |
+| Text | [Q11](../docs/decisions/q11-http-contract.md#host-and-origin-q11-r1) |
+
 ## Q12
 
 **Export and import.** Decision ID: Q12. Approved version: v2, with the clarifications of entry 579. Status: approved.

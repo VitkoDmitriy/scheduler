@@ -31,6 +31,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T024](T024-shutdown.md) | Stopping in order | T014, T018 | DONE |
 | [T027](T027-development-databases.md) | Refuse the database of a development version | T013 to T019, T023 to T025 | DONE |
 | [T028](T028-start-with-many-schedules.md) | The start copes with every possible number of schedules | T013, T017, T018 | DONE |
+| [T029](T029-host-and-origin.md) | The API refuses foreign hosts and origins | T016 | READY |
 | [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | DONE |
 | [T020](T020-chaos.md) | Chaos mode | T012, T014, T018, T026 | DONE |
 
