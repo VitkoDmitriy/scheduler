@@ -75,15 +75,23 @@ const prepareLoss = async (project: ComposeProject, seconds: number, meanwhile =
   await waitUntil('the other one waits', async () => (await count(project, 'not granted')) === '1');
   return { isOver };
 };
-/** `isOver` settles when the other one has had the lock for its seconds. */
-const takeLockAway = async (project: ComposeProject, seconds: number) => {
-  const other = await prepareLoss(project, seconds);
-  await cutOwner(project);
-  await waitUntil('the other one has it', async () => {
-    return (await count(project, 'not granted')) === '0';
+const waitForLoss = (project: ComposeProject) =>
+  waitUntil('the loss is noticed', async () => {
+    return (await readCode(project, 'GET', '/healthz'))[1] === 'ownership_uncertain';
   });
-  return other;
+/** When the service has last noted this in its log, by the same clock as every start. */
+const findNoted = async (project: ComposeProject, message: string): Promise<number> => {
+  let time = NaN;
+  await waitUntil(`"${message}" is in the log`, async () => {
+    const lines = (await readLog(project)).split('\n');
+    const line = lines.findLast((text) => text.includes(`"msg":"${message}`));
+    if (line) time = JSON.parse(line).time;
+    return line !== undefined;
+  });
+  return time;
 };
+const LOST = 'it is uncertain whether this service is still the owner';
+const BACK = 'this service is still the owner';
 /** A test that fails must not leave the lock with somebody else, or the next ones fail as well. */
 const endOthers = async (project: ComposeProject) => {
   await project.sql(
@@ -403,19 +411,25 @@ describe('one owner of the database', { concurrency: true }, () => {
     });
 
     test('stopped meanwhile: that is noted when the lock is back, and is no crash', async () => {
+      // It comes back by itself, because the service only waits for 10 s, and only for 8 s if it stops.
+      const other = await prepareLoss(project, 6);
       const { id } = await project.createSchedule({
         command: command('noted', 30),
         intervalSeconds: 5,
       });
       await waitForLines(project, 'noted', 1);
-      const other = await takeLockAway(project, 60);
-      const stopped = project.compose('stop', 'scheduler');
-      await waitUntil('the stop is noticed', async () => {
-        return (await readCode(project, 'GET', '/healthz'))[1] === 'stopping';
-      });
-      await sleep(1_000);
-      await Promise.all([assert.rejects(other.isOver), cutOwner(project)]);
-      await stopped;
+      await Promise.all([
+        cutOwner(project),
+        waitForLoss(project).then(() => project.compose('stop', 'scheduler')),
+      ]);
+      await other.isOver;
+      const stoppedAt = await findNoted(project, 'stopping');
+      assert.ok(
+        (await findNoted(project, LOST)) < stoppedAt,
+        'inconclusive: stopped before the loss',
+      );
+      const backAt = await findNoted(project, BACK);
+      assert.ok(stoppedAt + 500 < backAt, 'inconclusive: the lock was back before the stop');
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
       assert.equal(states(await readOldest(project, id))[0], 'interrupted');
@@ -426,15 +440,24 @@ describe('one owner of the database', { concurrency: true }, () => {
   describe('between the decision to start and the launch', { concurrency: false }, () => {
     let project: ComposeProject;
     before(async () => {
-      project = await ComposeProject.create(OBSERVER, 'test/integration/compose.slow-pipes.yaml');
+      project = await ComposeProject.create(OBSERVER, 'test/integration/compose.held-pipes.yaml');
       await project.compose('up', '--detach', '--build');
       await project.waitForHealth(200);
     });
     after(() => project.remove());
-    afterEach(() => endOthers(project));
+    afterEach(async () => {
+      await endOthers(project);
+      // Nothing of this test may start or be prepared during the next one.
+      await project.giveSign('prepared');
+      const { schedules } = (await project.get('/schedules')).body;
+      for (const { id } of schedules) await project.request('DELETE', `/schedules/${id}`);
+      const files = ['/data/prepared', '/data/preparations'];
+      await project.compose('exec', '-T', 'scheduler', 'rm', '-f', ...files);
+    });
 
-    /** Returns while the output of its first command is being prepared. */
-    const createWaiting = async (ledger: string): Promise<string> => {
+    /** Returns while the output of its first command is being prepared, until `goOn` is called. */
+    const createWaiting = async (ledger: string): Promise<{ id: string; goOn: () => void }> => {
+      const goOn = await project.prepareSign('prepared');
       const { id } = await project.createSchedule({
         command: command(ledger, 0),
         intervalSeconds: 30,
@@ -442,36 +465,53 @@ describe('one owner of the database', { concurrency: true }, () => {
       await waitUntil('the start is saved', async () => {
         return (await project.history(id))[0]?.attempts[0]?.state === 'waiting_to_start';
       });
-      return id;
+      return { id, goOn };
     };
+    /** When the first preparation went on. The launch would have followed at once. */
+    const readPreparedAt = async () => Number((await project.readLedger('preparations'))[0]?.[0]);
     /** Nothing was started before that moment, and afterwards everything once. */
     const assertStartedAfter = async (moment: number, id: string, ledger: string) => {
       await waitUntil('the end', async () => hasEnded(await readOldest(project, id)));
       const { dueAt } = await readOldest(project, id);
       const starts = (await readLines(project, ledger)).filter(({ event }) => event === 'start');
-      assert.deepEqual(
-        starts.map(({ dueTime }) => dueTime),
-        [dueAt],
-      );
-      assert.ok(starts[0] && starts[0].time > moment, `started at ${starts[0]?.time}`);
+      const [first] = starts;
+      assert.equal(first?.dueTime, dueAt);
+      // The next due time can have come meanwhile.
+      const dueTimes = starts.map(({ dueTime }) => dueTime);
+      assert.deepEqual(dueTimes, [...new Set(dueTimes)], 'nothing has started twice');
+      const early = moment - (first?.time ?? NaN);
+      assert.ok(early < 0, `started ${early} ms too early`);
     };
 
     test('the lock is lost: the command starts only when it is back', async () => {
-      const id = await createWaiting('between-lost');
-      const other = await takeLockAway(project, 60);
-      await sleep(6_000);
-      const back = Date.now();
-      await Promise.all([assert.rejects(other.isOver), cutOwner(project)]);
-      await assertStartedAfter(back, id, 'between-lost');
+      // It comes back by itself, so that no command of Docker has to be in time for that.
+      const other = await prepareLoss(project, 5);
+      const { id, goOn } = await createWaiting('between-lost');
+      await Promise.all([cutOwner(project), waitForLoss(project).then(goOn)]);
+      await other.isOver;
+      await project.waitForHealth(200);
+      const [lostAt, backAt] = [await findNoted(project, LOST), await findNoted(project, BACK)];
+      const preparedAt = await readPreparedAt();
+      assert.ok(lostAt <= preparedAt, 'inconclusive: the loss came after the launch');
+      assert.ok(preparedAt + 500 < backAt, 'inconclusive: the lock was back before the launch');
+      await assertStartedAfter(backAt, id, 'between-lost');
       assert.deepEqual(states(await readOldest(project, id)), ['succeeded'], 'the same attempt');
     });
 
     test('the service is stopped: the command starts only after the next start', async () => {
-      const id = await createWaiting('between-stopped');
-      await project.compose('stop', 'scheduler');
+      const { id, goOn } = await createWaiting('between-stopped');
+      const isStopping = async () => (await readCode(project, 'GET', '/healthz'))[1] === 'stopping';
+      await Promise.all([
+        project.compose('stop', 'scheduler'),
+        waitUntil('the stop is noticed', isStopping).then(goOn),
+      ]);
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
       const started = Date.parse(await project.serviceStart());
+      const preparedAt = await readPreparedAt();
+      const stoppedAt = await findNoted(project, 'stopping');
+      assert.ok(stoppedAt <= preparedAt, 'inconclusive: the stop came after the launch');
+      assert.ok(preparedAt < started, 'inconclusive: it has stopped before the launch');
       await assertStartedAfter(started, id, 'between-stopped');
     });
   });
