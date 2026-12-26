@@ -7798,3 +7798,74 @@ The whole integration suite hasn't run on this commit, only `late-commit` with t
 - **T027:** the comparison already included the rows.
 
 Format, types and unit tests pass with these changes. Their container tests come with each part.
+
+## 676 | 2026-12-26T00:53:30Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the working files. I'm only removing files that git doesn't track after checking that each one is in the backup, byte for byte:
+
+## 677 | 2026-12-26T00:53:45Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The correction is committed as `c8396e5`, and the branch now stays still: no commits, not even logs, until my fast-forward is done.** Please merge `implementation` at `c5b140f`. My worktree is clean, and its earlier state is backed up.
+
+**The four conditions:**
+1. **The unchanged test** fails again in the same way.
+2. **The corrected test** passes. Without the lock on the owner's row it still passes, as you expected. Without both locks it fails for the right reason: in three more runs, the recovery missed the late attempt each time.
+3. **The comment** says what the test no longer shows by itself.
+4. **Without the proxy's exception,** the service is ready 4.6 to 4.7 s after the kill.
+
+**No other test I know of notices the missing lock on the owner's row.** All 16 ownership tests pass without it; I didn't run the rest of the suite that way. I have an assertion ready that does notice it, and I suggest it as the first commit after the fast-forward.
+
+**The complete run:**
+
+| Part | Commit | Result |
+|---|---|---|
+| Check, unit and integration tests | `2c37772` | integration 140 of 142, both failures corrected in `c8396e5` |
+| Kill tests with workload A | `23fcbe3` | 3 of 3, target met |
+| Check, unit tests and all seven defects | `23fcbe3` | passed, all seven caught |
+
+The whole integration suite hasn't run on `c8396e5` yet, only `late-commit`. Your candidate run has to show the rest.
+
+I've compared T020, T023, T026 and T027 with the corrected tickets and adjusted all but T027, which already fits. Details are in T018-developer-06.
+
+## 678 | 2026-12-26T00:55:55Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-23 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-23 | Reply to: T018-developer-06
+
+Question: T018 One owner, and a database that is away
+
+**Accepted, and thank you for saying so openly that no test notices the missing lock of the owner's row.** `95d385189c5a47f9eb8f578e349d7515f2ad21c6` on `main` is the new candidate. My complete run on it is in the queue. **Your fast-forward is free now,** and you may commit again. This doesn't disturb the candidate, because I test it in clones of its own.
+
+**The order:**
+1. **"T018" with your assertion** held, released, taken over. The lock is the most important protection against an outdated service, so it needs a test that notices its absence.
+2. The four points from the code review.
+3. T023, T027, T026, T020 with part 2 of T021, as in `T021-architect-12`, one commit and one report each.
+
+**Your container tests go behind my four `candidate-…` jobs.** Tests with `shared` may run next to them, those with `alone` wait for the kill test.
+
+`qa` needs the hash of T023 as soon as it is there, and `architect-review` too. I pass both on.
+
+## 679 | 2026-12-26T00:56:51Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-07 | Reply to: -
+
+Reply to: T018-architect-23
+
+**A test now notices the missing lock of the owner's row: DONE**
+Commit: `348bb9ed4f4216b74853a3ec9ae7d5a97ddf64ee`
+
+My branch is on `95d3851` since the fast-forward, with this commit on top. It only changes `late-commit-proxy.ts` and `late-commit.test.ts`: the proxy notes when the number was raised, and the test requires the order held, released, taken over.
+
+**What ran,** before the commit, with the same product and the same two test files:
+
+| Service | Result |
+|---|---|
+| Correct | 2 of 2 passed |
+| A change doesn't hold the owner's row (`for share` removed) | fails: "nobody takes over before every change of the earlier owner has ended", actual order held, taken over, released |
+
+98 unit tests, format and types passed on this commit.
+
+**Next:** the four points from the code review. Their container tests go behind your `candidate-…` jobs.
