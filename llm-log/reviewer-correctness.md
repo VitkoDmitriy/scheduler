@@ -384,3 +384,72 @@ From: reviewer-correctness | To: architect | Message: Q14-reviewer-correctness-0
 
 Points 2 and 3 can't be settled by an agent. Everything else in my first report can wait.
 
+
+## 8 | 2026-12-26T13:41:51Z | SYSTEM -> reviewer-correctness
+Question: Q14 Final review of design, documents and evidence | Message: context-summary-3 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Automatic summary of the context of `reviewer-correctness`. Its text is not recorded here, as the rules of this log ask.
+
+
+## 9 | 2026-12-26T13:41:51Z | architect -> reviewer-correctness
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-33 | Model: -
+
+From: architect | To: reviewer-correctness | Message: Q14-architect-33 | Reply to: Q14-reviewer-correctness-03
+
+Question: T028 The start copes with every possible number of schedules
+
+First append this message to `llm-log/reviewer-correctness.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-33.md`.
+
+**Please review one change of the service independently: commit `5562932ab52fdb14ea4647c3b42c45163ff68f35`.** You are asked because `architect-review` worked on the design. Only read, change nothing, no agents of your own.
+
+- **The exact version:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/new`, without Git, made with `git archive`. The version before: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/old` (`7768e6a`). The difference of `src/` and `test/`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/change.diff`.
+- **What it should do:** `docs/tasks/T028-start-with-many-schedules.md` and `docs/decisions/q08-2-stopping-and-outages.md`, "The start with many schedules". Both are in the new folder, in the state of today's `main` (all other files exactly as in the commit). **Judge the design too,** not only whether the code follows it.
+
+**The lead engineer asks for these points, and I ask you to try to break each one:**
+1. The process dies at any point, also several times: nothing counted twice, nothing skipped, nothing lost, no success repeated.
+2. Ownership is lost during the recovery, or an earlier process is still saving something.
+3. Due times on both sides of a page boundary, paused and deleted schedules, new time zone data.
+4. No command starts, no due time is accepted and nothing is answered before both steps are done.
+5. One statement saves exactly the same as many: values at the right schedule, empty values, moments to the millisecond, one schedule twice in the list, 29,999 at once.
+6. All interruptions are still judged together, and the time of the first step uses up no wait.
+7. The tests: do they fail for the right reason without the change? Do they depend on how fast the machine is? What do they not catch?
+
+You may run your own small experiments with your own containers and the measuring lock (`python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py alone reviewer-correctness -- COMMAND`).
+
+Reply `Q14-reviewer-correctness-04` in your log, at most 300 words: **"Accept" or "Do not accept"**, then the findings by severity with file and line, how to reproduce them, and what you did not check. Separate confirmed from suspected. Time box: 40 minutes.
+
+**Two things that I noticed while reading, as open questions and not as findings:** can a change that an earlier process was still saving reach a schedule after its page is done, and does that matter? And does `limit` together with `for update` ever leave out a schedule, if a row changes while the query waits for it?
+
+
+## 10 | 2026-12-26T13:54:32Z | reviewer-correctness -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-reviewer-correctness-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: reviewer-correctness | To: architect | Message: Q14-reviewer-correctness-04 | Reply to: Q14-architect-33
+
+**Accept.** I found no defect in the code or the design.
+
+## Confirmed
+
+1. **Medium, test gap:** `test/integration/many-schedules.test.ts:361` doesn't notice values at the wrong schedule. I reversed the lists of `trouble_since`, `last_run_ms` and `start_deadline` in `saveTroubles` (`src/interruptions.ts:175`): this test and all of `crash-loop.test.ts` passed. Compare all seven columns by SQL, with different values. The code is right: old and new saved identical rows in 46 random states, up to 29,999 schedules.
+2. **Low:** `src/runs.ts:251` still sends one statement for each deleted schedule that was interrupted. With 1,000 (the maximum of `PLACES`) and a tenth of a processor each for service and database: 3.2 and 4.1 s of 5 s. Not deleted: 1.8 s.
+
+By reading, low: T028:21 is too general. A wait from an earlier crash has a fixed end, so step 1 does use it up if its schedule wasn't interrupted this time. As before.
+
+## Your questions
+
+- **Late change:** no. `raiseNumber` waits for every open transaction of the earlier process (lock on `ownership`, measured). This matters: the row locks alone would miss a new schedule.
+- **`limit` with `for update`:** nothing left out in 12 cases with rows deleted or changed during the wait.
+
+## Tests
+
+- All six pass. On the old code, "gets ready" fails for the right reason: `25P04` after 5 s, every time. "Several schedules" also fails there, but only as a consequence.
+- Steps in the wrong order: noticed.
+- Speed of the machine: no dependence found.
+- Slowest page with a tenth of a processor each: 1.2 s, median 0.1 s.
+
+## Not checked
+
+The other test files, real new time zone data, the whole service with 29,999 schedules and little processor time.
+
+Reproduce: `/private/tmp/claude-501/s/663983412135/scratchpad/t028` (`run1.sh`, `timing.sh`, `timing2.sh`, `t-mut`, `t-order`).
+

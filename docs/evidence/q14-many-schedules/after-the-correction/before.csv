@@ -1,0 +1,7 @@
+label,transaction_count,timeouts,health,seconds,initial,interrupted,open,later_attempts,changed_schedules,changed_dates,power
+C1,3,2,200,16.12219,29999,29999,0,0,29999,0,Now drawing from 'AC Power'
+C2,3,2,200,16.56945,29999,29999,0,0,29999,0,Now drawing from 'Battery Power'
+C3,3,2,200,16.27149,29999,29999,0,0,29999,0,Now drawing from 'AC Power'
+D,1,0,200,4.72319,29999,29999,0,0,29999,0,Now drawing from 'AC Power'
+A,13,13,0,90.00387,8,0,8,0,0,0,Now drawing from 'AC Power'
+B,3,3,0,90.00422,8,0,8,0,0,0,Now drawing from 'AC Power'

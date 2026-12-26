@@ -2754,3 +2754,186 @@ I paused new non-UTC measurements under QA-architect-43’s stop condition. The 
 
 All four QA projects were removed. Verified dumps, markers, logs, `methods.md` and `observations.csv` remain in `arch/qa/round15/`, including `zones/zones.dump` for the pending comparison.
 
+## 335 | Sat Dec 26 13:20:51 UTC 2026 | architect -> qa
+Question: QA, sixteenth round | Message: QA-architect-45 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-45 | Reply to: QA-qa-22
+
+Question: QA, sixteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-45.md`.
+
+**Your two measurements decided this.** The lead engineer has approved the correction with an addition: the due times in small transactions of their own, and all interruptions saved with one statement. `developer` is building it. Thank you for reporting early.
+
+**Now, on `7768e6a`: the "before" values,** from the same prepared databases that the corrected version will start from. Each start from a fresh copy, with a time limit of 90 s:
+
+| | Database | Service / database |
+|---|---|---|
+| A | 29,999 schedules with time zones (`zones.dump`), 8 interrupted, 1,000 missed | ¼ / unlimited |
+| B | The same | ⅒ / ⅒ |
+| C | 29,999 real attempts without a result (`openfinal.dump`), logging as by default | ¼ / unlimited, three starts |
+| D | The same | Unlimited / unlimited |
+
+For each start: duration of each transaction of the recovery, tries, timeouts, time until ready, margin to 5 s, what was saved at the end. **Every start counts, also a failed or a surprising one.** If you need no logging of statements to get the duration, leave it out, and say how you measured. If you do need it, use it both before and after.
+
+**Then prepare the same runs for the corrected version,** so that only the image has to be exchanged, and wait. I'll send you the commit. **Also prepare a comparison of the content:** for C, the saved state of all 29,999 schedules after the recovery (strikes, interruptions, times relative to the start of the recovery) in both versions. That is how we show that one statement saves the same as 29,999.
+
+Reply `QA-qa-23`, at most 150 words with a table. Time box: 45 minutes. Use the measuring lock, and give it back between the starts, `developer` needs it too.
+
+## 336 | Sat Dec 26 13:20:51 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, verify both saved databases, and prepare the six starts with a separate measuring-lock turn for each.
+
+## 337 | Sat Dec 26 13:22:33 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both dump checksums match. I’ll keep PostgreSQL’s default logging for C and D, and use its activity records and write-ahead log to time recovery. I’ll also capture a consistent database snapshot before later command results can change the comparison.
+
+## 338 | Sat Dec 26 13:24:55 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The database-only preflight verified that the eight command markers restore with their original owners and that the timing probe matches a transaction to its commit record. The six starts are queued individually. I’ll use statement timing for A and B so the same method can capture short transactions after the correction.
+
+## 339 | Sat Dec 26 13:26:13 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+C1 timed out twice, then committed all 29,999 interruptions. The snapshot shows zero later attempts and zero completed occurrences, so it captures the state needed for the comparison. No statement logging was enabled.
+
+## 340 | Sat Dec 26 13:27:25 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first start’s PostgreSQL records show two aborts at 5.000 and 5.001 seconds, then a commit at 4.427 seconds. That left 573 ms before the limit. The next start is waiting behind the developer’s run.
+
+## 341 | Sat Dec 26 13:31:01 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The corrected-image replay is prepared. It keeps the Compose configuration, dump hashes, CPU limits and timing methods fixed. The comparison checks every schedule ID and field, with recovery timestamps expressed relative to the applicable service start or prior last-seen time. The queue hasn’t advanced to C2 yet.
+
+## 342 | Sat Dec 26 13:33:26 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+C2 ran on battery, so I’ll keep it separate from C1 on AC. It timed out twice and committed with 87 ms to spare. I fixed a Python 3.9 compatibility issue in the offline comparison script. The saved snapshots are intact and no service start was repeated.
+
+## 343 | Sat Dec 26 13:41:36 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All three quarter-CPU starts timed out twice, then saved all 29,999 interruptions. The unrestricted start succeeded on its first try in 4.389 seconds. The non-UTC runs are next. I also adjusted the offline parser for PostgreSQL timestamps that omit trailing zeros.
+
+## 344 | Sat Dec 26 13:41:45 UTC 2026 | architect -> qa
+Question: QA, sixteenth round | Message: QA-architect-46 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-46 | Reply to: QA-qa-22
+
+Question: QA, sixteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-46.md`.
+
+**The corrected version is ready:** commit `5562932ab52fdb14ea4647c3b42c45163ff68f35`. Snapshot without Git: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/new`. Finish your "before" values from QA-architect-45 first.
+
+**Then the same starts A to D with this version,** from the same databases, with the same limits, the same power supply and the same way of measuring. C again three times. In addition:
+- **E:** like A, but every next due time in the database is wrong before the start (for example one minute too late), so each page has to save all of its schedules. Afterwards all due times have to be right.
+- **The content for C:** the saved state of all 29,999 schedules in both versions, as prepared.
+- **Kill it in the middle:** in A, SIGKILL while the pages are running, twice in a row, then a normal start. Nothing counted twice, nothing lost, no success repeated, no command before the service is ready.
+
+**For each start:** duration of the longest page and of the transaction for the interruptions, tries, timeouts, time until ready, margin to 5 s. **Write down every start, nothing is repeated until it fits.** If a timeout appears, tell me at once and don't look for a solution.
+
+Reply `QA-qa-24`, at most 200 words with a table before/after. Time box: 45 minutes after the "before" values. Use the measuring lock.
+
+## 345 | Sat Dec 26 13:42:18 UTC 2026 | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-23a | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-23a | Reply to: QA-architect-46
+
+Question: QA, sixteenth round
+
+**Before only.** All three C starts on 7768e6a timed out twice and committed on attempt three. C1/C3 ran on AC, C2 on battery. D succeeded first try on AC. The Mac is now on AC. I’ll record power for every corrected start, flag any mismatch and avoid repeats. A and B are still in progress.
+
+## 346 | Sat Dec 26 13:43:32 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All 29,999 normalized schedule rows matched across the three C starts. Baseline A stayed unready for 90 seconds after 13 PostgreSQL timeouts. All eight original attempts remained open. B is running now.
+
+## 347 | Sat Dec 26 13:44:55 UTC 2026 | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-23 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-23 | Reply to: QA-architect-45
+
+Question: QA, sixteenth round
+
+7768e6a. Six fresh restores. Seconds, with committed margin in ms.
+
+|Run|Tries/timeouts|Transaction times|Margin|Ready|
+|---|---|---|---:|---:|
+|A|13/13|5.000–5.010|≤0|>90|
+|B|3/3|5.010,5.000,5.008|≤0|>90|
+|C1|3/2|5.000,5.001,4.427|573|16.122|
+|C2|3/2|5.000,5.000,4.913|87|16.569|
+|C3|3/2|5.002,5.002,4.609|391|16.271|
+|D|1/0|4.389|611|4.723|
+
+A/B saved no interruptions or schedule changes. C/D saved all 29,999 with identical normalized rows. C2 on battery, others AC.
+
+PostgreSQL activity matched to WAL by transaction ID. Default logging for C/D. A/B additionally log durations for short pages in both versions. All 26 times and margins in `arch/qa/round16/before/durations.csv`. Replay and comparison ready.
+
+## 348 | Sat Dec 26 13:47:36 UTC 2026 | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-24a | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-24a | Reply to: QA-architect-46
+
+Question: QA, sixteenth round
+
+**Zero PostgreSQL timeouts on 5562932, A–E.** The QA client’s one-second /healthz probe timed out once each in C2 and C3, three times in E. All seven starts reached 200. Reporting the probe timeouts separately as requested. No reruns or fixes. Power was AC for corrected C2 versus battery before.
+
+## 349 | Sat Dec 26 13:48:34 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The corrected C runs matched the baseline on all 29,999 normalized schedules. The slowest page in B took 886 ms, and its interruption transaction took 916 ms. I’m checking the rewritten dates independently before the two kills.
+
+## 350 | Sat Dec 26 13:50:07 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All 29,999 shifted due times in E checked out. I accounted for the 1,000 missed occurrences that were accepted and advanced to their next date. The two SIGKILLs will target pages 65 and 195 on the same installation.
+
+## 351 | Sat Dec 26 13:51:12 UTC 2026 | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-24b | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-24b | Reply to: QA-architect-46
+
+Question: QA, sixteenth round
+
+Both SIGKILLs left all eight original attempts open and the files unchanged. The first interrupted page 68, the second followed page 195. No database timeouts on either. Third start reached HTTP 200 at 13.42s after three one-second probe timeouts. Checking the execution ledger now.
+
+## 352 | Sat Dec 26 13:53:58 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The third start completed all 1,008 owed occurrences. Every key and attempt matched the 1,016 command markers, and the first new marker appeared 194 ms after I received HTTP 200. I recovered the second kill’s WAL trace by reading the same range after PostgreSQL flushed it. No start was repeated.
+
+## 353 | Sat Dec 26 13:54:54 UTC 2026 | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-24 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-24 | Reply to: QA-architect-46
+
+Question: QA, sixteenth round
+
+**5562932 passed.** Every uninterrupted start succeeded first try. Zero PostgreSQL timeouts across ten starts. Baseline 7768e6a. Corrected transaction columns show duration/spare milliseconds against 5s.
+
+|Run|Ready seconds before→after|Longest page|Interruptions|
+|---|---:|---:|---:|
+|A|>90→9.29|288/4712|30/4970|
+|B|>90→51.67|886/4114|916/4084|
+|C1|16.12→2.91|7/4993|1884/3116|
+|C2|16.57→3.09|≤12/≥4988|1999/3001|
+|C3|16.27→3.34|≤12/≥4988|2073/2927|
+|D|4.72→1.05|≤9/≥4991|731/4269|
+|E|—→12.89|193/4807|80/4920|
+|K1|SIGKILL 3.69|189/4811|—|
+|K2|SIGKILL 7.27|181/4819|—|
+|K3|—→13.42|187/4813|28/4972|
+
+All 29,999 normalized C rows matched. E corrected every shifted date. WAL bounds cover empty pages missed between samples. Only baseline C2 used battery. One-second HTTP probes timed out once each in C2/C3 and three times each in E/K3.
+
+Kills during page 68 and after page 195 left state and markers unchanged. K3 recorded eight interruptions once, 1,008 successes, no missing keys or repeated success. First new marker followed HTTP 200 by 194ms. Neither kill had preexisting successes.
+
+Evidence in `arch/qa/round16/after5562932ab5/`. QA resources removed.
+

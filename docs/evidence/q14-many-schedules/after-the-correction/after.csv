@@ -1,0 +1,11 @@
+label,power,pages_started,pages_committed,longest_ms,upper_bound,page_margin_ms,interruption_ms,interruption_margin_ms,tries,tx_timeouts,client_timeouts,result,seconds
+A,Now drawing from 'AC Power',301,301,287.677,False,4712.323,30.006,4969.994,1,0,0,200,9.29026
+B,Now drawing from 'AC Power',301,301,886.375,False,4113.625,916.414,4083.586,1,0,0,200,51.67301
+C1,Now drawing from 'AC Power',1,1,7.352,False,4992.648,1883.643,3116.357,1,0,0,200,2.90973
+C2,Now drawing from 'AC Power',1,1,11.657,True,4988.343,1999.045,3000.955,1,0,1,200,3.09214
+C3,Now drawing from 'AC Power',1,1,11.835,True,4988.165,2072.618,2927.382,1,0,1,200,3.34095
+D,Now drawing from 'AC Power',1,1,8.585,True,4991.415,731.322,4268.678,1,0,0,200,1.05335
+E,Now drawing from 'AC Power',301,301,193.234,False,4806.766,80.332,4919.668,1,0,3,200,12.89397
+K1,Now drawing from 'AC Power',68,67,189.039,False,4810.961,,,1,0,0,SIGKILL,3.6945
+K2,Now drawing from 'AC Power',195,195,181.008,False,4818.992,,,1,0,0,SIGKILL,7.2724
+K3,Now drawing from 'AC Power',301,301,187.042,False,4812.958,28.006,4971.994,1,0,3,200,13.4221

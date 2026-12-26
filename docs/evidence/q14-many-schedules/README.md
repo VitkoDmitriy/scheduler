@@ -1,6 +1,8 @@
 # How many schedules can the service recover at its start?
 
-**A service with very many cron schedules outside UTC can stay unavailable after a restart, if it gets too little processor time.** Nothing is lost, and it comes back as soon as it gets more.
+**Before the correction, a service with very many cron schedules outside UTC could stay unavailable after a restart, if it got too little processor time.** Nothing was lost, and it came back as soon as it got more.
+
+**Since [Q08-2-R3](../../decisions/q08-2-stopping-and-outages.md#the-start-with-many-schedules) it gets ready at the first try in all cases measured,** also with 29,999 schedules, the maximum. [Before and after](#before-and-after-the-correction).
 
 | | |
 |---|---|
@@ -9,7 +11,7 @@
 | Version | `a639aa572a4c0465195c8590346214884e6f8bab`, exported, with a Compose project of its own |
 | Machine | A Mac with Docker Desktop, 12 processors for Docker. Partly on battery, see [power.md](power.md) |
 
-## Result
+## Result before the correction
 
 Time until `/healthz` answered with 200, by the share of one processor that the service got. The database was not limited.
 
@@ -54,10 +56,51 @@ The lines from 100 attempts on were measured with logging of each statement in P
 - **How so many can come about with 8 places:** a start that was saved, but whose command can't be launched for the moment, gives its place back. `qa` made the folder for temporary files read-only and used only the API. It reached 6,000 with 8 places, and 29,999 with 256.
 - **After 8 interruptions, all of them were saved each time.**
 
-**Not shown:** that it never succeeds, because every measurement ends. Other machines, and other expressions than the eight time zones here.
+## Before and after the correction
+
+`qa` started both versions from the same prepared databases, with the same limits: `7768e6a` and `5562932`. Every start is listed, none was repeated. All with 29,999 schedules, on AC power except C2 before.
+
+| Start | Service / database | Tries before | Ready before | Tries now | Ready now |
+|---|---|---|---|---|---|
+| A: time zones, 8 interrupted, 1,000 missed | Quarter / unlimited | 13, all timed out | Not in 90 s | 1 | 9.3 s |
+| B: the same | Tenth / tenth | 3, all timed out | Not in 90 s | 1 | 51.7 s |
+| C1: 29,999 interrupted attempts | Quarter / unlimited | 3, two timed out | 16.1 s | 1 | 2.9 s |
+| C2: the same | Quarter / unlimited | 3, two timed out | 16.6 s | 1 | 3.1 s |
+| C3: the same | Quarter / unlimited | 3, two timed out | 16.3 s | 1 | 3.3 s |
+| D: the same | Unlimited | 1 | 4.7 s | 1 | 1.1 s |
+| E: like A, and every due time was wrong | Quarter / unlimited | Not measured | – | 1 | 12.9 s |
+
+How much of the 5 s is left:
+
+| Start | Longest page of due times | Left | Transaction for the interruptions | Left | The same before |
+|---|---|---|---|---|---|
+| A | 0.29 s | 4.7 s | 0.03 s | 5.0 s | Timed out |
+| B | 0.89 s | 4.1 s | 0.92 s | 4.1 s | Timed out |
+| C1 to C3 | 0.01 s | 5.0 s | 1.9 to 2.1 s | 2.9 to 3.1 s | 4.4 to 4.9 s at the third try |
+| D | 0.01 s | 5.0 s | 0.73 s | 4.3 s | 4.4 s |
+| E | 0.19 s | 4.8 s | 0.08 s | 4.9 s | – |
+
+- **The same content:** in C and D, the saved state of all 29,999 schedules was identical in both versions.
+- **The due times are right:** in A, B and E, `qa` calculated all 29,999 with another library.
+- **Killed twice in the middle:** in start A, in page 68 and after page 195. Nothing was recorded by halves and no command started. The next start was ready after 13.4 s. All 1,008 owed runs succeeded, the 8 interrupted ones with a second attempt, and no success was repeated. The first command wrote its line 0.2 s after `/healthz` had answered.
+- **`/healthz` was late sometimes:** the client of `qa` waits 1 s for an answer. That was too short once each in C2 and C3, and three times each in E and in the start after the two kills.
+
+`reviewer-correctness` checked the change independently and found no defect:
+
+- Old and new version saved identical rows in 46 random states, with up to 29,999 schedules.
+- Its slowest page took 1.2 s, with a tenth of a processor for service and database.
+- **The case closest to the limit:** schedules that are deleted while their commands run, right before a crash, are still finished one by one. With 1,000, the most that `PLACES` allows, and a tenth of a processor for both, that transaction took up to 4.1 s. With the default of 8 there are at most 8.
+
+## Known: `/healthz` after many missed due times
+
+With 1,000 missed due times and a quarter of a processor, the recovery was saved after 1.0 s, but `/healthz` answered only after 4.7 s. Its query waits behind the ones that accept the missed due times. This was not changed.
+
+**Not shown:** that the old version never succeeds, because every measurement ends. Not tested: other machines, and other expressions than the eight time zones here.
 
 ## Files
 
 - [evidence.md](evidence.md), [reading.md](reading.md): the notes of `qa`, with steps and method. They name more files than are kept here. Those were raw traces and snapshots of up to 13 MB.
 - [cohorts.csv](cohorts.csv): every run. [split.txt](split.txt), [split-isolate.txt](split-isolate.txt): how long each part of the transaction took.
+- [shared-transaction/](shared-transaction/): notes, values and programs for the transaction on its own.
+- [after-the-correction/](after-the-correction/): the same for the comparison. [before.csv](after-the-correction/before.csv) and [after.csv](after-the-correction/after.csv) have every start.
 - [scripts/](scripts/): the programs of `qa`. They expect the exported project next to them.

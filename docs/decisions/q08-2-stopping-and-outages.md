@@ -112,7 +112,7 @@ The last case needs a second instance and a broken network at the same time. We 
 
 If the service dies in between, the next start begins with step 1 again. That is harmless: calculating a due time again from the same data gives the same answer. The interruptions are saved completely or not at all.
 
-**What we accept:** the time of step 2 still grows with the number of schedules and of interrupted attempts. The measurements are in [the evidence](../evidence/q14-many-schedules/README.md).
+**What we accept:** the time of step 2 still grows with the number of schedules and of interrupted attempts. It was 2.1 s with 29,999 interrupted attempts and a quarter of a processor, and 4.1 s in the case that came closest. The start itself takes longer the more schedules there are. The measurements are in [the evidence](../evidence/q14-many-schedules/README.md).
 
 ### Time limits
 

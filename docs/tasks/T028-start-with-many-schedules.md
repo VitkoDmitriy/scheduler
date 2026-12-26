@@ -18,7 +18,7 @@
 
 ## Why this order
 
-- The renewal comes before the new life of the service, so its duration doesn't use up a protective wait.
+- The renewal comes before the new life of the service, so its duration doesn't use up a wait that begins with this start. A wait from an earlier crash has a fixed end and goes on meanwhile, as before.
 - All interruptions are judged together. In pages, two suspects would both be charged, instead of sparing the one that ran longer.
 - Reading only after the lock: a success that an earlier process is still saving must be seen.
 

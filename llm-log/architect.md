@@ -53636,3 +53636,349 @@ For each start: duration of each transaction of the recovery, tries, timeouts, t
 
 Reply `QA-qa-23`, at most 150 words with a table. Time box: 45 minutes. Use the measuring lock, and give it back between the starts, `developer` needs it too.
 
+
+## 1575 | 2026-12-26T13:31:36Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Decision `Q08-2-R3` is recorded and committed (`17d9e48`).** It covers the rejected options, the reasons, and what still grows with the number of schedules.
+
+## Where things stand (16:24 Israel time)
+- **`developer`** is building both parts and then runs all unit, integration and kill tests on exactly that commit.
+- **`qa`** is measuring the "before" values on `7768e6a` from the same prepared databases. That includes 29,999 interrupted attempts at a quarter of a processor, with three starts. Every attempt gets recorded, including failed ones.
+- **`qa` is also preparing a content comparison:** the saved state of all 29,999 schedules in both versions. That will show whether one statement saves the same as many single ones.
+- **`reviewer-correctness`:** the assignment is ready and goes out with the read-only snapshot as soon as the commit exists.
+
+**Parameter limit:** all values are passed as lists, so there are eight parameters regardless of the number of schedules. PostgreSQL allows 65,535. `qa` will still test this at the maximum.
+
+**The 17:30 checkpoint is tight.** The review, `qa`'s repeat measurement and the full test run all come after the implementation, and the test run alone takes about 25 minutes. If it hasn't passed by then, I'll pause further changes and report to you, as agreed.
+
+**One note on the name:** in `qa`'s report, `QA-15-01` is the timeout of the shared transaction, not the `/healthz` delay. I'll document the delay as a known limit, as you asked, without that number.
+
+## 1576 | 2026-12-26T13:31:36Z | HUMAN -> architect
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: human
+
+One small correction: your report says 16:24 Israel time,
+while my local time is approximately 15:29.
+
+Please verify your clock and timezone using the system clock
+and Asia/Jerusalem, including the scheduled 17:30 checkpoint.
+
+Use actual system timestamps for all logs and reports.
+Preserve existing log entries unchanged.
+
+Everything else looks good. Continue autonomously.
+
+
+## 1577 | 2026-12-26T13:41:06Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**You're right, and the mistake was mine: the 16:24 was wrong.** I had written the time by hand instead of reading it from the clock, and was about an hour off.
+
+**Checked against the system clock:**
+
+| | UTC | Asia/Jerusalem (UTC+2) |
+|---|---|---|
+| When I checked | 13:31:35 | 15:31:35 |
+| Checkpoint | 15:30 | 17:30 |
+| Target for the verified candidate | 18:00 | 20:00 |
+
+- **The checkpoint reminder is right.** It runs on the system clock and goes off at 15:30 UTC, which is 17:30 your time.
+- **The logs aren't affected.** Their timestamps come directly from the system clock in UTC, and so do the commit times. I'm leaving the existing entries unchanged. That includes my report with the wrong time; your correction is logged right after it.
+- **From now on** I'll read every time I give you from the system clock.
+
+**That means there's more time than I said:** just under two hours until the checkpoint, not one. So "tight" was too pessimistic. The implementation, review, repeat measurement and full test run can fit, provided no new fault turns up.
+
+`developer` and `qa` are still working, and I'm continuing on my own.
+
+## 1578 | 2026-12-26T13:41:06Z | developer -> architect
+Question: T028 The start copes with every possible number of schedules | Message: T028-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T028-developer-02 | Reply to: -
+
+**T028 is done, everything passes: `5562932ab52fdb14ea4647c3b42c45163ff68f35`.** `src/`: 86 lines added, 33 removed, in 4 files.
+
+- **Pages of 100:** calculated about 50 ms with a tenth of a processor, from `split.txt`.
+- **One `saveTroubles` for all callers.** Against the old code: 24 comparisons, equal rows. 29,999 interruptions: 0.7 s instead of 10.2 s. A single save: about 0.5 instead of 0.3 ms.
+- **No schedule twice:** the unique index `one_attempt_without_result`.
+
+**Tests**
+- Before: 4 of 5 new ones failed. Now all 6 pass; the sixth (several interrupted together) never ran on the old code.
+- `crash-loop` doesn't show clearly that empty waits stay in place, so I wrote the sixth. It catches swapped schedules, strikes swapped with interruptions, and moved empty waits. Two defects in the pages are caught too.
+- The kill before the COMMIT of the interruptions is in two tests.
+- On the commit, once, no failure: check, 140 unit, 166 integration, 4 kill tests, 7 defects.
+
+**Not covered**
+- 29,999 with little processor time (`qa`).
+- A page that fails after calculating, without a kill.
+- With 29,999 suspects, the rules alone take 0.1 s here, more on a slow machine.
+
+**For you:** README line 173 and DESIGN line 155 are out of date.
+
+## 1579 | 2026-12-26T13:41:39Z | architect -> reviewer-correctness
+Question: T028 The start copes with every possible number of schedules | Message: Q14-architect-33 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: reviewer-correctness | Message: Q14-architect-33 | Reply to: Q14-reviewer-correctness-03
+
+Question: T028 The start copes with every possible number of schedules
+
+First append this message to `llm-log/reviewer-correctness.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-33.md`.
+
+**Please review one change of the service independently: commit `5562932ab52fdb14ea4647c3b42c45163ff68f35`.** You are asked because `architect-review` worked on the design. Only read, change nothing, no agents of your own.
+
+- **The exact version:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/new`, without Git, made with `git archive`. The version before: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/old` (`7768e6a`). The difference of `src/` and `test/`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/change.diff`.
+- **What it should do:** `docs/tasks/T028-start-with-many-schedules.md` and `docs/decisions/q08-2-stopping-and-outages.md`, "The start with many schedules". Both are in the new folder, in the state of today's `main` (all other files exactly as in the commit). **Judge the design too,** not only whether the code follows it.
+
+**The lead engineer asks for these points, and I ask you to try to break each one:**
+1. The process dies at any point, also several times: nothing counted twice, nothing skipped, nothing lost, no success repeated.
+2. Ownership is lost during the recovery, or an earlier process is still saving something.
+3. Due times on both sides of a page boundary, paused and deleted schedules, new time zone data.
+4. No command starts, no due time is accepted and nothing is answered before both steps are done.
+5. One statement saves exactly the same as many: values at the right schedule, empty values, moments to the millisecond, one schedule twice in the list, 29,999 at once.
+6. All interruptions are still judged together, and the time of the first step uses up no wait.
+7. The tests: do they fail for the right reason without the change? Do they depend on how fast the machine is? What do they not catch?
+
+You may run your own small experiments with your own containers and the measuring lock (`python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py alone reviewer-correctness -- COMMAND`).
+
+Reply `Q14-reviewer-correctness-04` in your log, at most 300 words: **"Accept" or "Do not accept"**, then the findings by severity with file and line, how to reproduce them, and what you did not check. Separate confirmed from suspected. Time box: 40 minutes.
+
+**Two things that I noticed while reading, as open questions and not as findings:** can a change that an earlier process was still saving reach a schedule after its page is done, and does that matter? And does `limit` together with `for update` ever leave out a schedule, if a row changes while the query waits for it?
+
+
+## 1580 | 2026-12-26T13:41:39Z | architect -> qa
+Question: QA, sixteenth round | Message: QA-architect-46 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-46 | Reply to: QA-qa-22
+
+Question: QA, sixteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-46.md`.
+
+**The corrected version is ready:** commit `5562932ab52fdb14ea4647c3b42c45163ff68f35`. Snapshot without Git: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/new`. Finish your "before" values from QA-architect-45 first.
+
+**Then the same starts A to D with this version,** from the same databases, with the same limits, the same power supply and the same way of measuring. C again three times. In addition:
+- **E:** like A, but every next due time in the database is wrong before the start (for example one minute too late), so each page has to save all of its schedules. Afterwards all due times have to be right.
+- **The content for C:** the saved state of all 29,999 schedules in both versions, as prepared.
+- **Kill it in the middle:** in A, SIGKILL while the pages are running, twice in a row, then a normal start. Nothing counted twice, nothing lost, no success repeated, no command before the service is ready.
+
+**For each start:** duration of the longest page and of the transaction for the interruptions, tries, timeouts, time until ready, margin to 5 s. **Write down every start, nothing is repeated until it fits.** If a timeout appears, tell me at once and don't look for a solution.
+
+Reply `QA-qa-24`, at most 200 words with a table before/after. Time box: 45 minutes after the "before" values. Use the measuring lock.
+
+
+## 1581 | 2026-12-26T13:42:44Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The change is finished, and `developer` reports that every test passes: commit `5562932`.** I've read all of it: 86 lines added and 33 removed in the service. It does exactly what you approved and nothing more.
+
+- **Due times:** recalculated in batches of 100 schedules, each saved separately. If a batch fails, only that one is repeated.
+- **Interruptions:** still judged together, but saved with a single statement. By `developer`'s own measurement, 29,999 take 0.7 seconds instead of 10.2.
+- **`developer`'s test run on this commit:** 140 unit tests, 166 integration tests, 4 kill tests and 7 deliberate defects, each run once without a failure.
+
+**Six new tests** cover your points: crashes in and between batches, repeated crashes, ownership loss, batch boundaries, a lost reply when saving, and separate values for each schedule. The main test doesn't depend on machine speed: the database artificially takes 10 ms per save. `7768e6a` always fails it.
+
+**Running now:**
+- **`reviewer-correctness`** has the exact commit as a read-only snapshot and is reviewing it independently. I also passed on two questions of my own about changes that are still being saved during recovery.
+- **`qa`** is finishing the "before" values and then repeats the same starts with the new version. The first result matches the earlier one: with 29,999 interrupted attempts and a quarter of a processor, the old version hit the time limit twice in each of three starts.
+
+I'll merge the change into `main` only after an "Accept" from the reviewer. The complete test run then follows there. It's now shortly before 15:45 in Israel.
+
+## 1582 | 2026-12-26T13:42:45Z | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-23a | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-23a | Reply to: QA-architect-46
+
+Question: QA, sixteenth round
+
+**Before only.** All three C starts on 7768e6a timed out twice and committed on attempt three. C1/C3 ran on AC, C2 on battery. D succeeded first try on AC. The Mac is now on AC. I’ll record power for every corrected start, flag any mismatch and avoid repeats. A and B are still in progress.
+
+## 1583 | 2026-12-26T13:45:26Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**First "before" values: the old version (`7768e6a`) shows the fault every time.** With 29,999 interrupted attempts:
+
+| Processor | Starts | Result |
+|---|---|---|
+| Quarter | 3 | Each timed out twice, the third attempt succeeded |
+| Unlimited | 1 | Succeeded on the first attempt, but took 4.4 of the allowed 5 seconds |
+
+**One flaw:** the second of the three starts ran on battery, the others on AC power. The Mac is plugged in again now. `qa` records the power supply for every start and doesn't repeat anything, so the difference stays visible in the evidence.
+
+**Please leave the Mac plugged in until this evening,** otherwise "before" and "after" are harder to compare.
+
+The runs with time zones are still missing, that is, the fault that approach B was meant for in the first place. After that, `qa` repeats everything with the new version. The review is running in parallel.
+
+## 1584 | 2026-12-26T13:45:26Z | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-23 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-23 | Reply to: QA-architect-45
+
+Question: QA, sixteenth round
+
+7768e6a. Six fresh restores. Seconds, with committed margin in ms.
+
+|Run|Tries/timeouts|Transaction times|Margin|Ready|
+|---|---|---|---:|---:|
+|A|13/13|5.000–5.010|≤0|>90|
+|B|3/3|5.010,5.000,5.008|≤0|>90|
+|C1|3/2|5.000,5.001,4.427|573|16.122|
+|C2|3/2|5.000,5.000,4.913|87|16.569|
+|C3|3/2|5.002,5.002,4.609|391|16.271|
+|D|1/0|4.389|611|4.723|
+
+A/B saved no interruptions or schedule changes. C/D saved all 29,999 with identical normalized rows. C2 on battery, others AC.
+
+PostgreSQL activity matched to WAL by transaction ID. Default logging for C/D. A/B additionally log durations for short pages in both versions. All 26 times and margins in `arch/qa/round16/before/durations.csv`. Replay and comparison ready.
+
+## 1585 | 2026-12-26T13:47:58Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All "before" values are in: `7768e6a` clearly shows both faults.** Each start used a fresh copy of the database:
+
+| Start with 29,999 schedules | Processor, service / database | Attempts | Timeouts | Ready after |
+|---|---|---|---|---|
+| **A:** with time zones | Quarter / unlimited | 13 | 13 | **Not within 90 s** |
+| **B:** the same | Tenth / tenth | 3 | 3 | **Not within 90 s** |
+| **C:** 29,999 interrupted attempts, 3 starts | Quarter / unlimited | 3 each | 2 each | 16.1 to 16.6 s |
+| **D:** the same | Unlimited | 1 | 0 | 4.7 s |
+
+- **A and B saved nothing,** neither due times nor interruptions. That's the fault approach B is meant to fix.
+- **C succeeded each time only on the third attempt,** with a margin of 0.09 to 0.57 seconds.
+- **In C and D, all 29,999 interruptions were saved, with the same content.** That's the reference for the new version.
+
+**`qa` is already running the same starts with the new version,** beginning with C. The Mac is on AC power, and the review is still going.
+
+## 1586 | 2026-12-26T13:47:58Z | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-24a | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-24a | Reply to: QA-architect-46
+
+Question: QA, sixteenth round
+
+**Zero PostgreSQL timeouts on 5562932, A–E.** The QA client’s one-second /healthz probe timed out once each in C2 and C3, three times in E. All seven starts reached 200. Reporting the probe timeouts separately as requested. No reruns or fixes. Power was AC for corrected C2 versus battery before.
+
+## 1587 | 2026-12-26T13:51:39Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The corrected version (`5562932`) comes up in every start, without a single database timeout.** `qa` ran the same seven starts A to E. In E, every due time was also wrong beforehand, so each batch really had to be saved. I'll get the exact times and margins with the full report.
+
+**One observation that I won't leave out:** in C2, C3 and E, individual `/healthz` queries by `qa` took longer than one second, five in all. These aren't recovery timeouts. All seven starts then answered with 200. `qa` lists them separately.
+
+**Still missing:**
+- **`qa`:** killing the service in the middle of recovery, and comparing the content of all 29,999 schedules.
+- **`reviewer-correctness`:** the verdict on the exact commit.
+
+After that I'll merge the change and start the complete test run. It's 15:48 in Israel, so there's enough time until the checkpoint.
+
+## 1588 | 2026-12-26T13:51:39Z | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-24b | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-24b | Reply to: QA-architect-46
+
+Question: QA, sixteenth round
+
+Both SIGKILLs left all eight original attempts open and the files unchanged. The first interrupted page 68, the second followed page 195. No database timeouts on either. Third start reached HTTP 200 at 13.42s after three one-second probe timeouts. Checking the execution ledger now.
+
+## 1589 | 2026-12-26T13:54:55Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The new version survives being killed in the middle of recovery, twice in a row.** `qa` killed the service with 29,999 schedules at a quarter of a processor, first in batch 68, then after batch 195:
+
+- **After each kill,** all 8 interrupted attempts were still open and nothing had been recorded halfway.
+- **No additional command had started:** the files the commands write to were unchanged.
+- **The third start succeeded:** ready after 13.4 seconds, without a database timeout.
+
+**First raw data for 29,999 interrupted attempts:**
+
+| Processor | Before | Now |
+|---|---|---|
+| Quarter | 4.4 to 4.9 s, only on the third attempt | 1.9 to 2.1 s, on the first attempt |
+| Unlimited | 4.4 s | 0.7 s |
+
+That leaves about 3 of the 5 seconds spare at a quarter of a processor.
+
+`qa` is now checking in the commands' records that nothing ran twice or was lost. `reviewer-correctness` is still reviewing.
+
+## 1590 | 2026-12-26T13:54:55Z | reviewer-correctness -> architect
+Question:  | Message: Q14-reviewer-correctness-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: reviewer-correctness | To: architect | Message: Q14-reviewer-correctness-04 | Reply to: Q14-architect-33
+
+**Accept.** I found no defect in the code or the design.
+
+## Confirmed
+
+1. **Medium, test gap:** `test/integration/many-schedules.test.ts:361` doesn't notice values at the wrong schedule. I reversed the lists of `trouble_since`, `last_run_ms` and `start_deadline` in `saveTroubles` (`src/interruptions.ts:175`): this test and all of `crash-loop.test.ts` passed. Compare all seven columns by SQL, with different values. The code is right: old and new saved identical rows in 46 random states, up to 29,999 schedules.
+2. **Low:** `src/runs.ts:251` still sends one statement for each deleted schedule that was interrupted. With 1,000 (the maximum of `PLACES`) and a tenth of a processor each for service and database: 3.2 and 4.1 s of 5 s. Not deleted: 1.8 s.
+
+By reading, low: T028:21 is too general. A wait from an earlier crash has a fixed end, so step 1 does use it up if its schedule wasn't interrupted this time. As before.
+
+## Your questions
+
+- **Late change:** no. `raiseNumber` waits for every open transaction of the earlier process (lock on `ownership`, measured). This matters: the row locks alone would miss a new schedule.
+- **`limit` with `for update`:** nothing left out in 12 cases with rows deleted or changed during the wait.
+
+## Tests
+
+- All six pass. On the old code, "gets ready" fails for the right reason: `25P04` after 5 s, every time. "Several schedules" also fails there, but only as a consequence.
+- Steps in the wrong order: noticed.
+- Speed of the machine: no dependence found.
+- Slowest page with a tenth of a processor each: 1.2 s, median 0.1 s.
+
+## Not checked
+
+The other test files, real new time zone data, the whole service with 29,999 schedules and little processor time.
+
+Reproduce: `/private/tmp/claude-501/s/663983412135/scratchpad/t028` (`run1.sh`, `timing.sh`, `timing2.sh`, `t-mut`, `t-order`).
+
+## 1591 | 2026-12-26T13:55:09Z | qa -> architect
+Question: QA, sixteenth round | Message: QA-qa-24 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-24 | Reply to: QA-architect-46
+
+Question: QA, sixteenth round
+
+**5562932 passed.** Every uninterrupted start succeeded first try. Zero PostgreSQL timeouts across ten starts. Baseline 7768e6a. Corrected transaction columns show duration/spare milliseconds against 5s.
+
+|Run|Ready seconds before→after|Longest page|Interruptions|
+|---|---:|---:|---:|
+|A|>90→9.29|288/4712|30/4970|
+|B|>90→51.67|886/4114|916/4084|
+|C1|16.12→2.91|7/4993|1884/3116|
+|C2|16.57→3.09|≤12/≥4988|1999/3001|
+|C3|16.27→3.34|≤12/≥4988|2073/2927|
+|D|4.72→1.05|≤9/≥4991|731/4269|
+|E|—→12.89|193/4807|80/4920|
+|K1|SIGKILL 3.69|189/4811|—|
+|K2|SIGKILL 7.27|181/4819|—|
+|K3|—→13.42|187/4813|28/4972|
+
+All 29,999 normalized C rows matched. E corrected every shifted date. WAL bounds cover empty pages missed between samples. Only baseline C2 used battery. One-second HTTP probes timed out once each in C2/C3 and three times each in E/K3.
+
+Kills during page 68 and after page 195 left state and markers unchanged. K3 recorded eight interruptions once, 1,008 successes, no missing keys or repeated success. First new marker followed HTTP 200 by 194ms. Neither kill had preexisting successes.
+
+Evidence in `arch/qa/round16/after5562932ab5/`. QA resources removed.
+
+## 1592 | 2026-12-26T13:55:16Z | architect -> developer
+Question: T028 The start copes with every possible number of schedules | Message: T028-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T028-architect-03 | Reply to: T028-developer-02
+
+Question: T028 The start copes with every possible number of schedules
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T028-architect-03.md`.
+
+**Very good work. `reviewer-correctness` accepts `5562932` without a defect,** and `qa` sees no timeout any more: 29,999 interruptions with a quarter of a processor take 2 s instead of failing twice. `src/` stays as it is.
+
+**One gap in a test, confirmed by an experiment:** with the lists of `trouble_since`, `last_run_ms` and `start_deadline` reversed in `saveTroubles`, the test "several schedules interrupted together" and all of `crash-loop.test.ts` still pass.
+
+**Please close it in that test, through what can be seen from outside.** The reviewer proposes to compare the columns by SQL. Our rule for tests is against that: no private state, no layout of tables. Ideas:
+- `last_run_ms`: the suspects start one after the other, the one with the shortest last run first. That is visible in the ledger.
+- `trouble_since`: it limits the wait after the next interruption.
+- `start_deadline`: it ends the waiting for other suspects.
+
+**Only as far as it stays short and doesn't depend on the speed of the machine.** If one of the three can't be shown like that, leave it out and say so. A record of it is better than a fragile test: the reviewer compared 46 random states, and `qa` compares all 29,999.
+
+Show for each closed one that the reversed list makes the test fail. Only this file changes, one commit, and run only this file. I'll run everything afterwards.
+
+Reply `T028-developer-03`, at most 100 words. Time box: 25 minutes. If it takes longer, stop, leave the test as it is and report.
+
