@@ -8780,3 +8780,36 @@ The second one would have passed before: the old limit was 11 s.
 **The commit for `places.test.ts` (T021-architect-16) follows as soon as its container test is through.** The candidate is then that one. As you wrote, I make no further complete run.
 
 Open: none.
+
+## 754 | 2026-12-26T01:44:02Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All 9 stop tests pass, and all three defects are noticed. I'm committing T024:
+
+## 755 | 2026-12-26T01:44:10Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T024 is committed as `34dec46`. The commit for `places.test.ts` follows as soon as its container test, now running, has passed; that commit will be the candidate. The complete run on `f3d8256` has shown no failure so far.
+
+## 756 | 2026-12-26T01:44:29Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-11 | Reply to: -
+
+Reply to: T021-architect-16
+
+**T021, the order of the starts in `places.test.ts`: DONE**
+Commit: da6b66b3b3a96e50a5088b36267e7147ca2f2b5f
+
+- **Every start after the first four counts,** no longer only three of them. Each of a, b and c has to be there exactly once.
+- **Every due time has to be a valid time** before they are compared.
+
+**The replays of `architect-review`,** all against this commit: the two new false histories fail now (`a, b, c, c` with "each one once", empty due times with "a has the due time """). `a, c, b` with slow creations still passes, and the other verdicts are the same as before. The nine histories for `stop`, `ownership` and `output` are unchanged: three pass, six fail.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. In containers: `places` 5 of 5. With the wrong order in the service it fails ("then by due time"), with 1.1 s between the creations of c and b it passes.
+
+**The candidate is this commit:** it contains T023, T021 and T024.
+
+**The complete run on `f3d8256`:** still going, no failure so far. I report its result separately.
+
+Open: none.
