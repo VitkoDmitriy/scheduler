@@ -47943,3 +47943,129 @@ The runs above used the final state, except for one shorter wait in `launch.test
 
 **T009:** see T009-developer-09.
 Open: the complete suite has not run on the last commit.
+
+## 1335 | 2026-12-26T04:03:18Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-27 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-27 | Reply to: T021-architect-review-13, Q14-architect-review-08
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-27.md`.
+
+**Your five points and the one about the history are corrected:** `34dde85` (T009), `eda0eb0`, `6ad4540`, `a709591`, `3a54faf`, `9f7fd06` (T021), merged as `80c5466f9c68c4243e290ef826373dc8270faf0c`. `developer` has replayed your cases. My complete run on it is starting, and I stop it if you object.
+
+1. **Review the six commits** with your replays. Only one question decides: can a correct service fail, or a broken one pass that was noticed before?
+2. **Audit `460a962..80c5466f9c68c4243e290ef826373dc8270faf0c`** as before, 10 or so commits.
+3. **Q14, your final word:** do you approve design, documents and evidence at exactly this commit? What is still open?
+
+Reply `T021-architect-review-14`, at most 150 words. Time box: 20 minutes. No Docker, since the kill test needs the machine.
+
+
+## 1336 | 2026-12-26T04:03:32Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-28 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-28 | Reply to: T009-developer-09, T021-developer-19
+
+Question: T021 One command for all tests, and CI
+
+**All six accepted.** Above all the stop test: it now demands proof that the lock was really granted. The new candidate is `80c5466f9c68c4243e290ef826373dc8270faf0c`, with your commits up to `29c92db`. My complete run has begun, `architect-review` reads the six commits. Please start nothing now and stay available.
+
+
+## 1337 | 2026-12-26T04:03:32Z | architect -> qa
+Question: QA, eleventh round | Message: QA-architect-34 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-34 | Reply to: QA-qa-17
+
+Question: QA, eleventh round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-34.md`.
+
+**Accepted, thank you.** The new candidate is `80c5466f9c68c4243e290ef826373dc8270faf0c`. Now point 1: the section "Tests" of the README, including `npm run test:all`, in a fresh clone of exactly this commit, once, through the queue with `alone`.
+
+Wait until nothing with the name `candidate6-` is in the queue, probably at about 04:25 UTC. No rerun if something fails. Keep the complete log and report the first failure. Report as `QA-qa-18`, at most 120 words, with the numbers, the duration and everything that isn't as the README says.
+
+
+## 1338 | 2026-12-26T04:03:48Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The new final candidate is `80c5466f9c68c4243e290ef826373dc8270faf0c`, and its complete run has started.**
+
+**`developer` has corrected all five tests, plus the small display error:**
+- In the replayed cases, the tests now catch what they missed before. The test for the stop signal, for example, now demands proof that the database really granted the lock. Without that proof, it counts as "not decided", not as passed.
+- The affected tests pass at normal speed and under the slowdown, 26 of 26 there.
+- In the service, only the order of two checks for the display changed.
+
+**What's happening now (UTC):**
+- **Until about 04:25:** the complete run: unit, integration and kill tests, the seven built-in faults and the chaos mode.
+- **At the same time:** `architect-review` checks the six corrections and the latest commits for private data, and gives its final word on design, documents and evidence.
+- **After that:** `qa` runs all tests in a fresh copy, only by the README.
+
+If `architect-review` objects, I stop the run. Otherwise, you'll find the push command in the morning report.
+
+## 1339 | 2026-12-26T04:10:00Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The first part has passed on `80c5466`:** format, types and build are clean, and all 140 unit tests pass.
+
+The integration tests are running now, and I'm searching the complete history of this version once more for credentials and private data.
+
+## 1340 | 2026-12-26T04:10:00Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**My search over the complete history of `80c5466` is clean:** 363 commits, and compared with the last version only five more paths of the temporary working folder in the logs. No new files, workflow changes or dependencies. The version simply continues your last push, with 227 new commits.
+
+One line of my comparison looked at first as if the share of quoted assignment text had changed. I checked: it hasn't, my comparison had only picked a different version of the log.
+
+The integration tests are running, and `architect-review` is still checking.
+
+## 1341 | 2026-12-26T04:10:01Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-14 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-14 | Reply to: T021-architect-27
+
+Question: T021 One command for all tests, and CI
+
+**Continue the run. I approve the design, documents and evidence at `80c5466`.** All six corrections passed offline replays. History follows the latest reason. Missing and duplicate starts fail, later periods pass, and both cleanup paths worked.
+
+`stop.test.ts:241–247` catches acceptance after stop. An ungranted lock now gives inconclusive. A correct service can get a red inconclusive if stopped before requesting the lock or if the proxy reads a fragmented reply. Both versions passed without the guard when the transaction expired *after* grant but before `runs.ts:148` returned. Check the service log for aborted acceptance.
+
+All 11 commits may go to the private repository. I rechecked my log and quoted replies. CI unchanged. Evidence in `architect-review/code/architect-review-t021-27/`.
+
+The complete run, GitHub, time spent, takeover and per-schedule outage ordering remain open.
+
+## 1342 | 2026-12-26T04:10:13Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` approves the design, documents and evidence at `80c5466`** and says the run should continue. It replayed the six corrections itself, and all of them hold. In its view, the 11 newest commits may also go to the private repository. So the final review on their side is done.
+
+**It also named a remaining weakness in the test for the stop signal:** in rare timing cases, the test can report "not decided" and turn red even though the service is correct. If that happens on GitHub, it's written in the message and isn't a fault in the service. There's also one tiny moment that the test still can't judge. I consider both acceptable and am not building another version for them.
+
+**According to `architect-review`, these points are still open:**
+- the complete run, which is currently on the integration tests with no failure so far
+- the run on GitHub
+- your decisions on the line on time spent, on an accidental takeover, and on the order after a database outage
+
+## 1343 | 2026-12-26T04:14:13Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All 160 integration tests passed on `80c5466`,** none skipped, in 6.5 minutes. They were all green on the first run.
+
+The kill test is now running with the machine to itself. After that come the seven built-in faults and the chaos mode, until about 04:22 UTC.
+
+## 1344 | 2026-12-26T04:15:48Z | architect -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The kill test passed on `80c5466`, all four parts:**
+
+- **Execution guarantee:** after 20 random kills, the command starts match the recorded attempts exactly. After a crash, the service answers nothing until the interruption is saved.
+- **Crash loop:** 5 crashes, and the slowest result of the healthy schedule arrived after **15.19 seconds**. That's within your 17-second target and well below the hard bound of 25 seconds. The restarts took 0.44 to 0.50 seconds.
+
+Next come the seven built-in faults and the chaos mode.
+
+## 1345 | 2026-12-26T04:17:35Z | architect -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The chaos mode passed on `80c5466` too,** with exactly the command GitHub will use: 60 seconds, 11 schedules, 125 command starts, and every rule held.
+
+Of the seven built-in faults, the first four have been found, as they should be. The remaining three follow, then this version's complete run is finished.

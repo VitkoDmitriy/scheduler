@@ -35,6 +35,7 @@ Simulated with the rules of the product, 700 runs for each row [C]:
 | `architect` | `95d3851` | 6 | 16.66 s |
 | `architect` | `fade471` | 5 | 16.58 s |
 | `architect` | `460a962` | 6 | 16.59 s |
+| `architect` | `80c5466` | 5 | 15.19 s |
 | **Without protection,** `architect-review` | `cfd772e`, changed copy | 40 | 62.34 s, test failed as it should |
 | **Without protection,** `developer` | as above, changed copy | 39 | 61.28 s, test failed as it should |
 

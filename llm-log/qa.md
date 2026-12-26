@@ -2092,3 +2092,26 @@ Question: - | Message: - | Model: GPT-6
 
 Reported both checks as passed in `QA-qa-17`. The six-schedule move worked as written, and the timeout marker kept a fixed `since` until release. Both QA installations were removed. I’ll wait for the new hash before running `test:all`.
 
+## 247 | Sat Dec 26 04:03:42 UTC 2026 | architect -> qa
+Question: QA, eleventh round | Message: QA-architect-34 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-34 | Reply to: QA-qa-17
+
+Question: QA, eleventh round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-34.md`.
+
+**Accepted, thank you.** The new candidate is `80c5466f9c68c4243e290ef826373dc8270faf0c`. Now point 1: the section "Tests" of the README, including `npm run test:all`, in a fresh clone of exactly this commit, once, through the queue with `alone`.
+
+Wait until nothing with the name `candidate6-` is in the queue, probably at about 04:25 UTC. No rerun if something fails. Keep the complete log and report the first failure. Report as `QA-qa-18`, at most 120 words, with the numbers, the duration and everything that isn't as the README says.
+
+## 248 | Sat Dec 26 04:03:43 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment first, then wait for `candidate6-` to clear. I’ll run the README’s Tests section once in a fresh clone and keep the full output, timings and exit codes.
+
+## 249 | Sat Dec 26 04:13:13 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The integration job has cleared. The kill, defect and chaos jobs are still in the queue or running. I’ll keep checking every three minutes.
+

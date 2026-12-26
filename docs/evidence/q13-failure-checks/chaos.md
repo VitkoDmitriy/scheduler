@@ -13,6 +13,7 @@ Run by `developer` and `architect` on one Mac with Docker Desktop, other tests o
 | First version, `1408dd5` | 300 s, seeds 201, 202, 203: 108 schedules, 1,452 starts | PASS |
 | Corrected version, `51f2793` | 60 s, seeds 1, 101, 102, 103, 105, 110 | PASS |
 | Corrected version, `51f2793` | 300 s, seeds 301, 302, 303: 154 kills, 16 outages, 103 schedules, 1,609 starts | PASS |
+| With the corrected queue and the missing status, `80c5466` | 60 s, seed 1: 11 schedules, 125 starts | PASS |
 
 `qa` ran seed 42719 twice on `1408dd5`: both PASS. The choices were the same as far as both runs got.
 
@@ -43,5 +44,6 @@ The most important ones that were found and corrected after the parts had been f
 | A complete output was marked as incomplete if the service was held up for more than 100 ms, in 14 of 360 tries | A failed test, examined by `developer` | `0192d22` |
 | A running command could be reported as not started if closing its pipes failed | Review of the same correction | `0192d22` |
 | `/metrics` counted work as waiting for a place that waited for something else, and could take 10 s | `architect-audit`, reading the code | `0fe555c` |
+| `/healthz` could answer 200 although the service was already stopping | `architect-review`, reading all changes together | `bad1ca8` |
 
 The whole path, with the wrong turns, is in the [table of tickets](../../../llm-log/commits.md#tickets).
