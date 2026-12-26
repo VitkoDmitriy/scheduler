@@ -3,9 +3,13 @@ import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
 
-/** Docker needs some time of its own for the signal and the end of the container. */
-const DOCKER_MS = 1_500;
+/** The service gives itself 8 s, counted from the signal. */
 const STOP_LIMIT_MS = 8_000;
+/**
+ * For the signal to arrive and for the container to end. This checks the limit of the service, not
+ * the one of Compose, which would only kill it after 15 s.
+ */
+const WAY_OUT_MS = 1_500;
 const command = (ledger: string) => `
   note() { echo "$1 $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/${ledger}; }
   note start; note end`;
@@ -24,11 +28,6 @@ describe('stopping in order', { concurrency: true }, () => {
     await project.compose('up', '--detach', '--build');
     await project.waitForHealth(200);
     return project;
-  };
-  const measure = async (work: () => Promise<unknown>): Promise<number> => {
-    const from = performance.now();
-    await work();
-    return performance.now() - from;
   };
   const waitForLines = (project: ComposeProject, ledger: string, count: number) =>
     waitUntil(`${count} lines in ${ledger}`, async () => {
@@ -67,9 +66,11 @@ describe('stopping in order', { concurrency: true }, () => {
     after(() => project.remove());
 
     test('without running commands, the service ends within a second', async () => {
-      const tookMs = await measure(() => project.compose('stop', 'scheduler'));
-      assert.ok(tookMs < 1_000 + DOCKER_MS, `it took ${tookMs} ms`);
-      assert.equal(await project.waitForServiceEnd(), 0);
+      const readStop = await project.watchStop();
+      await project.compose('stop', 'scheduler');
+      const { tookMs, exitCode } = await readStop();
+      assert.equal(exitCode, 0);
+      assert.ok(tookMs < 1_000 + WAY_OUT_MS, `it took ${tookMs} ms`);
       await startAgain(project);
     });
 
@@ -198,9 +199,12 @@ describe('stopping in order', { concurrency: true }, () => {
           intervalSeconds: 5,
         });
         await waitForLines(project, ledger, 1);
-        const tookMs = await measure(() => project.compose(...stop));
+        const readStop = await project.watchStop();
+        await project.compose(...stop);
+        const { tookMs, exitCode } = await readStop();
+        assert.equal(exitCode, 0, `it was killed after ${tookMs} ms`);
         assert.ok(tookMs > STOP_LIMIT_MS - 500, `it only took ${tookMs} ms`);
-        assert.ok(tookMs < STOP_LIMIT_MS + 2 * DOCKER_MS, `it took ${tookMs} ms`);
+        assert.ok(tookMs < STOP_LIMIT_MS + WAY_OUT_MS, `it took ${tookMs} ms`);
         await startAgain(project);
         const entry = await waitForEnd(project, id);
         assert.deepEqual(states(entry), ['interrupted', 'failed', 'succeeded']);
@@ -269,12 +273,14 @@ describe('stopping in order', { concurrency: true }, () => {
         );
         await project.giveSign(`${ledger}-end`);
         await waitForLines(project, ledger, 2);
-        const stopping = measure(() => project.compose('stop', 'scheduler'));
+        const readStop = await project.watchStop();
+        const stopped = project.compose('stop', 'scheduler');
         await waitForStopping(project);
         if (during === 'a part of the stop') await release();
-        const tookMs = await stopping;
-        assert.equal(await project.waitForServiceEnd(), 0);
-        assert.ok(tookMs < STOP_LIMIT_MS + 2 * DOCKER_MS, `it took ${tookMs} ms`);
+        await stopped;
+        const { tookMs, exitCode } = await readStop();
+        assert.equal(exitCode, 0, `it was killed after ${tookMs} ms`);
+        assert.ok(tookMs < STOP_LIMIT_MS + WAY_OUT_MS, `it took ${tookMs} ms`);
         if (during === 'the whole stop') await release();
         await startAgain(project);
         const entry = await waitForEnd(project, id);
