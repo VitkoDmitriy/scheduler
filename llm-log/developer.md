@@ -10771,3 +10771,39 @@ No check of the service was removed, no limit of the service and no expected tim
 **Two more defects for the crash loop were not noticed, and rightly so:** a longest wait of 15 s, and a cap of 35 s. Calculated with the rule of the product, the second one leaves all six waits the same, because the deadline also gives 25 s there. With the first one, the cap from the time limit (15 s and 10 s) gives 25 s as well. So these two rules back each other up in this course, and the test cannot tell them apart. That is a limit of the test, not a consequence of the correction.
 
 Open: one run of the counter-check, in which only the sixth wait is a second shorter. I report its result separately. The complete suite has not run on the last commit, that is your candidate run.
+
+## 917 | 2026-12-26T03:40:40Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All eight findings are corrected and committed. The branch is ready for the final candidate from my side: code at `bf9eaeeb939a80f32ca5efca5be24946f30c3aad`, log commit `653ee9c` on top.** The full report with all hashes is T021-developer-17. Only tests changed, nothing in the service.
+
+| Run | Result |
+|---|---|
+| Kill test under the delay | 3 of 3, including the 20 random kills |
+| `crash-loop`, `ownership`, `places`, `stop` under the delay | 35 of 35, nothing inconclusive |
+| The same tests without the delay | 3 of 3 and 35 of 35 |
+| Defect check of the kill test | 7 of 7 defects caught |
+
+- **Nine commits:** one per finding, and one from the counter-check. The test for the old answer could report a real violation as "inconclusive"; now it names the violation.
+- **Tests not tried before:** all five have run under the delay and passed. The slow run found no defect in the service.
+- **Counter-check:** each corrected test notices at least one deliberate defect.
+- **Limit of the crash loop test:** two changes to the rule for the longest wait went unnoticed, because in that course several rules lead to the same 25 s. No wait changes there, so there was nothing to notice. My correction didn't cause this.
+
+**Please note for the candidate run:**
+- The complete suite hasn't run on this state yet. The ninth commit only swaps two checks, and only its own test ran on it.
+- The kill test takes about 36 s longer, because its interval is now 30 s instead of 18 s. Under the delay it took 5 min 8 s; its CI job allows 9 minutes.
+
+One last counter-check of mine is running until about 03:43 UTC: only the sixth wait is one second shorter. I'll report its result separately. The machine is free after that, so you can start well before 04:30.
+
+## 918 | 2026-12-26T03:41:26Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-18 | Reply to: -
+
+T021 Counter-check of the crash loop test, the open run from T021-developer-17
+
+Only the sixth wait is a second shorter (24 s instead of 25 s), on the state of `bf9eaee`: **noticed**, `24000 !== 25000`, "it counts from the decision". The first five waits passed before that. So the test judges the longest wait as well.
+
+Nothing of mine is running any more, and no containers of mine are left.
+
+Open: none
