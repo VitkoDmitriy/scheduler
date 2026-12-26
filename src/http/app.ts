@@ -7,6 +7,8 @@ import {
   RequestError,
   type ErrorCode,
 } from './errors.ts';
+import type { Counters } from '../counters.ts';
+import { renderMetrics } from './metrics.ts';
 import { keepRawBodies } from './raw-body.ts';
 import { registerScheduleRoutes, type ScheduleServices } from './schedule-routes.ts';
 
@@ -16,6 +18,7 @@ export interface AppOptions extends ScheduleServices {
   isOwnershipCertain: () => boolean;
   /** Then changes are refused, and everything else is still answered. */
   isStopping: () => boolean;
+  counters: Counters;
   isDatabaseReachable: () => Promise<boolean>;
   logger?: FastifyBaseLogger;
 }
@@ -63,6 +66,25 @@ export function createApp(options: AppOptions): FastifyInstance {
       return reply.code(503).send(errorBody('ownership_uncertain', OWNERSHIP_UNCERTAIN));
     }
     return { status: 'ok' };
+  });
+
+  app.get('/metrics', async (_request, reply) => {
+    refuseBeforeStart();
+    const { engine, counters } = options;
+    const isDatabaseUp = await isDatabaseReachable();
+    const now = new Date();
+    // Unknown without the database, and left out then.
+    const waiting = isDatabaseUp
+      ? await engine.describeWaiting(now).catch(() => undefined)
+      : undefined;
+    const text = renderMetrics({
+      counters,
+      places: engine.describePlaces(),
+      waiting,
+      now,
+      isDatabaseUp,
+    });
+    return reply.type('text/plain; version=0.0.4; charset=utf-8').send(text);
   });
 
   app.register(async (routes) => {

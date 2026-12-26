@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { pino } from 'pino';
+import { Counters } from '../../src/counters.ts';
 import { Database } from '../../src/db/database.ts';
 import { Ownership } from '../../src/db/ownership.ts';
 import { Engine } from '../../src/engine.ts';
@@ -22,13 +23,15 @@ const nowhere = new Database(
   { confirm: () => Promise.resolve(), confirmWithin: () => Promise.resolve() },
   log,
 );
-const runs = new RunStore(nowhere);
+const counters = new Counters();
+const runs = new RunStore(nowhere, counters);
 const app = createApp({
   logger: log,
   schedules: new ScheduleStore(nowhere),
   requestKeys: new RequestKeys(nowhere),
+  counters,
   history: new HistoryStore(nowhere),
-  engine: new Engine(runs, { places: 8, processLimit: 512, ownership, log }),
+  engine: new Engine(runs, { places: 8, processLimit: 512, ownership, counters, log }),
   findStartObstacle: () =>
     isReady ? undefined : { code: 'starting', message: 'The service is still starting' },
   isOwnershipCertain: () => isCertain,
@@ -96,11 +99,31 @@ test('during a stop, changes are refused, and requests that only read are still 
   }
 });
 
+test('GET /metrics answers without the database, and leaves out what is unknown then', async () => {
+  isDatabaseReachable = false;
+  try {
+    const response = await fetch(`${baseUrl}/metrics`);
+
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type') ?? '', /^text\/plain; version=0\.0\.4/);
+    const lines = (await response.text()).split('\n');
+    assert.ok(lines.includes('scheduler_database_up 0'));
+    assert.ok(lines.includes('scheduler_places 8'));
+    assert.ok(lines.includes('scheduler_attempts_total{outcome="interrupted"} 0'));
+    assert.deepEqual(
+      lines.filter((line) => line.includes('waiting')),
+      [],
+    );
+  } finally {
+    isDatabaseReachable = true;
+  }
+});
+
 test('until the service is ready, only the reason is answered', async () => {
   isReady = false;
   try {
     // The last ones have no route, and one of them is not even a valid address.
-    for (const path of ['/healthz', '/schedules', '/nothing-here', '/%zz']) {
+    for (const path of ['/healthz', '/metrics', '/schedules', '/nothing-here', '/%zz']) {
       const response = await fetch(`${baseUrl}${path}`);
 
       assert.equal(response.status, 503, path);

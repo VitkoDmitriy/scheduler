@@ -48,7 +48,10 @@ export async function findPrevious(queries: Queries, scheduleId: string): Promis
   return schedule?.dueAt ?? null;
 }
 
-/** Saves all undecided due times before a moment as skipped, one entry for each decision. */
+/**
+ * Saves all undecided due times before a moment as skipped, one entry for each decision. Returns
+ * their number, or 0 if they still have to be counted.
+ */
 export async function saveSkipped(
   queries: Queries,
   schedule: Schedule,
@@ -59,12 +62,13 @@ export async function saveSkipped(
     /** The due time of the occurrence to name. */
     previous: Date | null;
   },
-): Promise<void> {
+): Promise<number> {
   const { before, decidedAt, rule, previous } = skip;
   const range = findSkippedRange(dueRule(schedule), { first: schedule.undecidedFrom, before });
-  if (!range) return;
+  if (!range) return 0;
   const { first, last } = range;
   const after = new Date(first.getTime() - 1);
+  const dueTimes = countDueTimes(dueRule(schedule), { after, upTo: last });
   await queries.query(
     `insert into skipped_ranges
          (schedule_id, first_due_at, last_due_at, due_times, previous_due_at, decided_at, reason,
@@ -74,7 +78,7 @@ export async function saveSkipped(
       schedule.id,
       first,
       last,
-      countDueTimes(dueRule(schedule), { after, upTo: last }),
+      dueTimes,
       previous,
       decidedAt,
       rule.reason,
@@ -83,4 +87,6 @@ export async function saveSkipped(
       rule.reason === 'paused' ? rule.resumedAt : null,
     ],
   );
+  // Not zero, but unknown: the counter adds it, if it can ever be counted.
+  return dueTimes ?? 0;
 }
