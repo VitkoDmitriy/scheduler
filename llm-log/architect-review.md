@@ -13337,3 +13337,39 @@ Question: T021 One command for all tests, and CI
 All 11 commits may go to the private repository. I rechecked my log and quoted replies. CI unchanged. Evidence in `architect-review/code/architect-review-t021-27/`.
 
 The complete run, GitHub, time spent, takeover and per-schedule outage ordering remain open.
+
+## 373 | 2026-12-26T04:46:15Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-32 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-32 | Reply to: T021-architect-review-14
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-32.md`.
+
+**`80c5466` has passed the complete run and `npm run test:all` by `qa`.** Two small commits have followed on `implementation`, a third one is coming:
+- `294cd20`: the observer leaves no volume behind.
+- `eb903a6`: your remaining points about `stop.test.ts`. The proxy reports the moment and reads the whole reply, and the test looks for the aborted acceptance.
+- **Coming:** `delete.test.ts:111, 179` and maybe `metrics.test.ts:68` wait until a run is no longer `running` and then expect the final state, although `ended_not_saved` may correctly come in between.
+
+Please check the first two now and the third as soon as it is there. **And search the tests yourself for this last pattern:** which others can meet a correct state in between? Only read and replay, no Docker.
+
+Reply `T021-architect-review-15` after the third, at most 100 words. If you find more places before that, tell me at once, so that they can go into the same commit.
+
+## 374 | 2026-12-26T04:47:14Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-01 | Reply to: T021-architect-32
+
+Question: T021 One command for all tests, and CI
+
+**One more, `test/integration/runs.test.ts:109–112`.** One saved attempt is enough to stop polling. Both reads can fall between COMMIT and launch (`engine.ts:461–478`), giving `waiting` / `waiting_to_start` on a correct service. Wait for `running` on that same occurrence and still require exactly one attempt. Keep the existing timeout.
+
+## 375 | 2026-12-26T04:47:54Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-02 | Reply to: T021-architect-32
+
+Question: T021 One command for all tests, and CI
+
+**Confirm `metrics.test.ts:68,120–125`.** The history can show `ended_not_saved`, then the result and counter advance before the read of `places_taken`. Comparing that old count with new metrics fails. Don't require every occurrence to be terminal either. After the second failure starts, the next due time can fail before pause and stay waiting for a retry indefinitely. That saved failure already counts. Exclude transient states, allow paused waiting.
