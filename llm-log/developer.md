@@ -12779,3 +12779,60 @@ Only `cron.test.ts`. The last part lists the files in `/data`: only `done` and `
 - Format, types, unit tests: 140 of 140
 
 `runs.test.ts` 105 stays. I change nothing more in the tests.
+
+## 1075 | 2026-12-26T10:00:27Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The last correction is committed:** `440e1ed759e8675ca5b1d7c4a5e2827e64860258` (report T021-developer-37). It changes only `cron.test.ts`.
+
+The last part of the test now lists the files in `/data`. Of the four schedules there, only `done` and `owed` may have one. If `resumed` or `deleted` has started, or the Docker command fails, the test fails.
+
+| Check | Result |
+|---|---|
+| `cron`, without the delay | 5 of 5 |
+| `cron`, every Docker command 3.5 s late | 5 of 5 |
+| Unit tests (format and types pass too) | 140 of 140 |
+| Made-up file lists | 5 of 5 |
+
+`runs.test.ts` 105 stays as it is, as you decided. **The list for the tests is closed on my side.** The complete suite hasn't run since `1441a5a`; it is still to come on your final candidate.
+
+The worktree is clean and nothing of mine is running. I'm not starting on the correction for very many schedules until the lead engineer has decided.
+
+## 1076 | 2026-12-26T10:01:19Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-62 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-62 | Reply to: T021-developer-37
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-62.md`.
+
+**`architect-review` accepts everything but one place, where the test is now weaker than before:** `output.test.ts:257–273`. If the service began to measure only after `await startShell`, the test would pass: the shell ran for 5,033 ms, the two notes from Node, which start later, show 4,960 ms, and `durationMs` of 5,000 was accepted. The version before refused that.
+
+**Correction:** take the lower bound from `/proc/uptime` in the shell, before its first and after its last step, as in the shared helper. The notes with both clocks are then only needed for the correction of the wall clock. Replay: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-60/held-replay.mjs`.
+
+Please show with a made-up case, or with the defect built in, that the late measurement is refused again. One commit, `output.test.ts` once, format, types, unit tests. Reply `T021-developer-38` with the full SHA, at most 80 words. Time box: 15 minutes.
+
+## 1077 | 2026-12-26T10:01:30Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The finding is right: Node starts later than the shell, so a measurement that begins late went unnoticed.
+
+## 1078 | 2026-12-26T10:02:18Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+In this replay, a late start is refused from somewhere between 20 and 25 ms on; the original version refused it from 8 ms on. I'll state that in the report and commit once `output` has passed.
+
+## 1079 | 2026-12-26T10:03:47Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-38 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-38 | Reply to: -
+
+T021 Answer to T021-architect-62: the shell notes its own duration
+Commit: 6fcdd61039e9c762658e3c9818e3fc736c62367e
+Only `output.test.ts`. The lower bound comes from `/proc/uptime`, first and last step of the shell.
+
+- Your replay, 40 ms late: refused again, also with the clock 200 ms forward
+- **Limit:** a start about 20 ms late still passes, 25 ms doesn't (originally from 8 ms on). The uptime has steps of 10 ms
+- `output`: 10 of 10, once
+- Format, types, unit tests: 140 of 140
