@@ -185,13 +185,22 @@ describe('places', { concurrency: true }, () => {
       // Two long runs take both places. Meanwhile others become due, the last created first.
       const once = (work: string) =>
         `[ -e "/data/once-$NAME" ] && exit; ${note('start', 'order')}; ${work}; touch "/data/once-$NAME"`;
+      // Only one place becomes free at a time, and the next one only after the start for it was noted.
+      // Otherwise two shells could start in the right order and write in the other one.
+      const untilStarts = (count: string) =>
+        `until [ "$(wc -l < /data/order)" -ge ${count} ]; do sleep 0.05; done`;
+      const untilNext = `own=$(grep -n "^start $NAME " /data/order | tail -n 1 | cut -d : -f 1)
+        [ "$own" -ge 7 ] || ${untilStarts('$((own + 1))')}`;
       const create = (name: string, intervalSeconds: number, work: string) =>
         project.createSchedule({ command: once(work), intervalSeconds, env: { NAME: name } });
-      // They end one after the other, so that the places become free one after the other as well.
-      await Promise.all([create('long1', 1, 'sleep 9'), create('long2', 1, 'sleep 9.5')]);
-      await create('c', 6, 'sleep 1');
-      await create('b', 5, 'sleep 1');
-      const last = await create('a', 4, 'sleep 1');
+      // Neither ends before both run again after the kill.
+      await Promise.all([
+        create('long1', 1, untilStarts('4')),
+        create('long2', 1, untilStarts('5')),
+      ]);
+      await create('c', 6, untilNext);
+      await create('b', 5, untilNext);
+      const last = await create('a', 4, untilNext);
       // All three are due. The long runs are interrupted and have waited longest: since their start.
       await sleep(Date.parse(last.createdAt) + 6_500 - Date.now());
       await project.kill();
@@ -202,10 +211,22 @@ describe('places', { concurrency: true }, () => {
       await waitUntil('all have started', async () => {
         return (await project.readLedger('order')).length >= 7;
       });
-      const names = (await project.readLedger('order')).map(([, name]) => name);
+      const starts = await project.readLedger('order');
+      const names = starts.map(([, name]) => name);
       assert.deepEqual(names.slice(0, 2).sort(), ['long1', 'long2']);
       assert.deepEqual(names.slice(2, 4).sort(), ['long1', 'long2'], 'the recoveries first');
-      assert.deepEqual(names.slice(4), ['a', 'b', 'c'], 'then by due time');
+      // The machine can be slow between two creations, so only the service knows the due times.
+      const others = starts.slice(4).map(([, name, , dueTime = '']) => ({ name, dueTime }));
+      assert.deepEqual(others.map(({ name }) => name).sort(), ['a', 'b', 'c'], 'each one once');
+      for (const { name, dueTime } of others) {
+        assert.ok(Number.isFinite(Date.parse(dueTime)), `${name} has the due time "${dueTime}"`);
+      }
+      const inOrder = others.toSorted(
+        (one, other) => Date.parse(one.dueTime) - Date.parse(other.dueTime),
+      );
+      const isAsCreated = inOrder.map(({ name }) => name).join() === 'c,b,a';
+      assert.ok(!isAsCreated, 'inconclusive: they became due in the order of their creation');
+      assert.deepEqual(others, inOrder, 'then by due time');
     });
   });
 

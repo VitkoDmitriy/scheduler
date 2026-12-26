@@ -4,6 +4,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 
 const INTERVAL_MS = 1_000;
+/** How far the clocks of the test and of the containers can be apart. */
+const CLOCKS_MS = 50;
 
 describe('a slow connection to the database', () => {
   let project: ComposeProject;
@@ -43,9 +45,10 @@ describe('a slow connection to the database', () => {
     let isAsking = true;
     const ask = async () => {
       while (isAsking) {
+        const askedAt = Date.now();
         const { status, body } = await project.get(`/schedules/${id}/history?limit=1`);
         if (status === 200 && body.entries.length > 0)
-          answers.push({ ...body.entries[0], seenAt: Date.now() });
+          answers.push({ ...body.entries[0], askedAt, seenAt: Date.now() });
         await sleep(100);
       }
     };
@@ -80,7 +83,7 @@ describe('a slow connection to the database', () => {
         for: 'first_attempt',
         retry: null,
         reason: 'start_not_confirmed',
-        detail: 'it is not confirmed yet that the start was saved',
+        detail: 'the launch is not confirmed',
         until: null,
       });
       assert.equal(entry.attempts[0].state, 'waiting_to_start');
@@ -90,9 +93,12 @@ describe('a slow connection to the database', () => {
     await sleep(1_000);
     const history = await project.history(id);
     for (const { time, dueTime } of starts.slice(0, 3)) {
-      const attempt = history.find(({ dueAt }) => dueAt === dueTime)?.attempts[0];
-      const difference = time - Date.parse(attempt.startedAt);
-      assert.ok(Math.abs(difference) < 300, `startedAt differs by ${difference} ms`);
+      const entry = history.find(({ dueAt }) => dueAt === dueTime);
+      const startedAt = Date.parse(entry?.attempts[0].startedAt);
+      // It was confirmed before that, and the first line of the command can only come afterwards.
+      const confirmedAt = dueTime === second.dueTime ? answered : Date.parse(entry.acceptedAt);
+      assert.ok(startedAt >= confirmedAt, `${confirmedAt - startedAt} ms before it was confirmed`);
+      assert.ok(startedAt <= time, `${startedAt - time} ms after the command had started`);
     }
   });
 
@@ -100,10 +106,12 @@ describe('a slow connection to the database', () => {
     const sent = await heldUntil('result sent');
     const [first] = await readStarts();
     assert.ok(first);
-    // The command takes 0.3 s. Allow for the shell, and for the way of an answer.
+    const saved = (await project.history(id)).find(({ dueAt }) => dueAt === first.dueTime);
+    const ended = Date.parse(saved?.attempts[0].endedAt);
+    // Only what was asked after the end and answered before the result was sent.
     const during = answers.filter(
-      ({ dueAt, seenAt }) =>
-        dueAt === first.dueTime && seenAt > first.time + 1_000 && seenAt < sent - 200,
+      ({ dueAt, askedAt, seenAt }) =>
+        dueAt === first.dueTime && askedAt > ended + CLOCKS_MS && seenAt < sent - 200,
     );
     assert.ok(during.length >= 3, `inconclusive: only ${during.length} answers`);
     for (const { state, waiting, attempts } of during) {

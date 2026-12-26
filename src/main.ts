@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pino } from 'pino';
 import { ConfigError, readConfig } from './config.ts';
+import { Counters } from './counters.ts';
 import { Database } from './db/database.ts';
 import { migrateWhenReachable, MigrationError } from './db/migrate.ts';
 import { AnotherOwner, Ownership, type OwnershipState } from './db/ownership.ts';
@@ -30,11 +31,13 @@ async function main(): Promise<void> {
     process.exit(1);
   });
   const database = new Database(config.databaseUrl, ownership, log);
-  const runs = new RunStore(database);
+  const counters = new Counters();
+  const runs = new RunStore(database, counters);
   const engine = new Engine(runs, {
     places: config.places,
     processLimit: config.processesPerCommand,
     ownership,
+    counters,
     log,
   });
   let ready = false;
@@ -48,6 +51,7 @@ async function main(): Promise<void> {
     findStartObstacle: () => (ready ? undefined : START_OBSTACLES[ownership.state]),
     isOwnershipCertain: () => ownership.isCertain,
     isStopping: () => isStopping,
+    counters,
     isDatabaseReachable: () => database.isReachable(),
     logger: log,
   });
@@ -100,7 +104,7 @@ async function main(): Promise<void> {
   await Promise.all([
     engine.run(),
     engine.showLife(),
-    new GapCounter(database, ownership, log).run(),
+    new GapCounter(database, ownership, counters, log).run(),
   ]);
 }
 

@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
+import type { Counters } from './counters.ts';
 import { DatabaseUnavailable, type Database } from './db/database.ts';
 import type { Ownership } from './db/ownership.ts';
 import { DueTimeCount } from './due-times.ts';
@@ -22,6 +23,7 @@ interface UncountedRange {
 export class GapCounter {
   readonly #database: Database;
   readonly #ownership: Pick<Ownership, 'whenCertain'>;
+  readonly #counters: Counters;
   readonly #log: FastifyBaseLogger;
   /** Not tried again before the next start, so that they hold up nobody. Their number is unknown. */
   readonly #uncountable: UncountedRange[] = [];
@@ -29,10 +31,12 @@ export class GapCounter {
   constructor(
     database: Database,
     ownership: Pick<Ownership, 'whenCertain'>,
+    counters: Counters,
     log: FastifyBaseLogger,
   ) {
     this.#database = database;
     this.#ownership = ownership;
+    this.#counters = counters;
     this.#log = log;
   }
 
@@ -96,5 +100,6 @@ export class GapCounter {
         [scheduleId, last, counting.count],
       ),
     );
+    this.#counters.skippedDueTimes += counting.count;
   }
 }

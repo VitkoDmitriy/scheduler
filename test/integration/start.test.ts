@@ -65,6 +65,45 @@ describe('start with the database', () => {
   });
 });
 
+describe('start with the database of another version', () => {
+  let project: ComposeProject;
+
+  before(async () => {
+    // Its image has one migration more.
+    project = await ComposeProject.create('test/integration/compose.migration.yaml');
+    await project.compose('up', '--detach', '--build');
+    await project.waitForHealth(200);
+  });
+  after(() => project.remove());
+
+  test('the service refuses it, says what to do and changes nothing', async () => {
+    const { id } = await project.createSchedule({ command: 'true', intervalSeconds: 1 });
+    await waitUntil('a success', async () => {
+      return (await project.history(id)).some(({ state }) => state === 'succeeded');
+    });
+    await project.compose('stop', '--timeout', '5', 'scheduler');
+    const dump = ['pg_dump', '--username=scheduler', '--restrict-key=test'];
+    const readAll = () => project.compose('exec', '-T', 'db', ...dump);
+    const before = await readAll();
+    assert.match(before, /900_test\.sql/);
+
+    // The image itself does not have it.
+    const answer = await project.startWithoutExtras();
+    assert.equal(answer.exitCode, 1, answer.output);
+    assert.match(
+      answer.output,
+      /^The service cannot start: the database comes from another version .* does not know: 900_test\.sql\. Nothing was changed\. Start the matching version, or use a new, empty volume .*$/m,
+    );
+    assert.doesNotMatch(answer.output, /^ +at /m, 'no stack trace');
+    assert.equal(await readAll(), before);
+
+    await project.compose('start', 'scheduler');
+    await project.waitForHealth(200);
+    const oldest = (await project.history(id)).at(-1);
+    assert.equal(oldest.state, 'succeeded', 'the matching version goes on with everything');
+  });
+});
+
 describe('start with a migration that ends its transaction', () => {
   let project: ComposeProject;
 

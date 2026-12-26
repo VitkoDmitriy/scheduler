@@ -185,7 +185,9 @@ describe('retries', { concurrency: true }, () => {
       assert.equal(one.dueTime, iso(due(1)));
       assert.deepEqual([two.dueTime, two.key], [one.dueTime, one.key], 'first the retry');
       const next = Date.parse(three.dueTime ?? '');
-      const age = three.time - next;
+      // When it was decided. The first line of the command comes later, maybe after the next due time.
+      const { acceptedAt } = await readOccurrence(project, retried.id, iso(next));
+      const age = Date.parse(acceptedAt) - next;
       assert.ok(age >= 0 && age < INTERVAL_MS, `then the latest due time, ${age} ms old`);
       assert.ok(next >= due(4), 'two due times and the planned time passed without the service');
 

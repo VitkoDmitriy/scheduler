@@ -17,7 +17,7 @@ describe('a start that is committed after the death of the service', () => {
 
   // The next owner already waits for the late COMMIT when it raises its number, before the recovery
   // begins. So this test does not show by itself that the recovery waits for the lock of every
-  // schedule. That is a second protection, and the test only fails if both of them are missing.
+  // schedule. That is a second protection.
   test('the recovery sees it, also if the database reads old states by default', async () => {
     const { id, createdAt } = await project.createSchedule({
       command:
@@ -54,7 +54,12 @@ describe('a start that is committed after the death of the service', () => {
 
     const log = await proxyLog();
     assert.doesNotMatch(log, /commit lost/, 'inconclusive: the database has given up');
-    assert.match(log, /commit released/);
+    const steps = log.split('\n').filter((one) => /^(commit|take)/.test(one));
+    assert.deepEqual(
+      steps.slice(steps.indexOf('commit held')),
+      ['commit held', 'takeover refused', 'commit released', 'taken over'],
+      'nobody takes over before every change of the earlier owner has ended',
+    );
     assert.deepEqual(
       occurrence.attempts.map(({ state }: Json) => state),
       ['interrupted', 'interrupted', 'succeeded'],

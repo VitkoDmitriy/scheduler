@@ -34,7 +34,7 @@ export function explainAttempt({
     return {
       reason: 'interrupted_cause_unknown',
       detail:
-        'the service ended before it knew a result. Why is unknown, and so is what the command did',
+        'no result was saved before the service ended. Why is unknown, and so is what the command did',
     };
   }
   if (result !== 'failed' || !end) return NO_REASON;
@@ -64,12 +64,12 @@ export function explainOccurrence({
 
 const WAITING = {
   last_run_not_cleaned_up: 'it is not confirmed that every process of the last run is gone',
-  waits_after_interruptions: 'the wait grows with each interruption',
+  waits_after_interruptions: 'it waits after interruptions',
   decision_refused:
     'the database refuses to save the next decision. The log of the service says why',
   no_place: 'all places are taken by other commands',
   cannot_be_started: 'the last try to start the command failed',
-  start_not_confirmed: 'it is not confirmed yet that the start was saved',
+  start_not_confirmed: 'the launch is not confirmed',
   planned_time_not_reached: 'the planned time of the retry has not come yet',
   paused: 'the schedule is paused',
   unknown: 'the service knows no reason',

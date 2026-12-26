@@ -6,6 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { text } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
@@ -257,6 +258,20 @@ export class ComposeProject {
     );
   }
 
+  /** Starts the service as compose.yaml alone describes it, and waits until it ends. */
+  async startWithoutExtras(): Promise<{ exitCode: number; output: string }> {
+    const args = ['compose', '--project-name', this.name, '--file', 'compose.yaml'];
+    const options = { env: this.#env(), timeout: 30_000 };
+    try {
+      const command = [...args, 'run', '--rm', '--no-deps', 'scheduler'];
+      const { stdout, stderr } = await run('docker', command, options);
+      return { exitCode: 0, output: stdout + stderr };
+    } catch (error) {
+      const { code, stdout, stderr } = error as { code: number; stdout: string; stderr: string };
+      return { exitCode: code, output: stdout + stderr };
+    }
+  }
+
   /** Starts the image of the service alone, with other Docker options, and waits until it ends. */
   async runImage(
     options: string[],
@@ -320,6 +335,52 @@ export class ComposeProject {
     ended.catch(() => undefined);
     helper.stdout.resume();
     return { stop: () => helper.kill() };
+  }
+
+  /**
+   * To be called before the service is stopped. The returned function says how many milliseconds
+   * have passed from the signal to the end of the container, and its exit code, as Docker has noted
+   * them. What Compose does before and afterwards is not in it, and can take any time on a busy
+   * machine.
+   */
+  async watchStop(): Promise<() => Promise<{ tookMs: number; exitCode: number }>> {
+    const events = spawn(
+      'docker',
+      [
+        'events',
+        // What happens before Docker listens is told afterwards.
+        `--since=${await this.serviceStart()}`,
+        `--filter=container=${this.name}-scheduler-1`,
+        '--filter=event=kill',
+        '--filter=event=die',
+        '--format={{.TimeNano}} {{.Action}} {{index .Actor.Attributes "exitCode"}}',
+      ],
+      { stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    const watch = async () => {
+      let signalledAt: number | undefined;
+      for await (const line of createInterface(events.stdout)) {
+        const [time, action, exitCode] = line.split(' ');
+        if (action === 'kill') {
+          signalledAt ??= Number(time);
+        } else {
+          assert.ok(signalledAt !== undefined, 'inconclusive: Docker has told no signal');
+          assert.ok(exitCode, 'inconclusive: Docker has told no exit code');
+          const tookMs = (Number(time) - signalledAt) / 1_000_000;
+          return { tookMs, exitCode: Number(exitCode) };
+        }
+      }
+      return undefined;
+    };
+    const watched = watch().finally(() => events.kill());
+    watched.catch(() => undefined);
+    return async () => {
+      // Docker tells it at once, and Compose has waited for the end already.
+      const end = await Promise.race([watched, sleep(10_000, undefined, { ref: false })]);
+      events.kill();
+      assert.ok(end, 'inconclusive: Docker has told no end of the service');
+      return end;
+    };
   }
 
   async #inspectService(format: string): Promise<string> {

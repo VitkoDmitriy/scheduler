@@ -24,7 +24,7 @@ interface Migration {
   sql: string;
 }
 
-/** A migration that the database has refused. Trying it again would not help. */
+/** The database has refused a migration, or it is not one of ours. Trying again would not help. */
 export class MigrationError extends Error {}
 
 /** Waits until the database can be reached, however long that takes, and applies what is missing. */
@@ -71,6 +71,7 @@ async function migrate(
   client.on('error', () => undefined);
   try {
     await client.connect();
+    await refuseUnknown(client, migrations);
     let applied = 0;
     for (const migration of migrations) {
       if (await applyOnce(client, migration, guard)) applied += 1;
@@ -82,6 +83,36 @@ async function migrate(
   }
 }
 
+/** Another version has other tables, and working with them could make the history wrong. */
+async function refuseUnknown(client: Client, migrations: Migration[]): Promise<void> {
+  await beginAlone(client);
+  const { rows: tables } = await client.query<{ exists: boolean }>(
+    `select to_regclass('schema_migrations') is not null as exists`,
+  );
+  if (tables[0]?.exists) {
+    const { rows } = await client.query<{ name: string }>(
+      'select name from schema_migrations where name <> all ($1) order by name',
+      [migrations.map(({ name }) => name)],
+    );
+    if (rows.length > 0) {
+      const names = rows.map(({ name }) => name).join(', ');
+      throw new MigrationError(
+        'the database comes from another version of the scheduler. ' +
+          `It contains migrations that this version does not know: ${names}. ` +
+          'Nothing was changed. Start the matching version, ' +
+          'or use a new, empty volume for the database and keep the old one',
+      );
+    }
+  }
+  await client.query('commit');
+}
+
+async function beginAlone(client: Client): Promise<void> {
+  await client.query(BEGIN);
+  // Waits for a transaction that a killed process may have left running in the database.
+  await client.query(`select pg_advisory_xact_lock(hashtext('schema_migrations'))`);
+}
+
 /** Migration and its record are one transaction, so a crash leaves both or neither. */
 async function applyOnce(
   client: Client,
@@ -89,9 +120,7 @@ async function applyOnce(
   guard: ChangeGuard,
 ): Promise<boolean> {
   try {
-    await client.query(BEGIN);
-    // Waits for a transaction that a killed process may have left running in the database.
-    await client.query(`select pg_advisory_xact_lock(hashtext('schema_migrations'))`);
+    await beginAlone(client);
     // The wait can take long. If it is uncertain now, all of this is discarded and tried again.
     await guard.confirm();
     await client.query(

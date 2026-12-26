@@ -8,6 +8,12 @@ const TOLERANCE_MS = 1_500;
 /** From the start of the container until the interruption is saved. The same as in workload A. */
 const START_LIMIT_MS = 15_000;
 
+/**
+ * How long the command runs before each kill. The service only counts its lives up to their last sign
+ * of life, which comes every second. So a short life may not count at all.
+ */
+const RUN_MS = 3_000;
+
 /** Notes its start and its end, and works until the file exists. */
 const workUntil = (file: string) => `
   note() { echo "$1 $(date +%s%3N) $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/$LEDGER; }
@@ -80,9 +86,32 @@ describe('crash loop', { concurrency: true }, () => {
 
     test('the waits grow as shown, then everything completes by itself', async () => {
       const INTERVAL_MS = 2_000;
+      // No wait is longer than 25 s, or than the longest time limit of an active schedule and 10 s.
+      // The limits of these two must not count.
+      const [paused, deleted] = await Promise.all(
+        [1, 2].map(() =>
+          project.createSchedule({
+            command: 'true',
+            intervalSeconds: 3_600,
+            timeLimitSeconds: 3_600,
+          }),
+        ),
+      );
+      const changes = [
+        await project.post(`/schedules/${paused?.id}/pause`, undefined),
+        await project.request('DELETE', `/schedules/${deleted?.id}`),
+      ];
+      assert.deepEqual(
+        changes.map(({ status, body }) => [status, body?.state]),
+        [
+          [200, 'paused'],
+          [200, 'deleted'],
+        ],
+      );
       const { id, createdAt } = await project.createSchedule({
         command: workUntil('repaired'),
         intervalSeconds: INTERVAL_MS / 1_000,
+        timeLimitSeconds: 15,
         retries: 1,
         env: { LEDGER: 'loop' },
       });
@@ -90,9 +119,20 @@ describe('crash loop', { concurrency: true }, () => {
       const readFirst = async () =>
         (await project.history(id)).find(({ dueAt }: Json) => dueAt === first);
 
-      for (const [index, waitMs] of [0, 0, 5_000, 10_000, 20_000].entries()) {
+      /**
+       * How long the service was there from the first kill to the last one, as far as it has noted it.
+       * Nothing else shows that, and it only decides whether the sixth wait can be judged.
+       */
+      const readRecordedMs = async () => {
+        const between = `id > (select min(id) from service_lives)
+          and id < (select max(id) from service_lives)`;
+        const sum = 'coalesce(sum(extract(epoch from seen_at - began_at)), 0) * 1000';
+        return Number(await project.sql(`select ${sum} from service_lives where ${between}`));
+      };
+      for (const [index, waitMs] of [0, 0, 5_000, 10_000, 20_000, 25_000].entries()) {
         const interruptions = index + 1;
         await waitForStarts(project, 'loop', interruptions);
+        await sleep(RUN_MS);
         // The shortest wait is 5 s, so the answer has to be read soon after the restart.
         const kill = await project.prepareQuickKill();
         await kill();
@@ -111,6 +151,13 @@ describe('crash loop', { concurrency: true }, () => {
         // The service says itself when it decided. The clock of Docker shows that it is this start.
         assert.ok(decided >= serviceStart && decided <= saved, `decided after ${since(decided)}`);
         assert.ok(saved - serviceStart < START_LIMIT_MS, `the start took ${since(saved)}`);
+        if (waitMs === 25_000) {
+          // From 30 s on, this wait is 25 s. If the other limits counted, it would be 5 s shorter than
+          // this time, so only from 35 s on that would clearly be another wait.
+          const recordedMs = await readRecordedMs();
+          console.log(`the service was there for ${recordedMs} ms since the first kill`);
+          assert.ok(recordedMs >= 35_000, `inconclusive: only ${recordedMs} ms are recorded`);
+        }
         const until = decided + waitMs;
         const shown = schedule.waitsAfterInterruptions;
         if (waitMs === 0) {
@@ -124,7 +171,7 @@ describe('crash loop', { concurrency: true }, () => {
           assert.equal(Date.parse(waiting.until), until);
           assert.equal(
             waiting.detail,
-            `the wait grows with each interruption: ${interruptions} interrupted attempts. The cause is unknown`,
+            `it waits after interruptions: ${interruptions} interrupted attempts. The cause is unknown`,
           );
         }
         await waitForStarts(project, 'loop', interruptions + 1);
@@ -146,12 +193,12 @@ describe('crash loop', { concurrency: true }, () => {
       const { attempts } = await readFirst();
       assert.deepEqual(
         attempts.map(({ state }: Json) => state),
-        [...Array(5).fill('interrupted'), 'succeeded'],
+        [...Array(6).fill('interrupted'), 'succeeded'],
         'nothing was given up, and no retry was used up',
       );
       const events = await readEvents(project, 'loop');
       const ofFirst = events.filter(({ dueTime }) => dueTime === first);
-      assert.equal(ofFirst.filter(({ event }) => event === 'start').length, 6);
+      assert.equal(ofFirst.filter(({ event }) => event === 'start').length, 7);
       assert.equal(ofFirst.filter(({ event }) => event === 'end').length, 1);
       for (const { key } of ofFirst) assert.equal(key, `${id}/${first}`);
 
@@ -159,16 +206,16 @@ describe('crash loop', { concurrency: true }, () => {
       const recovered = Date.parse(attempts.at(-1).endedAt);
       const held = await read(project, `/schedules/${id}`);
       const until = Date.parse(held.waitsAfterInterruptions?.until);
-      assert.ok(until >= recovered + 20_000 && until < recovered + 20_000 + TOLERANCE_MS);
-      await waitForStarts(project, 'loop', 7);
-      const next = (await readStarts(project, 'loop'))[6];
+      assert.ok(until >= recovered + 25_000 && until < recovered + 25_000 + TOLERANCE_MS);
+      await waitForStarts(project, 'loop', 8);
+      const next = (await readStarts(project, 'loop'))[7];
       assert.ok(next && next.time >= until && next.time < until + TOLERANCE_MS);
       await waitUntil('the end of the trouble', async () => {
         const schedule = await read(project, `/schedules/${id}`);
         const { interruptions, isSuspect, waitsAfterInterruptions } = schedule;
         return interruptions === 0 && !isSuspect && waitsAfterInterruptions === null;
       });
-      await waitForStarts(project, 'loop', 9);
+      await waitForStarts(project, 'loop', 10);
 
       const later = (await project.history(id)).filter(({ type }) => type === 'occurrence');
       for (const { dueAt, state, attempts } of later.slice(1, -1)) {

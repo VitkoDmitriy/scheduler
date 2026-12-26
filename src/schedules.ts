@@ -187,14 +187,20 @@ export async function saveDecidedUpTo(
  * does not run again. If it is now later, it is after the boundary and is a new due time.
  */
 export async function renewNextDueTimes(queries: Queries): Promise<void> {
-  const schedules = await queries.query<Schedule & { decidedUntil: Date }>(
-    `select ${COLUMNS}, decided_until as "decidedUntil" from schedules
+  const schedules = await queries.query<{
+    id: string;
+    cron: string;
+    timezone: string;
+    undecidedFrom: Date;
+    decidedUntil: Date;
+  }>(
+    `select id, cron, timezone, next_due_at as "undecidedFrom", decided_until as "decidedUntil"
+     from schedules
      where cron is not null and timezone <> 'UTC' and state <> 'deleted'`,
   );
   const changed = schedules
-    .map(({ decidedUntil, ...schedule }) => {
-      const { id, undecidedFrom } = schedule;
-      return { id, undecidedFrom, dueAt: nextDueTime(dueRule(schedule), decidedUntil) };
+    .map(({ id, cron, timezone, undecidedFrom, decidedUntil }) => {
+      return { id, undecidedFrom, dueAt: nextDueTime({ cron, timezone }, decidedUntil) };
     })
     .filter(({ undecidedFrom, dueAt }) => dueAt.getTime() !== undecidedFrom.getTime());
   if (changed.length === 0) return;

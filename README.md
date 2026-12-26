@@ -2,7 +2,7 @@
 
 Register a command and when it should run. The service runs it and keeps a record of every run.
 
-**Status:** this version lacks three parts: `/metrics`, the message that refuses the database of a development version, and the chaos mode. Everything else described here exists and is tested. The reasons are in [DESIGN.md](DESIGN.md), the terms in [GLOSSARY.md](GLOSSARY.md).
+**Status:** everything described here exists and is tested. What is missing is in [What I did not finish](#what-i-did-not-finish). The reasons are in [DESIGN.md](DESIGN.md), the terms in [GLOSSARY.md](GLOSSARY.md).
 
 ## First steps
 
@@ -118,7 +118,7 @@ A command can bring down the whole service, for example by using up the memory. 
 
 **Step in if a run stays unfinished and is interrupted again and again.** As long as the crashes go on, even a healthy command can be interrupted forever.
 
-1. **Look who waits.** `GET /schedules` shows `isSuspect: true` for schedules that were interrupted repeatedly, so that they wait and take turns. **It doesn't mean that they are the cause.** `interruptions` is the number of interrupted attempts. It goes back to 0 after a run that succeeds at its first attempt. `waitsAfterInterruptions` is `null` if the schedule doesn't wait because of them. Otherwise it is an object: its `until` is the end of the wait, or `null` while another suspect has its turn. That turn includes its start and the saving of its result, not only the time in which its command runs. The `dueAt` of an unfinished run in the history says how old it is. If that is more than twice your longest time limit, don't wait any longer.
+1. **Look who waits.** `GET /schedules` shows `isSuspect: true` for schedules that were interrupted repeatedly, so that they wait and take turns. **It doesn't mean that they are the cause.** `interruptions` is the number of interrupted attempts. It goes back to 0 after a run that succeeds at its first attempt. `waitsAfterInterruptions` is `null` if the schedule doesn't wait because of them. Otherwise it is an object: its `until` is the end of the wait, or `null` while another suspect has its turn. That turn includes its start and the saving of its result, not only the time in which its command runs. `/metrics` has the age of the oldest unfinished run that was interrupted (`scheduler_oldest_interrupted_seconds`). If that is more than twice your longest time limit, don't wait any longer.
 2. **Find the likely ones.** Begin with those that have `isSuspect: true`, and compare in `GET /schedules/<id>/history` when their attempts with the state `interrupted` started. The history can't always show who ran at the same time: an interrupted attempt has no end, and its command may not even have been launched. One that was interrupted every time *may* be the cause. **It can just as well be a victim:** a healthy command that takes long is also running at every crash. Look at the log of the service, and at what Docker has noticed about its container in the last hour. The word `oom` means that the memory ran out. Docker keeps only its newest events, so look soon:
 
    ```sh
@@ -144,7 +144,7 @@ The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 
 - **Anyone who can reach the port can run commands in the container.** There is no login. The port is therefore only open on the machine itself (`127.0.0.1`, port 3000 or the one in `SCHEDULER_PORT`). **Commands run in the same container, so they can always reach it.** Run only commands you trust.
 - **`/healthz`** says whether the service and its database work. It says nothing about your commands.
-- **`/metrics`** has totals for Prometheus. Which schedule is blocked, and why, is in `GET /schedules`.
+- **`/metrics`** has totals for Prometheus, for example how many runs failed, how many wait for a place, and how old the oldest interrupted run is. The counters start at 0 with each start of the service and can miss a rare event. **The history is exact.** Which schedule is blocked, and why, is in `GET /schedules`.
 
 ## When a schedule is due
 
@@ -201,7 +201,7 @@ curl --fail-with-body -X POST http://127.0.0.1:3000/import \
 
 ## Stopping, updates and outages
 
-- **The first installation needs an empty database,** which `docker compose up` creates by itself. A database made by a development version from before the first delivery isn't supported, because its history can be incomplete. The service never deletes or resets data by itself. If you have such a database and still need its content, keep its volume and start the delivered version with a new one.
+- **The first installation needs an empty database,** which `docker compose up` creates by itself. A database made by a development version from before the first delivery isn't supported, because its history can be incomplete. The service refuses it with a message, changes nothing in it, and never deletes or resets data by itself. If you have such a database and still need its content, keep its volume and start the delivered version with a new one.
 - **This is only about development versions.** Restarts, `docker compose down` followed by `up`, and a restart of the machine keep the volume with all schedules, the history and owed work. **Only `docker compose down --volumes` deletes them.**
 - **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off and runs again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`. That isn't a failure and uses up no retry.
 - **Before planned maintenance with long commands:** pause their schedules, wait until no run in the history has the state `running` or `ended_not_saved`, stop the service, start it again and resume. Due times during the pause are skipped.
@@ -242,3 +242,14 @@ A test that says `inconclusive` has not found an error. The machine was too slow
 **One limit gives a warning instead of a failure.** While a schedule keeps crashing the service, the healthy one of 2 seconds should have each result within 17 seconds. A slow machine can miss that. The figures are always printed, on GitHub also in the summary of the job. The limit of 25 seconds, everything about correctness, and all other limits still fail the test.
 
 GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). There, the parts run at the same time on machines of their own, and all of them run even if one fails, so that one run shows everything.
+
+## What I did not finish
+
+- **The chaos mode is missing,** a program that disturbs the service at random. It was one of the optional parts. The kill test already contains 20 kills at random moments, and the other failures have fixed tests.
+- **A healthy command can starve while another one keeps crashing the service.** Only an operator can end that, see [above](#when-the-service-keeps-crashing).
+- **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while.
+- **Long commands were never tested in a crash loop.** The tests use commands of up to 10 seconds, for hours there are only calculations.
+- **There is no login, and nothing deletes old history.** Both were left out on purpose. Both would come first before several people use it.
+- **Tested on one Mac with Docker Desktop, and on native Linux only by the [CI](.github/workflows/ci.yml) of this repository.** Not with rootless Docker, remapped users or SELinux.
+
+The reasons are in [DESIGN.md](DESIGN.md#known-limits).

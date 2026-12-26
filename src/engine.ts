@@ -2,12 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { cleanUp, type Blocked } from './clean-up.ts';
+import type { Counters } from './counters.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
 import { DatabaseUnavailable, LockTimeout } from './db/database.ts';
 import { chooseStarts, isHeld, isSuspect, waitsForOthers } from './crash-loops.ts';
 import type { Ownership } from './db/ownership.ts';
 import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
-import type { Launch, LimitResult, Owed, ProcessEnd, RunStore, UndecidedWork } from './runs.ts';
+import type {
+  Launch,
+  LimitResult,
+  Owed,
+  ProcessEnd,
+  RunStore,
+  WaitingStart,
+  UndecidedWork,
+} from './runs.ts';
 import type { Schedule } from './schedules.ts';
 import { enforceLimit } from './time-limit.ts';
 import { Turns } from './turns.ts';
@@ -40,6 +49,15 @@ export interface WaitingReason {
   readonly until?: Date | null;
 }
 
+export interface WaitingWork {
+  /** Occurrences without a place. Whoever has waited longest is first. */
+  readonly forPlace: readonly WaitingStart[];
+  /** Schedules that wait because they were interrupted repeatedly. */
+  readonly suspects: number;
+  /** When the oldest unfinished occurrence with an interrupted attempt was accepted. */
+  readonly oldestInterrupted: Date | null;
+}
+
 /** A decision that the database refuses to save, again and again. */
 interface Refusal {
   readonly since: Date;
@@ -64,6 +82,7 @@ export class Engine {
   readonly #placeCount: number;
   readonly #processLimit: number;
   readonly #ownership: Pick<Ownership, 'isCertain' | 'whenCertain'>;
+  readonly #counters: Counters;
   readonly #log: FastifyBaseLogger;
   readonly #turns = new Turns();
   #isStopping = false;
@@ -93,6 +112,7 @@ export class Engine {
       places: number;
       processLimit: number;
       ownership: Pick<Ownership, 'isCertain' | 'whenCertain'>;
+      counters: Counters;
       log: FastifyBaseLogger;
     },
   ) {
@@ -100,12 +120,44 @@ export class Engine {
     this.#placeCount = options.places;
     this.#processLimit = options.processLimit;
     this.#ownership = options.ownership;
+    this.#counters = options.counters;
     this.#log = options.log;
   }
 
   /** Why the clean-up of a schedule cannot be confirmed. Nothing of it is started until then. */
   findBlocked(scheduleId: string): Blocked | null {
     return this.#cleaning.get(scheduleId) ?? null;
+  }
+
+  /** The present state of all places. Known without the database. */
+  describePlaces(): { total: number; taken: number; blockedSchedules: number } {
+    const taken = [...this.#places.values()].filter((use) => use === 'launched').length;
+    const blockedSchedules = [...this.#cleaning.values()].filter((blocked) => blocked).length;
+    return { total: this.#placeCount, taken, blockedSchedules };
+  }
+
+  /** Work that could go on now, but has to wait. Undefined if the database does not say it soon. */
+  async describeWaiting(now: Date): Promise<WaitingWork | undefined> {
+    // One that is being started, runs, or has ended without a saved result waits for no place. Its
+    // result can also be saved while the database answers, and then only this still tells.
+    const wereBusy = new Set(this.#busy);
+    let open;
+    try {
+      open = await this.#runs.summarizeOpen(now);
+    } catch (error) {
+      this.#log.warn({ err: error }, 'cannot look for waiting work');
+      return undefined;
+    }
+    const { owed, oldestInterrupted } = open;
+    const waiting = owed.filter(({ id }) => !wereBusy.has(id) && !this.#busy.has(id));
+    // A start that is saved but not launched needs a place like any other.
+    const findWaitingFor = (reason: Obstacle) =>
+      waiting.filter((one) => this.explainWaiting(one, false).reason === reason);
+    return {
+      forPlace: findWaitingFor('no_place'),
+      suspects: findWaitingFor('waits_after_interruptions').length,
+      oldestInterrupted,
+    };
   }
 
   /** Since when the database refuses the next decision about a schedule. An outage is no refusal. */
@@ -248,9 +300,8 @@ export class Engine {
     if (this.#cleaning.has(scheduleId)) return 'last_run_not_cleaned_up';
     if (this.findInterruptionWait(owed)) return 'waits_after_interruptions';
     // A place that is only reserved can become free without a run, so it proves nothing.
-    const launched = [...this.#places.values()].filter((use) => use === 'launched').length;
-    const isWaiting = !this.#places.has(scheduleId);
-    return isWaiting && launched >= this.#placeCount ? 'no_place' : undefined;
+    const { total, taken } = this.describePlaces();
+    return !this.#places.has(scheduleId) && taken >= total ? 'no_place' : undefined;
   }
 
   /** `isStartSaved`: there is an attempt for it, but its command has not been launched. */
@@ -406,6 +457,8 @@ export class Engine {
     if (!command) return undefined;
     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: command.startedAt, end: null });
     this.#places.set(scheduleId, 'launched');
+    if (launch.kind === 'recovery') this.#counters.recoveries += 1;
+    if (launch.kind === 'retry') this.#counters.retries += 1;
     this.#launchProblems.delete(scheduleId);
     return { launch, command };
   }
