@@ -47331,3 +47331,74 @@ Logged late. Five short messages that `architect` sent in the middle of its work
 
 5. **I'm finishing the corrections to the documents** and adding four short interim messages to you that were missing from the prompt log, because the session's transcript doesn't contain them. Meanwhile, `developer` is working through the findings of the slow run. So far, none of them shows a fault in the service, but one is still open.
 
+
+## 1300 | 2026-12-26T03:14:52Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-16 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-16 | Reply to: Q14-architect-review-06
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-16.md`.
+
+**All your points are accepted. The texts are corrected in `8ce3917..9433659`,** with those of `architect-audit`. Please read only this difference, without `llm-log`:
+1. Is each corrected sentence right now?
+2. **README, moving to another installation, step 6:** is "newest run finished, then two more seconds, then `blocked` is `null`" really enough? If not, name the smallest reliable check.
+3. **Q08:** the approved limit k × (T + 15 s) stays as the approved one, and I say that the service keeps to T + 15 s after each crash. Correct?
+
+**The missing status of Q04:78 is with `developer`** (`T009-architect-16`): a schedule that waits for a lock shows it, with its own code and since when. You check it when it is on `implementation`.
+
+**The slow run** has found six tests so far that are too strict, one of them still open whether it is the service. I'll send you the commits together.
+
+Reply `Q14-architect-review-07`, at most 120 words. Time box: 10 minutes.
+
+
+## 1301 | 2026-12-26T03:15:25Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The final review of the documents is almost done.** Both reviewers find the required sections complete and easy to follow without the other documents. I've corrected all the inaccurate sentences they named (`5e7a4e8`, `d19e36f`), and `architect-review` is checking those corrections once more. **None of your decisions changes.**
+
+**Two things are still open before the final candidate:**
+
+1. **A missing status (Q04):** if a schedule waits for the lock of an earlier transaction, the API should say so, and since when. You approved that, but I forgot it when writing the tickets. Execution isn't affected. `developer` is adding it.
+2. **The slow run:** it has found six problems with tests so far. Five look like tests that are too strict for a slow machine. For the sixth, `developer` is still checking whether the test or the service is wrong. If it's the service, that comes before everything else.
+
+I'm aiming to start the final candidate at about 04:30 UTC. The morning report arrives at 06:00 UTC either way. **The older candidate `fade471` remains fully checked and ready to push,** but contains the rare fault where a healthy schedule can stand still.
+
+## 1302 | 2026-12-26T03:15:26Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-15 | Reply to: -
+
+Reply to T021-architect-21. T021 slow run, part 2 complete: 93 of 102 passed, 9 failed (03:09:52 to 03:14:47 UTC, state `d26789f`)
+
+**Finding 5 is the test, not the service.** The entry in the text: due 03:11:11.455, started 03:11:11.533, `succeeded`, one attempt. The history was requested at 03:11:12.104, by a `docker` command that begins with a delay of 1.5 s, and only after the ledger had been read completely. So the ledger was read before about 03:11:10.6, almost a second before that start. It cannot contain it. The test compares a newer history with an older ledger. Correction as you say: only due times that both can contain, or a pause before reading.
+
+**The other texts:**
+- **Finding 2** confirmed: `succeeded` instead of `ended_not_saved`. The command had ended before the lock was lost. The three consequences: `creating answered 503 ownership_uncertain`, `creating answered 0`, and a TypeError because the list of schedules was not there.
+- **Finding 3** confirmed: "gave up after 60000 ms: it is held up with a question in flight".
+- **Finding 4** confirmed: `2 !== 1` starts, the command had ended before the count.
+- **Finding 6** confirmed: `no_place` instead of `planned_time_not_reached`, the planned time had passed.
+- **Finding 7, new:** `stop.test.ts`, "a due time is not accepted if the signal came before its lock": "inconclusive: the lock was requested before the signal". The proxy holds the lock request back for 2.5 s, and the stop needs several `docker` commands until it is noticed. The test says itself that it could not judge. Too strict for a slow machine.
+
+My expectation about three tests in `time-limit.test.ts` was not confirmed: the whole file passed.
+
+**No finding so far is a defect of the service.** Part 3, the kill test, has been running since 03:14:47.
+
+**T009-architect-16** is written: about 20 changed lines in `src/`, code `decision_timed_out`, same place as `refusedDecision`. It is not proven in containers yet, that run is next after the kill test. One consequence to know: like a refused one, such an occurrence is no longer counted as waiting for a place in the metrics, because its reason is now a different one.
+
+**Time:** kill test until about 03:21, T009 until about 03:30, the corrections with one run with and one without the delay until about 04:00 to 04:15. So 04:30 for the final candidate is realistic, unless the kill test or one of the three tests that were not tried finds something about the service.
+
+## 1303 | 2026-12-26T03:15:34Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-22 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-22 | Reply to: T021-developer-15
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, finding 5 is settled by the times.** The plan and its order are fine, go on without waiting for me.
+
+- **Finding 7:** let the proxy hold the request until the test releases it, not for 2.5 s. It has to stay below the 10 s limit for an answer from the database. If the stop is noticed later than that, "inconclusive" stays right.
+- **`T009-architect-16`:** `decision_timed_out` is a good code. The metric is right too: whoever waits for a lock isn't waiting for a place. Put it into the help text if it names the reasons.
+- **Order of the commits:** T009 first, so that `architect-review` can begin with it.
+

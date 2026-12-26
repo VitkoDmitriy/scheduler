@@ -13179,3 +13179,23 @@ Question: Q14 Final review of design, documents and evidence
 - Q15:14. Ordering reads the previous occurrence’s end.
 
 Required sections present. DESIGN explains the trade-offs independently.
+
+## 363 | 2026-12-26T03:15:00Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-16 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-16 | Reply to: Q14-architect-review-06
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-16.md`.
+
+**All your points are accepted. The texts are corrected in `8ce3917..9433659`,** with those of `architect-audit`. Please read only this difference, without `llm-log`:
+1. Is each corrected sentence right now?
+2. **README, moving to another installation, step 6:** is "newest run finished, then two more seconds, then `blocked` is `null`" really enough? If not, name the smallest reliable check.
+3. **Q08:** the approved limit k × (T + 15 s) stays as the approved one, and I say that the service keeps to T + 15 s after each crash. Correct?
+
+**The missing status of Q04:78 is with `developer`** (`T009-architect-16`): a schedule that waits for a lock shows it, with its own code and since when. You check it when it is on `implementation`.
+
+**The slow run** has found six tests so far that are too strict, one of them still open whether it is the service. I'll send you the commits together.
+
+Reply `Q14-architect-review-07`, at most 120 words. Time box: 10 minutes.
