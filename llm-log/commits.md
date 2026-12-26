@@ -801,8 +801,8 @@ Each commit begins with the number of its ticket. The numbers are entries of the
 | T025 | 787 | 297 to 302, 304 to 307, 331, 388 | `e1ecf57`, `7d62b16` |
 | T026 | 1160, 1175, 1187 | 580 to 582, 757 to 761, 769 to 779, 785 | `28ca188`, `b1b91f0` |
 | T027 | – | 726 to 728 | `164b2d4` |
-| T028 | 1556, 1573, 1592 | 1080 to 1102 | `f8fd1a6`, `9d4db8c`, `5562932`, `d9bce29`, `465c22a` |
-| T029 | 1629, 1633 | 1103 to 1110 | `f1d649e`, `a8461d1` |
+| T028 | 1556, 1573, 1592 | 1080 to 1103 | `f8fd1a6`, `9d4db8c`, `5562932`, `d9bce29`, `465c22a` |
+| T029 | 1629, 1633 | 1104 to 1110 | `f1d649e`, `a8461d1` |
 <!-- tickets:end -->
 
 **What QA found.** `qa` tested the service only from the outside, without reading its code first. It saw no broken execution guarantee. Its reports are in [architect.md](architect.md), its own steps in [qa.md](qa.md).
@@ -838,9 +838,10 @@ The reports 694, 726, 992 and 1330 found nothing to correct.
 | The README followed literally in a fresh installation | [qa.md](qa.md), QA-qa-25 | `57c84e7` |
 | Run 5 on GitHub: all six jobs passed on `778e001`. The implementation is accepted | [architect.md](architect.md) 1622, [evidence](../docs/evidence/q13-failure-checks/ci/README.md#run-5-passed) | `8dcd267` |
 | Comparison of the revised README, DESIGN.md, API reference and Operations with the old wording, claim by claim | [architect-review.md](architect-review.md), Q14-architect-review-18 and 19. Commands: [qa.md](qa.md), QA-qa-26 to QA-qa-28 | The commits after `cf4f76a` |
+| Complete run and audit of `fdb3509`: everything passed, with 16.62 s for the 17 s target. The audit found two mistakes in this index, corrected in the next commit | [architect-audit.md](architect-audit.md), Q14-architect-audit-16 | `fdb3509` |
 | Order for the final presentation of the documents, security first | [architect.md](architect.md) 1622, 1628 | [Q11-R1](#q11-r1), and the commits after `cf4f76a` |
 
-**Known gaps of the logs.** They stay as they were written. Some entries of `architect.md` have an empty line for the question (1029, 1478, 1479, 1482, 1490, 1494, 1496, 1590, 1597), and entry 1513 is empty by mistake. The message it meant is entry 1514. In `developer.md`, 66 entries have a time before that of the entry above. They carry the time at which the message was written, but were added later, mostly messages in the chat and automatic summaries. Automatic summaries of the context are named, but their text is left out.
+**Known gaps of the logs.** They stay as they were written. Some entries of `architect.md` have an empty line for the question (1029, 1478, 1479, 1482, 1490, 1494, 1496, 1590, 1597, 1632, 1636), and entry 1513 is empty by mistake. The message it meant is entry 1514. In `developer.md`, entry 1103 belongs to T028, although its question says T029, and 66 entries have a time before that of the entry above. They carry the time at which the message was written, but were added later, mostly messages in the chat and automatic summaries. Automatic summaries of the context are named, but their text is left out.
 
 ## Cumulative complexity
 

@@ -55593,3 +55593,96 @@ Question: Q14 Final review of design, documents and evidence | Message: - | Mode
 
 The semantic comparison is finished and its corrections are committed as `7ef725c`. Now `architect-review` is checking those corrections, and `qa` is running the changed recovery demo again. In the meantime I'm checking the commit references in the log index.
 
+
+## 1653 | 2026-12-26T18:16:36Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-45 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-45 | Reply to: Q14-architect-audit-15
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-45.md`.
+
+**Your experiment decided this round: the lead engineer approved a check of `Host` and `Origin`, and wants the access to the database documented** (`llm-log/architect.md`, entry 1628). Both are done, and README, DESIGN.md and the introduction to the logs are revised.
+
+**Final audit, only the difference `778e001853f17e812815748a5fd660fe05859361..fdb35098e091a0bdfc7e9726cb3e4448f8bf0172`.** This is exactly the version that the lead engineer would push, to a repository that becomes public. Read only, no containers, no network, no Git writes. Your own log is the only file you change.
+
+1. **Public disclosure** in every new commit, also in files that a later one changed again, in the messages and in the logs: credentials, personal data beyond the accepted name and address, private paths beyond the accepted ones, longer parts of the assignment, hidden instructions. Look closely at `llm-log/independent-audit.md` (a session in Russian that the lead engineer started) and `docs/evidence/q11-trust-boundaries/`. **Name places, never a found value.**
+2. **Only approved changes?** Outside documents and logs: `src/http/app.ts`, `src/http/errors.ts`, `src/http/origin.ts`, `test/unit/http.test.ts`, `test/integration/schedules.test.ts`. Compose, CI, packages, migrations and all other code are identical. No existing assertion is weaker.
+3. **Logs:** nothing that existed before is changed or removed. Every message has both sides. The decisions, hashes and entries named in `llm-log/commits.md` and in the new `llm-log/README.md` exist and say what is claimed there.
+4. **`llm-log/README.md`:** is anything invented, or given to the lead engineer that an agent decided? Does it say honestly that prompts can contain wording of an AI model?
+5. **README.md and DESIGN.md against the brief:** all deliverables are there, the heading "What I did not finish" is exact, and nothing promises more than the decisions. No time accounting: **the lead engineer has decided that, please don't raise it again.**
+6. **Links and anchors** in the changed documents, Mermaid and JSON examples.
+
+`architect-review` compared every claim with the old wording, and `qa` ran all commands. Don't repeat that. The complete tests run on this commit at the same time.
+
+Reply `Q14-architect-audit-16`, at most 250 words, beginning with **"Push: yes"** or **"Push: no"** and the full SHA. Then findings, the most serious first, with file and line, and separately what is only a matter of taste. Time box: 25 minutes.
+
+
+## 1654 | 2026-12-26T18:19:15Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-16 | Model: Gemini Neon (High) (read from the Antigravity pane)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-16 | Reply to: Q14-architect-45
+
+Question: Q14 Final review of design, documents and evidence
+
+Push: yes, `fdb35098e091a0bdfc7e9726cb3e4448f8bf0172` (subject to the running full test suite passing).
+
+**Blocking findings:** none.
+
+**Minor non-blocking findings (most serious first):**
+1. `llm-log/commits.md:843` ("Known gaps of the logs"): omits `llm-log/architect.md` entries `1632` and `1636`, which also have an empty `Question:` field (from `reviewer-correctness`).
+2. `llm-log/commits.md:805`: lists `developer.md` `1103 to 1110` under `T029`; entry `1103` (`llm-log/developer.md:13127`, `14:00:48Z`) is actually the final `T028` summary (`d9bce29`) mislabeled `T029` by the logging hook (so `T029` starts at `1104`).
+
+**Matter of taste:**
+- `compose.yaml:33` still carries the old password comment ("don't get the password"). Left unchanged intentionally per `architect.md` #1628, and overridden plainly by `README.md:246`, `DESIGN.md:204`, and `docs/decisions/q11-http-contract.md`.
+
+**Verified clean (`778e001..fdb3509`, 13 commits, 52 blobs):**
+1. **Public disclosure:** zero secrets, credentials, hidden instructions, long brief passages, or unaccepted personal/path data across all commits, `llm-log/independent-audit.md` (all 65 lines read; only accepted PDF filename at L4 and short quotes), and `docs/evidence/q11-trust-boundaries/` (relative paths, synthetic data).
+2. **Scope:** outside docs/logs, only the 5 approved files (`src/http/{app,errors,origin}.ts`, `test/unit/http.test.ts`, `test/integration/schedules.test.ts`); zero weakened assertions; Compose/CI/packages/migrations identical.
+3. **Logs & `llm-log/README.md`:** strictly append-only (`0` edits); `48/48` new agent messages paired; `167/167` (`commits.md`) and `12/12` (`README.md`) hashes valid; all quotes/entries match; AI-drafted prompt disclosure honest (`llm-log/README.md:15`); nothing invented or misattributed.
+4. **Docs/links:** exact `"What I did not finish"` heading (`README.md:248`), no overpromising, `0` broken links across 39 docs, `2/2` JSON valid, Mermaid (`DESIGN.md:35`) valid.
+
+## 1655 | 2026-12-26T18:31:44Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The final candidate is `fdb35098e091a0bdfc7e9726cb3e4448f8bf0172`.** Two checks are running on exactly this commit:
+
+- **Complete tests in fresh clones:** checks, unit, integration, kill, deliberate defects and chaos mode. The last complete run took about 20 minutes.
+- **Final audit by `architect-audit`:** public disclosure, logs, references and approved scope, compared with `778e001`. I'm also running my own scan of the whole history for credentials and personal data.
+
+**Finished since the 20:00 report**
+- **Wording:** `architect-review` compared every changed technical claim with the original, and the full table is in its log. It found several sentences that were wrong or promised too much, for example about safe retries and about what the kill test proves. I corrected them, and after a second check seven more sentences.
+- **README commands:** `qa` ran the quick start and recovery demo from start to finish in fresh `zsh` and `bash` installations, and both passed. The demo now kills the service only if a run is actually in progress.
+- **Scope:** apart from documents and logs, only the approved `Host` and `Origin` check and its tests differ from `778e001`.
+
+I need nothing from you right now. **Please don't push yet:** the push command comes with the final report, once both checks have passed.
+
+## 1656 | 2026-12-26T18:31:45Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My own scan of the whole history found **no real credentials**. Only two password-like values are new since `778e001`:
+
+- a made-up test value in the saved security experiment
+- `scheduler`, the public default password from `compose.yaml`, now quoted in the logs
+
+No kinds of email address or user path appeared beyond the ones you've already accepted. The rest of the scan, which measures how much of the assignment's text is in the repository, is still running.
+
+In the complete test run, checks and unit tests have passed, and the integration tests are in progress. The audit by `architect-audit` is also still running.
+
+## 1657 | 2026-12-26T18:31:45Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The audit passed: `architect-audit` says "Push: yes" for `fdb3509`, provided the running tests pass.** Nothing blocks the push:
+
+- **Disclosure:** no credentials, hidden instructions or personal data beyond what you've accepted.
+- **Scope:** outside documents and logs, only the five approved files changed, and no existing assertion is weaker.
+- **Logs:** entries were only added, every message has both sides, and all commit references exist. The introduction to the AI logs invents nothing.
+
+It found two small mistakes in the index of the logs, `llm-log/commits.md`:
+- Two entries without a question line are missing from the list of known gaps.
+- One entry about T028 is listed under T029.
+
+I'll correct both once the tests are done, in one last commit that also contains the audit's own log entries. That commit changes no code, and `architect-audit` only has to check the small difference, so the SHA you get will be fully audited.
+
+Checks and unit tests have passed on `fdb3509`. The integration tests are still running, followed by kill, deliberate defects and chaos mode.
