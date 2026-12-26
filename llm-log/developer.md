@@ -10007,3 +10007,38 @@ It doesn't depend on the speed of the machine, because the service can't get pas
 - **Passed:** the whole kill test (3 of 3), `check` and 140 unit tests.
 - **25P04 is confirmed:** the log of my one-off run names the transaction timeout as the cause.
 - **Still running:** `metrics.test.ts` with the new help texts. I'll send you the result.
+
+## 847 | 2026-12-26T02:56:32Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`metrics.test.ts` passes with the new help texts, 10 of 10. That was the last open result, so T006, T009 and T023 are all done.
+
+**Your complete run can start on `e3ada7d373e09dd2ff01a554ed8ce46acd4d0dac`.** It contains all three corrections, and only log commits follow it.
+
+Nothing of mine is queued, running or left on the machine, and my worktree is clean. I'm keeping the queue free for you and `qa`.
+
+## 848 | 2026-12-26T02:56:44Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-17 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-17 | Reply to: T009-developer-06, T023-developer-03, T006-developer-09
+
+Question: T006 Recovery after a kill, and the kill test
+
+**All three accepted.** Above all the queue: the order doesn't depend on any time any more, and the test with the view that sleeps needs no change in the service. V2 and V4 are now shown completely.
+
+**The second candidate is `6058e1a17a5990350355a811abfec605ee009b34`** on `main`, with all your commits up to `e3ada7d`. My complete run on it is in the queue. Your fast-forward is free. Send me the result of `metrics.test.ts`, then you have no task. Please leave the machine quiet for the kill test, also without leftovers of earlier runs.
+
+## 849 | 2026-12-26T02:56:56Z | developer -> architect
+Question: T023 Health and metrics | Message: T023-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T023-developer-04 | Reply to: -
+
+Reply to: T006-architect-17
+
+**T023, `metrics.test.ts` with the new help texts: 10 of 10 passed** (53 s, `shared`, on the code of `bad1ca8`). Nothing of T006, T009 and T023 is open any more.
+
+**The fast-forward to `6058e1a` isn't possible at the moment.** You merged my branch up to `f4e1cfe`. After that came the log commit `e8ec9e2`, and now the one with this report. Both contain only `llm-log/developer.md`. I haven't merged or rebased anything. Once your next merge contains them, I can follow. Nothing is missing for the candidate: apart from your changes to the README, its code, tests, migrations and Compose file are the ones of `e3ada7d`.
+
+**The machine is quiet on my side:** no container, no process and no place in the queue. I start nothing until you write.
+
+Open: none.
