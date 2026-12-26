@@ -1,6 +1,6 @@
 # Every schedule runs its commands as its own user number
 
-Before another attempt starts, every process of the last one must be gone, also those that hid in a new session. So each schedule gets its own operating system user number, saved with it and never used again. One call then ends everything of that user and nothing else. It is repeated until nothing is left. The service runs as root with only the rights to change users, and commands get none.
+Before another attempt starts, every process of the last one must be gone, also those that hid in a new session. So each schedule gets its own operating system user number, saved with it and never used again. One call then reaches every process of that user and nothing else. The service checks whether any is left and repeats it if so. The service runs as root with only the rights to change users, and commands get none.
 
 ## Considered options
 

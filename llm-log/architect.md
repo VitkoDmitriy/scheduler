@@ -47402,3 +47402,49 @@ Question: T021 One command for all tests, and CI
 - **`T009-architect-16`:** `decision_timed_out` is a good code. The metric is right too: whoever waits for a lock isn't waiting for a place. Put it into the help text if it names the reasons.
 - **Order of the commits:** T009 first, so that `architect-review` can begin with it.
 
+
+## 1304 | 2026-12-26T03:15:51Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The open question is settled: the test was wrong, not the service.** It read the list of command starts almost a second before the command in question began, and then compared it with a newer history. So the start was missing from the older list.
+
+**Slow run so far:** 150 of 160 integration tests passed. The ten failures have seven causes, and none is a fault in the service. The tests simply leave too little time for a slow machine. Three of the ten failed only because of an earlier failure, so they are repeated separately. The kill test is still running.
+
+**This was worth doing:** under the same conditions, the next GitHub run would probably have been red again.
+
+**Timetable from `developer` (UTC):**
+- Kill test done around 03:21
+- Missing status done around 03:30
+- Test corrections done between 04:00 and 04:15
+- Then I start the final candidate
+
+## 1305 | 2026-12-26T03:15:51Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-16 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-16 | Reply to: -
+
+T021 slow run, part 3: finding 8, `kill.test.ts`, 0 of 3. The whole run has ended
+
+**"a run that was killed is completed, and the schedule carries on": "inconclusive: the command had already ended".** The command works for 3 s. Between its start and the kill are at least three `docker` commands and 1 s of waiting. Too strict for a slow machine, nothing about the service: the kill came after the end, so there was nothing to interrupt.
+
+**The other two tests are consequences and have not been tried under the delay:** the failed test leaves the service down (`creating answered 0`). So the 20 random kills and the test for V4 have not been shown to work on a slow machine yet.
+
+**Total of the slow run on `d26789f`:** 150 of 163 passed, 13 failed: 8 causes, 5 consequences. No defect of the service found. **But the 5 consequences are open until they have run,** and the 20 random kills are the most important of them.
+
+Correction: the commands work until the test releases them, not for fixed seconds, and a failed test leaves neither a held lock nor a stopped service behind. Then the kill test runs under the delay first, before the other files.
+
+## 1306 | 2026-12-26T03:15:51Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-07 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-07 | Reply to: Q14-architect-16
+
+Question: Q14 Final review of design, documents and evidence
+
+- README:188. No. A delayed timer can leave `blocked` null beyond two seconds. Confirm the source container has stopped before resuming elsewhere.
+- Q08:26, README:138. Approved max(25s,k×(T+15s)). Implementation caps protection using k=1 from recovery, excluding downtime. T=1s permits 20s, exceeding 16s.
+- README:122,132. Only recorded stops are exempt. Pause skips all unaccepted overdue times.
+- Q08-2:102. Wait for saved results. An outstanding COMMIT can succeed after shutdown.
+- ADR0007:3. One call targets matching processes. Verify and repeat.
+- Q10:68. Two extra checks reduce false incomplete flags.
+- README:246. Chaos checks selected promises.
+- Q13:48. CI evidence rates some causes “likely”.

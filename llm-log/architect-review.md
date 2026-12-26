@@ -13199,3 +13199,19 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 **The slow run** has found six tests so far that are too strict, one of them still open whether it is the service. I'll send you the commits together.
 
 Reply `Q14-architect-review-07`, at most 120 words. Time box: 10 minutes.
+
+## 364 | 2026-12-26T03:15:45Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-07 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-07 | Reply to: Q14-architect-16
+
+Question: Q14 Final review of design, documents and evidence
+
+- README:188. No. A delayed timer can leave `blocked` null beyond two seconds. Confirm the source container has stopped before resuming elsewhere.
+- Q08:26, README:138. Approved max(25s,k×(T+15s)). Implementation caps protection using k=1 from recovery, excluding downtime. T=1s permits 20s, exceeding 16s.
+- README:122,132. Only recorded stops are exempt. Pause skips all unaccepted overdue times.
+- Q08-2:102. Wait for saved results. An outstanding COMMIT can succeed after shutdown.
+- ADR0007:3. One call targets matching processes. Verify and repeat.
+- Q10:68. Two extra checks reduce false incomplete flags.
+- README:246. Chaos checks selected promises.
+- Q13:48. CI evidence rates some causes “likely”.

@@ -65,7 +65,7 @@ The team's analysis:
 - 100 attempts cover 16 occurrences that used all 5 retries.
 - `architect-review` recommended to save without waiting, before the newer measurements, which it hasn't seen.
 
-**Limitations we accept:** nothing deletes old history. The output of an interrupted attempt is lost. The 100 ms are a judgment. The experiments for this decision never reached them, the real service did under load: it then took complete output for incomplete, which is corrected (`0192d22`). Commands should not print secrets, because the output is readable through the API.
+**Limitations we accept:** nothing deletes old history. The output of an interrupted attempt is lost. The 100 ms are a judgment. The experiments for this decision never reached them, the real service did under load: it then took complete output for incomplete. Two more looks after the limit make that rarer (`0192d22`). Commands should not print secrets, because the output is readable through the API.
 
 Evidence: [end of the output](../evidence/q10-output/README.md), [growth of the history](../evidence/review-archive/q10/growth/README.md).
 
