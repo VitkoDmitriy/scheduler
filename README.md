@@ -8,7 +8,7 @@ A single-instance scheduling service. Register shell commands over HTTP with a c
 
 ## Execution guarantee
 
-**Execution is at-least-once.** Once the service has accepted a due time, it keeps starting attempts until one completes and its result is saved. If the service dies during a run, that run starts again after the restart. A command can therefore run more than once. Every attempt for the same due time of a schedule receives the same idempotency key, so that a repeat can be recognized.
+**Execution is at-least-once.** A due time is accepted when the scheduler records it as work to be done in a committed PostgreSQL transaction. This can happen even when all execution slots are busy. Once the service has accepted a due time, it keeps starting attempts until one completes and its result is saved. If the service dies during a run, that run starts again after the restart. A command can therefore run more than once. Every attempt for the same due time of a schedule receives the same idempotency key, so that a repeat can be recognized.
 
 *Completes* means that the command ended, successfully or not. Three things suspend or end the guarantee for accepted work: pausing the schedule holds the work back until it is resumed, deleting the schedule ends the obligation, and so does a command that can never be launched.
 
