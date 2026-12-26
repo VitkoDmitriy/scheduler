@@ -8360,3 +8360,40 @@ Commit: c29b13c8c0dfeaf29e19db6666ef77e33176078c
 | Counts the limits of all schedules | Fails: 40,000 ms instead of 25,000 ms |
 
 In the run with the defect, the service also still had the deliberate defect of the pause from the test before it, by a mistake in my script. It delays each launch by 0.6 s and has no influence on the calculated wait.
+
+## 720 | 2026-12-26T01:25:07Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-09 | Reply to: -
+
+Reply to: T007-architect-06
+
+**Tests that failed although the service was right: DONE**
+Commit: 69a8a285362187694d7c71d9571847f07ee75f00
+
+I agree with every point of `T007-architect-review-03`, none of the sequences can be ruled out. All are corrected. The service notes `startedAt` directly before it creates the process, so it is the right value for "launched before or after".
+
+| Place | Now | Defect that is still noticed |
+|---|---|---|
+| `isolation:174, :177` | At least two clean-ups before the first command. Only the first may take 5 to 8 s, every further one and the start follow within 3 s | A helper that hangs counts as a clean-up that has worked |
+| `isolation:206` | Waits for the end of every run that has begun. **Stricter:** each has exactly one attempt, `succeeded` | All commands run as the same user |
+| `delete:247–251` | Waits for both saved results, then compares the times of the service | The deletion of a waiting schedule frees the places of the others |
+| `ownership:186–188` | Waits until the end is noticed. Before "nothing has started", it also waits until every launched command has written its line | Only the waiting has changed |
+| `output:120–121` | Text and exit code as before. If a stream was still open after 100 ms, `inconclusive` | Only the message has changed |
+| `output:231, 237` | Looks without a pause. End and duration have to be the same during the wait and after it. If no look fell into the wait, `inconclusive` | The end is measured after the wait for the output |
+| `stop:84–97` | Every start is compared with the time of the stop in the log. **Stricter:** a due time now certainly passes during the stop | The engine goes on starting |
+| `pause:302, 411` | `startedAt` instead of the first line. **Stricter:** 50 ms for the clocks instead of 300 ms. In the random test, each long pause now comes just after a due time | The pause doesn't wait for a launch in progress |
+| `slow-database:95` | `startedAt` lies between the confirmation and the first line, without a tolerance | The time of the decision is shown as the start |
+| `slow-database:104–110` | Only answers that were asked for after the end that the service noted | It is shown as running until the result is saved |
+| `retries:189` | `acceptedAt` instead of the first line | A due time is accepted one interval late |
+| `places:208` | Only one place becomes free at a time, and the next one only after the start for it was noted | The latest due time first |
+| `request-keys:45–48` | A 503 after 500 ms or more is `inconclusive`, an earlier one is a failure | Only the message has changed |
+
+**No limit was raised, no test is repeated.** In `places`, two waits of 9 s have become conditions.
+
+**Tests:** the ten files with the correct service: 79 of 80 passed. The one failure was the wrong `incomplete` mark of the product, corrected in the T014 commit before this one. On the tree of this commit: `output` and `launch` 16 of 16, `pause` and `crash-loop` 11 of 11. The other eight files haven't changed since the first run.
+
+**Defects:** all ten are noticed, each by the corrected assertion.
+- **The random test with 200 pauses was weak before:** it noticed the pause that doesn't wait in only 1 of 4 runs. By my calculation, the version before this commit did so even less often. With the long pauses just after a due time, it was 4 of 4. The test with the held answer (`pause:302`) had noticed it anyway.
+
+**One place of the same kind is left, `ownership:437`:** after the database was stopped, a command that was already launched has 500 ms to write its first line. While the database is away, nobody can ask the service what it has launched, so there is no event to wait for. I have left it unchanged.
