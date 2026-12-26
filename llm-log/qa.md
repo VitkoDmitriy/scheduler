@@ -1399,3 +1399,38 @@ Question: - | Message: - | Model: GPT-6
 
 I’ve recorded the expected outcomes from the decisions. The metrics checks will distinguish counters that reset on scheduler restart from lost counts within a process. The Compose probe will require evidence that all requested work states coexist before shutdown.
 
+## 158 | Sat Dec 26 00:38:49 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The Compose probe now records the command file and paged history for each schedule, checks the actual shutdown signal, and compares container, network and volume identities after restart. It will flag a missed setup if the short command has already finished when the signal arrives.
+
+## 159 | Sat Dec 26 00:40:15 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The migration probes compare schema, rows and sequence values before and after refusal. The SIGINT probe checks the actual signal, the short command’s saved result and a detached child’s lock. I’m now preparing the metrics comparisons and Prometheus format check.
+
+## 160 | Sat Dec 26 00:41:27 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The metrics probe now compares each scrape with paged history and command markers. It checks that deletion preserves counts, that the oldest unfinished interruption ages from acceptance, and that adding 49 schedules doesn’t add metric series. I’ll keep Prometheus parser diagnostics separate from counter mismatches.
+
+## 161 | Sat Dec 26 00:43:27 UTC 2026 | SYSTEM -> qa
+Question: - | Message: - | Model: GPT-6
+
+Automatic context summary. Text left out.
+
+## 162 | Sat Dec 26 00:43:32 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ve added cases for a full queue, a stalled cleanup and repeated interruptions. I’m reviewing the probes for cases where a missed setup could look like a service failure. No tests have run.
+
+## 163 | Sat Dec 26 00:45:06 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The retry and recovery probes now hold each command open while reading the counters. That lets them distinguish a count recorded at launch from one recorded only after completion. I also corrected the Compose probe to capture the database startup settings before `down` removes the container.
+
+## 164 | Sat Dec 26 00:46:13 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The scripts passed static Python and shell syntax checks, and the original plan’s checksum still matches. I’ve prepared altered records for missing launches, replay, wrong keys, false successes, gaps and counter errors. Those controls will run only after the commits arrive.
+

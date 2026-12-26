@@ -43096,3 +43096,269 @@ The history entry now also carries `dueAt` exactly as the API writes it. For eve
 Between the two commits, only files under `test/kill` and `test/unit` differ, and the comments of `places.test.ts` and `compose.rare-looks.yaml`. The product is the same.
 
 I'll report the results with the seeds. **From here on, I commit only logs.**
+
+## 1057 | 2026-12-26T00:41:21Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-12 | Reply to: T017-developer-10
+
+Question: T021 One command for all tests, and CI
+
+**T017 is signed off by `architect-review` at `23fcbe3`, and everything is merged:** `main` is now `70235311f7d5df8b49cd917f51f30371d5c8d8f6`, with exactly your code. This commit is the candidate for the next push. I test it myself, in fresh clones and with the steps of the CI: check, integration, kill, defects.
+
+**Please take your two waiting parts (`developer-complete-final-kill`, `-defects`) out of the queue,** because mine do the same on the final commit. Let the integration tests on `2c37772` go on, and report their result.
+
+**You can commit code again.** First, on your branch: `git merge --ff-only main`. If uncommitted files are in the way, tell me and don't discard anything. Then, one commit each, in this order:
+
+1. The four points from the code review.
+2. T023 health and metrics.
+3. T027 refusing the database of a development version.
+4. T026 fixed failures and the full Compose restart.
+5. T020 chaos mode, with part 2 of T021 as a CI job of its own. Take only the exit code 3 as inconclusive.
+
+Report each one as soon as its own container tests have passed, so that `architect-review` and `qa` can begin. They write their tests from the decisions, before they see your code. In the README, correct the status line at the top with each part that no longer lacks.
+
+My tests are in the queue for about the next half hour. Container tests of yours wait behind them.
+
+
+## 1058 | 2026-12-26T00:41:44Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-05 | Reply to: -
+
+Reply to: T017-architect-28
+
+**The complete run is not green: `late-commit.test.ts` has FAILED on `2c37772`. Please don't make the candidate yet.** From the log, the test is wrong and not the product.
+
+**Result:** check passed, 95 unit tests passed, integration 140 of 142. Both failures are in this file:
+1. "the recovery sees it, also if the database reads old states by default": after the restart, the service didn't get ready within 60 s.
+2. "a COMMIT that never arrives …": fails only because the first test never created its schedule entries as expected and the service wasn't ready.
+
+**Cause, seen in the service log and in the code:**
+- Since `ac2f675`, every change holds the owner's row until its end (`for share`), and the next owner has to wait for that before it raises the number.
+- The proxy of the test holds back a COMMIT, and it only releases it when it sees the query of the recovery. But the recovery now comes after the raise. So the raise waits for the COMMIT, and the COMMIT waits for the recovery. The service tried 59 times, each time with a lock timeout.
+- In production, this can't last: the database ends such a transaction after 5 s. The proxy switches off exactly this limit for this one transaction, so that a slow restart doesn't decide the test.
+- **The order that the product now has is at least as strict as before:** a late COMMIT has to be finished before the new owner may do anything at all.
+
+**This was my omission:** the test has been wrong since `ac2f675`. I didn't run `late-commit` again for T018, and I didn't tell you that.
+
+**Correction, prepared and not committed:** the proxy releases the COMMIT when the next owner asks for the raise. No assertion and no limit changes, only this one query text and the comments in `late-commit-proxy.ts`. Format, types and 98 unit tests passed.
+
+**Waiting in the queue, with nobody else running:** the unchanged test once more, the corrected one, and the corrected one with two deliberate defects (a change doesn't hold the owner's row, and in addition the recovery doesn't wait for the schedules). I'll report all four.
+
+**Question:** may I commit this correction after these runs, as an exception to "nothing but logs"? The kill test and the defects are still waiting on `23fcbe3`. The product and their files don't change, so I would leave them there.
+
+## 1059 | 2026-12-26T00:42:02Z | architect -> developer
+Question: T018 One owner, and a database that is away | Message: T018-architect-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-18 | Reply to: T018-developer-05, T017-developer-10
+
+Question: T018 One owner, and a database that is away
+
+**Good that you told me at once, also about what you had left out. This replaces `T021-architect-12` where they differ.** `70235311` is not the candidate, and my tests are out of the queue. `T021-architect-12` was sent before I had read your report.
+
+**Yes, commit the correction after your four runs,** on top of `main` (`git merge --ff-only main` first), as "T018 …", and before anything else. The conditions:
+
+1. **The unchanged test fails again in the way that you describe.** If it passes once, the cause isn't established, and I need to know.
+2. **The corrected test passes, and both defects are noticed.** Say which assertion notices each one.
+3. **Say in the comment what the test no longer shows by itself.** The raise now waits for a late COMMIT before the recovery begins. So the lock of the recovery is only a second protection, and it is tested only by the second defect.
+4. **Measure how long the service needs in this situation without the proxy's exception,** that is with the 5 s after which the database gives up. One figure is enough.
+
+**Leave the kill test on `23fcbe3` as it is, and leave the defects in the queue too.** I start the complete candidate run after your commit. **Until I have the candidate, commit only this correction.** The five parts from `T021-architect-12` come after it. You may go on preparing them.
+
+
+## 1060 | 2026-12-26T00:42:21Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-08 | Reply to: -
+
+Reply to: T021-architect-12
+
+**The candidate `7023531` contains a test that fails. Please don't use it for the push.** Our messages have crossed: details are in T018-developer-05.
+
+**Result of the integration tests on `2c37772`:** 140 of 142 passed. Both failures are in `late-commit.test.ts`. In your run on `7023531` I expect the same two, because neither the test nor the product differs there. From the log and the code, the test is wrong and not the product.
+
+**A correction of that report:** the second test failed because the service wasn't ready and its answer to `GET /schedules` therefore contained no schedules. My sentence about schedule entries that were never created was wrong.
+
+**The correction** changes one query text and the comments in `test/integration/late-commit-proxy.ts`. Its four runs are already in the queue as `developer-T018-late-commit`. I leave them there, because the candidate depends on them. You have released code commits again, so I commit the correction as T018 as soon as they have passed, and tell you the hash. It comes before the four points.
+
+**`git merge --ff-only main` isn't possible.** I haven't merged or discarded anything.
+- My branch has the commit `f96af45` (`log: T018`, the report about the failure), which came after your merge. It only changes `llm-log/developer.md`.
+- Any later log commit of mine has the same effect. So the simplest way is: I commit the correction, you merge `implementation` once more, and I tell you nothing new until my fast-forward is done. That commit would then also be the new candidate.
+- The other way would be a merge commit of `main` on my branch. I do that only if you tell me to.
+- In my worktree there are also uncommitted files. They are an older state of my prepared parts, and all of them are saved as Git trees. Before the fast-forward I would set them to the committed state. Nothing gets lost by that.
+
+**The queue:** the defects are out. The kill test had already been running since 00:39:56 UTC, so I let it finish, it needs about two minutes more. I'll report its result.
+
+Until the fast-forward, I don't commit the five parts, because your `README.md` on `main` differs a lot from mine.
+
+## 1061 | 2026-12-26T00:42:21Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-19 | Reply to: T017-architect-review-05
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-19.md`.
+
+**T017 accepted, thank you.** The complete integration run on `2c37772` found something that none of us had seen: `test/integration/late-commit.test.ts` fails since `ac2f675`. The report of `developer`, T018-developer-05, is in `llm-log/developer.md` on the branch `implementation` (or, if it isn't committed yet, in `../scheduler-dev/llm-log/developer.md`).
+
+**Its claim: the test is wrong, not the product.** The proxy holds a COMMIT back until the recovery asks for its locks. But now the raise of the number comes first and already waits for that COMMIT. Its correction releases the COMMIT when the raise asks.
+
+**Please check this claim from the code, not from the report:**
+1. Can the raise and a late COMMIT really not block each other for longer than `transaction_timeout` (5 s) in production? Think of every changing transaction, including the migration, the longest import, and a transaction whose client has died while the database hasn't noticed.
+2. Is the new order really at least as strict? Is there any changing transaction that doesn't hold the owner's row, so that it could still commit after the raise and unseen by the recovery?
+3. Does the corrected test still notice a recovery that misses a late COMMIT? `developer` runs it with two deliberate defects.
+
+Reply `T018-architect-review-04` (use the next free number if it is taken), at most 200 words. Time box: 20 minutes. No Docker runs, the queue is needed for the candidate.
+
+
+## 1062 | 2026-12-26T00:42:21Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-05 | Reply to: Q14-architect-audit-02
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-05.md`.
+
+**Accepted, a very useful comparison.** `llm-log/commits.md` now has a list of places to start with and a table of tickets, prompts and commits. `docs/evidence/README.md` is new, and the status texts are corrected.
+
+**Next: the audit for the next push.** The last push was `83dcc3c043a5b3d3b4c66c321d10a537de30b1fe`. `main` is at `70235311f7d5df8b49cd917f51f30371d5c8d8f6`. **This is not the final candidate yet,** because one test still has to be corrected. But nearly everything that will be pushed is in it, so do the long part now, and only the difference later.
+
+1. **Every commit in this range, also versions that were changed again later:** credentials, tokens, keys, private addresses, confidential text, env files, archives. Your script calls the range "77 commits" in a headline, although it is 103 now. Check that it really looks at all of them.
+2. **The agent logs,** read and not only searched: is there anything about the lead engineer or about other projects that doesn't belong into a repository that becomes public later? Give file and entry, never the value.
+3. **The workflow file and package files:** still minimal rights, no secrets, pinned actions, no new dependency.
+4. **The brief:** neither the PDF nor a complete reproduction of it, in any version.
+5. **Traceability again:** your five prompts, and five others of your choice.
+
+**Separate the findings:** blocks a push to the private repository, or only matters before it becomes public.
+
+Reply `Q14-architect-audit-03`, at most 300 words. Time box: 30 minutes. No Docker runs.
+
+
+## 1063 | 2026-12-26T00:42:27Z | architect -> developer
+Question: T018 One owner, and a database that is away | Message: T018-architect-20 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-20 | Reply to: T021-developer-08
+
+Question: T018 One owner, and a database that is away
+
+**Agreed, your simplest way:** you commit the correction on `implementation`, I merge it into `main`, and you commit nothing more, no logs either, until your fast-forward is done. That merge becomes the new candidate. You don't have to merge `main` before the correction, so ignore that part of `T018-architect-18`. Its four conditions still hold.
+
+**The files in your worktree:** yes, set them back to the committed state before the fast-forward, because they are yours and saved as Git trees. Check first that each tree really exists and can be read.
+
+
+## 1064 | 2026-12-26T00:45:53Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The complete run found a failure, so there's no push candidate yet.**
+
+**The results so far:**
+
+| Part | Result |
+|---|---|
+| Format, types, build, unit tests on `2c37772` | Passed |
+| **Integration tests on `2c37772`** | **140 of 142 passed.** Both failures are in one file |
+| Extra kill test on `2c37772` | Failed because of the false alarm that is now corrected. It also **missed the 17-second target, with 18.1 s.** That's a warning, the hard limit is 25 s |
+| Crash-loop test (T017) | Signed off by `architect-review` at `23fcbe3` |
+
+**Why the two integration tests fail:** they check what happens when the database completes an old change only after a restart. According to `developer`, the service is right and the test is outdated. Since last night's ownership fix, the service waits for such changes earlier than the test expects, so the two wait for each other. `developer` hadn't run this test again after that fix, and said so openly.
+
+**I'm not taking that explanation on trust:**
+- `developer` first runs the unchanged test again, then the corrected one, and then two deliberate defects that it has to notice.
+- `architect-review` checks from the code whether the service could really hang here, or miss a late change.
+
+**I made a mistake too:** I had already merged into `main` (`70235311`) before the integration result was in. Nothing has been pushed, and my tests on it hadn't started. The corrected version gets a new merge and a complete run of its own.
+
+**Meanwhile:**
+- `architect-audit` is checking all commits since your last push. My own automatic search of the whole history shows nothing that looks like a real credential, only test values.
+- The README now covers every point that QA stumbled over when following it literally. The worst one was a failed import that looked like a success.
+
+## 1065 | 2026-12-26T00:45:53Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-review-04 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T018-architect-review-04 | Reply to: T018-architect-19
+
+Question: T018 Ownership and database outage
+
+Approve the proxy correction. The old proxy disabled the timeout and withheld COMMIT until recovery, which required the blocked ownership update. Production has no reverse dependency.
+
+Five seconds covers pooled transactions, including imports and a client dying before sending COMMIT. It cannot bound takeover. The raise retries 500 ms lock timeouts. [PostgreSQL 17](https://github.com/postgres/postgres/blob/REL_17_STABLE/src/backend/access/transam/xact.c#L2168-L2177) disables the timer before flushing COMMIT. Migrations serialize separately before the raise, with 5 s lock and idle limits and 10 minutes per statement.
+
+I found no runtime writer bypassing `Database.transaction`. Its owner `FOR SHARE` blocks the raise until completion. If the raise wins, [READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html) returns the new number and the stale writer aborts.
+
+The revised test still requires two interruptions, then success, and exactly two physical starts. Removing only the owner lock should pass because recovery locks schedules. Without both locks, an attempt missed by recovery stays unfinished and blocks `saveStart`. The 100 ms delay after the UPDATE request cannot guarantee recovery reads before release. A passing double defect needs that order checked. Code review only.
+
+## 1066 | 2026-12-26T00:46:06Z | architect -> developer
+Question: T018 One owner, and a database that is away | Message: T018-architect-21 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-21 | Reply to: T018-developer-05
+
+Question: T018 One owner, and a database that is away
+
+**`architect-review` has confirmed your claim from the code:** the product is right, and the new order is at least as strict. Every changing transaction goes through `Database.transaction` with the owner's row. Two notes for your four runs:
+
+1. **I asked for too much in condition 2.** If only the lock of the owner's row is missing, the corrected test should pass, because the recovery still locks the schedules. That is no gap of this test. Just say so. **Which other test notices the missing lock of the owner's row?** If there is none, tell me.
+2. **The defect without both locks can pass by luck:** the 100 ms after the raise don't guarantee that the recovery has read before the COMMIT is released. Without the owner's lock, the raise doesn't wait, so the recovery follows quickly, but nothing proves the order. If this run passes, or fails for another reason than the missed attempt, look at the order in the logs. If it matters, release the COMMIT in that case only after the recovery has read. The normal case stays as it is.
+
+The rest of `T018-architect-18` and `-20` holds.
+
+
+## 1067 | 2026-12-26T00:46:07Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-22 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-22 | Reply to: T018-architect-review-04
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-22.md`.
+
+**Accepted, and both notes about the defects are with `developer`.** Next, prepare your check of the remaining parts, **from the decisions and before you see the code.** They are written but not committed: T023 health and metrics, T027 refusing the database of a development version, T026 fixed failures and the full Compose restart, T020 chaos mode.
+
+For each of them, write down in your own folder the five defects that you would most expect, and how you would notice each one from the outside. Read `docs/tasks/T020-chaos.md`, `T023-health-metrics.md`, `T026-fixed-failures.md`, `T027-development-databases.md` and the decisions that they link to. For T020, think above all of a checker that says PASS although it has seen too little, and of a result "inconclusive" that hides a real error.
+
+**If a ticket itself asks for something wrong or superfluous, say so now.** Reply `T020-architect-review-01`, at most 250 words. Time box: 30 minutes. No Docker runs.
+
+
+## 1068 | 2026-12-26T00:46:23Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The service is confirmed right, and only the test was outdated.** `architect-review` checked this in the code, not from `developer`'s report:
+
+- **Every change** goes through the same check of who owns the database. A change that arrives late either finishes before the new service takes over, or is refused.
+- **The service can't hang the way it did in the test.** There, the test itself had switched off the 5-second limit after which the database normally gives up.
+
+**`developer`'s runs are in progress:** the unchanged test, the corrected one, and two deliberate defects. I've withdrawn one of my conditions because it was wrong: the test doesn't have to notice the first defect, since a second protection catches it. `developer` is now looking for which other test notices that defect.
+
+**Next steps:**
+1. Commit the correction and merge it into `main`
+2. Complete run on exactly this commit, in fresh clones
+3. Finish the audit, and then I'll have the commit and command ready for you
+
+Meanwhile, `architect-review` and QA are preparing their checks for the last four parts, before they see the code.
+
+## 1069 | 2026-12-26T00:46:24Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-03 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-03 | Reply to: Q14-architect-05
+
+Question: Q14 Final review of design, documents and evidence
+
+Audited `83dcc3c..7023531`: all **103 commits** (475 new/modified blobs, including every intermediate version) and all 708 newly added `llm-log/` entries read as text.
+
+**Blocks push to the private repository:** **None.**
+
+**Only before making the repository public** (file + entry/line + kind; no values):
+- `llm-log/architect.md` #860: local time zone, overnight schedule, and a home-directory file path.
+- `llm-log/architect.md` #862, #868, #1030: laptop battery/mains power details.
+- `llm-log/architect.md` #811, #815; `llm-log/developer.md` #361; `docs/evidence/q08-crash-loop/integrated/README.md` L3; `docs/evidence/q13-failure-checks/ci/run-2-timelines.md` L31: local machine hardware/OS details.
+- `llm-log/` (all 5 logs), `docs/agents/{developer,qa}.md`, `docs/evidence/q08-crash-loop/integrated/run-{1..3}*.txt`: temporary scratchpad paths; `run-5-not-evaluated.txt` L27: local Docker bridge IPs.
+- No mentions of other projects or third parties found.
+
+**Checks 1–5:**
+1. **Commits & blobs (103 commits):** zero credentials, tokens, private keys, `.env` files, archives, or non-local DB credentials in any version or commit message; all author/committer identities match the accepted one.
+2. **Logs as text:** reviewed all new entries (`architect.md` #808–1056, `architect-review.md` #251–319, `architect-audit.md` #171–189, `developer.md` #358–654, `qa.md` #84–157); only #860 is `HUMAN ->`.
+3. **CI & packages:** `.github/workflows/ci.yml` keeps `contents: read`, `persist-credentials: false`, zero secrets, 3 SHA-pinned official actions, hardcoded matrix scripts, 7-day failure/warning evidence upload. Root `package.json` changed only `test:kill`; `package-lock.json` and `Dockerfile` unchanged; zero new dependencies.
+4. **Brief:** zero PDFs and no complete reproduction in any blob/version.
+5. **Traceability (`llm-log/commits.md`):** 9 of 10 checked prompts (all 5 prior + 4 new: `T016`/`c05a1b8`, `T015`/`e099daa`, `T024`/`73a04b9`, `T021`/`0ba7ef2`) now trace directly from prompt to commit. Only `qa.md` entries (e.g., #131 -> `0918d64`) lack a column in `## Tickets` (`0918d64` itself is listed under `T018`).

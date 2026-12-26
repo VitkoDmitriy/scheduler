@@ -729,6 +729,19 @@ Each commit begins with the number of its ticket. The numbers are entries of the
 | T025 | 787 | 297 to 302, 304 to 307, 331, 388 | `e1ecf57`, `7d62b16` |
 <!-- tickets:end -->
 
+**What QA found.** `qa` tested the service only from the outside, without reading its code first. It saw no broken execution guarantee. Its reports are in [architect.md](architect.md), its own steps in [qa.md](qa.md).
+
+| Report | Finding | Correction |
+|---|---|---|
+| 598 | The kill test could overlook work given up and wrong due times | `02ba80c` |
+| 785 | Refused cron expressions got a contradictory message, and the README had no first steps | `d8be9fe`, `2117113` |
+| 893 | The README said that a resumed run starts at once | `cfd772e` |
+| 914 | The README didn't say how to read the output of a command | `50570dc` |
+| 949 | Unknown addresses gave 404 instead of 503 while another service was the owner | `0918d64` |
+| 1050 | The README had several gaps when followed literally. The worst: a failed import looked like a success | `f63449b` |
+
+The reports 694, 726 and 992 found nothing to correct.
+
 ## Cumulative complexity
 
 What we have to build, and which engine could take it over. Looked at again after every decision that adds to it. The findings that reopen Q06 are in [DESIGN.md](../docs/decisions/q06-engine.md#when-we-would-decide-again).
