@@ -12653,3 +12653,23 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 2. **Search all integration tests for the same weakness:** an exact number, order or duration where a correct service may also do something else, on a slower machine with two processors. That includes GitHub. List only cases that you can explain with a concrete sequence, with file and line.
 
 Reply `T007-architect-review-03` (or the next free number), at most 300 words. Time box: 40 minutes. No Docker runs.
+
+## 329 | 2026-12-26T01:06:26Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T007-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T007-architect-review-03 | Reply to: T018-architect-26
+
+Question: T018 Ownership and database outage
+
+Yes. At `95d3851`, `isolation.test.ts:144` stops the first helper. The second can exit before the first acts on SIGKILL. [kill(2)](https://man7.org/linux/man-pages/man2/kill.2.html) sends the signal without waiting for exit. `killer.ts:23–35` waits only for its own helper. `clean-up.ts:54–58,87–89,98–103,135` correctly retries while a same-UID process still appears live. Log lines 143 and 150 show the hang and one process at +5.511 s, without identifying it. At :177 require at least two clean-ups before the first command, then both command shells. Extra retries can also exceed :174’s 8 s.
+
+I reviewed all 22 integration files without Docker. These are possible false alarms in `test/integration/*.test.ts`.
+
+- `isolation:206`, `delete:247–251` sample a neighbour or blocker between exit and saving. A place can already be free during `ended_not_saved`.
+- `ownership:186–188` reads the end line before the shell exits. History can still say running.
+- `output:120–121,231,237` a detached child’s inherited pipes can remain open beyond 100 ms. Polling every 100 ms can miss the entire unsaved interval. Descheduling before the first timestamp can add 90 ms to measured runtime.
+- `stop:84–97` a launched shell can write both lines after the snapshot. Likewise `pause:302,411`, `slow-database:95` allow only 300 ms to its first line.
+- `slow-database:104–110` a running snapshot can arrive after the one-second cutoff.
+- `retries:189` acceptance at +2,990 ms and logging 20 ms later cross the interval.
+- `places:208` a delayed clean-up frees both places before one look. Shell b can write before a despite ordered selection.
+- `request-keys:45–48` if the first insert remains uncommitted for over 500 ms, a contender can hit the lock timeout and return 503.
