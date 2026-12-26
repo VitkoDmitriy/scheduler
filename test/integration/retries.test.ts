@@ -66,6 +66,8 @@ describe('retries', { concurrency: true }, () => {
         occurrence = await readOccurrence(project, id, first);
         return occurrence?.waiting?.for === 'retry';
       };
+      // Prepared, because the kill and the restart have to come before the retry.
+      const kill = await project.prepareQuickKill();
       await waitUntil('the first failure', isWaitingForRetry, INTERVAL_MS + 30_000);
       const planned = Date.parse(occurrence.attempts[0].endedAt) + 10_000;
       const expected = {
@@ -78,8 +80,8 @@ describe('retries', { concurrency: true }, () => {
       assert.deepEqual(occurrence.waiting, expected);
       assert.equal(occurrence.state, 'waiting');
       await sleep(1_000);
-      await project.kill();
-      await startAgain(project);
+      await kill();
+      await project.waitForHealth(200);
       const isWaiting = await isWaitingForRetry();
       assert.ok(Date.now() < planned, 'inconclusive: the restart took too long');
       assert.ok(isWaiting);

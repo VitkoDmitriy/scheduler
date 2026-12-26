@@ -229,12 +229,13 @@ describe('cron', { concurrency: true }, () => {
       }
       const running = ['early-1', 'early-2', 'late-1', 'late-2', 'between'];
       const assertStarts = async (dueTimes: number[]) => {
-        for (const ledger of running) {
-          const starts = await readStarts(project, ledger);
+        // At the same time, because the restarts have to fit into one minute.
+        const all = await Promise.all(running.map((ledger) => readStarts(project, ledger)));
+        for (const [index, starts] of all.entries()) {
           assert.deepEqual(
             starts.map(({ dueTime }) => dueTime),
             dueTimes.map(iso),
-            ledger,
+            running[index],
           );
         }
       };

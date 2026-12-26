@@ -141,13 +141,11 @@ describe('commands that cannot be started', () => {
   });
 
   test('while processes are short, a start waits, and then the command runs once', async () => {
-    const schedule = await project.createSchedule({
-      command: `${NOTE}short`,
-      intervalSeconds: 4,
-    });
     await project.limitProcesses(5);
+    let schedule: Json;
     let entry: Json;
     try {
+      schedule = await project.createSchedule({ command: `${NOTE}short`, intervalSeconds: 4 });
       const entries = await historyOnce(schedule.id, 'the reason', (all) => {
         return all[0]?.waiting?.reason === 'cannot_be_started';
       });

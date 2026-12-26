@@ -452,17 +452,13 @@ describe('pause and resume', { concurrency: true }, () => {
         return { status, ...body.error };
       };
       // This one has begun, and waits for a lock until the service gives up.
-      const held = project.sql(
-        `begin; select from schedules where id = '${id}' for update; select pg_sleep(4); commit`,
+      const release = await project.holdTransaction(
+        `select from schedules where id = '${id}' for update`,
       );
-      await waitUntil('the schedule is locked', async () => {
-        const sleeping = `select count(*) from pg_stat_activity where wait_event = 'PgSleep'`;
-        return (await project.sql(sleeping)) === '1';
-      });
       const unconfirmed = await pause();
       assert.deepEqual([unconfirmed.status, unconfirmed.code], [503, 'database_unavailable']);
       assert.match(unconfirmed.message, /unknown whether it was saved/);
-      await held;
+      await release();
 
       // This one is refused before it begins, so it must not claim that anything is unknown.
       await project.compose('stop', '--timeout', '5', 'db');

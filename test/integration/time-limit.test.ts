@@ -91,12 +91,19 @@ describe('time limit', () => {
   test('an end before the limit that is noticed after it is no time limit', async () => {
     // Holds up the service from before the end of the command until after its limit.
     const holdUp = `
+      touch /data/holder-is-there
       for exe in /proc/[0-9]*/exe; do
         case "$(readlink "$exe")" in */node) node="$(echo "$exe" | cut -d / -f 3)";; esac
       done
       while ! [ -s /data/held-up ]; do sleep 0.02; done
       sleep 1.9; kill -STOP "$node"; date +%s%3N; sleep 1.5; date +%s%3N; kill -CONT "$node"`;
     const heldUp = project.compose('exec', '-T', 'scheduler', '/bin/sh', '-c', holdUp);
+    await waitUntil('the holder is there', async () =>
+      project.readLedger('holder-is-there').then(
+        () => true,
+        () => false,
+      ),
+    );
     // What it leaves behind lets the kill at the limit work.
     const { id } = await project.createSchedule({
       command: `sleep 600 & date +%s%3N >> /data/held-up; sleep 2.5; date +%s%3N >> /data/held-up
@@ -130,28 +137,22 @@ describe('time limit', () => {
         intervalSeconds: 1,
         timeLimitSeconds: 5,
       });
+    // The first helper of each of the two users stops itself, and nobody continues it. It finds out by
+    // itself who they are: until the time limit, there is no time for a command of Docker.
+    await replaceShell(`#!/bin/dash
+user="$(id -u)"
+case "$*" in *'kill -9 -1'*)
+  if grep -qs "^$user " /data/kill-hangs /data/kill-late; then
+    test -e "/data/kill-hung-$user" || { touch "/data/kill-hung-$user"; kill -STOP $$; }
+  fi;;
+esac
+exec /bin/dash "$@"
+`);
     const [endless, late] = await Promise.all([
       create('kill-hangs', 'while true; do sleep 1; done'),
       create('kill-late', `${goOn} sleep 8`),
     ]);
     const readStarts = (name: string) => project.readLedger(name).catch(() => []);
-    await waitUntil('both have started', async () => {
-      const starts = await Promise.all([readStarts('kill-hangs'), readStarts('kill-late')]);
-      return starts.every(({ length }) => length > 0);
-    });
-    const [[[one = ''] = []], [[other = ''] = []]] = await Promise.all([
-      project.readLedger('kill-hangs'),
-      project.readLedger('kill-late'),
-    ]);
-    // The first helper of each of the two users stops itself, and nobody continues it.
-    const shell = `#!/bin/dash
-user="$(id -u)"
-case "$user $*" in ${one}*'kill -9 -1'*|${other}*'kill -9 -1'*)
-  test -e "/data/kill-hung-$user" || { touch "/data/kill-hung-$user"; kill -STOP $$; };;
-esac
-exec /bin/dash "$@"
-`;
-    await replaceShell(shell);
 
     /** What was shown about the second one, and when it was asked for. */
     const shown: { askedAt: number; state: string }[] = [];
@@ -193,24 +194,24 @@ exec /bin/dash "$@"
   });
 
   test('a command that ends while its helper is on the way has not been ended by the service', async () => {
+    // The helper starts at the limit. It arrives just after the command has killed itself, and finds
+    // only what was left behind.
+    await replaceShell(`#!/bin/dash
+case "$*" in *'kill -9 -1'*)
+  read -r user process < /data/on-the-way
+  if [ "$(id -u)" = "$user" ] && ! [ -e /data/helper-came ]; then
+    touch /data/helper-came
+    while grep -q '^State:.*[RSD] ' "/proc/$process/status"; do sleep 0.01; done
+    touch /data/helper-went-on
+  fi;;
+esac
+exec /bin/dash "$@"
+`);
     const { id } = await project.createSchedule({
       command: `echo "$(id -u) $$" >> /data/on-the-way; (while true; do sleep 0.1; done) & sleep 7; kill -9 $$`,
       intervalSeconds: 1,
       timeLimitSeconds: 5,
     });
-    const readStarts = () => project.readLedger('on-the-way').catch(() => []);
-    await waitUntil('the start', async () => (await readStarts()).length > 0);
-    const [[user = '', processId = ''] = []] = await readStarts();
-    // The helper starts at the limit. It arrives just after the command has killed itself, and finds
-    // only what was left behind.
-    await replaceShell(`#!/bin/dash
-case "$(id -u) $*" in ${user}*'kill -9 -1'*)
-  test -e /data/helper-came || { touch /data/helper-came
-    while grep -q '^State:.*[RSD] ' /proc/${processId}/status; do sleep 0.01; done
-    touch /data/helper-went-on; };;
-esac
-exec /bin/dash "$@"
-`);
     const { state, attempts } = await firstEnd(id);
     await project.compose('exec', '-T', 'scheduler', 'ls', '/data/helper-went-on');
     const [first] = attempts;
@@ -221,14 +222,18 @@ exec /bin/dash "$@"
 
   test('after a kill of the service, the new attempt has the full time limit again', async () => {
     const { id } = await project.createSchedule({
-      command: 'echo start >> /data/full-limit; sleep 7; echo end >> /data/full-limit',
+      command: 'echo start >> /data/full-limit; sleep 11; echo end >> /data/full-limit',
       intervalSeconds: 20,
-      timeLimitSeconds: 8,
+      timeLimitSeconds: 12,
     });
+    // Asks only the service: the kill has to come before the end.
+    let startedAt = NaN;
     await waitUntil('the start', async () => {
-      return (await project.readLedger('full-limit').catch(() => [])).length === 1;
+      const [entry] = await project.history(id);
+      startedAt = Date.parse(entry?.attempts[0]?.startedAt);
+      return entry?.state === 'running';
     });
-    await sleep(4_000);
+    await sleep(startedAt + 4_000 - Date.now());
     await project.kill();
     const { length } = await project.readLedger('full-limit');
     assert.equal(length, 1, 'inconclusive: it had already ended');
@@ -240,9 +245,9 @@ exec /bin/dash "$@"
     const [interrupted, completed] = attempts;
     assert.equal(interrupted.state, 'interrupted');
     assert.equal(interrupted.reason, 'interrupted_cause_unknown');
-    assert.deepEqual(interrupted.timeLimit, { seconds: 8, reached: null, killed: null });
+    assert.deepEqual(interrupted.timeLimit, { seconds: 12, reached: null, killed: null });
     assert.equal(completed.state, 'succeeded');
     const total = Date.parse(completed.endedAt) - Date.parse(interrupted.startedAt);
-    assert.ok(total > 10_500, `both attempts together took ${total} ms, more than one limit`);
+    assert.ok(total > 14_500, `both attempts together took ${total} ms, more than one limit`);
   });
 });

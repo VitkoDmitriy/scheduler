@@ -253,13 +253,11 @@ describe('delete', { concurrency: true }, () => {
     });
 
     test('a start that could not be launched is never launched', async () => {
-      const { id } = await project.createSchedule({
-        command: NOTE,
-        intervalSeconds: 4,
-        env: { LEDGER: 'short' },
-      });
       await project.limitProcesses(5);
+      let id = '';
       try {
+        const settings = { command: NOTE, intervalSeconds: 4, env: { LEDGER: 'short' } };
+        ({ id } = await project.createSchedule(settings));
         await waitUntil('the reason', async () => {
           return (await findOldest(project, id))?.waiting?.reason === 'cannot_be_started';
         });

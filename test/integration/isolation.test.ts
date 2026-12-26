@@ -89,7 +89,9 @@ describe('commands are kept apart', () => {
 
   test('a clean-up that cannot be confirmed is shown, and goes on by itself later', async () => {
     const { id } = await project.createSchedule({
-      command: 'echo "$SCHEDULER_DUE_TIME" >> /data/blocked; sleep 1.5',
+      // The first one ends when processes become short, because then it cannot start `sleep` any more.
+      command: `echo "$SCHEDULER_DUE_TIME" >> /data/blocked
+        [ -e /data/blocked-once ] && exit; touch /data/blocked-once; while true; do sleep 0.05; done`,
       intervalSeconds: 1,
     });
     const readBlocked = async () => (await project.get(`/schedules/${id}`)).body.blocked;

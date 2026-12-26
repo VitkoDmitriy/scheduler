@@ -52,6 +52,7 @@ describe('docker compose down and up', () => {
       return (await newest(held.id))?.waiting?.for === 'retry';
     });
     await project.post(`/schedules/${held.id}/pause`, undefined);
+    const container = (await project.compose('ps', '--quiet', 'scheduler')).trim();
     // The long one fails in its second run. That is its first failure, so its retry has to follow.
     // The failed one begins together with them, so that its retry is still far away.
     const [failed, short, long] = await Promise.all([
@@ -65,7 +66,7 @@ describe('docker compose down and up', () => {
       const isRetryPlanned = (await newest(failed.id))?.waiting?.for === 'retry';
       return isRetryPlanned && entries.every((entry) => entry?.state === 'running');
     });
-    const container = (await project.compose('ps', '--quiet', 'scheduler')).trim();
+    // From here to the end of the service, only the service is asked: the retry is near.
     const schedulesBefore = await listSchedules();
     const before = await readHistories(all);
 
@@ -75,8 +76,8 @@ describe('docker compose down and up', () => {
     assert.ok(left > CUT_OFF_MS + 3_000, `inconclusive: it would end by itself after ${left} ms`);
     const isUndisturbed = before.get(regular.id)?.every(({ type }) => type === 'occurrence');
     assert.ok(isUndisturbed, 'inconclusive: there is a gap already');
-    const startsBefore = (await readStarts('failed')).length;
-    assert.equal(startsBefore, 1, 'inconclusive: the retry has come already');
+    const { attempts: attemptsBefore } = before.get(failed.id)?.at(-1);
+    assert.equal(attemptsBefore.length, 1, 'inconclusive: the retry has come already');
     await project.compose('down');
     await sleep(downAt + 3 * INTERVAL_MS - Date.now());
     // The service is there first and has to wait for its database.

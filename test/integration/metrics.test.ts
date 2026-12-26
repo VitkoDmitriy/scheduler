@@ -109,11 +109,11 @@ describe('health and metrics', () => {
     assert.equal((await project.get('/healthz')).status, 200);
     await waitForStarts('failure', 2);
     for (const { id } of [success, failure, missing]) await pause(id);
-    const hanging = await create({
-      command: 'echo x >> /data/limit; sleep 60',
-      timeLimitSeconds: 1,
+    const hanging = await create({ command: 'sleep 60', timeLimitSeconds: 1, intervalSeconds: 3 });
+    // Asks only the service, so that the pause comes before the next due time.
+    await waitUntil('its start', async () => {
+      return (await project.history(hanging.id))[0]?.attempts?.[0]?.startedAt != null;
     });
-    await waitForStarts('limit', 1);
     await pause(hanging.id);
     // The resume skips what has passed meanwhile, and that is counted too.
     await sleep(2_500);
@@ -140,7 +140,10 @@ describe('health and metrics', () => {
   test('waiting work while all places are taken, and a recovery after a kill', async () => {
     const long = await Promise.all(
       ['a', 'b'].map((name) =>
-        create({ command: `echo x >> /data/long-${name}; sleep 6; exec true`, intervalSeconds: 2 }),
+        create({
+          command: `echo x >> /data/long-${name}; until [ -e /data/long-end ]; do sleep 0.05; done`,
+          intervalSeconds: 2,
+        }),
       ),
     );
     await Promise.all(['a', 'b'].map((name) => waitForStarts(`long-${name}`, 1)));
@@ -162,6 +165,7 @@ describe('health and metrics', () => {
     for (const { id } of [...long, waiting]) await pause(id);
     const after = await read();
     assert.equal(after['attempts{outcome=interrupted}'], 2);
+    await project.giveSign('long-end');
     await waitUntil('nothing runs', async () => (await read())['places_taken'] === 0);
     const settled = await read();
     assert.equal(settled['waiting_occurrences'], 0);
@@ -227,8 +231,12 @@ describe('health and metrics', () => {
   test('a schedule that waits after interruptions, and the age of its work', async () => {
     const { id } = await create({ command: 'echo x >> /data/interrupted; sleep 60' });
     for (const count of [1, 2, 3]) {
-      await waitForStarts('interrupted', count);
-      await project.killService();
+      // Prepared, because the last wait takes only 5 s from the start of the service.
+      const [kill] = await Promise.all([
+        project.prepareQuickKill(),
+        waitForStarts('interrupted', count),
+      ]);
+      await kill();
       await project.waitForHealth(200);
     }
     const metrics = await read();
@@ -244,7 +252,10 @@ describe('health and metrics', () => {
   });
 
   test('a blocked schedule', async () => {
-    const { id } = await create({ command: 'echo x >> /data/blocked; sleep 1.5' });
+    // It ends when processes become short, because then it cannot start `sleep` any more.
+    const { id } = await create({
+      command: 'echo x >> /data/blocked; while true; do sleep 0.05; done',
+    });
     await waitForStarts('blocked', 1);
     await project.limitProcesses(5);
     try {
