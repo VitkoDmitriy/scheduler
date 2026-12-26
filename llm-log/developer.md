@@ -8088,3 +8088,32 @@ The proxy releases the held COMMIT only after the database has refused the next 
 | Without `for share` on the owner's row | Fails: `commit held, taken over, commit released` |
 
 The reader of the messages was checked on its own with 2,701 ways to split the same data: 0 wrong.
+
+## 699 | 2026-12-26T01:13:06Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-09 | Reply to: -
+
+Reply to: T018-architect-11
+
+**The four points of the code review: DONE**
+Commit: 81fe71b790ef73a41c31f1a47998c4a7f7ae3cf7
+
+1. **Open pipes (`output.ts`):** whatever was opened is closed if a later step fails. With a preparation that always fails, open descriptors every 3 s:
+
+   | Code | Descriptors | Failed launches |
+   |---|---|---|
+   | Before | 40, 58, 76, 92, 110, 128 | 102 |
+   | Now | 28, 28, 28, 26, 26, 26 | 108 |
+2. **Texts (`reasons.ts`):** "no result was saved before the service ended", "it waits after interruptions", "the launch is not confirmed".
+3. **Start with 20,000 cron schedules with a time zone, half a processor.** Only the needed fields are read now. The figures are the whole time until the service is ready, so the transaction itself is shorter:
+
+   | Situation | Before | Now |
+   |---|---|---|
+   | Nothing has changed (two starts) | 2,750 and 2,745 ms | 2,475 and 2,387 ms |
+   | All due times have to be renewed | 2,868 ms | 2,634 ms |
+
+   No try has failed. That is about half of the 5 s, so **I haven't given this transaction more time.** One run each on this machine, a slower one was not measured.
+4. **Comments:** "provisional" is gone, and `parse` promises only the first wrong fields. One comment in `database.ts` was 140 characters wide and is wrapped now.
+
+**Tests:** output, slow-database and launch 19 of 19; crash-loop, start and cron 16 of 16. After that run, only the wrapped comment was added. Format, types and 98 unit tests on this commit: passed.
