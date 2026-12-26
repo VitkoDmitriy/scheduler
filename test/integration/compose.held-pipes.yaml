@@ -1,0 +1,15 @@
+# Preparing the output of a command waits for the sign of a test, so that something can happen between
+# the decision to start it and its launch. It notes when it goes on. Only for the tests.
+services:
+  scheduler:
+    configs:
+      - source: mkfifo
+        target: /usr/local/bin/mkfifo
+        mode: 0755
+configs:
+  mkfifo:
+    content: |
+      #!/bin/sh
+      until [ -e /data/prepared ]; do sleep 0.02; done
+      date +%s%3N >> /data/preparations
+      exec /usr/bin/mkfifo "$$@"

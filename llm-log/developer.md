@@ -11589,3 +11589,324 @@ Commit: 223490a83381ff8240e755c79a830ce49363872f
 
 The complete suite has not run on this commit.
 Open: none
+
+## 980 | 2026-12-26T05:18:41Z | developer -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All three points are corrected in one commit, ready for `architect-review`: `223490a83381ff8240e755c79a830ce49363872f`** (report T021-developer-24). Only tests have changed.
+
+1. **`runs.test.ts:113`:** exactly the first occurrence seen must be running, as the newest entry and with exactly one attempt.
+2. **`places.test.ts:165–188`:** while the three newcomers wait for a place, each must have an empty `attempts`.
+3. **`delaying-proxy.ts`:** the proxy collects a request until the database answers and searches in all of it. That's slightly more than you asked for: some conditions need two words from the same request, and those can also arrive in different pieces.
+
+**Verification**
+- **Unchanged service:** `runs`, `places`, `stop`, `pause`, `slow-database` and `delete` all pass, 43 of 43. That includes every file that uses this proxy.
+- **Points 1 and 2:** the old tests passed with the defects from the review; the new ones fail with a clear message.
+- **Point 3:** with requests in pieces of 7 bytes, the old proxy never held anything back, and the stop test gave up after 60 s. Now it passes, and so do the six other tests that rely on the proxy.
+
+**Two limits remain:**
+- **`places.test.ts:116`:** the new check covers the three newcomers in its own test. In the test at `:116` itself, an attempt that's saved too early and starts later would still pass.
+- **`runs.test.ts`:** if the first occurrence disappeared before the test ever saw it, the test couldn't know.
+
+The complete suite hasn't run on this commit. Nothing of mine is running, and nothing else is open on my side.
+
+## 981 | 2026-12-26T06:13:39Z | SYSTEM -> developer
+Question: Q13 Failure checks and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 982 | 2026-12-26T07:17:34Z | architect -> developer
+Question: Q13 Failure checks and CI | Message: Q13-architect-10 | Model: unknown
+
+From: architect | To: developer | Message: Q13-architect-10 | Reply to: -
+
+Question: Q13 Failure checks and CI
+
+**The third GitHub run, `c6d4ed2`, has failed: 158 of 160 integration tests.** The evidence is unpacked in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3/` (read only; your own files elsewhere): the output of the tests in `test-integration.log` and one log of the service for each project. `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci3show.py FILE FROM TO` prints a part of one in order.
+
+1. `output.test.ts:214`: gave up after 60 s waiting for the retry, line 270.
+2. `ownership.test.ts:459`: "started at 1798268367416" (06:59:27.416 UTC), not after the ownership was restored. Probably `scheduler-test-2d74dff3`.
+
+**The lead engineer treats both as possible faults of the service until evidence says otherwise,** and asks in particular whether the second one touches the open 2 s after a takeover, or a normal restart of a single instance. That would block the release.
+
+**Your task, independently of the others:**
+1. For each failure, the real order of events with times, from the logs. Fault of the service, or of the test? Say what is proven and what is only likely.
+2. Reproduce each one before you correct anything, with the delay from the last slow run if needed.
+3. **Is the machine of GitHub too busy?** Its run took 614 s, here it takes 395 s. We run 4 files at once, and in each one several projects. Would 2 files at once, or two separate jobs on GitHub, be the simplest solution? Use evidence that we have already.
+
+**Correct nothing in `src` before I have answered.** A test you may correct once its cause is proven. No skipped tests, no retries, no weaker assertions. New features are frozen. Send me the first cause as soon as you have it, at the latest after 20 minutes. The lock for measurements is free.
+
+## 983 | 2026-12-26T07:17:37Z | developer -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'm starting with the evidence, read only. Nothing in `src` changes before you answer.
+
+## 984 | 2026-12-26T07:17:59Z | developer -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Not `scheduler-test-2d74dff3`: its requests belong to the group "while the service itself is held up". I'm looking for the right project for each failure from the requests.
+
+## 985 | 2026-12-26T07:18:44Z | architect -> developer
+Question: Q13 Failure checks and CI | Message: Q13-architect-12 | Model: unknown
+
+From: architect | To: developer | Message: Q13-architect-12 | Reply to: Q13-architect-10
+
+Question: Q13 Failure checks and CI
+
+**I have read the logs myself. Compare this with your own result before you agree. If you see it differently, say so at once.**
+
+**`ownership.test.ts:459`, project `scheduler-test-1c79c119`** (not `2d74dff3`, that was my mistake):
+
+| UTC | |
+|---|---|
+| 06:59:22.4 | last look of the test: the start is saved, the output is being prepared (5 s) |
+| 06:59:27.416 | the command starts. The service has its lock |
+| 06:59:33.270 | only now is the lock taken away. `takeLockAway` had needed about 11 s |
+| 06:59:42.849 | the service has it again |
+
+So the loss came 5.9 s after the launch, and the service did nothing wrong. **The test never tested its case.**
+
+**`output.test.ts:214`, project `6a0e5e73`:** due at 06:58:57 with an interval of 20 s. The first command only ended after about 06:59:09, so the retry was planned for about 06:59:20 or later, after the next due time at 06:59:17. That one was owed then and started directly after the retry. Both commands end at once, because the sign is there already. So the file jumps from 1 to 3 lines between two looks, and `length === 2` is never seen. **The starts themselves are not in the log, so this is likely, not proven. Please reproduce it.**
+
+**Corrections, once you agree:**
+1. `ownership`: prepare everything slow before the start of the command, so that a single step takes the lock away within the 5 s (`prepareLoss`). Afterwards the test has to **show** that the loss came before the launch, otherwise "inconclusive" and red. If the 5 s are too short for GitHub, the preparation may wait for a sign of the test instead of a fixed time. That is better than a longer time.
+2. `output`: at least two starts, and **the second one has the same key as the first**. That is stricter than before.
+3. **Search all integration tests for both patterns:** an exact number of lines that can be jumped over, and a fixed time of the service in which commands of Docker have to fit. Correct those that can really fail.
+
+**The load:** at 06:59:30, right between both failures, 16 projects were running at the same time. Please build this, if nothing speaks against it: **two integration jobs on GitHub, each with half of the files** (`--test-shard`) **and 2 files at once.** Locally everything stays as it is, for example through two variables in the npm script with today's values as defaults. `npm run test:all` still runs everything, and both halves together have to be all 160 tests. Show that by counting. No new permissions and no other changes in the workflow.
+
+One commit for each cause. Send me the first commits as soon as they pass with the targeted tests, with and without the delay. I want an intermediate candidate as early as possible, so don't wait for the complete suite.
+
+## 986 | 2026-12-26T07:20:56Z | developer -> architect
+Question: Q13 Failure checks and CI | Message: Q13-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: Q13-developer-02 | Reply to: -
+
+Q13 First result: both failures are faults of the tests, not of the service. I read the logs on my own and come to the same order as you.
+
+**`ownership.test.ts:459`, project `1c79c119`. Proven by the logs:**
+
+| UTC | Event | Source |
+|---|---|---|
+| 06:59:22.445 | Last look of the test. Afterwards it calls `takeLockAway`, which needs at least three commands of Docker one after the other | service |
+| 06:59:27.416 | The command starts, 5 s after its start was saved (`mkfifo` is slowed down by 5 s) | the command itself |
+| 06:59:33.270 | The connection with the lock is cut. The first loss in the whole log | service |
+| 06:59:42.849 | "still the owner", 9.6 s after the loss | service |
+
+- Until 06:59:33.270 the service held the lock on a connection that worked, and only one process of the service ever ran in this project. So nothing was started without the lock. **It touches neither the open 2 s after a takeover nor a restart:** there was neither of them.
+- The test compares with a moment after its `sleep(6_000)`, so it had to fail as soon as `takeLockAway` took longer than the 5 s.
+- **A second danger in the same test, not in your table:** the service gives up after 10 s without the lock and ends, correctly. Here it had it back after 9.6 s, because `sleep(6_000)` and one more command of Docker come in between. With 0.4 s more, the test would have failed for that reason. I correct both.
+
+**`output.test.ts:214`, project `6a0e5e73`.** Proven: the due time 06:58:57.025, the interval of 20 s, the test saw the end only after 06:59:09.4, and its last read of the history (06:59:12.385) showed the planned retry correctly. Calculated from this: retry between 06:59:19.4 and 06:59:20, next due time 06:59:17.025, so already owed when the retry ended. Likely, not proven: the file jumped from 1 to 3 lines. I am reproducing it now.
+
+Nothing in `src` is changed.
+
+## 987 | 2026-12-26T07:20:42Z | developer -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'm logging the agreement now, so you have it before the corrections.
+
+## 988 | 2026-12-26T07:22:00Z | developer -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Several spots can really fail on a slow machine, not only these two. First I'm reproducing both failures with the old tests, with every Docker command slowed down.
+
+## 989 | 2026-12-26T07:23:29Z | developer -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While the replay runs, I'm checking its result file and reading the remaining tests that depend on fixed service times.
+
+## 990 | 2026-12-26T07:23:43Z | developer -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the first two corrections, `ownership` and `output`. I'm editing copies in my scratch folder, so each commit gets only its own cause.
+
+## 991 | 2026-12-26T07:25:09Z | developer -> HUMAN
+Question: Q13 Failure checks and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that runs: the CI split, starting with evidence about the load from the GitHub logs we already have.
+
+## 992 | 2026-12-26T07:25:08Z | architect -> developer
+Question: Q13 Failure checks and CI | Message: Q13-architect-14 | Model: unknown
+
+From: architect | To: developer | Message: Q13-architect-14 | Reply to: Q13-developer-02
+
+Question: Q13 Failure checks and CI
+
+**`architect-review` agrees with both causes.** Two additions:
+1. **`output`:** besides the same key, also require both attempts in the history of this occurrence, so that a repeat of something else can't pass.
+2. **Its list of tests in which a slow command of Docker has to fit into a fixed time:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-q13-11/windows.md`. Compare it with yours. **Correct now only what can really fail on GitHub.** For the rest, one line on why not. Whatever ends as "inconclusive" and red on a slow machine counts as failing.
+
+Time counts: the first push candidate should contain both corrections and the split into two jobs. The other places can follow in the next one. When do you expect the first three commits?
+
+## 993 | 2026-12-26T07:26:16Z | developer -> architect
+Question: Q13 Failure checks and CI | Message: Q13-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: Q13-developer-03 | Reply to: -
+
+Q13 Answer to Q13-architect-14, and the reproduction
+
+**The first three commits: about 07:40 UTC,** if the runs with the deliberate defects pass. All three are written, format, types and unit tests pass, the container runs are going on. The other places follow after that, in a commit of their own.
+
+**Both failures are reproduced** with the old tests and every command of Docker 3 s late (without the delay they pass):
+- `ownership`: the same assertion fails, "started at …".
+- `output`: now proven, not only likely. The file had 1 line at 07:23:06.125 and 3 lines at 07:23:09.354. The retry noted its start at 07:23:06.656 and the next due time at 07:23:06.672, so 2 lines existed for 16 ms.
+
+**What the corrected tests do:**
+1. `ownership`: the preparation waits for a sign of the test. The test gives it only after the service has reported the loss. The lock comes back by itself after 5 s, so no command of Docker has to be in time any more. Afterwards the test compares the times that the service and the preparation noted: loss, then preparation finished, then lock back. Otherwise "inconclusive". The test with the stop in the same group works the same way. In "stopped meanwhile", the lock also comes back by itself, because three commands of Docker had to fit into 10 s.
+2. `output`: at least two starts, both with the key of this due time, and the history of this occurrence has exactly the attempts `first` and `retry`. The test after it (`killed`) had the same weakness and is corrected as well.
+3. CI: two jobs, `--test-shard=1/2` and `2/2`, 2 files at once. Counted: 89 and 71 tests, together exactly the 160 of the complete run, none twice, none missing.
+
+**The load, from the logs of this run:** 16 projects at once from 06:59:30 to 07:00:00, 12 in the half-minutes before and after, 3 to 11 otherwise. Both failures were between 06:59 and 07:00:15. So your suspicion is supported by the figures. Commands of Docker needed about 3.5 s each at that time.
+
+## 994 | 2026-12-26T07:26:04Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The halves have 89 and 71 tests. Together they are exactly the same 160 as before, each exactly once. I'm logging my answer about the timing and comparing the reviewer's list with mine.
+
+## 995 | 2026-12-26T07:27:31Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+27 of 27 pass without the delay. While the delayed run and the defects go on, I'm writing the next round for the spots that can really fail.
+
+## 996 | 2026-12-26T07:28:50Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first correction round is still in the delayed run. After that come the defects. I'll go on as soon as it ends: first the commits for `ownership`, `output` and the two CI jobs, then the other 13 test files, whose corrections are written and pass the format, type and unit checks.
+
+## 997 | 2026-12-26T07:32:32Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-25 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-25 | Reply to: -
+
+T021 Correction after the third GitHub run: `ownership.test.ts:459`
+Commit: f518ab6adae5e63e05d7000f8f61efade50b68db
+Only tests. Cause, order of events and reproduction: Q13-developer-02 and -03.
+
+- The preparation of the output waits for a sign instead of 5 s (`compose.held-pipes.yaml` replaces `compose.slow-pipes.yaml`). The test gives the sign as soon as the service has reported the loss, or the stop. No command of Docker has to be in time.
+- The lock comes back by itself after 5 s. The old test needed one more command for that, within the 10 s after which the service rightly gives up. On GitHub it was back after 9.6 s.
+- Afterwards the test compares times that the service and the preparation noted: loss, preparation finished, lock back. Otherwise it says "inconclusive" and fails.
+- The start has to come after the moment at which **the service** noted that the lock is back. Before, it was a moment of the test. Every due time may start only once. The old test also failed if the next due time had come before its last look.
+- "stopped meanwhile" had the same weakness and is corrected in the same way.
+
+Tests: `ownership` 17 of 17 without the delay. The three corrected tests pass with every command of Docker 3 s late, where the old one failed with the same message as on GitHub.
+Deliberate defects, each noticed: launch without asking for the lock ("started 5096 ms too early"), launch during a stop ("started 304 ms too early"), a stop that is noted only once ("stopped meanwhile" fails).
+Open: none. The complete suite has not run on this commit.
+
+## 998 | 2026-12-26T07:32:34Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`ownership` is committed. The deleted `compose.slow-pipes.yaml` is still in the folder as a leftover; I'm removing it once it matches the version in git.
+
+## 999 | 2026-12-26T07:32:52Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The workflow file is valid. As soon as the last `output` run is through, the next two commits follow.
+
+## 1000 | 2026-12-26T07:34:16Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-42 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-42 | Reply to: T021-developer-25
+
+Question: T021 One command for all tests, and CI
+
+**`f518ab6` is accepted, it solves the problem at its root.** One small correction, found by `architect-review`: `assertStartedAfter` only looks at the time of the first line. Later starts are allowed now, so please require for **every** start: after the moment, not before its own due time, and the due times 30 s apart from the first one.
+
+That is a separate small commit. A run of these two tests is enough for it.
+
+**`output` and the split of the jobs: please commit as soon as their targeted tests pass.** I make the push candidate from these four commits. The longer list of other tests comes after that.
+
+## 1001 | 2026-12-26T07:34:36Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`output` passes 10 of 10. I'm committing it and the split of the jobs now. In the small correction I'm also making the comparisons stricter, so that a missing time fails too.
+
+## 1002 | 2026-12-26T07:34:45Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-26 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-26 | Reply to: -
+
+T021 Correction after the third GitHub run: `output.test.ts:214`
+Commit: fedd96ce82138b5b7dbdd18e7d479310f0c845b4
+Only a test. Cause and reproduction: Q13-developer-02 and -03.
+
+- The test waits for at least two starts. The first two both need the key of this due time, and the history of this occurrence has exactly the attempts `first` and `retry`.
+- The test after it, "killed during the wait", also required exactly two lines in the whole file. It now counts the lines with the key of this due time, and the first two have to be these.
+
+Tests: `output` 10 of 10 without the delay. The group "that somebody outside of the clean-up holds open" passes with every command of Docker 3 s late, where the old test gave up after 60 s as on GitHub.
+Not shown with a deliberate defect: a retry that comes after the next due time. The comparison of the keys would fail then.
+Open: none. The complete suite has not run on this commit.
+
+## 1003 | 2026-12-26T07:34:46Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-27 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-27 | Reply to: -
+
+T021 Two integration jobs on GitHub with two files at once
+Commit: 9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e
+
+- `ci.yml`: `integration-1` and `integration-2` instead of `integration`, with `TEST_SHARD` 1/2 and 2/2 and `TEST_FILES_AT_ONCE` 2. Limit of 17 minutes for each, as before. Permissions, steps and the other jobs are unchanged.
+- `package.json`: `test:integration` reads both variables. Without them it is 1/1 and 4, as today, so `npm run test:all` and everything local stay the same.
+- **Counted, by file, line and name of every test:** 160 in the complete run, 89 and 71 in the two halves. Together exactly the same list, nothing missing. For the count, Docker was replaced by a program that only fails, so nothing was tested by it.
+- With the durations of the third GitHub run, the files of the halves add up to about 1,030 and 1,270 s, so about 9 and 11 minutes with two at once, if nothing gets faster by the lower load. The limit has room for that.
+
+Checked: format, types, unit tests 140 of 140.
+Open: the workflow itself has not run on GitHub, and the two halves have not run with containers yet. The name of the job `integration` is gone: if a rule of the repository on GitHub requires it by name, the lead engineer has to change it there.
+
+## 1004 | 2026-12-26T07:35:06Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both commits are in. The two tests with the small correction are running, about one minute. Meanwhile I'm writing the report.
+
+## 1005 | 2026-12-26T07:35:46Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-44 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-44 | Reply to: T021-developer-26, T021-developer-27
+
+Question: T021 One command for all tests, and CI
+
+**Both accepted. The split with two variables is just as simple as I had hoped.** Two details from `architect-review`, into the small commit that you are making now:
+
+1. **`output.test.ts:271–279`:** require **exactly two** lines with this key in the file, as you do in the test after it. A retry that was launched twice would pass now.
+2. **`ownership`:** due times are multiples of 30 s after the first one, not each one exactly 30 s after the last. A due time in between may have been skipped rightly.
+
+Please report as soon as the targeted tests of both have passed. The push candidate waits only for this.
+
+## 1006 | 2026-12-26T07:35:49Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Point 2 is already written that way. Point 1 is one more assertion, which I'm adding now.
+
+## 1007 | 2026-12-26T07:36:08Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One weakness in that: a second launch could write its line just after the look. So the test should count only once this occurrence has ended. I'm stopping my waiting run and adding that.
+
+## 1008 | 2026-12-26T07:36:33Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first small correction passed. The final version of both tests is running now, then the defect that launches every retry twice. I'll commit once both are through.
+
+## 1009 | 2026-12-26T07:38:14Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The final version passes 4 of 4, and the defect is noticed with exactly the new message, "it was launched once, 3 !== 2". I'm committing.
+
+## 1010 | 2026-12-26T07:38:18Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-28 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-28 | Reply to: -
+
+T021 Answer to T021-architect-42 and -44: every start is judged, and the retry was launched once
+Commit: 7e4cca893200e176e165efef73c56e6f93939528
+Only `ownership.test.ts` and `output.test.ts`.
+
+1. **`ownership`:** every start in the file is judged, not only the first one: after the moment (lock back, or the next start of the service), not before its own due time, and a multiple of 30 s after the first due time. A due time in between may be missing. The first line still has to belong to the first due time, and none may come twice.
+2. **`output`:** exactly two lines with this key, the first two of the file. The test counts only after this occurrence has ended: a second launch could write its line just after a look, and would then pass.
+
+Tests, without the delay: both affected groups, 4 of 4.
+Deliberate defect, every retry launched twice: noticed, "it was launched once, 3 !== 2".
+Format, types, unit tests 140 of 140. The delay of 3 s was not repeated for this commit: no new command of Docker comes before a moment that counts.
+
+**The four commits for the push candidate:** `f518ab6adae5e63e05d7000f8f61efade50b68db`, `fedd96ce82138b5b7dbdd18e7d479310f0c845b4`, `9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e` and this one. The complete suite has not run on any of them.
+Next: the longer list. Its corrections are written, format, types and unit tests pass, no container run yet.
