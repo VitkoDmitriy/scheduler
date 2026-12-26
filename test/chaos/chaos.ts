@@ -28,15 +28,34 @@ const QUIET_LIMIT_MS = 60_000;
 const MOST_SCHEDULES = 9;
 const FEWEST_ACTIVE = 4;
 
-const { values } = parseArgs({
-  options: {
-    seconds: { type: 'string', default: '60' },
-    seed: { type: 'string', default: String(Math.floor(Math.random() * 1e9)) },
-  },
+// Node.js itself would end with 1, and here that means a broken rule.
+process.on('uncaughtException', (error) => {
+  console.error(error);
+  process.exit(process.exitCode || EXIT_CODES.ERROR);
 });
+
+const { values } = readOptions();
 const [seconds, seed] = [Number(values.seconds), Number(values.seed)];
-if (!(seconds > 0) || !Number.isInteger(seed)) {
-  console.error('usage: npm run chaos -- --seconds 60 --seed 123');
+if (!(seconds > 0 && seconds < Infinity) || !values.seed || !Number.isInteger(seed)) {
+  endWithUsage('seconds has to be a number above 0, and seed a whole number');
+}
+
+function readOptions() {
+  const seed = String(Math.floor(Math.random() * 1e9));
+  try {
+    return parseArgs({
+      options: {
+        seconds: { type: 'string', default: '60' },
+        seed: { type: 'string', default: seed },
+      },
+    });
+  } catch (error) {
+    return endWithUsage(error instanceof Error ? error.message : String(error));
+  }
+}
+
+function endWithUsage(problem: string): never {
+  console.error(`${problem}\nusage: npm run chaos -- --seconds 60 --seed 123`);
   process.exit(EXIT_CODES.ERROR);
 }
 
@@ -474,6 +493,8 @@ const { outcome, reason, counts } = await main().catch((error: unknown) => {
   // For example, Docker does not answer at all.
   return { outcome: 'ERROR' as const, reason: String(error), counts: {} };
 });
+// Before anything is written, because that can fail.
+process.exitCode = EXIT_CODES[outcome];
 const result = { outcome, reason, seed, seconds, ...counts, versions };
 writeFileSync(join(folder, 'result.json'), `${JSON.stringify(result, null, 2)}\n`);
 console.log(`${outcome}: ${reason}`);
@@ -488,4 +509,3 @@ if (summary) {
     `### Chaos mode\n\n${outcome}, seed ${seed}, ${seconds} s: ${reason}\n`,
   );
 }
-process.exitCode = EXIT_CODES[outcome];
