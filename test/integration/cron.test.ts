@@ -116,12 +116,15 @@ describe('cron', { concurrency: true }, () => {
       const from = Date.now();
       // The next minute can begin between two looks.
       await waitUntil('the start', async () => (await readStarts(project, 'long')).length >= 1);
-      const [start, ...later] = await readStarts(project, 'long');
+      const starts = await readStarts(project, 'long');
+      const [start, ...later] = starts;
       assert.ok(start && start.time - from < 5_000, 'the start did not wait for the count');
-      assert.ok(
-        later.every(({ dueTime }) => dueTime !== start.dueTime),
-        'it started once',
-      );
+      for (const [index, { time, dueTime = '' }] of later.entries()) {
+        const due = Date.parse(dueTime);
+        const earlier = Date.parse(starts[index]?.dueTime ?? '');
+        const isNext = due > earlier && due % MINUTE_MS === 0 && due <= time;
+        assert.ok(isNext, `${dueTime} started at ${iso(time)}, after ${iso(earlier)}`);
+      }
 
       const readGap = async (): Promise<Json> => {
         const { status, body } = await project.get(`/schedules/${long.id}/history?limit=100`);

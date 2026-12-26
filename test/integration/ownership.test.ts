@@ -149,7 +149,9 @@ describe('one owner of the database', { concurrency: true }, () => {
       await project.sql('drop schema public cascade; create schema public');
       const SCHEMA_LOCK = `hashtext('schema_migrations')`;
       const isFor = (lock: string) => `objid::bigint = (${lock}::bigint & 4294967295)`;
-      // All in one session, because the service only waits for some seconds.
+      // All in one session, because the service only waits for 10 s: the loss, the end of the wait for
+      // the other lock, a look at the schema one second later, and the end of the session gives the
+      // lock back.
       const other = project.sql(`
         select pg_advisory_lock(${SCHEMA_LOCK});
         do $$ begin
@@ -161,22 +163,19 @@ describe('one owner of the database', { concurrency: true }, () => {
         select pg_advisory_lock(${LOCK});
         select pg_sleep(1);
         select pg_advisory_unlock(${SCHEMA_LOCK});
-        select pg_sleep(60)`);
-      const settled = assert.rejects(other);
-      await project.compose('start', 'scheduler');
-      await waitUntil('the migration could go on', async () => {
-        const count = `select count(*) from pg_stat_activity
-          where wait_event = 'PgSleep' and query like '%pg_sleep(60)' and not exists (
-            select from pg_locks where ${isFor(SCHEMA_LOCK)} and pid = pg_stat_activity.pid)`;
-        return (await project.sql(count)) === '1';
-      });
-      await sleep(1_000);
-      const tables = `select count(*) from pg_tables where schemaname = 'public'`;
-      assert.equal(await project.sql(tables), '0');
-      assert.match(await readLog(project), /it is uncertain/);
-
-      await Promise.all([settled, cutOwner(project)]);
+        select pg_sleep(1);
+        select 'tables: ' || count(*) from pg_tables where schemaname = 'public'`);
+      const [seen] = await Promise.all([other, project.compose('start', 'scheduler')]);
+      assert.equal(seen.split('\n').at(-1), 'tables: 0', 'the schema was not changed');
       await project.waitForHealth(200);
+      // Only a service that has lost the lock itself notes that it is back.
+      const [lostAt, backAt] = await Promise.all(
+        [LOST, BACK].map((one) => findNoted(project, one)),
+      );
+      assert.ok(
+        lostAt && backAt && lostAt < backAt,
+        'it has lost the lock, and is still the owner',
+      );
     });
   });
 
@@ -260,6 +259,7 @@ describe('one owner of the database', { concurrency: true }, () => {
         'ownership_uncertain',
         'inconclusive: too late, the service has not waited so long for its lock',
       );
+      const givenBackAt = Date.now();
       giveBack();
       await assert.rejects(other.isOver);
       // The service notes this moment itself, with the same clock as every start. So it is certain
@@ -274,6 +274,8 @@ describe('one owner of the database', { concurrency: true }, () => {
         own.map(({ event }) => event),
         ['start', 'end'],
       );
+      const endedAt = own[1]?.time ?? NaN;
+      assert.ok(endedAt < givenBackAt, 'it ended while somebody else had the lock');
 
       await project.waitForHealth(200);
       await waitUntil('it goes on', async () => {
@@ -284,18 +286,29 @@ describe('one owner of the database', { concurrency: true }, () => {
       assert.deepEqual(states(saved), ['succeeded']);
       // The next due time can have come meanwhile, so only this one counts.
       assert.equal((await readStartsOf(project, 'lost-long', saved)).length, 1);
+      const backAt = await findNoted(project, BACK);
+      for (const { event, time, dueTime } of await readLines(project, 'lost-long')) {
+        if (event !== 'start' || dueTime === saved.dueAt) continue;
+        assert.ok(time >= backAt, `started ${backAt - time} ms before the lock was back`);
+      }
       const { schedules } = (await project.get('/schedules')).body;
       assert.ok(schedules.every(({ name, state }: Json) => name === null && state === 'active'));
       assert.equal(await project.serviceStart(), started, 'without a restart');
     });
 
     test('lost during a decision: the due time is not accepted', async () => {
-      const other = await prepareLoss(project, 60);
+      const [started, other, cutNow, giveBack] = await Promise.all([
+        project.serviceStart(),
+        prepareLoss(project, 60),
+        project.prepareSql(CUT_OWNER),
+        project.prepareSql(CUT_OWNER),
+      ]);
       const { id } = await project.createSchedule({
         command: command('decision', 0),
-        intervalSeconds: 5,
+        intervalSeconds: 8,
       });
-      // Only a preparation: the decision waits in the database until the test lets it go on.
+      // Only a preparation, before the first due time: the decision waits in the database until the
+      // test lets it go on.
       await project.sql(
         `create table go_on ();
          create function wait_for_test() returns trigger language plpgsql as $$ begin
@@ -326,12 +339,18 @@ describe('one owner of the database', { concurrency: true }, () => {
                perform pg_sleep(0.02);
              end loop; end $$`,
         );
-      const [, held] = await Promise.all([cutOwner(project), waitForLoss(project).then(letGoOn)]);
+      cutNow();
+      await waitForLoss(project);
+      const held = await letGoOn();
       // After 10 s, the service gives up the decision, and then nothing is accepted anyway.
       const heldMs = Date.now() - heldSince;
       assert.ok(heldMs < 8_000, `inconclusive: too late, the decision was held for ${heldMs} ms`);
       assert.equal(held, '1', 'inconclusive: too late, the decision has ended before');
       assert.deepEqual(await project.history(id), [], 'nothing was accepted');
+      assert.ok(await isUncertain(), 'inconclusive: too late, the service has ended meanwhile');
+      const backAt = Date.now();
+      giveBack();
+      await assert.rejects(other.isOver);
       // It can have ended for another reason, for example because its connection broke.
       const readReason = async (): Promise<string | undefined> => {
         const lines = (await readLog(project)).split('\n');
@@ -348,10 +367,7 @@ describe('one owner of the database', { concurrency: true }, () => {
         /uncertain whether this service is the owner/,
         `inconclusive: it ended because of "${reason}"`,
       );
-      assert.ok(await isUncertain(), 'inconclusive: too late, the service has ended meanwhile');
 
-      const backAt = Date.now();
-      await Promise.all([assert.rejects(other.isOver), cutOwner(project)]);
       await project.waitForHealth(200);
       await waitForLines(project, 'decision', 2);
       const accepted = (await project.history(id)).filter(({ type }) => type === 'occurrence');
@@ -359,6 +375,7 @@ describe('one owner of the database', { concurrency: true }, () => {
       assert.ok(Date.parse(acceptedAt) >= backAt, 'decided again, and only now');
       assert.equal(attempts.length, 1);
       assert.equal((await readLines(project, 'decision'))[0]?.key, `${id}/${dueAt}`);
+      assert.equal(await project.serviceStart(), started, 'without a restart');
       await project.request('DELETE', `/schedules/${id}`);
     });
 

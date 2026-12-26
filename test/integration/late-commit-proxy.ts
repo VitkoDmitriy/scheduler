@@ -43,6 +43,8 @@ createServer({ allowHalfOpen: true }, (client) => {
   let heldSince: number | undefined;
   let reason = 'no reason given';
   let isHolding = false;
+  let holdingSince = NaN;
+  let isSenderGone = false;
   let isTakingOver = false;
   let isReleased = false;
   const readMessages = messageReader();
@@ -59,6 +61,7 @@ createServer({ allowHalfOpen: true }, (client) => {
     } else if (isSavingSecondStart && data.includes('commit')) {
       isSavingSecondStart = false;
       isHolding = true;
+      holdingSince = Date.now();
       releaseCommit = () => {
         releaseCommit = undefined;
         isReleased = true;
@@ -79,11 +82,10 @@ createServer({ allowHalfOpen: true }, (client) => {
   for (const event of ['end', 'close']) {
     client.on(event, () => {
       if (!isHolding) database.destroy();
+      else if (!isSenderGone) console.log(`sender gone after ${Date.now() - holdingSince} ms`);
+      isSenderGone = true;
     });
   }
-  client.on('close', () => {
-    if (isHolding) console.log('sender gone');
-  });
   // While the COMMIT is held, the only answer is the one to the proxy.
   database.on('data', (data) => {
     for (const message of readMessages(data)) {

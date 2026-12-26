@@ -109,7 +109,11 @@ describe('health and metrics', () => {
     assert.equal((await project.get('/healthz')).status, 200);
     await waitForStarts('failure', 2);
     for (const { id } of [success, failure, missing]) await pause(id);
-    const hanging = await create({ command: 'sleep 60', timeLimitSeconds: 1, intervalSeconds: 3 });
+    const hanging = await create({
+      command: 'echo x >> /data/limit; sleep 60',
+      timeLimitSeconds: 1,
+      intervalSeconds: 3,
+    });
     // Asks only the service, so that the pause comes before the next due time.
     await waitUntil('its start', async () => {
       return (await project.history(hanging.id))[0]?.attempts?.[0]?.startedAt != null;
@@ -131,6 +135,7 @@ describe('health and metrics', () => {
     const [succeeded = 0, failed = 0, timedOut, interrupted, notStarted = 0] = expected.attempts;
     assert.ok(succeeded > 5 && failed >= 2 && notStarted > 5, String(expected.attempts));
     assert.deepEqual([timedOut, interrupted], [1, 0]);
+    assert.equal((await project.readLedger('limit')).length, 1, 'it was really launched, once');
     assert.equal(metrics['retries'], 1);
     assert.equal(metrics['recoveries'], 0);
     assert.equal(metrics['skipped_due_times'], expected.skipped);

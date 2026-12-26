@@ -217,11 +217,14 @@ describe('pause and resume', { concurrency: true }, () => {
       await waitUntil('the retry of the short one', async () => {
         return (await readStarts(project, 'short')).length >= 2;
       });
-      const [entry] = (await readHistory(project, short.id)).entries;
-      const [, ...shortStarts] = await readStarts(project, 'short');
+      const [firstStart, ...shortStarts] = await readStarts(project, 'short');
       assertNotBeforeResume(shortStarts, shortSentAt);
-      const shortRetry = shortStarts[0]?.time ?? NaN;
-      const wait = shortRetry - Date.parse(entry.attempts[0].endedAt);
+      const [shortRetry] = shortStarts;
+      assert.equal(shortRetry?.key, firstStart?.key, 'the retry comes before the next due time');
+      // The next due time can have come before anybody has looked, so the newest one can be another.
+      const { entries } = await readHistory(project, short.id);
+      const entry = entries.find(({ dueAt }: Json) => `${short.id}/${dueAt}` === firstStart?.key);
+      const wait = (shortRetry?.time ?? NaN) - Date.parse(entry.attempts[0].endedAt);
       assert.ok(wait >= 10_000 && wait < 10_000 + TOLERANCE_MS, `${wait} ms`);
 
       // The second request changes nothing, and neither does a restart.
@@ -285,8 +288,9 @@ describe('pause and resume', { concurrency: true }, () => {
         env: { LEDGER: 'late-answer' },
       });
       // The proxy holds back the answer to the second start for 2.5 s, so only the service is asked.
+      let runs: Json[] = [];
       await waitUntil('a start that is not confirmed yet', async () => {
-        const runs = (await project.history(id)).filter(({ type }) => type === 'occurrence');
+        runs = (await project.history(id)).filter(({ type }) => type === 'occurrence');
         return runs.length === 2 && runs[0].waiting?.reason === 'start_not_confirmed';
       });
       const { schedule, sentAt, confirmedAt } = await request(project, id.toUpperCase(), 'pause');
@@ -294,12 +298,18 @@ describe('pause and resume', { concurrency: true }, () => {
 
       await sleep(4_000);
       const starts = await readStarts(project, 'late-answer');
-      assert.equal(starts.length, 2, 'the start that was saved, and nothing after the pause');
+      assert.deepEqual(
+        starts.map(({ dueTime }) => dueTime),
+        runs.map(({ dueAt }) => dueAt).reverse(),
+        'the start that was saved, and nothing after the pause',
+      );
       const second = (await project.history(id)).find(({ dueAt }) => dueAt === starts[1]?.dueTime);
       // Noted directly before the launch. The first line of the command can come much later.
       const late = Date.parse(second?.attempts[0].startedAt) - confirmedAt;
       assert.ok(late <= CLOCKS_MS, `launched ${late} ms after the confirmation of the pause`);
       assert.ok(confirmedAt - sentAt > 500, 'inconclusive: the answer was already there');
+      const early = sentAt - (starts[1]?.time ?? NaN);
+      assert.ok(early <= CLOCKS_MS, `launched ${early} ms before the pause was sent`);
     });
   });
 
