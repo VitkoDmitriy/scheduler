@@ -19,12 +19,15 @@ describe('cron', { concurrency: true }, () => {
     await project.waitForHealth(200);
     return project;
   };
-  const readStarts = async (project: ComposeProject, ledger: string) =>
-    (await project.readLedger(ledger).catch(() => [])).map(([time, dueTime, key]) => ({
+  /** Fails if the file is missing or cannot be read. */
+  const readNoted = async (project: ComposeProject, ledger: string) =>
+    (await project.readLedger(ledger)).map(([time, dueTime, key]) => ({
       time: Number(time),
       dueTime,
       key,
     }));
+  const readStarts = (project: ComposeProject, ledger: string) =>
+    readNoted(project, ledger).catch(() => []);
 
   describe('of a schedule that is due every minute', () => {
     let project: ComposeProject;
@@ -116,11 +119,12 @@ describe('cron', { concurrency: true }, () => {
       const from = Date.now();
       // The next minute can begin between two looks. One look has to be enough: the kill has to come
       // before the count has ended.
-      let start: Awaited<ReturnType<typeof readStarts>>[number] | undefined;
+      let firstLook: Awaited<ReturnType<typeof readStarts>> = [];
       await waitUntil('the start', async () => {
-        [start] = await readStarts(project, 'long');
-        return start !== undefined;
+        firstLook = await readStarts(project, 'long');
+        return firstLook.length >= 1;
       });
+      const [start] = firstLook;
       assert.ok(start && start.time - from < 5_000, 'the start did not wait for the count');
 
       const readGap = async (): Promise<Json> => {
@@ -156,7 +160,9 @@ describe('cron', { concurrency: true }, () => {
       assert.equal((await readGap()).dueTimes, null, 'inconclusive: counted before the kill');
 
       assert.ok(slowest < 1_000, `an answer took ${slowest} ms`);
-      const starts = (await readStarts(project, 'long')).filter(({ time }) => time < killedAt);
+      const noted = await readNoted(project, 'long');
+      assert.deepEqual(noted.slice(0, firstLook.length), firstLook, 'begins as in the first look');
+      const starts = noted.filter(({ time }) => time < killedAt);
       for (const [index, { time, dueTime = '' }] of starts.slice(1).entries()) {
         const due = Date.parse(dueTime);
         const earlier = Date.parse(starts[index]?.dueTime ?? '');

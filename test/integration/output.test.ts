@@ -2,12 +2,22 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
+import {
+  ComposeProject,
+  hasEnded,
+  noteUptime,
+  UPTIME_ERROR_MS,
+  waitUntil,
+  type Json,
+} from './compose-project.ts';
 
 const KEPT_BYTES = 8_192;
 const COMPLETE = { truncated: false, incomplete: false };
 const EMPTY = { text: '', empty: true, ...COMPLETE };
 const HOLDER = resolve('test/integration/hold-output.pl');
+/** At one moment: the time of day, and a time that no correction of the clock changes. Both in ms. */
+const noteClocks = (file: string) =>
+  `node -e 'console.log(Date.now(), Number(process.hrtime.bigint()) / 1e6)' >> /data/${file}`;
 
 describe('output of commands', { concurrency: true }, () => {
   const createProject = async (): Promise<ComposeProject> => {
@@ -188,7 +198,9 @@ describe('output of commands', { concurrency: true }, () => {
     const start = async (ledger: string, retries: number) => {
       const { id } = await project.createSchedule({
         command: `echo "$(id -u) $SCHEDULER_IDEMPOTENCY_KEY $(date +%s%3N)" >> /data/${ledger}
+          ${noteClocks(`${ledger}-clocks`)}
           echo before; until [ -e /data/${ledger}-end ]; do sleep 0.05; done; echo last >&2
+          ${noteClocks(`${ledger}-clocks`)}
           date +%s%3N >> /data/${ledger}-ends; exit 7`,
         intervalSeconds: 20,
         retries,
@@ -196,10 +208,10 @@ describe('output of commands', { concurrency: true }, () => {
       await waitUntil('the start', async () => {
         return (await project.readLedger(ledger).catch(() => [])).length === 1;
       });
-      const [[user = '', , startedAt] = []] = await project.readLedger(ledger);
+      const [[user = ''] = []] = await project.readLedger(ledger);
       const [entry] = await project.history(id);
       assert.equal(entry.state, 'running');
-      return { id, user, entry, startedAt: Number(startedAt) };
+      return { id, user, entry };
     };
     const hold = (user: string, ...more: string[]) =>
       project.startBeside(
@@ -212,7 +224,7 @@ describe('output of commands', { concurrency: true }, () => {
       );
 
     test('the result is saved after about 100 ms, and the output is incomplete', async () => {
-      const { id, user, entry, startedAt } = await start('held', 1);
+      const { id, user, entry } = await start('held', 1);
       const running = await readOutput(project, id, entry);
       assert.deepEqual([running.state, running.reason], ['unavailable', 'running']);
       // Only the memory of the service knows that, so the ID in it has to be found as well.
@@ -242,9 +254,11 @@ describe('output of commands', { concurrency: true }, () => {
         assert.ok(seenAfter >= 90 && seenAfter < 600, `saved ${seenAfter} ms after the end`);
 
         assert.equal(attempt.exitCode, 7);
-        const [[endedAt] = []] = await project.readLedger('held-ends');
-        const tooLong = attempt.durationMs - (Number(endedAt) - startedAt);
-        assert.ok(tooLong >= 0, `${-tooLong} ms less than the command has noted itself`);
+        const [first = [], last = []] = await project.readLedger('held-clocks');
+        const commandMs = Number(last[1]) - Number(first[1]);
+        const tooLong = attempt.durationMs - commandMs;
+        // The service rounds to whole ms.
+        assert.ok(tooLong > -1, `${-tooLong} ms less than the command has noted itself`);
         // Both were known at the end already, so the wait that came afterwards is not in them.
         assert.deepEqual(
           [attempt.endedAt, attempt.durationMs],
@@ -252,8 +266,10 @@ describe('output of commands', { concurrency: true }, () => {
         );
         // Measured with two clocks of the service, so a slow machine makes both longer. The end was
         // about 100 ms before the result, so a duration that contains the wait does not fit to it.
+        // The command knows by how much the time of day was corrected meanwhile.
+        const correctedMs = Number(last[0]) - Number(first[0]) - commandMs;
         const fromStartToEnd = Date.parse(attempt.endedAt) - Date.parse(attempt.startedAt);
-        const differenceMs = attempt.durationMs - fromStartToEnd;
+        const differenceMs = attempt.durationMs - (fromStartToEnd - correctedMs);
         assert.ok(Math.abs(differenceMs) < 50, `${differenceMs} ms more than between both times`);
         const output = await readOutput(project, id, entry);
         const incomplete = { empty: false, truncated: false, incomplete: true };
@@ -324,9 +340,10 @@ describe('output of commands', { concurrency: true }, () => {
 
     test('the output is the same as without the interruption', async () => {
       const { id } = await project.createSchedule({
-        command: `date +%s%3N >> /data/away; echo before
+        // Its own duration first: once `away` has its last line, the test goes on.
+        command: `${noteUptime('away-uptime')}; echo start >> /data/away; echo before
           until [ -e /data/away-end ]; do sleep 0.05; done; echo last >&2
-          date +%s%3N >> /data/away; exit 7`,
+          ${noteUptime('away-uptime')}; echo end >> /data/away; exit 7`,
         intervalSeconds: 10,
       });
       await waitUntil('the start', async () => {
@@ -343,9 +360,9 @@ describe('output of commands', { concurrency: true }, () => {
       const { exitCode, durationMs } = entry.attempts[0];
       assert.equal(entry.attempts.length, 1);
       assert.equal(exitCode, 7);
-      const [[startedAt] = [], [endedAt] = []] = await project.readLedger('away');
-      const tooLong = durationMs - (Number(endedAt) - Number(startedAt));
-      assert.ok(tooLong >= 0 && tooLong < 500, `ended while it was away, ${tooLong} ms too long`);
+      const tooLong = durationMs - (await project.readUptimeBetween('away-uptime'));
+      const isRight = tooLong > -UPTIME_ERROR_MS && tooLong < 500;
+      assert.ok(isRight, `ended while it was away, ${tooLong} ms too long`);
       const { stdout, stderr } = await readOutput(project, id, entry);
       assert.deepEqual(stdout, { text: 'before\n', empty: false, ...COMPLETE });
       assert.deepEqual(stderr, { text: 'last\n', empty: false, ...COMPLETE });

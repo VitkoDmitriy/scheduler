@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
+import {
+  ComposeProject,
+  noteUptime,
+  UPTIME_ERROR_MS,
+  waitUntil,
+  type Json,
+} from './compose-project.ts';
 
 // The commands write their own ledger: start or end, the time in ms, key and due time.
 const NOTE = 'date +%s%3N) $SCHEDULER_IDEMPOTENCY_KEY $SCHEDULER_DUE_TIME" >> /data/';
@@ -9,9 +15,6 @@ const begin = (file: string) => `echo "start $(${NOTE}${file}`;
 const end = (file: string) => `echo "end $(${NOTE}${file}`;
 /** How late a command may start on a busy test machine. */
 const TOLERANCE_MS = 1_000;
-/** Notes a time in seconds that no correction of the clock changes, in steps of 10 ms. */
-const noteUptime = (file: string) => `cut -d ' ' -f 1 /proc/uptime >> /data/${file}`;
-const UPTIME_STEP_MS = 10;
 
 describe('runs', () => {
   let project: ComposeProject;
@@ -279,10 +282,9 @@ describe('runs', () => {
       lines.map(([event]) => event),
       ['start', 'end'],
     );
-    // Both with a clock that nobody corrects. The service rounds as well.
-    const [[from] = [], [to] = []] = await project.readLedger('outage-uptime');
-    const more = durationMs - (Number(to) - Number(from)) * 1_000;
-    const isRight = more > -UPTIME_STEP_MS - 1 && more < TOLERANCE_MS;
+    // Both with a clock that nobody corrects.
+    const more = durationMs - (await project.readUptimeBetween('outage-uptime'));
+    const isRight = more > -UPTIME_ERROR_MS && more < TOLERANCE_MS;
     assert.ok(isRight, `${more} ms more than the command has noted`);
   });
 });

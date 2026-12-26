@@ -187,6 +187,12 @@ export class ComposeProject {
       .map((line) => line.split(' '));
   }
 
+  /** How many whole ms were between the first two notes of the uptime. */
+  async readUptimeBetween(file: string): Promise<number> {
+    const [[from] = [], [to] = []] = await this.readLedger(file);
+    return Math.round((Number(to) - Number(from)) * 1_000);
+  }
+
   /**
    * Creates an empty file in /data. A command that waits for it is certainly still running until
    * then, however slow the machine is. The service has to be healthy: it refuses to start next to
@@ -446,6 +452,14 @@ export class ComposeProject {
   #env(): NodeJS.ProcessEnv {
     return { ...process.env, SCHEDULER_PORT: String(this.port) };
   }
+}
+
+/** Between two notes of the uptime, which has steps of 10 ms, and rounded by the service. */
+export const UPTIME_ERROR_MS = 11;
+
+/** For a command: notes a time that no correction of the clock changes. */
+export function noteUptime(file: string): string {
+  return `cut -d ' ' -f 1 /proc/uptime >> /data/${file}`;
 }
 
 /** Whether nothing follows for this occurrence any more. */
