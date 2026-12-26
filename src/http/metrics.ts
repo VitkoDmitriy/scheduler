@@ -10,17 +10,19 @@ interface Metric {
 }
 
 const SINCE_START = 'since the start of this service process';
+/** Then the event is saved, but the service does not know that it was this change. */
+const NOT_EXACT =
+  'One can be missing if the answer of the database to a change was lost. The history is exact.';
 
 /** Writes the text format of Prometheus. */
 export function renderMetrics(state: {
   counters: Counters;
   places: { total: number; taken: number; blockedSchedules: number };
-  /** Undefined if it is unknown. */
+  /** Undefined if the database did not answer. */
   waiting: WaitingWork | undefined;
   now: Date;
-  isDatabaseUp: boolean;
 }): string {
-  const { counters, places, waiting, now, isDatabaseUp } = state;
+  const { counters, places, waiting, now } = state;
   /** 0 if there is none. */
   const age = (since: Date | null | undefined) =>
     since ? Math.max(0, now.getTime() - since.getTime()) / 1_000 : 0;
@@ -28,25 +30,25 @@ export function renderMetrics(state: {
     {
       name: 'scheduler_attempts_total',
       type: 'counter',
-      help: `Ended attempts ${SINCE_START}. Those that reached their time limit are only in timed_out.`,
+      help: `Ended attempts ${SINCE_START}. Those that reached their time limit are only in timed_out. ${NOT_EXACT}`,
       values: counters.attempts,
     },
     {
       name: 'scheduler_recoveries_total',
       type: 'counter',
-      help: `Commands started again after an interruption ${SINCE_START}.`,
+      help: `Commands started again after an interruption ${SINCE_START}. ${NOT_EXACT}`,
       values: counters.recoveries,
     },
     {
       name: 'scheduler_retries_total',
       type: 'counter',
-      help: `Commands started again after a failure ${SINCE_START}.`,
+      help: `Commands started again after a failure ${SINCE_START}. ${NOT_EXACT}`,
       values: counters.retries,
     },
     {
       name: 'scheduler_skipped_due_times_total',
       type: 'counter',
-      help: `Skipped due times ${SINCE_START}. Only of gaps that are counted, so there can be more.`,
+      help: `Skipped due times ${SINCE_START}. Only of gaps that are counted, so there can be more. ${NOT_EXACT}`,
       values: counters.skippedDueTimes,
     },
     {
@@ -84,7 +86,7 @@ export function renderMetrics(state: {
           {
             name: 'scheduler_oldest_interrupted_seconds',
             type: 'gauge' as const,
-            help: 'Since when the oldest unfinished interrupted occurrence is accepted. 0 if there is none.',
+            help: 'How long ago the oldest unfinished interrupted occurrence was accepted. 0 if there is none. Paused schedules count too, because their work is still owed.',
             values: age(waiting.oldestInterrupted),
           },
         ]
@@ -98,8 +100,8 @@ export function renderMetrics(state: {
     {
       name: 'scheduler_database_up',
       type: 'gauge',
-      help: 'Whether the database answers: 1 or 0.',
-      values: isDatabaseUp ? 1 : 0,
+      help: 'Whether the database has answered within a second what these metrics ask: 1 or 0.',
+      values: waiting ? 1 : 0,
     },
   ];
   return metrics.map(render).join('');

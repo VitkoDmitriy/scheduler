@@ -112,8 +112,8 @@ export class RunStore {
   }
 
   /** Active schedules that owe a start now, whoever has waited longest first. */
-  async findOwed(now: Date): Promise<WaitingStart[]> {
-    const owed = await readOwed(this.#database, null);
+  async findOwed(now: Date, queries: Queries = this.#database): Promise<WaitingStart[]> {
+    const owed = await readOwed(queries, null);
     return owed
       .filter(({ retryAt }) => !retryAt || retryAt <= now)
       .map((work) => ({
@@ -125,16 +125,16 @@ export class RunStore {
       .sort((one, other) => one.since.getTime() - other.since.getTime());
   }
 
-  /** When the oldest unfinished occurrence with an interrupted attempt was accepted. */
-  async findOldestInterrupted(): Promise<Date | null> {
-    const [row] = await this.#database.query<{ acceptedAt: Date | null }>(
-      `select min(accepted_at) as "acceptedAt" from occurrences
-       where outcome is null and exists (
-         select from attempts
-         where schedule_id = occurrences.schedule_id and due_at = occurrences.due_at
-           and result = 'interrupted')`,
-    );
-    return row?.acceptedAt ?? null;
+  /** What the metrics say about open work. Fails if the database does not answer within a second. */
+  async summarizeOpen(
+    now: Date,
+  ): Promise<{ owed: WaitingStart[]; oldestInterrupted: Date | null }> {
+    const soon: Queries = { query: (text, values) => this.#database.querySoon(text, values) };
+    const [owed, oldestInterrupted] = await Promise.all([
+      this.findOwed(now, soon),
+      findOldestInterrupted(soon),
+    ]);
+    return { owed, oldestInterrupted };
   }
 
   /**
@@ -402,6 +402,18 @@ async function readOwed(queries: Queries, scheduleId: string | null): Promise<Ow
   }));
 }
 
+/** When the oldest unfinished occurrence with an interrupted attempt was accepted. */
+async function findOldestInterrupted(queries: Queries): Promise<Date | null> {
+  const [row] = await queries.query<{ acceptedAt: Date | null }>(
+    `select min(accepted_at) as "acceptedAt" from occurrences
+     where outcome is null and exists (
+       select from attempts
+       where schedule_id = occurrences.schedule_id and due_at = occurrences.due_at
+         and result = 'interrupted')`,
+  );
+  return row?.acceptedAt ?? null;
+}
+
 async function countFailures(queries: Queries, scheduleId: string, dueAt: Date): Promise<number> {
   const [row] = await queries.query<{ failures: number }>(
     `select count(*)::integer as failures from attempts
@@ -411,10 +423,10 @@ async function countFailures(queries: Queries, scheduleId: string, dueAt: Date):
   return row?.failures ?? 0;
 }
 
-/** The latest due time that has passed is accepted, and everything before it is skipped. */
 /**
- * Returns how many due times were skipped, as far as they are counted already. Null if there was
- * nothing to accept.
+ * The latest due time that has passed is accepted, and everything before it is skipped. Returns how
+ * many due times were skipped, as far as they are counted already. Null if there was nothing to
+ * accept.
  */
 async function acceptLatest(
   queries: Queries,

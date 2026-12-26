@@ -100,23 +100,18 @@ test('during a stop, changes are refused, and requests that only read are still 
 });
 
 test('GET /metrics answers without the database, and leaves out what is unknown then', async () => {
-  isDatabaseReachable = false;
-  try {
-    const response = await fetch(`${baseUrl}/metrics`);
+  const response = await fetch(`${baseUrl}/metrics`);
 
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get('content-type') ?? '', /^text\/plain; version=0\.0\.4/);
-    const lines = (await response.text()).split('\n');
-    assert.ok(lines.includes('scheduler_database_up 0'));
-    assert.ok(lines.includes('scheduler_places 8'));
-    assert.ok(lines.includes('scheduler_attempts_total{outcome="interrupted"} 0'));
-    assert.deepEqual(
-      lines.filter((line) => line.includes('waiting')),
-      [],
-    );
-  } finally {
-    isDatabaseReachable = true;
-  }
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') ?? '', /^text\/plain; version=0\.0\.4/);
+  const lines = (await response.text()).split('\n');
+  assert.ok(lines.includes('scheduler_database_up 0'));
+  assert.ok(lines.includes('scheduler_places 8'));
+  assert.ok(lines.includes('scheduler_attempts_total{outcome="interrupted"} 0'));
+  assert.deepEqual(
+    lines.filter((line) => line.includes('waiting')),
+    [],
+  );
 });
 
 test('until the service is ready, only the reason is answered', async () => {

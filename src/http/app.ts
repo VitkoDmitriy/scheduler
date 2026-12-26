@@ -71,19 +71,9 @@ export function createApp(options: AppOptions): FastifyInstance {
   app.get('/metrics', async (_request, reply) => {
     refuseBeforeStart();
     const { engine, counters } = options;
-    const isDatabaseUp = await isDatabaseReachable();
     const now = new Date();
-    // Unknown without the database, and left out then.
-    const waiting = isDatabaseUp
-      ? await engine.describeWaiting(now).catch(() => undefined)
-      : undefined;
-    const text = renderMetrics({
-      counters,
-      places: engine.describePlaces(),
-      waiting,
-      now,
-      isDatabaseUp,
-    });
+    const waiting = await engine.describeWaiting(now);
+    const text = renderMetrics({ counters, places: engine.describePlaces(), waiting, now });
     return reply.type('text/plain; version=0.0.4; charset=utf-8').send(text);
   });
 

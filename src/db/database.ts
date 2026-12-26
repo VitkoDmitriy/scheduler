@@ -13,8 +13,8 @@ const SERVER_LIMITS = {
 };
 /** Ends the waiting for a database that accepts a query but never answers it. */
 const ANSWER_LIMIT_MS = 10_000;
-const HEALTH_LIMIT_MS = 1_000;
-const HEALTH_QUERY = { text: 'select 1', query_timeout: HEALTH_LIMIT_MS };
+/** For health and metrics, which have to say soon that the database does not answer. */
+const SOON_MS = 1_000;
 
 const LOCK_TIMEOUT = '55P03';
 
@@ -111,13 +111,20 @@ export class Database implements Queries {
     }
   }
 
-  /** Whether the database answers within a second, including the time to get a connection. */
+  /** Only reads. Fails if there is no answer within a second, with the time to get a connection. */
+  querySoon<Row extends QueryResultRow>(text: string, values: unknown[] = []): Promise<Row[]> {
+    const tooLate = sleep(SOON_MS).then(() => {
+      throw new DatabaseUnavailable(`no answer within ${SOON_MS} ms`);
+    });
+    return Promise.race([send<Row>(this.#pool, text, values, SOON_MS), tooLate]);
+  }
+
+  /** Whether the database answers within a second. */
   isReachable(): Promise<boolean> {
-    const answer = this.#pool.query(HEALTH_QUERY).then(
+    return this.querySoon('select 1').then(
       () => true,
       () => false,
     );
-    return Promise.race([answer, sleep(HEALTH_LIMIT_MS, false)]);
   }
 }
 
@@ -125,9 +132,11 @@ async function send<Row extends QueryResultRow>(
   target: Pool | PoolClient,
   text: string,
   values: unknown[] = [],
+  limitMs = ANSWER_LIMIT_MS,
 ): Promise<Row[]> {
+  const query = { text, values, query_timeout: limitMs };
   try {
-    return (await target.query<Row>(text, values)).rows;
+    return (await target.query<Row>(query)).rows;
   } catch (error) {
     if (isAnswer(error)) throw error;
     const isLocked = error instanceof DatabaseError && error.code === LOCK_TIMEOUT;

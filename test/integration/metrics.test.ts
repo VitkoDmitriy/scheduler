@@ -169,6 +169,57 @@ describe('health and metrics', () => {
     for (const { id } of long) await project.request('DELETE', `/schedules/${id}`);
   });
 
+  test('work that waits for something else than a place is not counted', async () => {
+    const untilSign = (name: string) =>
+      `echo x >> /data/${name}; until [ -e /data/${name}-end ]; do sleep 0.05; done`;
+    // The database refuses every start of this one, although there are places.
+    const refused = await create({ command: 'true', name: 'refused' });
+    await project.sql(
+      `create function refuse() returns trigger language plpgsql as $$ begin
+         raise exception 'refused by the test'; end $$;
+       create trigger refuse before insert on attempts for each row
+         when (new.schedule_id = '${refused.id}') execute function refuse()`,
+    );
+    const newest = async (id: string) => (await project.history(id))[0];
+    await waitUntil('its start is refused', async () => {
+      return (await newest(refused.id))?.waiting?.reason === 'decision_refused';
+    });
+    const ending = await create({ command: untilSign('ending') });
+    await waitForStarts('ending', 1);
+    const first = await create({ command: untilSign('first') });
+    await waitForStarts('first', 1);
+    const second = await create({ command: untilSign('second') });
+    await waitUntil('only this one waits for a place', async () => {
+      return (await newest(second.id))?.waiting?.reason === 'no_place';
+    });
+    assert.equal((await read())['waiting_occurrences'], 1);
+
+    // The result of the one that ends cannot be saved. Its place is free again before that.
+    const release = await project.holdTransaction(
+      `select from schedules where id = '${ending.id}' for update`,
+    );
+    try {
+      await project.giveSign('ending-end');
+      await waitForStarts('second', 1);
+      const seen = await read();
+      const { state, waiting } = await newest(ending.id);
+      assert.deepEqual([state, waiting], ['ended_not_saved', null], 'inconclusive: it is saved');
+      assert.equal((await newest(refused.id)).waiting.reason, 'decision_refused');
+      assert.equal(seen['places_taken'], 2);
+      assert.deepEqual([seen['waiting_occurrences'], seen['oldest_waiting_seconds']], [0, 0]);
+    } finally {
+      await release();
+    }
+    await waitUntil('it is saved', async () => {
+      return (await project.history(ending.id)).at(-1)?.state === 'succeeded';
+    });
+    const all = [refused, ending, first, second];
+    await Promise.all(all.map(({ id }) => project.request('DELETE', `/schedules/${id}`)));
+    for (const name of ['first', 'second']) await project.giveSign(`${name}-end`);
+    await project.sql('drop trigger refuse on attempts; drop function refuse');
+    await waitUntil('nothing runs', async () => (await read())['places_taken'] === 0);
+  });
+
   test('a schedule that waits after interruptions, and the age of its work', async () => {
     const { id } = await create({ command: 'echo x >> /data/interrupted; sleep 60' });
     for (const count of [1, 2, 3]) {
@@ -258,4 +309,28 @@ describe('health and metrics', () => {
     assert.ok(created.every(({ id }) => !text.includes(id)) && !text.includes('named-'));
     assert.ok(((await read())['attempts{outcome=succeeded}'] ?? 0) >= 50);
   });
+});
+
+test('a database that answers only small questions: the metrics come soon and claim nothing', async (context) => {
+  const project = await ComposeProject.create('test/integration/compose.silent-proxy.yaml');
+  context.after(() => project.remove());
+  await project.compose('up', '--detach', '--build');
+  await project.waitForHealth(200);
+  const read = async () => {
+    const askedAt = Date.now();
+    const { status, text } = await project.send('GET', '/metrics');
+    assert.equal(status, 200);
+    return { lines: text.split('\n'), tookMs: Date.now() - askedAt };
+  };
+  assert.ok((await read()).lines.includes('scheduler_database_up 1'));
+
+  await project.createSchedule({ command: 'true', intervalSeconds: 3_600 });
+  const { lines, tookMs } = await read();
+  assert.ok(tookMs < 2_000, `${tookMs} ms`);
+  assert.ok(lines.includes('scheduler_database_up 0'));
+  assert.deepEqual(
+    lines.filter((line) => /^scheduler_(waiting|oldest|suspects)/.test(line)),
+    [],
+  );
+  assert.equal((await project.get('/healthz')).status, 200, 'inconclusive: nothing is answered');
 });

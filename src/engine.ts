@@ -136,14 +136,23 @@ export class Engine {
     return { total: this.#placeCount, taken, blockedSchedules };
   }
 
-  /** Work that could go on now, but has to wait. */
-  async describeWaiting(now: Date): Promise<WaitingWork> {
-    const [owed, oldestInterrupted] = await Promise.all([
-      this.#runs.findOwed(now),
-      this.#runs.findOldestInterrupted(),
-    ]);
-    const findWaitingFor = (obstacle: Obstacle) =>
-      owed.filter((one) => this.findObstacle(one) === obstacle);
+  /** Work that could go on now, but has to wait. Undefined if the database does not say it soon. */
+  async describeWaiting(now: Date): Promise<WaitingWork | undefined> {
+    // One that is being started, runs, or has ended without a saved result waits for no place. Its
+    // result can also be saved while the database answers, and then only this still tells.
+    const wereBusy = new Set(this.#busy);
+    let open;
+    try {
+      open = await this.#runs.summarizeOpen(now);
+    } catch (error) {
+      this.#log.warn({ err: error }, 'cannot look for waiting work');
+      return undefined;
+    }
+    const { owed, oldestInterrupted } = open;
+    const waiting = owed.filter(({ id }) => !wereBusy.has(id) && !this.#busy.has(id));
+    // A start that is saved but not launched needs a place like any other.
+    const findWaitingFor = (reason: Obstacle) =>
+      waiting.filter((one) => this.explainWaiting(one, false).reason === reason);
     return {
       forPlace: findWaitingFor('no_place'),
       suspects: findWaitingFor('waits_after_interruptions').length,
