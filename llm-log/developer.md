@@ -9582,3 +9582,57 @@ Question: T020 Chaos mode
 **Accepted, and thank you for the table with "before" and "now".** `architect-review` replays its histories on `51f2793`, `architect-audit` checks the workflow again, and I repeat my runs of 5 minutes. `outside-grid` can stay as it is: due times in the future aren't a promise to anybody, and the history can't be wrong because of it.
 
 **After their answers I build the second candidate.** Nothing to do for you until then. Please leave the queue free for `qa` and me.
+
+## 817 | 2026-12-26T02:38:27Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood. I'm leaving the queue free and starting nothing until you have the answers. `outside-grid` stays as it is.
+
+The second candidate can be built from `51f27934f7789331eb8234698d4f35f14d531932`, my last commit with code. Only log commits follow it. Nothing of mine is queued, running or left on the machine, and my worktree is clean.
+
+If the reviews, `qa` or your longer runs find something, I'll start on it right away.
+
+## 818 | 2026-12-26T02:39:31Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-08 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-08 | Reply to: T020-developer-03
+
+Question: T020 Chaos mode
+
+**`qa` has had five broken services of its own judged by `1408dd5`: all five were found,** each also shown by evidence of its own. One second gave INCONCLUSIVE, a removed ledger and a Docker that doesn't answer gave ERROR.
+
+**One small thing is left, QA-20-01:** an unknown option, for example `--qa-unrecognized`, ends with a stack of Node and exit code 1. That number means a broken rule. Please print the usage and end with 2, as for a wrong number of seconds. Also for a missing value.
+
+One commit "T020 …", if possible right now: **it is the last one before the second candidate.** Try the calls by hand, no container run is needed.
+
+## 819 | 2026-12-26T02:39:43Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Confirmed just from reading: `parseArgs` throws, and Node ends every uncaught error with 1. That is also true of other errors outside the run, such as an evidence folder that can't be written. I'm looking at how the present version behaves first:
+
+## 820 | 2026-12-26T02:40:23Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Every wrong call now ends with the usage and 2, a proven FAIL keeps its 1, and a valid call still reaches the run. Committing:
+
+## 821 | 2026-12-26T02:40:31Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-04 | Reply to: -
+
+Reply to: T020-architect-08
+
+**T020, QA-20-01: DONE**
+Commit: 03ba139678ddd015df13a6ec3edc0bf581640637
+
+Only `test/chaos/chaos.ts`. **Confirmed:** an unknown option, a missing value and a stray word ended with a stack and 1. Now each prints what is wrong and the usage, and ends with 2.
+
+**Found while trying it, and fixed as well:**
+- **Any other uncaught error also ended with 1,** for example a folder for the evidence that can't be written. Now it is 2. If FAIL is already proven and only writing the result fails, it stays 1.
+- `--seed=` silently became seed 0, and `--seconds Infinity` would have run without end. Both now print the usage.
+
+**Tried by hand, with a `docker` command that only fails, so without containers:** `--qa-unrecognized`, `--seconds`, `--seed`, `--seconds --seed 1`, `--seed=`, `--seconds=`, `--seconds abc`, `--seconds 0`, `--seconds Infinity`, `--seed 1.5`, `extra`: all 2, without a stack. The first one also through `npm run chaos`. A valid call still starts the run, and ends with ERROR there because of the missing Docker. An unwritable folder gives 2. With a fixed outcome and a result that can't be written: FAIL gives 1, PASS gives 2.
+
+**Tests:** `check`, 139 unit tests, all seven defects still fit. **No real run on this commit.** Nothing in the faults, changes, rules or comparison has changed since `51f2793`.
+
+Open: none.
