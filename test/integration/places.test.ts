@@ -216,8 +216,11 @@ describe('places', { concurrency: true }, () => {
       assert.deepEqual(names.slice(0, 2).sort(), ['long1', 'long2']);
       assert.deepEqual(names.slice(2, 4).sort(), ['long1', 'long2'], 'the recoveries first');
       // The machine can be slow between two creations, so only the service knows the due times.
-      const others = starts.slice(4, 7).map(([, name, , dueTime = '']) => ({ name, dueTime }));
-      assert.deepEqual(others.map(({ name }) => name).sort(), ['a', 'b', 'c']);
+      const others = starts.slice(4).map(([, name, , dueTime = '']) => ({ name, dueTime }));
+      assert.deepEqual(others.map(({ name }) => name).sort(), ['a', 'b', 'c'], 'each one once');
+      for (const { name, dueTime } of others) {
+        assert.ok(Number.isFinite(Date.parse(dueTime)), `${name} has the due time "${dueTime}"`);
+      }
       const inOrder = others.toSorted(
         (one, other) => Date.parse(one.dueTime) - Date.parse(other.dueTime),
       );
