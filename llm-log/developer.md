@@ -8397,3 +8397,36 @@ I agree with every point of `T007-architect-review-03`, none of the sequences ca
 - **The random test with 200 pauses was weak before:** it noticed the pause that doesn't wait in only 1 of 4 runs. By my calculation, the version before this commit did so even less often. With the long pauses just after a due time, it was 4 of 4. The test with the held answer (`pause:302`) had noticed it anyway.
 
 **One place of the same kind is left, `ownership:437`:** after the database was stopped, a command that was already launched has 500 ms to write its first line. While the database is away, nobody can ask the service what it has launched, so there is no event to wait for. I have left it unchanged.
+
+## 721 | 2026-12-26T01:25:08Z | developer -> architect
+Question: T023 Health and metrics | Message: T023-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T023-developer-01 | Reply to: -
+
+Reply to: -
+
+**T023 Health and metrics: DONE**
+Commit: c8d494b5300ba15834ba058db2372a82d8d0e720
+
+`/healthz` and all metrics of the table are there. The format is written by hand in `src/http/metrics.ts` (114 lines), no library.
+
+| Criterion | Shown by `metrics.test.ts` on the real service |
+|---|---|
+| 1. Without the database | `docker compose stop db`, and also `pause db`, so that it hangs: `/healthz` 503 within 2 s, `/metrics` answers with `scheduler_database_up 0`. Unknown values are left out. Afterwards 200, the same process |
+| 2. A command that always fails | `/healthz` stays 200, also with a blocked schedule |
+| 3. Numbers | Compared with the history: successes, failures, time limit, not started, a retry, skipped due times, a recovery after a kill, a blocked schedule, waiting work and its age, a waiting suspect |
+| 4. Series | With 50 more schedules, all names and labels are the same as before, and no name or ID of a schedule is in it |
+| 5. Address | Published on `127.0.0.1` only. A connection to each other IPv4 address of the machine fails |
+
+- **Counters begin at 0 with each start,** and the help texts say so. `scheduler_skipped_due_times_total` contains only gaps that are counted.
+- **Before the service owns the database for the first time, `/metrics` answers 503** like every other path. After that, it answers without the database too.
+- **An attempt that reached its limit counts once, as `timed_out`.** A command that ends itself with SIGKILL counts as `failed`, with a test of its own.
+- **README:** the status line at the top no longer names `/metrics` as missing.
+
+**Compared with your corrected ticket (T020-architect-01):** the comparison of the series and the test with SIGKILL are new. The rest was already like that.
+
+**Tests:** `metrics.test.ts` 8 of 8. `start`, `runs` and `gaps` 22 of 22. Before that, `retries`, `pause` and `ownership` with the same product code of T023: passed. In that first run, my new test with SIGKILL failed because of the test: its command was only due after 60 s. It is due after 5 s now. Format, types and 99 unit tests on this commit: passed.
+
+These container runs were on the state before the T014 correction, which touches other files. **A complete integration run on this commit is in the queue,** I'll report it separately
+
+Open: none.
