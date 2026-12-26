@@ -6,16 +6,17 @@ import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 const PLACES = 2;
 /** The shell needs a moment until it writes its first line, and the clean-up one after the last. */
 const TOLERANCE_MS = 400;
-/** Without a wake-up, a free place is only seen at the next regular look, after 100 ms on average. */
-const LONGEST_DELAY_MS = 80;
+/** Half of the time between two regular looks, as compose.rare-looks.yaml sets it. */
+const LONGEST_DELAY_MS = 5_000;
 const note = (event: string, ledger: string) =>
   `echo "${event} $NAME $(date +%s%3N) $SCHEDULER_DUE_TIME" >> /data/${ledger}`;
 
-/** Each of the two needs the places for itself. */
-const createProject = async (): Promise<ComposeProject> => {
+/** Each part needs the places for itself. */
+const createProject = async (...extraFiles: string[]): Promise<ComposeProject> => {
   const project = await ComposeProject.create(
     'test/integration/compose.observer.yaml',
     'test/integration/compose.two-places.yaml',
+    ...extraFiles,
   );
   await project.compose('up', '--detach', '--build');
   await project.waitForHealth(200);
@@ -226,17 +227,10 @@ describe('places', { concurrency: true }, () => {
       return (await count()) - first;
     };
 
-    test('waiting work is not asked for more often, and starts as soon as a place is free', async (context) => {
+    test('waiting work is not asked for more often', async (context) => {
       const waiting = await Promise.all(
-        Array.from({ length: 22 }, (_, index) =>
-          project.createSchedule({
-            // Saving the result also wakes the service. So that this comes too early, the clean-up
-            // has to take longer: it finds many processes.
-            command: `${note('start', 'queue')}; for i in $(seq 400); do sleep 60 & done
-              ${note('end', 'queue')}`,
-            intervalSeconds: 15,
-            env: { NAME: `w${index}` },
-          }),
+        Array.from({ length: 22 }, () =>
+          project.createSchedule({ command: 'true', intervalSeconds: 15 }),
         ),
       );
       const dueTimes = waiting.map(({ createdAt }) => Date.parse(createdAt) + 15_000);
@@ -247,10 +241,7 @@ describe('places', { concurrency: true }, () => {
       const [failed] = await Promise.all([
         project.createSchedule({ command: 'exit 1', intervalSeconds: 1, retries: 1 }),
         project.createSchedule({ command: 'sleep 600', intervalSeconds: 3 }),
-        project.createSchedule({
-          command: 'while ! [ -e /data/release ]; do sleep 0.05; done',
-          intervalSeconds: 3,
-        }),
+        project.createSchedule({ command: 'sleep 600', intervalSeconds: 3 }),
       ]);
       await sleep(Math.max(...dueTimes) + 500 - Date.now());
       const whenFull = await countTransactions();
@@ -263,27 +254,75 @@ describe('places', { concurrency: true }, () => {
       assert.deepEqual(reasons, ['planned_time_not_reached', ...waiting.map(() => 'no_place')]);
       context.diagnostic(`transactions in 5 s: ${whenIdle} when idle, ${whenFull} when full`);
       assert.ok(whenIdle > 0 && whenFull <= 2 * whenIdle, `${whenFull} instead of ${whenIdle}`);
+    });
+  });
+
+  // Nothing here depends on how fast the machine is.
+  describe('are taken as soon as they are free', () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject('test/integration/compose.rare-looks.yaml');
+    });
+    after(() => project.remove());
+
+    test('the next command does not wait for the next regular look', async (context) => {
+      // Resuming a schedule that is active changes nothing, but makes the service look at once.
+      const lookNow = (id: string) => project.post(`/schedules/${id}/resume`, undefined);
+      const blockers = await Promise.all(
+        ['sleep 600', 'while ! [ -e /data/release ]; do sleep 0.05; done'].map((command) =>
+          project.createSchedule({ command, intervalSeconds: 1 }),
+        ),
+      );
+      await waitUntil('both places are taken', async () => {
+        await lookNow(blockers[0]?.id ?? '');
+        const histories = await Promise.all(blockers.map(({ id }) => project.history(id)));
+        return histories.every(([newest]) => newest?.state === 'running');
+      });
+      const waiting = await Promise.all(
+        Array.from({ length: 20 }, (_, index) =>
+          project.createSchedule({
+            // Saving the result also wakes the service. So that this comes too early, the clean-up
+            // has to take longer: it finds many processes. They do not hold the output open, because
+            // the result would then wait for the clean-up.
+            command: `${note('start', 'queue')}; for i in $(seq 200); do sleep 60 > /dev/null 2>&1 & done
+              ${note('end', 'queue')}`,
+            intervalSeconds: 5,
+            env: { NAME: `w${index}` },
+          }),
+        ),
+      );
+      await waitUntil('all of them wait for a place', async () => {
+        await lookNow(blockers[0]?.id ?? '');
+        const histories = await Promise.all(waiting.map(({ id }) => project.history(id)));
+        return histories.every(([newest]) => newest?.waiting?.reason === 'no_place');
+      });
 
       // One place becomes free. From now on, each command starts when the one before it has ended.
       await project.compose('exec', '-T', 'scheduler', 'touch', '/data/release');
-      await waitUntil('all have ended', async () => {
-        const lines = await project.readLedger('queue').catch(() => []);
-        return lines.filter(([event]) => event === 'end').length >= waiting.length;
-      });
+      await waitUntil(
+        'all have ended',
+        async () => {
+          const lines = await project.readLedger('queue').catch(() => []);
+          return lines.filter(([event]) => event === 'end').length >= waiting.length;
+        },
+        150_000,
+      );
       const lines = (await project.readLedger('queue')).slice(0, 2 * waiting.length);
       const delays: number[] = [];
       for (const [index, [event, name, time]] of lines.entries()) {
-        assert.equal(event, index % 2 === 0 ? 'start' : 'end', 'one after the other');
+        assert.equal(
+          event,
+          index % 2 === 0 ? 'start' : 'end',
+          `one after the other: ${lines.join(' ')}`,
+        );
         const [, nameBefore, timeBefore] = lines[index - 1] ?? [];
         if (event === 'end') assert.equal(name, nameBefore);
         else if (timeBefore) delays.push(Number(time) - Number(timeBefore));
       }
-      // Saving a result wakes the service too. If that happens to come after the clean-up, it hides a
-      // forgotten wake-up, so the median says too little. The slowest few may have other causes.
-      const slow =
-        delays.sort((one, other) => one - other)[Math.floor(delays.length * 0.75)] ?? NaN;
       context.diagnostic(`from an end to the next start: ${delays.join(', ')} ms`);
-      assert.ok(slow < LONGEST_DELAY_MS, `${slow} ms from an end to the next start`);
+      assert.equal(delays.length, waiting.length - 1);
+      const longest = Math.max(...delays);
+      assert.ok(longest < LONGEST_DELAY_MS, `${longest} ms from an end to the next start`);
     });
   });
 });

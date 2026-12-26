@@ -1,0 +1,11 @@
+# The service only looks for due work every 10 s instead of every 200 ms, unless something wakes it.
+# So a wake-up that is missing costs seconds, however fast the machine is. Only for the tests.
+services:
+  scheduler:
+    command:
+      - sh
+      - -c
+      - >-
+        sed --in-place 's/LOOK_EVERY_MS = 200;/LOOK_EVERY_MS = 10_000;/' dist/engine.js &&
+        grep --quiet 'LOOK_EVERY_MS = 10_000;' dist/engine.js &&
+        exec node --enable-source-maps dist/main.js
