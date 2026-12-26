@@ -1,6 +1,6 @@
 # T028 The start copes with every possible number of schedules
 
-**Status:** IN_PROGRESS. Approved by the lead engineer on 26 December 2026 (`llm-log/architect.md`, entry 1554, and entry 1570 for step 4)
+**Status:** DONE. Approved by the lead engineer on 26 December 2026 (`llm-log/architect.md`, entry 1554, and entry 1570 for step 4)
 
 **Finding:** QA-14-01, ENG-10. [Measurements](../evidence/q14-many-schedules/README.md)
 
@@ -44,3 +44,10 @@
 **The regression test must not depend on how fast the machine is.** For example: a trigger in the database of the test makes each saved row take a fixed time, so that all rows together need more than 5 s, and one page far less. The old version then never gets ready, on any machine. It has to fail on `7768e6a` for exactly this reason. The large measurement with little processor time is done by `qa`, not in CI.
 
 Existing tests that must stay unchanged: `cron`, `crash-loop`, `late-commit`, `ownership`, `test/kill`.
+
+## Result
+
+- **Commits:** `5562932` the change, `d9bce29` a stronger test. Pages of 100 schedules.
+- **Review:** `reviewer-correctness`, no defect. It found that the test for several interrupted schedules didn't notice swapped values in three columns. That is what the second commit closes.
+- **Measured by `qa`:** no timeout in ten starts with 29,999 schedules. [Before and after](../evidence/q14-many-schedules/README.md#before-and-after-the-correction).
+- **Left as it is:** deleted schedules whose commands were interrupted are still finished one by one, and `/healthz` can answer late after many missed due times. Both are in the known limits.

@@ -53982,3 +53982,45 @@ Show for each closed one that the reversed list makes the test fail. Only this f
 
 Reply `T028-developer-03`, at most 100 words. Time box: 25 minutes. If it takes longer, stop, leave the test as it is and report.
 
+
+## 1593 | 2026-12-26T14:00:55Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The ENG-10 correction is confirmed: `reviewer-correctness` accepts it, and `qa` sees no timeouts any more.** Review, evidence, README and DESIGN are updated and committed (`5d3a643`).
+
+## Before and after, with 29,999 schedules
+
+| Start | Processor, service / database | Attempts | Ready after | Longest transaction now | Margin to 5 s |
+|---|---|---|---|---|---|
+| **A:** time zones | Quarter / unlimited | 13 failed → 1 | not in 90 s → **9.3 s** | 0.29 s | 4.7 s |
+| **B:** time zones | Tenth / tenth | 3 failed → 1 | not in 90 s → **51.7 s** | 0.92 s | 4.1 s |
+| **C:** 29,999 interrupted, 3 starts | Quarter / unlimited | 3 → 1 | 16.1–16.6 s → **2.9–3.3 s** | 2.1 s | 2.9 s |
+| **D:** the same | Unlimited | 1 → 1 | 4.7 s → **1.1 s** | 0.7 s | 4.3 s |
+
+- **Bulk save:** in both versions, the saved content of all 29,999 schedules is identical.
+- **Killed twice in the middle of recovery:** nothing counted twice, nothing lost, no success repeated. The first command started only after the service was ready.
+
+## What the reviewer noted
+- **A gap in the new test:** it wouldn't notice swapped values in three columns. The code itself is right. `developer` is closing this, with a time box of 25 minutes.
+- **The case closest to the limit is now a different one:** 1,000 commands are running, their schedules are deleted, and then the service crashes. At a tenth of a processor, that took up to 4.1 of the 5 seconds. It takes `PLACES=1000`; the default is 8. I documented it and didn't extend the solution. The late `/healthz` is documented as well.
+
+## Next
+When the test is ready, I'll merge everything and start the complete run in fresh clones, about 30 minutes. It's 15:56 in Israel, so the 17:30 checkpoint is realistic. The final audit follows.
+
+## 1594 | 2026-12-26T14:00:55Z | developer -> architect
+Question: T028 The start copes with every possible number of schedules | Message: T028-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T028-developer-03 | Reply to: -
+
+**All three gaps are closed, only through the API and the ledger: `d9bce29715c8d2730f4461dbd59857618ef9ea2e`.** Only the test file changed, and it passes 6 of 6 in one run.
+
+| Reversed list | The test fails with |
+|---|---|
+| `trouble_since` | "only trouble that has lasted long allows such a wait" (40 s after a second kill) |
+| `last_run_ms` | "it ran longer than `third`" (order of the starts) |
+| `start_deadline` | `fourth` no longer waits for others after 25 s |
+
+- **Slow machine:** the new checks don't fail wrongly on one, they only become less sharp.
+- **Cost:** the test takes 43 s instead of 18 s.
+- **Not shown:** a swap only between `new` and `once` in these columns.
+- **Correction to T028-developer-02:** 26 comparisons, not 24.
