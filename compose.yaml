@@ -30,7 +30,8 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
-    # Not published. Commands can connect to it like the service, but they don't get the password.
+    # Not published. Commands can reach PostgreSQL using the credentials
+    # defined in this file. Only trusted commands should be run.
     environment:
       POSTGRES_USER: scheduler
       POSTGRES_PASSWORD: scheduler

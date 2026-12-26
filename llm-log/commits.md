@@ -31,7 +31,7 @@ The logs are long because they are append-only and keep failed attempts and corr
 | A criterion that a harmful service could have met was found by the lead engineer with an example | [architect.md](architect.md) 302 | [Q08-1](#q08-1) |
 | Our own checking program failed its independent checks again and again. In the end, only its figures were used, never its verdict | [architect.md](architect.md) 394, 460, 488 | [Q08-1](#q08-1) |
 | `architect` had given wrong figures before a decision. The lead engineer kept the limit, but made a miss of it a warning, next to hard bounds | [architect.md](architect.md) 860 | [Q08-R1](#q08-r1) |
-| The first two runs on native Linux failed. No fault of the service was found, but several tests had assumed a fast machine | [architect.md](architect.md) 783, 861, 919, 921, [evidence](../docs/evidence/q13-failure-checks/ci/README.md) | [T021](#tickets) |
+| The first three runs on native Linux failed. No fault of the service was found, but several tests had assumed a fast machine | [architect.md](architect.md) 783, 861, 919, 921, [evidence](../docs/evidence/q13-failure-checks/ci/README.md) | [T021](#tickets) |
 | A service that had been replaced still saved something, because it took an old answer as proof. The cause was a request of `architect` | [architect.md](architect.md) 986 to 987, 1015, 1036 | [T018](#tickets) |
 | The test for crash loops accepted false histories. After several rounds, it demands one complete picture | [architect.md](architect.md) 926, 971, 973, 1043 | [T017](#tickets) |
 

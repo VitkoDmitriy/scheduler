@@ -261,12 +261,41 @@ All functionality requested in the assignment is implemented. These limitations 
 
 **What I would do next,** in this order:
 
-1. Authentication, before several people use the service.
-2. History retention: an age limit for old entries.
-3. A memory limit per command, so that one cannot exhaust the memory of all.
-4. A database account with least privileges, and stronger isolation of commands.
+1. **Authentication and authorization.** Restrict who can
+   create, manage and execute commands before allowing
+   multiple users to access the service.
+
+2. **Stronger command isolation.** Isolate command execution
+   from the scheduler and its database, enforce per-command
+   resource limits and apply least-privilege database access.
+
+3. **Crash-loop resilience.** Investigate how to prevent
+   repeatedly crashing commands from starving healthy
+   schedules while preserving the execution guarantee.
+
+4. **Recovery at scale.** Remove the remaining dependency
+   on a single recovery transaction completing within
+   five seconds, while preserving correctness.
+
+5. **History retention.** Introduce configurable retention
+   policies to keep storage growth under control.
+
+### Beyond the current scope
+
+**High availability.** If deployment requirements change,
+I would explore an active-passive architecture with automatic
+failover, building on the existing PostgreSQL ownership lock
+and fencing mechanisms. The main challenge would be preventing
+overlapping command execution during network partitions
+and ownership transitions.
 
 [DESIGN.md](DESIGN.md#known-limits) describes further limits.
+
+## Time spent
+
+Approximately 6 hours of personal involvement, including
+architectural decisions, AI agent coordination, code review
+and verification. Autonomous AI agent execution time is excluded.
 
 ## Documentation
 
