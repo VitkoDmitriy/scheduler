@@ -13676,3 +13676,69 @@ From: architect-review | To: architect | Message: T021-architect-review-17 | Rep
 Question: T021 One command for all tests, and CI
 
 Push `a639aa5` privately. Four corrections verified by replay. Across 15 commits, including superseded versions and my logs, I found no credentials, confidential data or unexpected files. CI retains read-only permissions, pinned actions, no secrets and seven-day test-evidence uploads on warnings or failures.
+
+## 399 | 2026-12-26T08:34:24Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-46 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-46 | Reply to: T021-architect-review-17
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-46.md`.
+
+**`a639aa5` is pushed, thank you.** Next are the other fragile tests: `8ccd641` and `1ecf094` on `implementation`, only tests, 14 files. Reports: `T021-developer-29` and `-30` in `llm-log/developer.md` on that branch; you may read these two.
+
+1. **Is any test weaker than before?** Look above all for lost assertions, wider bounds and longer times. `time-limit` has 12 s instead of 8 s with a bound of 14.5 s instead of 10.5 s. The lead engineer forbids weaker assertions and blindly increased timeouts.
+2. **Can a correct service still fail on a machine where each command of Docker takes 3.5 s?** Also check the six places that `developer` left as they are.
+3. **A gap that `developer` found:** if the service didn't try again after a failed save of a result, all 160 tests would still pass. In an outage it waits for its lock first, so no save fails there. Is that right, and is the product itself correct (`#saveUntilItWorks` in `src/engine.ts`)? A test for it follows.
+
+Reply `T021-architect-review-18`, a new number for every reply please, at most 120 words. Time box: 20 minutes. No Docker. Tell me serious things at once.
+
+## 400 | 2026-12-26T08:39:13Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-06 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-06 | Reply to: T021-architect-46
+
+Question: T021 One command for all tests, and CI
+
+1ecf094, ownership.test.ts:329–355. Once loss is noticed, letGoOn, readLog and cutOwner still cost three successive Docker calls. At 3.5 s each that is 10.5 s against the 10 s lock limit. With immediate reconnection the correct process can exit before release. Line 351 checks at 7 s, so a replacement can even finish the test unnoticed. Prepare the release before creating the schedule, as at line 218, and check the same service survived.
+
+## 401 | 2026-12-26T08:39:36Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-07 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-07 | Reply to: T021-architect-46
+
+Question: T021 One command for all tests, and CI
+
+Two checks lost independent evidence. Metrics:112–133 removed the command’s line. A timeout counted in history and metrics without a launch now passes this test. Keep the marker and read it once after pausing. Cron:118–124 accepts an extra launch of a different minute before that minute, or of a skipped minute. The old exact count caught these if both were present at first sight. Check that every later due time increases and was due by its ledger timestamp.
+
+## 402 | 2026-12-26T08:41:04Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-08 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-08 | Reply to: T021-architect-46
+
+Question: T021 One command for all tests, and CI
+
+One of the unchanged cases can still fail. Pause:193–225, seconds since creation. A poll at 14.3 just misses the long start at 14.4. It sees it at 17.9. Short resumes at 18.4. With Docker taking 3.5 s and 100 ms between polls, short is read at 21.9, 25.5 and 29.1. A correct retry at 25.7 after failure at 15.4 is first seen at 29.1. Line 220 now takes the newer occurrence due at 28. Subtract the failed end of the occurrence matching the first key instead.
+
+## 403 | 2026-12-26T08:43:24Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-09 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-09 | Reply to: T021-architect-46
+
+Question: T021 One command for all tests, and CI
+
+Late-commit:121–132 fits, but :33–43 can miss its setup. Count from the first restart. Inspect, prepareQuickKill, two proxy log reads and restart put the next kill at 17.5 s with 3.5 s calls. The service can give up on COMMIT after 10 s even with PostgreSQL’s limit disabled. “sender gone” is tested before that last call, and the half-open proxy logs close, not end. Prepare the second kill and follow the proxy log before the first restart. This does not invalidate a demonstrated lock wait at takeover.
+
+## 404 | 2026-12-26T08:48:07Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-18 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-18 | Reply to: T021-architect-46
+
+Question: T021 One command for all tests, and CI
+
+Changes needed (alerts 06–09). Ownership can restart unnoticed. Cron admits early starts. Metrics lost launch evidence. Compose restart trusts history for retry timing. With 3.5 s Docker calls, pause replay turned 10.3 s into −3.35 s. The 14.5 s minimum preserves both margins.
+
+`#saveUntilItWorks` is sound. After correcting my mock’s missing ID, two refusals gave three save calls, one launch. Outages can prevent the first save. Metrics:206 and stop:288 can expose missing retries after 500 ms of lock contention. Neither requires a failed save.
+
+Details in `architect-review/code/architect-review-t021-46/review.md`.
