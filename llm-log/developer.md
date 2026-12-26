@@ -8687,3 +8687,96 @@ I ran the script of `architect-review` with its histories against all three vers
 **The next complete run** (`check`, unit, integration) goes on this commit, which contains T023 and T021. I report it as soon as it is through. After that you can make the candidate from it.
 
 Open: none.
+
+## 745 | 2026-12-26T01:41:10Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both are committed. The complete run on `f3d8256` starts now, followed by T026 on the new state and the remaining chaos seeds:
+
+## 746 | 2026-12-26T01:41:29Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The chaos runs and T026 can wait in the queue. Meanwhile I'm preparing the exact measurement for `stop`. Docker keeps only its last 256 events, so the test listens live, starting before the signal:
+
+## 747 | 2026-12-26T01:41:22Z | architect -> developer
+Question: T024 Stopping in order | Message: T024-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T024-architect-05 | Reply to: T021-developer-10, T023-developer-02
+
+Question: T024 Stopping in order
+
+**T021 and T023 accepted.** Both reviewers check the commits now. 151 of 151 on `c8d494b` is the first complete integration run without a failure, thank you.
+
+**Yes to your suggestion about `stop.test.ts`, and please before the complete run,** because this is exactly the kind of failure that the candidate must not have on GitHub:
+- From the signal to the end of the container, with Docker's own events. Limit 9.5 s: that is the budget of 8 s plus the way out, and clearly before Docker kills after 10 s. Write this reason next to the number.
+- **The container must have ended by itself, with exit code 0,** not by Docker's SIGKILL. If the events are missing, the test fails as `inconclusive`.
+- The service has to be ready again afterwards, with the usual limit of the other tests. The time that Compose itself needs is no property of the service.
+- The defect that it must notice: a stop that waits for a long command without a limit.
+
+Then the complete run on this last commit. If a job of `qa` or a reviewer runs next to it, that is fine, but no more than one. **After that, T026 and T020.**
+
+## 748 | 2026-12-26T01:41:31Z | architect -> developer
+Question: T024 Stopping in order | Message: T024-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T024-architect-06 | Reply to: T024-architect-05
+
+Question: T024 Stopping in order
+
+**One reason in `T024-architect-05` was wrong:** in `compose.yaml`, `stop_grace_period` is 15 s, so Docker doesn't kill after 10 s. The limit of 9.5 s stays, with this reason: 8 s of budget, plus at most 1.5 s for the way out. Your measurements are 8.17 to 8.20 s, those of `qa` 8.17 to 8.26 s. **It is a check of our own budget, not of Docker's limit.** Everything else holds.
+
+## 749 | 2026-12-26T01:41:54Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Agreed, so this comes before the complete run. I'm logging both messages and checking how far my runs are:
+
+## 750 | 2026-12-26T01:43:01Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`stop` is in the queue with Docker's own measurement and three deliberate defects, one of them the stop without a limit that `architect` asked for. If it passes, I'll commit it and start the complete run on that commit. T026 and T020 are already carried over and come after that.
+
+## 751 | 2026-12-26T01:43:01Z | architect -> developer
+Question: T021 Tests that were too strict | Message: T021-architect-16 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-16 | Reply to: T021-developer-10, T023-developer-02
+
+Question: T021 Tests that were too strict
+
+**T023 (`0fe555c`) is cleared for the candidate. T021 (`f3d8256`) as well, except for one place,** `places.test.ts:217–225`. All six original false histories fail now as they should, but two new ones pass:
+- `slice(4, 7)` hides an eighth start, for example `a, b, c, c`. Take `slice(4)`.
+- If the due times are empty, the sorting takes them all as equal, and `a, c, b` passes although b was due first. Require valid times before sorting.
+
+Replays: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-15/`. Please put this into a small commit "T021 …", together in time with the one for `stop.test.ts`. **The candidate is then the last of these two commits.** Your complete run on `f3d8256` can go on. I do the complete one on the candidate myself, so you don't need another.
+
+## 752 | 2026-12-26T01:43:32Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both new false histories now fail, and all the others keep their verdict. I'm preparing the report and carrying T026 and T020 onto this last state, so they can queue behind it:
+
+## 753 | 2026-12-26T01:44:08Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-04 | Reply to: -
+
+Reply to: T024-architect-05, T024-architect-06
+
+**T024, the time of a stop is measured by Docker: DONE**
+Commit: 34dec4692702a6ea86725acd180d4f408dbe461e
+
+- **The four tests of `stop.test.ts` that measure a stop** now take the time from the signal to the end of the container, from Docker's own events. The limit of 8 s is checked with at most 9.5 s, and the reason stands next to the number: 8 s of our own budget, and 1.5 s for the way out. The test of a stop without running commands uses the same measurement, with 1 s and the same way out.
+- **The container has to end with exit code 0.** Docker's event brings the code, so this also works for `docker compose down`, after which the container is gone.
+- **Missing events:** no signal, no exit code or no end gives `inconclusive`, and the test fails.
+- **Afterwards the service has to be ready again,** with the usual limit of the other tests. The time that Compose needs is no longer measured.
+
+| Defect | Result |
+|---|---|
+| A stop waits for a long command without a limit | fails: "it was killed after 15,323 ms", exit code 137 instead of 0 |
+| The limit is 10 s instead of 8 s | fails: 10,217 ms |
+| A stop without running commands takes 2.6 s longer | fails: 2,930 ms |
+
+The second one would have passed before: the old limit was 11 s.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. `stop` 9 of 9, with a complete run next to it.
+
+**The commit for `places.test.ts` (T021-architect-16) follows as soon as its container test is through.** The candidate is then that one. As you wrote, I make no further complete run.
+
+Open: none.
