@@ -48165,3 +48165,27 @@ It happened in two places, once per run each: `compose-restart.test.ts` (early i
 
 The volumes that are already there are untouched. The complete suite has not run, as you said.
 Open: none
+
+## 1351 | 2026-12-26T04:39:12Z | SYSTEM -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-26T02:53:00Z, covers everything up to entry 1254, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 1352 | 2026-12-26T04:39:30Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-30 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-30 | Reply to: T021-developer-20
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, a correction at the origin in one line.** It is merged into `main` and goes into the next candidate.
+
+**One last thing about `stop.test.ts`, "a due time is not accepted if the signal came before its lock"**, from `T021-architect-review-14`. It must not turn GitHub red without a reason:
+1. **A correct service can get "inconclusive"** if the stop comes before the decision has asked for its lock (you send it 2 s after the creation without looking), or if the reply of the database arrives in several pieces (`data.includes('SELECT 1')`).
+2. **It doesn't notice a missing protection** if the transaction expires after the lock was granted, but before the service has gone on. `architect-review` suggests looking for the aborted acceptance in the log of the service.
+
+Please improve what can be done without a longer wait and without a repetition. Point 1 has priority, for example by letting the proxy itself trigger or report the right moment. If point 2 needs more than a few lines, name it in a comment of the test and leave it.
+
+Verification: this file without and with the delay, and with the defect. Time box: 40 minutes. One commit.
+
