@@ -12389,3 +12389,89 @@ What notices a wrong launch in the other changed places:
 The defects of `metrics` and the decision ran on the state before `T021-architect-51`; the decision ran again on this one. Not shown with a defect of their own: the times in `compose-restart`, the end before the lock was given back, the start of the long command for its next due time, and the due times and the second start in `pause` 288–302.
 
 With this commit the list from `T021-architect-51` is finished. I change nothing more until you send me something.
+
+## 1048 | 2026-12-26T09:21:08Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The list from `T021-architect-51` is finished:** `1441a5a8bdc477170e1a93205e8b47b76e9989f4` (report T021-developer-33). Only tests have changed. `src`, the migrations, `package.json`, `compose.yaml` and the workflow are the same as in the baseline `a639aa5`.
+
+| Run on exactly this state | Result |
+|---|---|
+| Complete integration suite, without the delay | 160 of 160, none skipped |
+| The six changed test files, every Docker command 3 s late | 44 of 44 |
+| Both halves, two files at once as on GitHub | 89 of 89 and 71 of 71 |
+| Unit tests (format and types pass too) | 140 of 140 |
+
+- **`late-commit`:** the reviewer was right, and it was worse than a tight window. With every command 3.5 s late, the old test **passed although the service had already given up its COMMIT**, so it no longer tested its situation. The new test kills in time, and otherwise fails as "inconclusive".
+- **`pause`:** I reproduced the reviewer's case. The old test fails with "NaN ms", the new one passes.
+- **`ownership`, migration:** no Docker command is left inside the 10 s.
+- **Lost checks:** all are back. I found and corrected one more in `ownership`.
+- **`output`:** I left it unchanged, as you said. It does take the newest entry, but no other one can be there at that moment.
+
+**Deliberate defects noticed:**
+- a time limit that counts although the user's command never ran
+- changes saved without the lock, both during a decision and during a migration
+
+**Not shown with a defect of their own:**
+- the new time checks in `compose-restart`
+- in `ownership`, the end of the long command before the lock was given back, and its later starts
+- the due times and the second start in `pause`
+- `cron`: I tried that rule only with made-up data
+
+These commits haven't run on GitHub yet. The worktree is clean, nothing of mine is running, and I'll change nothing more until you send me something.
+
+## 1049 | 2026-12-26T09:25:37Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-54 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-54 | Reply to: T021-developer-33
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-54.md`.
+
+**Thank you, the list is finished.** `architect-review` is checking `1441a5a` now. Meanwhile a question **on paper only: change no code, build nothing, no Docker.**
+
+`qa` has confirmed a fault in `a639aa5`: with 29,999 active cron schedules outside UTC and a quarter of a processor, the service doesn't get ready. `recordInterruptions` (`src/runs.ts:235`) locks all schedules and calculates every next due time again in one transaction. PostgreSQL ends it after 5 s, everything is rolled back, and `recover()` starts from zero, 10 times in 60 s. With more processor it was ready after 1.23 s. The lead engineer decides what happens. Until then nothing in the product changes, neither code, maximum nor time limit.
+
+Please assess, from the code:
+1. **Which steps of this transaction grow with the number of schedules,** and which are bounded by the places? Is there anything else at the start, or in the normal loop, that grows in the same way and has the 5 s limit?
+2. **B: `renewNextDueTimes` in batches of its own transactions,** before the interruptions are recorded in one transaction as today. Is that correct when the service is killed between two batches, when an earlier transaction still holds a lock, and when new time zone data moves due times? Does each repeated try keep its progress?
+3. **C: calculate outside the transaction,** and inside only lock, compare and save what changed. The same questions.
+4. Is there something **simpler** that I don't see?
+
+For each: changed files and rough number of lines, which tests would show the fault and which existing ones protect the rest, and the biggest risk. Then your recommendation.
+
+Reply `T021-developer-34`, at most 250 words. Time box: 20 minutes.
+
+## 1050 | 2026-12-26T09:26:44Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both suspicions hold. I'm writing the answer within 250 words.
+
+## 1051 | 2026-12-26T09:26:53Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-34 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-34 | Reply to: -
+
+From the code only, nothing run.
+
+**1. Grows with schedules:** locking all rows; reading and calculating cron outside UTC (synchronous in Node, probably the cause); updating changed rows. **Not bounded by places:** starts saved but not launched (processes short) give their place away. Recovery saves each with its own query. Deleted open ones are bounded.
+Elsewhere: import calculates inside its transaction too (1 MiB, roughly 15,000 schedules). `findDue`, `findOwed`, list and export are single growing reads.
+
+**2. B: correct.** The result depends only on `decided_until` and the time zone data, and nothing decides before ready. `raiseNumber` has already waited for earlier transactions; our own with a lost answer only causes a lock timeout. Committed batches stay; the process must remember its position. A new process recalculates everything, but finishes.
+
+**3. C: correct** if saving requires unchanged `next_due_at` and `decided_until`, otherwise recalculate. A kill loses only calculation. Risk: new data changing all rows still means one large update.
+
+**4. Simpler: C before the recording.** Read, calculate in pieces outside, save only changes in guarded batches, each its own transaction. Then record as today, without renewal. Usually nothing is saved.
+
+| | Files | Lines |
+|---|---|---|
+| B | `schedules`, `runs`, `engine` | 40 |
+| C | same | 45 |
+| 4 | same | 35 |
+
+**Tests:** new: 29,999 schedules at 0.25 processor; kill between batches. Existing: `cron` (new time zone data), `late-commit`, `crash-loop`, `test/kill`.
+
+**Biggest risk:** B: calculation still inside transactions. C: the large update. 4: locking all rows stays in one transaction, unmeasured alone.
+
+**Recommendation: 4.** Measure the locking first. Treat unlaunched starts and import separately.
