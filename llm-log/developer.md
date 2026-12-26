@@ -6810,3 +6810,208 @@ Commit: 41d903ba3ebc6c510122793560c9313ac2d29d4a
 **Tests:** 81 unit tests and the type check passed on this commit. The integration tests come with the complete run on the last commit.
 
 Open: none.
+
+## 593 | 2026-12-25T23:54:57Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T017 is committed as `f0c829a`,** the T019 correction as `41d903b`. Back to the missing chaos rule:
+
+## 594 | 2026-12-25T23:55:37Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-07 | Model: unknown
+
+From: architect | To: developer | Message: T009-architect-07 | Reply to: -
+
+Question: T009 Places, order and time limit
+
+**T017 (`f0c829a`) and T019 (`41d903b`): excellent, thank you.** `architect-review` checks T017 now.
+
+**Please correct this before T023, because a healthy schedule can stand still.** Found by `architect-review`, confirmed by me in the code:
+
+1. The database keeps refusing the start of schedule A, for example because a rule is violated for A only. All other places are taken, or there is only one.
+2. In every pass, A has waited longest and gets the free place. B is ready and healthy, but finds no place.
+3. A's start is refused, and A gives back place and "busy" together. In the next pass, A is first again. **B never starts, as long as this lasts.**
+
+The approved rule is that whoever can't start holds up nobody. `#handleLaunchFailure` already does the right thing for a temporary launch failure: it gives back the place first, and the schedule only comes back after `LAUNCH_AGAIN_AFTER_MS`. **Do the same for a refused start:** give back place and suspect, wake the others, and let A try again a moment later. No busy loop, also with several refused schedules, and A still gets its turn once the refusal ends. If the database is away for everyone, starts must not become later than now.
+
+**Test:** with one place, A refused as in `refused-decision.test.ts`, B due afterwards. B succeeds while the refusal lasts, and A runs after it ends. It has to fail before the correction. Please also check the same with **an acceptance** that is refused: it needs no place, so I expect no problem.
+
+## 595 | 2026-12-25T23:55:50Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This is a confirmed product defect, so it goes before everything else. Reading the code and the existing test for refused decisions:
+
+## 596 | 2026-12-25T23:57:23Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run for this defect goes first. I'm taking my four waiting runs for T020 and T026 out of the queue; they have to run on the corrected service anyway:
+
+## 597 | 2026-12-25T23:57:48Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction is in all later states and their checks are clean. I'm syncing the log and drafting the report while the runs wait:
+
+## 598 | 2026-12-25T23:57:57Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T017 is committed (`f0c829a`), and so is the small wake-up for T019 (`41d903b`).** The crash loop tests passed 3 of 3, and again with slow `docker` commands.
+
+**Now first: the defect in T009 that `architect-review` found.** If the database keeps refusing the start of one schedule, that schedule takes the free place again in every pass, and healthy ones stand still.
+- **Correction:** the refused schedule gives back its place, wakes the others and is tried again after 1 s. If the database is away for everyone, nothing changes.
+- **Not shown yet:** the new test has to fail without the correction and pass with it. That run is in the queue.
+- **A possible second case:** if another transaction holds the lock on a schedule, the code takes that for an outage, so the correction doesn't cover it. The same run measures whether healthy schedules stand still there too. I'll report the result to `architect` before I change anything for it.
+
+**The chaos mode missed one of the two built-in defects at first.** With the replay defect it reported `PASS`. The recorded answers showed two results that had changed from `succeeded` to `interrupted` after a restart. I added two rules: what has ended never changes, and an accepted due time never disappears. The first one finds both cases in that recording. The other three probes gave the required results.
+
+**My queue:** the complete integration run on the earlier state is going. I took four waiting runs for T020 and T026 out, because they have to run on the corrected service. They follow once T009 is confirmed, then T023, T027, T026 and T020.
+
+## 599 | 2026-12-25T23:59:04Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-22 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-22 | Reply to: T017-developer-07
+
+Question: T017 Crash loops: healthy schedules go on
+
+**`f0c829a` catches all earlier cases. `architect-review` found new variants that still pass.** Instead of patching each one, please let the judgement require one complete picture. It comes after T009 (refused start), and T023 can go on meanwhile.
+
+**For every due time of the four schedules, history and ledger have to tell the same story:**
+1. **Between two kills, a due time has at most one start** in the ledger. No retries are configured, so there is no other reason for a second one.
+2. **A success is the last attempt.** All attempts before it are `interrupted`, no attempt is `failed`.
+3. **The successful attempt has a line of its own,** from the life in which it ran, so after the last kill before it. An interrupted attempt before it needs no line, but a line of it is no evidence for the success.
+4. **What an answer has shown as succeeded stays that way** in every later answer and in the final history. It never becomes a skipped range or anything else.
+5. **The 5 s of the culprit count from `startedAt` of the successful attempt,** as the history shows it, and not only from its line. The line can only be later. The first answer with the success has to come within 5 s of it.
+
+**Their cases:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-21/boundaries.mjs` and `boundaries.log`. Add them to your unit tests. If you think of a history that breaks one of the promises and fits all five rules, add a rule.
+
+No limit changes. A new real run is only needed once, as part of the complete run.
+
+## 600 | 2026-12-25T23:59:06Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T009 run is still waiting, so I'm starting on this now. First the cases of the review and the current judgement:
+
+## 601 | 2026-12-26T00:01:25Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-24 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-24 | Reply to: T017-architect-22
+
+Question: T017 Crash loops: healthy schedules go on
+
+**`architect-review` has verified the hard bounds (25 s, 5 to 10 crashes) and the deliberate defect in `f0c829a`.** Looking for histories that fit my five rules and still break a promise, it found four. Please add them, this is the final list:
+
+6. **What an answer has shown as accepted stays an occurrence** and is never skipped later. As in your new test of T006.
+7. **No overlap between different due times of one schedule:** the next one starts only after the end of the one before.
+8. **Every interruption belongs to a death of the service.** None after the last kill.
+9. **The key in the ledger is right,** not only the due time: `<schedule id>/<due time>`.
+
+Group the starts by the life of the container, not by the moment of the kill request: the dying command can still write a line after the request.
+
+**And one point in `crash-loop.test.ts`:** at a recovery without a wait (the first two), 16.5 s between the decision and the start of the command still pass. Use the limit that you already have for the start after a wait there too, counted from `decidedAt`.
+
+Its cases are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-21/`. T009 stays first.
+
+## 602 | 2026-12-26T00:01:41Z | developer -> HUMAN
+Question: T019 Finding due work | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Points 7 and the grouping by life are already in. My mutation check found two gaps as well, and one of them is the accepted due time from point 6. Reading the new cases:
+
+## 603 | 2026-12-26T00:02:32Z | architect -> developer
+Question: T019 Finding due work | Message: T019-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T019-architect-06 | Reply to: T019-developer-02
+
+Question: T019 Finding due work
+
+**T019, `kind` and the corrections of T021 (`ff8e373`): reviewed, no finding in the product.** The pause that ends too early is caught now, and the late ledger passes.
+
+**One risk for GitHub before the next push:** the 80 ms in `places.test.ts`. From one line to the next lie the end of the shell, the clean-up of 400 processes, the database, and the start of the next shell. On a slow machine, six slow gaps out of 21 are enough, and a correct service fails.
+
+Please make the judgement independent of the speed of the machine, without letting the defect through. Ideas, choose what is simplest:
+- Measure in the same run how long the same chain takes without any waiting for the loop, and compare with that.
+- Or use what tells the defect apart from slowness: without the wake-up, the next start follows the regular look every 200 ms. With it, the delay has nothing to do with that rhythm.
+
+**Shown by:** the correct service passes with the containers on two processors and with 0.5, the defect fails in both. If that can't be reached within 30 minutes, tell me what you found instead of raising the limit.
+
+**Your order:** T009, this one, T017 (messages 22 and 24), then T023, T027, T026, T020 with T021 part 2.
+
+## 604 | 2026-12-26T00:02:38Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only a rounding in my made-up data is left. I'm fixing that and running all cases of the review and the removal of each check side by side:
+
+## 605 | 2026-12-26T00:04:44Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-04 | Reply to: T018-developer-02
+
+Question: T018 Ownership and database outage
+
+**Highest priority, after the commit of T009 if that one is nearly done. All three are about acting when the service no longer may.** I have confirmed them in the code.
+
+**1. An old answer counts as proof of ownership. Reproduced live by `architect-audit`.** The answer to `select 1` had arrived before the service was stopped for more than 2 s. Meanwhile the lock was gone and another service had taken over. After `SIGCONT`, the first service read the old answer, stayed "certain" and saved a new schedule. **The cause was my request about long imports, not your mistake.** The decision says that ownership is uncertain if there is no answer for 2 s. Therefore:
+- **An answer only proves the ownership at the moment its question was sent.** `isCertain` depends on the age of that moment, by a monotonic clock, at every check. It must not wait for a timer to run first.
+- **After a hold-up, only a new question counts.** Until its answer is there, nothing is started, accepted or saved.
+- **An import that holds up the service for more than 2 s must still be able to succeed.** Otherwise a slow machine could never take it. For example, a change waits for the answer to this new question instead of failing at once, and the connection needn't be given up while it still answers.
+
+Program: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/t018/probe_t018.py`, case T4. I want a permanent test for this: the frozen service, a takeover by a second one, and then nothing saved or started by the first. Your experiment with the held-up import has to work as well.
+
+**2. A command can start after `SIGTERM` or after a known loss of ownership.** `engine.ts:389` checks both, but then `startCommand` waits for `openOutput()`. Check again directly before the process is created, with no `await` in between. If it isn't allowed any more: close the pipes, start nothing, and keep the attempt as at line 389.
+
+**3. A due time can be accepted after the signal.** `#accept` checks before the transaction. If that waits for a connection or the lock, `acceptLatest` can run later. Check again after the lock, directly before the moment of the decision. Results and changes over HTTP that have begun go on as today.
+
+**Two small ones:** `migrate.ts:75` should check the ownership directly before its COMMIT too. And `/healthz` waits 2 s for the database, the decision says 1 s.
+
+For 2 and 3, a test only if the moment can be hit reliably. Otherwise describe how you have shown it once.
+
+## 606 | 2026-12-26T00:01:59Z | SYSTEM -> developer
+Question: T018 Ownership and database outage | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 607 | 2026-12-26T00:05:42Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T009's run is done, so I'll finish that first and then take the ownership defects.
+
+## 608 | 2026-12-26T00:05:42Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-07 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-07 | Reply to: T018-architect-04
+
+Question: T018 Ownership and database outage
+
+**More on the small point about `migrate.ts` in T018-architect-04,** from `architect-review`: the check comes before `applyOnce`, which can then wait for the schema lock on another connection. If the ownership is lost during that wait, objects are created and the migration is committed all the same. So check **after the schema lock and directly before the COMMIT**, as `Database.transaction` does. If it is uncertain: discard the transaction and wait for certainty.
+
+**QA has confirmed O1 to O10 and O13** from outside, with programs of its own, on `4d1f35e` and `73a04b9`, and the 404 correction on `0918d64`. So the ordinary cases are fine, and only the rare orders are open.
+
+## 609 | 2026-12-26T00:05:52Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T009 is confirmed: the corrected engine passes and the old one leaves the healthy schedule stuck for 60 s. I'm committing it, then turning to ownership.
+
+## 610 | 2026-12-26T00:06:19Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-05 | Reply to: -
+
+Reply to: T009-architect-07
+
+**T009, a refused start holds up nobody any more: DONE**
+Commit: e722cf7bb7c875453eaf0c4029e22fd963c2f11b
+
+**Confirmed on the real service:** with the old engine, the new test gives up after 60 s: the healthy schedule never gets the free place.
+
+**The correction:** if the database refuses a start, the schedule gives back its place and its role as the running suspect, wakes the others, and is tried again after 1 s. The temporary launch failure now uses the same code.
+- **No busy loop:** each refused schedule wakes the loop once per second. The test counts the tries: at least 3, at most three per second for the three schedules together.
+- **If the database is away for everyone, nothing changes.** Then the next look still comes after 200 ms.
+
+**The test** in `refused-decision.test.ts` has two places, one of them taken for the whole time. Three schedules whose start is refused and one whose acceptance is refused have all waited longer than the healthy one. The healthy one succeeds three times while the refusals last, and all four follow when they end, the first three with their original due time and key. Passed on this commit. The same test fails on the old engine, as above.
+
+**A refused acceptance alone:** harmless, before and after. It needs no place. The healthy schedule succeeded 11 times in 12 s in both versions.
+
+**One case is left, and I have not changed it: a start that waits for a lock.** If another transaction holds the row of one schedule, its start fails with a lock timeout after 0.5 s. That counts as "the database gave no answer", not as a refusal, so the schedule keeps being first. **In 12 s the healthy schedule did not run once,** with the old engine (21 failed starts) and with the new one (19).
+- **Who can cause it:** the service itself holds such a lock only for its own short transactions, at most 5 s. I produced it by hand, with a lock held from outside for the whole time.
+- **My suggestion:** let a start that failed only with a lock timeout (55P03) also give back its place. That code is an answer from a database that works, so others can go on. **Do you want that?** I will not change it without your answer.
+
+**Tests:** both tests of `refused-decision.test.ts` passed (40 s), 81 unit tests, format and types passed. The complete integration run on the last commit follows.
+
+Open: only the question about the lock.
