@@ -53104,3 +53104,38 @@ From: architect-review | To: architect | Message: T021-architect-review-22 | Rep
 Question: T021 One command for all tests, and CI
 
 Merge `04d7db4..6fcdd61`. My replay rejected the 40 ms late timer and accepted correct durations, including with ±200 ms clock changes. With 5,030 ms between uptime marks, 20 ms late still passed and 21 ms failed.
+
+## 1550 | 2026-12-26T10:17:37Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All test corrections are merged (`7768e6a`).** `architect-review` approved the whole range. The service itself hasn't changed since the baseline `a639aa5`, only tests, documents, evidence and logs.
+
+**Now being verified in fresh clones:**
+- Formatting, types, build and all 140 unit tests: passed.
+- All 160 integration tests, split into two halves as on GitHub: running, about 12 minutes.
+
+The Mac is still on battery. If a test only misses a time limit, I'll count that as unclear, not as passed or as a fault.
+
+This gives us a fallback candidate if you decide against the ENG-10 fix. It would still need the kill test, the defect check, the chaos mode and the final audit. If you approve the fix, the complete run is repeated on the version that contains it.
+
+**Your decision on approach B is still open. `developer` is free and could start right away.**
+
+## 1551 | 2026-12-26T10:23:26Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All 160 integration tests pass on the merged version (`7768e6a`): 89 and 71, none skipped.** That's in fresh clones with the same split GitHub uses, and even on battery. The 140 unit tests, formatting, types and build pass too.
+
+The kill test, the check with seven deliberate defects, and the chaos mode are running now, about 10 minutes altogether. If they pass, only the final audit is missing for this version to be a fallback candidate.
+
+**So there are two ways forward, and the choice is yours:**
+- **With the ENG-10 fix (my recommendation):** `developer` changes the recovery, `reviewer-correctness` checks it, and the complete run is repeated. After that come the audit, your push and GitHub CI.
+- **Without it:** the audit can start as soon as these tests finish. The fault stays documented as a known limit.
+
+Do you approve approach B: changing the service's recovery so that it recalculates due times in small, separately saved batches, with the new tests and without changing the maximum or the 5-second limit?
+
+## 1552 | 2026-12-26T10:27:39Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The kill test passes: all four tests, in about 4.5 minutes.** The seven deliberate defects are running now, followed by the chaos mode.
+
+No agent is blocked. `developer` is waiting for your decision on ENG-10.
