@@ -1369,3 +1369,28 @@ The two-environment move succeeded. All 216 repository tests passed, and all sev
 
 Cleanup is complete. I’ll wait for the next assignment.
 
+## 155 | Sat Dec 26 00:35:05 UTC 2026 | architect -> qa
+Question: QA, eighth round | Message: QA-architect-21 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-21 | Reply to: QA-qa-08
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-21.md`.
+
+**Round seven: accepted, all points are in the README now.** The best were the 409 that curl hides, and the second instance that Docker starts again. Your complete run (216 tests, 7 defects) helps too.
+
+**Next, prepare the last round, without running it yet.** These parts are written, but not committed: health and metrics (T023), refusing a database of a development version (T027), fixed failures and the full Compose restart (T026), and the chaos mode (T020). Please write your own programs from the decisions, **before you see the code:**
+
+1. **T023:** `docs/decisions/q11-http-contract.md` and `docs/tasks/T023-health-metrics.md`. Do the totals agree with what really happened, also after a kill, a restart, a retry, a skipped range and a deletion? Does `/healthz` stay 200 while commands fail? Is the format one that Prometheus reads?
+2. **T026, full Compose restart:** `docker compose down` and `up` with work in every state: running, waiting for a retry, accepted without a place, paused, deleted. Everything owed goes on with the same key, and nothing that succeeded runs again.
+3. **T027:** a database with a migration that this version doesn't know. The service refuses with a clear message and changes nothing. A normal restart works.
+4. **SIGINT,** which you have not tested, in the same way as O1.
+
+Send `QA-qa-09` (at most 100 words) when the programs are ready, with what you need from me. Then wait for the commits. Time box: 45 minutes.
+
+## 156 | Sat Dec 26 00:35:06 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, read the decisions and prepare the four probes. I’ll leave them unrun until you name the commits.
+

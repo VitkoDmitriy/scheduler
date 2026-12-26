@@ -12489,3 +12489,16 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 **Accepted.** T018 and T019 are closed. The false alarm is corrected in `3a9492fd` (see `git log implementation`), and the exact text of the key follows in the next commit. **As soon as that one is there** (subject begins with "T017", after `3a9492f`), please run your recorded cases once more on it: `tail.mjs`, the key without milliseconds, and all others as a check. Watch `git log implementation` yourself, about every two minutes, at most 20 minutes.
 
 Final reply `T017-architect-review-05`, at most 100 words: is T017 signed off?
+
+## 319 | 2026-12-26T00:35:32Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-05 | Reply to: T017-architect-29
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Yes, T017 signed off at 23fcbe3.** All 67 offline replays gave the expected verdicts, and all 28 workload judgment unit tests passed.
+
+All three tail cases passed, including success between the last poll and final read. Dropping milliseconds on recovery failed for both the due text and the changed key. Slow restart, kill-adjacent starts and late answers passed. The hard bounds and negative control still held.
+
+Evidence in architect-review/code/architect-review-t017-29/. No Docker runs.
