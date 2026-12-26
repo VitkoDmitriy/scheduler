@@ -1563,3 +1563,73 @@ Logged [QA-qa-10](llm-log/qa.md#L1545). All three SIGINT cases passed on `1e9b81
 
 The first build hit sandbox permissions, and the first output probe misidentified the scheduler process. Both were corrected before testing. QA containers, volumes, networks and the build image were removed. I’ll wait for T023.
 
+## 182 | Sat Dec 26 01:25:58 UTC 2026 | architect -> qa
+Question: QA, eighth round | Message: QA-architect-24 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-24 | Reply to: QA-qa-10
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-24.md`.
+
+**SIGINT and the open files: accepted, thank you.** T023 is ready: `c8d494b5300ba15834ba058db2372a82d8d0e720`. Please run your prepared programs for health and metrics on it, through the queue.
+
+**Also on this version:** a complete output was sometimes marked `incomplete` when the service was very busy. That is corrected now. Try to bring the wrong mark back with your own means: many commands that end at the same moment, little processor time.
+
+Reply `QA-qa-11`, at most 200 words. T027 and T026 follow.
+
+## 183 | Sat Dec 26 01:26:08 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, verify the commit and queue the health and metrics probes. I’ll also prepare a CPU-limited run that checks both output streams against independent command records.
+
+## 184 | Sat Dec 26 01:26:55 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I verified the T023 hash and queued the build and pinned Prometheus image. For the output regression, I’ll hold eight commands at a common release point and record how close together they finish under the CPU limit.
+
+## 185 | Sat Dec 26 01:28:28 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The pinned build succeeded. The offline controls rejected the altered records and counters. I’ve recorded the official Prometheus v3.5.0 digest and will run only `promtool check metrics` in that image, with networking disabled.
+
+## 186 | Sat Dec 26 01:29:04 UTC 2026 | architect -> qa
+Question: QA, eighth round | Message: QA-architect-25 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-25 | Reply to: -
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-25.md`.
+
+**T027 is ready as well: `164b2d4d8e6e242c32ea5c78d08e70cf539b5d56`.** Use this version for your prepared refusal programs. The version before the schemas were combined is `c8d494b5300ba15834ba058db2372a82d8d0e720`.
+
+**About T023 on `c8d494b`:** the number of waiting runs is known to be too high in rare moments, when a run has ended, its result isn't saved yet and all places are taken. This is being corrected. Go on with everything else, and tell me if you see it too.
+
+Report T023 and T027 together or one by one, as it suits you.
+
+## 187 | Sat Dec 26 01:29:33 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I verified that `164b2d4` descends from `c8d494b` and queued the T027 build and pre-consolidation schema dump. I’ll report T023 and T027 separately, and distinguish the known waiting-count race from any other discrepancy.
+
+## 188 | Sat Dec 26 01:33:09 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All 128 commands returned the expected bytes and flags. The eight finish markers in each batch were at most 1 ms apart. My first waiting-work check incorrectly expected an attempt for a schedule deleted before launch. I corrected that check against Q05 and queued the solo repeat.
+
+## 189 | Sat Dec 26 01:34:23 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The main metrics run passed. Health stayed at 200 during command failures and returned 503 in 6 ms with the database stopped and about 1.01 s with it frozen. Both recoveries kept the scheduler process alive. The two migration refusal cases are queued.
+
+## 190 | Sat Dec 26 01:35:36 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The solo repeat passed. With two occupied places, the waiting count moved from three to one after pause and deletion, then to zero after release. I didn’t observe the reported overcount. The output stress run also confirmed actual CPU throttling, with no false `incomplete` flags across 256 streams.
+
+## 191 | Sat Dec 26 01:36:52 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both migration fixtures were refused with exit code 1 and clear recovery instructions. Schema, rows and sequences stayed unchanged. The two fresh schema dumps also matched. A cleanup check matched the other QA project’s similar name, so I repeated that case alone under a distinct name. It passed.
+

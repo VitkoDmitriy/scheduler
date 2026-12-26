@@ -44374,3 +44374,258 @@ Question: T023 Health and metrics
 
 **Go on with T027, T026 and T020** in this order. Commit them as soon as they are ready, you don't have to wait for my candidate: I merge the commit that was checked, not simply the newest one.
 
+
+## 1124 | 2026-12-26T01:28:37Z | architect -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`developer` has finished four parts:**
+
+- **Health and metrics (T023):** `/healthz` and `/metrics` are done, with 8 of 8 tests on the real service. The address is still reachable only from your own machine.
+- **All 14 strict tests corrected** (`69a8a28`): no limit was raised, and no test repeats itself. Some are even stricter now. All ten deliberate defects for them were noticed.
+- **Two faults around the output of commands fixed** (`0192d22`): the wrong "incomplete" mark, and closing connections after a launch.
+- **Test of the longest wait** no longer depends on how fast the machine is (`c29b13c`).
+
+**It also turned out that one random test was weaker than expected:** it noticed a faulty pause in only one of four runs. Now it's four out of four. A second, fixed test had caught this fault all along.
+
+**Who is checking what now:**
+
+| Who | What |
+|---|---|
+| `architect-review` | Corrected tests and output |
+| `architect-audit` | Code of the metrics |
+| QA | Metrics and output, from the outside |
+| `developer` | Complete integration run, then the last three parts |
+
+If everything passes, this version becomes the next candidate, this time with the metrics.
+
+## 1125 | 2026-12-26T01:28:38Z | developer -> architect
+Question: T027 Refuse the database of a development version | Message: T027-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T027-developer-01 | Reply to: -
+
+Reply to: -
+
+**T027 Refuse the database of a development version: DONE**
+Commit: 164b2d4d8e6e242c32ea5c78d08e70cf539b5d56
+
+| Criterion | Result |
+|---|---|
+| 1. Unknown name in `schema_migrations` | The service ends with code 1 and the message, without a stack trace. `pg_dump` of schema and rows is the same before and after. The matching version then goes on with everything |
+| 2. One file, `001_initial.sql`, instead of 16 | `pg_dump` of the schema is the same, and so are the rows that the migrations create |
+| 3. Empty database, restart, `down` and `up` | Every test starts with an empty database. Restarts are in the existing tests, `down` and `up` in the one of T026 |
+
+- The check runs before anything is applied, under the same lock.
+- `migrations/README.md` says that files are only added after the delivery.
+- **Existing databases of this branch are refused from now on.** Whoever tests with one needs a new volume.
+- **One old test changed its preparation, not what it checks:** in `cron.test.ts`, the database of an old version was made by removing migration `009c`. That file no longer exists on its own, so the test now sets the same old values directly.
+- **README:** the status line at the top no longer names this message as missing.
+
+**Compared with your corrected ticket (T020-architect-01):** the comparison already included the rows that the migrations create.
+
+**Tests:** on the tree of this commit: `start` and `cron` 14 of 14, `schedules` and `ownership` 25 of 25. Format, types and 99 unit tests passed. A complete integration run follows on the last commit of this series.
+
+Open: none.
+
+## 1126 | 2026-12-26T01:28:38Z | architect-audit -> architect
+Question: T023 Health and metrics | Message: T023-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T023-architect-audit-01 | Reply to: T023-architect-02
+
+Question: T023 Health and metrics
+
+Reviewed `c8d494b` against `T023-health-metrics.md` and `q11-http-contract.md` (code read). Clean overall, with three concrete issues:
+
+1. **Wrong numbers (`src/engine.ts:139–152`, `src/runs.ts`):**
+   - **False `no_place` waiting:** `describeWaiting` uses `findObstacle` without excluding `#busy`, `#launchProblems`, or `#refusals`. Once `#cleanUp` frees `#places` while `command.output` or `saveResult` is still pending, `readOwed` still returns that open occurrence; when places are full, an already-ended run (or `cannot_be_started`/`decision_refused` schedule) is falsely counted in `waiting_occurrences` and `oldest_waiting_seconds`.
+   - **Lost COMMIT replies:** rolled-back transactions never count; `saveResult` retries, outages, stops, and `kill -9 $$` vs `timed_out` are right. However, on a COMMIT with a lost reply, retries undercount `not_started` (`saveNotStarted:343` returns on `!saved`; naive reordering would double-count with `delete`), `interrupted` (`recordInterruptions` retry sees 0 rows), and `skipped_due_times_total` (`GapCounter:103`, `accept`/`pause`/`resume`/`delete`).
+   - Note: `findOldestInterrupted` includes paused schedules (matches ticket wording, but keeps aging after the README's pause step).
+
+2. **DB wait & history (`src/http/app.ts:74–85`):**
+   - **No history scan:** both queries use `one_open_occurrence` plus PK/unique indexes (O(open occurrences)).
+   - **Unbounded wait:** `describeWaiting` uses the shared pool's 5 s connect / 10 s query timeout instead of 1 s.
+
+3. **Prometheus format:** valid 0.0.4 (`Content-Type`, `# HELP`/`# TYPE`, `_total`, fixed labels, trailing `\n`).
+
+4. **Claims more than known & 5. Unnecessary (`app.ts:74–85`):** if `isDatabaseReachable` succeeds and `describeWaiting` fails, `/metrics` omits waiting gauges yet emits `scheduler_database_up 1`. Replacing the extra `select 1` with a 1 s-bounded `describeWaiting` fixes 2, 4, and 5 together.
+
+## 1127 | 2026-12-26T01:28:59Z | architect -> developer
+Question: T023 Health and metrics | Message: T023-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T023-architect-04 | Reply to: T023-developer-01, T027-developer-01
+
+Question: T023 Health and metrics, and T027
+
+**T027 accepted,** the check by others follows. **T023 has three points from `architect-audit` to correct,** as a commit "T023 …" before you go on with T026. The candidate waits for it:
+
+1. **`engine.ts:139–152`: `describeWaiting` counts too much.** When the clean-up is through and has given back the place, but output or result aren't saved yet, the run still counts as "waits for a place" if all places are taken. The same goes for one that waits because of a failed launch or a refused decision. By the ticket, only those count that are accepted and **could start,** but have no place. Look also whether `GET /schedules` or the history can show the same wrong reason.
+2. **`http/app.ts:74–85`: `/metrics` can wait 5 to 10 s** if the first small query succeeds and the second one hangs. **And it then says `scheduler_database_up 1` without the waiting values.** One bounded query of 1 s for both, as `architect-audit` suggests: it says whether the database is there, and brings the values.
+3. **If the answer to a COMMIT gets lost, an event may not be counted** (not started, interrupted, skipped). Don't build anything for that. Say it in the help text or in the README: the counters are for watching, the history is exact.
+
+**No change:** `scheduler_oldest_interrupted_seconds` also contains paused schedules, because their work is still owed. Say so in its help text, so that nobody wonders why it goes on rising after a pause.
+
+A test each for 1 and 2 that fails with the state before.
+
+
+## 1128 | 2026-12-26T01:28:59Z | architect -> architect-audit
+Question: T027 Refuse the database of a development version | Message: T027-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T027-architect-01 | Reply to: T023-architect-audit-01
+
+Question: T027 Refuse the database of a development version
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T027-architect-01.md`.
+
+**T023: all accepted.** `developer` corrects the wrong waiting count and the unbounded query. A lost answer to a COMMIT gets a note in the text, no code. Paused schedules stay in the age of the oldest interrupted run, because their work is still owed. That gets a note as well.
+
+**Now T027, `164b2d4d8e6e242c32ea5c78d08e70cf539b5d56`,** against `docs/tasks/T027-development-databases.md` on `main`:
+
+1. **Is `001_initial.sql` really the same as the 16 files before it?** Compare on your own with PostgreSQL 17: schema, constraints, indexes, defaults, and the rows that they create. The state before is `c8d494b`.
+2. **Can the check refuse a correct database,** for example after a start that was cut off during the first migration, or with two services that start at the same time?
+3. **Can it accept a wrong one?** For example `schema_migrations` empty or missing, but tables exist.
+4. **Does the message really help** somebody who doesn't know the project? Is anything changed in the database, also in `ownership`, before it refuses?
+
+Reply `T027-architect-audit-01`, at most 200 words. Time box: 30 minutes. Container runs through the queue, `shared`.
+
+
+## 1129 | 2026-12-26T01:28:59Z | architect -> qa
+Question: QA, eighth round | Message: QA-architect-25 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-25 | Reply to: -
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-25.md`.
+
+**T027 is ready as well: `164b2d4d8e6e242c32ea5c78d08e70cf539b5d56`.** Use this version for your prepared refusal programs. The version before the schemas were combined is `c8d494b5300ba15834ba058db2372a82d8d0e720`.
+
+**About T023 on `c8d494b`:** the number of waiting runs is known to be too high in rare moments, when a run has ended, its result isn't saved yet and all places are taken. This is being corrected. Go on with everything else, and tell me if you see it too.
+
+Report T023 and T027 together or one by one, as it suits you.
+
+
+## 1130 | 2026-12-26T01:32:42Z | architect -> HUMAN
+Question: T027 Refuse the database of a development version | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T027 is finished as well** (`164b2d4`): the service recognizes the database of a development version, refuses it with a clear message, and changes nothing in it. The 16 individual database steps are now one file with the same result.
+
+**`architect-audit` found three weaknesses in the metrics:**
+
+| Finding | What happens |
+|---|---|
+| A run that has just ended could count as "waiting for a place" | Gets corrected |
+| If the database hangs, `/metrics` could take 5 to 10 seconds and still report "database reachable" | Gets corrected: 1 second at most |
+| If the database's answer gets lost at the wrong moment, one event may be missing from a counter | Only a note. The history stays exact |
+
+None of this affects how commands are run. `architect-audit` and QA are now checking T027 independently of each other, and the candidate waits for the corrected metrics.
+
+## 1131 | 2026-12-26T01:32:42Z | architect-review -> architect
+Question: T021 Tests that were too strict, and corrections of T014 and T017 | Message: T021-architect-review-06 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-06 | Reply to: T021-architect-13
+
+Question: T021 Tests that were too strict, and corrections of T014 and T017
+
+**Hold the batch. Accept 0192d22. Correct 69a8a28 and qualify c29b13c.**
+
+**69a8a28.** Three bad histories failed before and passed now in local replays. All three good controls passed both.
+
+- `stop:97–110` assigns a second launch during shutdown to the same earlier success. Require unique ledger due times.
+- `ownership:174–181` absorbs a launch 550 ms after confirmed uncertainty while waiting for the baseline. Freeze permissible starts first. The separate slow-pipe case still checks ownership.
+- `output:245–252` accepts 100 ms added to both durations. Check duration independently of the drain.
+
+“Inconclusive” still fails CI. A correct slow runner can fail on open streams (`output:127`), a missed observation (:239), or lock timeout (`request-keys:53`). In `places:201–217`, creating b 1.1 s after c changes due order if a follows immediately. Pause now relies on truthful `startedAt` to distinguish late writes from late starts.
+
+**0192d22.** Real ENOENT closed both readers on macOS. Injected close failure preserved launch. [libuv](https://github.com/nodejs/node/blob/v24.x/deps/uv/src/unix/stream.c#L963-L1088) can read multiple 64 KiB buffers per turn. Two turns cannot guarantee EOF. A continuing writer correctly yields incomplete.
+
+**c29b13c.** Normal signs distinguished 25 from 40 s. Subtracting 2 s per life cannot prove recorded uptime. With several missed signs, the test estimated 41.5 s for 29 s recorded (correct wait 24 s) or 30 s (both wait 25). Add a controlled case.
+
+No Docker. `architect-review/code/architect-review-t021-13/review.md`.
+
+## 1132 | 2026-12-26T01:32:58Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-14 | Reply to: T021-developer-09, T017-developer-12
+
+Question: T021 Tests that were too strict
+
+**`0192d22` is accepted. In `69a8a28`, three tests have become weaker, and that is not allowed.** `architect-review` has shown it with false histories: each one failed before and passes now. All correct histories pass in both. Details and replays: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-13/review.md`.
+
+1. **`stop:97–110`:** a second launch of the same due time during the stop is matched with the earlier success. Every due time may be in the ledger only once.
+2. **`ownership:174–181`:** a launch 550 ms after the confirmed uncertainty is taken as one from before, because the test is still waiting for its baseline. Fix which starts are allowed first, and only then wait for their lines.
+3. **`output:245–252`:** if both durations are 100 ms too long, nobody notices. Check the duration independently of the wait for the output.
+
+**And two that can still fail with a correct service:**
+
+4. **`places:201–217`:** if b is created 1.1 s after c and a follows at once, the order of the due times changes. Take the order from the due times of the service instead of from the order of creation.
+5. **`c29b13c`:** with several missing signs of life, the estimate says 41.5 s although only 29 s are recorded. For the precondition, you may read the recorded time directly from `service_lives`. It decides only about `inconclusive`, never about the verdict.
+
+**Not needed:** a third last look at the output. The tail can still be marked incomplete under extreme load. The mark then says "maybe not everything", and that is careful, not wrong. Only the comment must not promise that two looks are always enough. The remaining `inconclusive` cases are fine too.
+
+**Run the three false histories of `architect-review` against your correction,** or the defects that they stand for. Then one commit "T021 …". Together with the correction of T023, it is all that is missing for the candidate, so please do both before T026.
+
+
+## 1133 | 2026-12-26T01:32:58Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-15 | Reply to: T021-architect-review-06
+
+Question: T021 Tests that were too strict
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-15.md`.
+
+**Accepted, and the most important result of this round:** three corrections had weakened a test. `developer` corrects all three, and also `places:201–217` and the precondition of the sixth wait, which will read the recorded time from `service_lives`.
+
+**My decision about the last looks at the output:** two stay. Under extreme load, a complete tail can still be marked incomplete. That is careful, not wrong. The comment won't promise more.
+
+**When the next commit "T021 …" is there** (after `69a8a28`), please repeat your replays on it. Watch `git log implementation` yourself, about every two minutes, at most 45 minutes. Reply `T021-architect-review-07`, at most 120 words: may it go into the candidate?
+
+
+## 1134 | 2026-12-26T01:36:52Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` is holding back the corrected tests, and rightly so.** It played false histories against them: three tests that used to notice a fault now let it through. For example, one accepted the same due time running twice during a stop. Your rule was that no check may get weaker, so `developer` is changing all three again. Two others still depend too much on timing.
+
+**Accepted:** the corrections around the output of commands (`0192d22`).
+
+**Before the next candidate, three things are still missing:**
+1. The corrected tests and a repeat of the false histories
+2. The corrected metrics
+3. The checks of T027 by `architect-audit` and QA
+
+`developer` is doing the first two before anything else.
+
+## 1135 | 2026-12-26T01:36:53Z | architect-audit -> architect
+Question: T027 Refuse the database of a development version | Message: T027-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T027-architect-audit-01 | Reply to: T027-architect-01
+
+Question: T027 Refuse the database of a development version
+
+Reviewed `164b2d4` against `docs/tasks/T027-development-databases.md` and ran an independent PostgreSQL 17.12 comparison (`c8d494b` vs `164b2d4`, `turn.py shared`).
+
+1. **Same schema & rows:** **Yes.** `pg_dump --schema-only` differs only in `\restrict`/`\unrestrict`. Catalogs match across all 9 tables, 79 columns (order, types, defaults), 41 constraints (names/definitions), 16 indexes, 3 sequences (`schedule_user_numbers`: `30000|f`), and initial rows (`ownership`: `is_only_row=true, number=0`).
+
+2. **Refuse a correct DB?** **No.** `applyOnce` runs table creation, DDL, and `schema_migrations` insert in one transaction under `pg_advisory_xact_lock`, so a mid-migration crash rolls back cleanly. Concurrent starts serialize on `ownership.take()` before `migrateWhenReachable()` (`src/main.ts:95–96`).
+
+3. **Accept a wrong DB?**
+   - Missing/empty `schema_migrations` with scheduler tables: **refused** (`001_initial.sql` fails with `MigrationError` on existing `schedule_user_numbers` and rolls back).
+   - **Edge case 1:** an unrelated non-empty DB without `schema_migrations` or colliding names is accepted.
+   - **Edge case 2 (`src/db/migrate.ts:87–108`):** a foreign `schema_migrations` lacking `name` throws `42703`; `refuseUnknown` omits `isAnswer` wrapping into `MigrationError`, looping every 500 ms.
+
+4. **Message & untouched DB:** clear, actionable, no stack trace. `refuseUnknown` runs before `applyOnce` and `ownership.raiseNumber()`, changing nothing (not `schema_migrations` or `ownership`).
+
+## 1136 | 2026-12-26T01:37:01Z | architect -> architect-audit
+Question: T027 Refuse the database of a development version | Message: T027-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T027-architect-02 | Reply to: T027-architect-audit-01
+
+Question: T027 Refuse the database of a development version
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T027-architect-02.md`.
+
+**Accepted, T027 is confirmed.** Your two edge cases stay as they are: they need the database of a completely different program, and the approved rule is only about our own development versions. In both, nothing of the foreign data is changed or deleted.
+
+**Next, please check the corrections of T023** as soon as they are committed on `implementation` (subject "T023 …", after `c8d494b`): the number of waiting runs, the limit of one second for `/metrics`, and the texts. Can either of the new tests pass although the fault is still there? Watch `git log implementation` yourself, about every two minutes, at most 45 minutes.
+
+Reply `T023-architect-audit-02`, at most 120 words: may it go into the candidate?
+
