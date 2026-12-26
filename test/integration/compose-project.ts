@@ -244,13 +244,20 @@ export class ComposeProject {
   /** Kills the whole container of the service and starts it again. */
   async killService(whileItIsDown?: () => Promise<void>): Promise<void> {
     const before = await this.serviceStart();
-    await this.kill();
     try {
+      await this.kill();
       await whileItIsDown?.();
-    } finally {
-      // Also after a failure: the next test needs the service.
-      await this.compose('start', 'scheduler');
+    } catch (error) {
+      // The next test needs the service, but this failure is the one that counts. Compose does not
+      // start what is still about to die, so it is told again until the service is ready.
+      await waitUntil('the service is there again', async () => {
+        await this.compose('start', 'scheduler');
+        const isNew = (await this.serviceStart()) !== before;
+        return isNew && (await this.get('/healthz')).status === 200;
+      }).catch(() => undefined);
+      throw error;
     }
+    await this.compose('start', 'scheduler');
     await this.#waitForNewStart(before);
   }
 
