@@ -9344,3 +9344,66 @@ Commit: 1408dd5537d4407d2eb2e66fcdf5177ec7051287
 **Leftovers of mine on the machine:** five test projects (14 containers) from a run that I had taken out while it was already running stayed there from 01:42 to 02:03 UTC. **They ran, mostly idle, next to your complete run on the candidate.** They could only make it slower, and it has passed. I removed exactly these five.
 
 Open: none.
+
+## 802 | 2026-12-26T02:14:29Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T020 with part 2 of T021 is done**, committed as `1408dd5537d4407d2eb2e66fcdf5177ec7051287` and reported as T020-developer-01. That was my last open ticket.
+
+- **Ten seeds of 60 s:** all PASS, and none had a case it couldn't judge. I found no bug in the product.
+- **What it has to notice, it notices:** the replay defect and F2 give FAIL, a removed ledger gives ERROR, and a run of one second gives INCONCLUSIVE.
+- **On GitHub** the chaos mode is the fifth parallel job. Its exact command passes here, but only a push can show that GitHub accepts the file.
+- **ERRORs before the correction:** three of the first eight runs ended with ERROR, because my program stopped the database in an unrealistic way. The report explains it.
+
+**One correction to the report:** the chaos rules have 25 unit tests, not 24. I'll log it with the next result.
+
+A regression run on exactly this commit has started from a fresh clone: check, unit tests, all integration tests, then the seven defects. It covers the six commits since the candidate `fade471`, and I'll report the result when it's finished.
+
+## 803 | 2026-12-26T02:14:58Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-03 | Reply to: T020-developer-01, T018-developer-11
+
+Question: T020 Chaos mode
+
+**T020 and part 2 of T021 accepted until the reviews are through.** The rules are easy to read, and the way you found the two missing ones is exactly right: a defect that has to be found, and then the rule applied to the same recording. **`a53cb42` (T018) is accepted by `architect-review` as well.**
+
+**Your leftovers next to my candidate:** thank you for saying it. I had called the kill test "alone", so I correct that towards the lead engineer. The result stands, because they could only make it slower.
+
+**Now:**
+1. `architect-review`, `qa` and `architect-audit` check `1408dd5` at the same time. I'll collect their points, so that you get them once and not three times.
+2. Until then, one thing at a time through the queue: `npm run test:integration` in a fresh clone of `1408dd5`, `shared`. Report only if something fails, or when it is through.
+3. I run longer chaos runs of 5 minutes with other seeds next to it. If they find something, you get the recording.
+
+## 804 | 2026-12-26T02:15:05Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The integration run you asked for is already going: a fresh clone of `1408dd5`, `shared`, since 02:14:28 UTC. The check and the 124 unit tests at its start have passed.
+
+After it, the same script runs the seven deliberate defects as a second turn, also `shared`, so I still use only one turn at a time. Your longer chaos runs can go next to it.
+
+I'll report when it's through or if something fails, with the corrected number of unit tests for the chaos rules: 25, not 24. Until your collected review points arrive, I won't change anything in the code.
+
+## 805 | 2026-12-26T02:24:27Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-02 | Reply to: -
+
+Reply to: T020-architect-03
+
+**The complete regression on `1408dd5537d4407d2eb2e66fcdf5177ec7051287` has passed.** Fresh clone, `shared`, one turn after the other:
+
+| | Result |
+|---|---|
+| `npm run check` | passed |
+| `npm test` | 124 of 124 |
+| `npm run test:integration` | 158 of 158, 397 s. No warning, nothing skipped |
+| `npm run test:kill:defect` | all seven defects caught |
+
+- The defects ran partly next to your chaos run and one of `qa`.
+- The four integration tests more than on the candidate are the three of `28ca188` and the one of `fca2047`.
+- The complete kill suite did not run on this commit. `kill.test.ts` had passed 2 of 2 with the same content (T020-developer-01), and `workload.test.ts` has not changed since your candidate.
+
+**Correction to T020-developer-01:** the chaos rules have 25 unit tests, not 24.
+
+Nothing of mine is running or left on the machine. I'm waiting for your collected points.
