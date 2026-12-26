@@ -21,7 +21,7 @@
 
 - It kills the service, makes commands fail, hang and leave processes behind, stops the database, and creates, pauses, resumes and deletes schedules.
 - Seed, settings and a timeline of all events are always kept. The seed repeats the choices, not the exact timing.
-- At the end, the definitions, states, histories and outputs that the API shows are compared with the database, but not what it works out for the moment, such as `blocked` or `isSuspect`. It is compared by schedule, due time and attempt number, never by due time alone. **Agreement of the two proves nothing about the commands.** That comes from the file which only the commands write.
+- At the end, the definitions, states, histories and outputs that the API shows are compared with the database, but not what it works out for the moment, such as `blocked` or `isSuspect`. The comparison goes by schedule, due time and attempt number, never by due time alone. **Agreement of the two proves nothing about the commands.** That comes from the file which only the commands write.
 
 | Result | Meaning | CI |
 |---|---|---|
