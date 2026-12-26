@@ -18,14 +18,14 @@ You need Docker with Compose. **Port 3000 has to be free.**
      --data-binary '{"command":"echo done","intervalSeconds":10}'
    ```
 
-4. After 10 seconds, look at its history, with that ID: `curl http://127.0.0.1:3000/schedules/<id>/history`. `GET /schedules/<id>` shows the schedule itself.
+4. After about 11 seconds, look at its history, with that ID: `curl http://127.0.0.1:3000/schedules/<id>/history`. If `entries` is still empty, ask again a second later. `GET /schedules/<id>` shows the schedule itself.
 5. `curl -X DELETE http://127.0.0.1:3000/schedules/<id>` ends it. The history stays.
 
-`docker compose down` stops everything and keeps the data.
+`docker compose down` stops everything and keeps the data. If the first terminal doesn't return by itself, press Ctrl+C there.
 
 ## The API
 
-All requests and answers are JSON, except `/metrics`, which is text for Prometheus. All times are in UTC, with milliseconds.
+All requests and answers are JSON, except `/metrics`, which is text for Prometheus. All times are in UTC, with milliseconds. A body can have up to 1 MiB. **Requests without a body,** such as a pause, must not have the header `Content-Type: application/json`.
 
 | Request | What it does |
 |---|---|
@@ -46,14 +46,14 @@ All requests and answers are JSON, except `/metrics`, which is text for Promethe
 | `command` | Text for `/bin/sh`, not blank | Required |
 | `intervalSeconds` | 1 to 1,000,000,000 | |
 | `cron` | [Five fields](#when-a-schedule-is-due) | |
-| `timezone` | `UTC` or a name such as `Europe/Berlin`, for `cron` | `UTC` |
-| `name` | Any text, only to be shown | None |
-| `env` | Variables for the command, for example `{"REGION":"eu"}`. Names have letters, digits and `_`, and don't begin with a digit. Those that begin with `SCHEDULER_` belong to the service | `{}` |
+| `timezone` | `UTC` or a name such as `Europe/Berlin`, for `cron`. An interval accepts it too, but it has no effect | `UTC` |
+| `name` | Any text without NUL characters, only to be shown | None |
+| `env` | Variables for the command, for example `{"REGION":"eu"}`. The values are text. Names have ASCII letters, digits and `_`, and don't begin with a digit. Those that begin with `SCHEDULER_` belong to the service | `{}` |
 | `workingDirectory` | An absolute path in the container | `/data` |
 | `retries` | 0 to 5 | 0 |
 | `timeLimitSeconds` | 1 to 86,400 | 3,600 |
 
-**The history** has two kinds of entries. `occurrence` is one due time with all its attempts. `skipped` is a range of due times that did not run, with the reason. The most important field of an occurrence is `state`:
+**The history** is in `entries`, and has two kinds of them. Next to it, `awaiting` shows due times that have passed and are not accepted yet, usually for a fraction of a second. `occurrence` is one due time with all its attempts. `skipped` is a range of due times that did not run, with the reason. The most important field of an occurrence is `state`:
 
 | `state` | Meaning |
 |---|---|
@@ -145,7 +145,7 @@ The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 ## When a schedule is due
 
 - **Interval:** whole seconds, counted from the creation. The first run comes one interval later.
-- **Cron:** five fields with numbers, `*`, lists, ranges and steps, for example `*/15 8-17 * * 1-5`. Names such as `MON`, `@daily` and seconds are refused, and only one of the two day fields can be restricted. The time zone is `UTC` or a name such as `Europe/Berlin`.
+- **Cron:** five fields with numbers, `*`, lists, ranges and steps, for example `*/15 8-17 * * 1-5`. Names such as `MON`, `@daily` and seconds are refused, and only one of the two day fields can be restricted. Sunday is 0 or 7. The time zone is `UTC` or a name with its area, such as `Europe/Berlin`. `EST`, `Etc/UTC` and offsets such as `+02:00` are refused.
 
 **When the clocks change,** a fixed time such as `30 2 * * *` still runs once that day. If 02:30 doesn't exist, it runs at 03:00. Expressions with `*` or a step in minute or hour follow the clock: they skip the missing hour and run in both copies of a repeated one. So `0,30 2 * * *` and `*/30 2 * * *` are not the same on those days. One exception: if the missing hour ends at midnight, as in Nuuk, a fixed time in it has no run on that day.
 
@@ -160,14 +160,15 @@ The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 
 ```
 curl http://127.0.0.1:3000/export -o schedules.json
-curl -X POST http://127.0.0.1:3000/import \
+curl --fail-with-body -X POST http://127.0.0.1:3000/import \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: move-2026-12-25' \
   --data-binary @schedules.json
 ```
 
+- **Check that the import succeeded.** The answer has status 201 and the new IDs in `ids`, in the order of the file. 409 with `request_key_reused` means that you have used the key for another file, and nothing was imported. Take a new key for each file, and the same one only to repeat the same file.
 - **The file can contain secrets.** The environment variables of your schedules are in it in plain text. Treat it like a password.
-- **An import creates new schedules with new IDs, all paused.** Nothing runs until you resume each one. One mistake in the file, and nothing is imported. The file can have up to 1 MiB. **An export has no such limit.** If yours is larger, split its list of schedules into several files, each with the same `version`, and import each with its own key. The export writes out every default. If a single schedule is too large because of that, leave out the fields that have their default.
+- **An import creates new schedules with new IDs, all paused.** Nothing runs until you resume each one. One mistake in the file, and nothing is imported. The file can have up to 1 MiB. **An export has no such limit.** If yours is larger, split its list of schedules into several files, each with the same `version`, and import each with its own key. The export writes out most defaults. If a single schedule is too large because of that, leave out the fields that have their default. A schedule whose own data come close to 1 MiB can't be imported at all, because the file needs some bytes more than its creation did. Create it again with `POST /schedules`.
 - **Repeat or second copy:** if the answer gets lost, send the same file with the same key, and you get the original answer. With a new key or without one, every import creates another set of schedules.
 - **Don't let original and copy run at the same time,** unless you want the work done twice. Their `SCHEDULER_IDEMPOTENCY_KEY` values differ, so no receiver can tell that they belong together.
 - **Only definitions are in the file.** Programs, files in `/data`, working directories and settings of the service have to exist at the destination. History and unfinished work stay behind. Intervals count from the import.
@@ -175,9 +176,9 @@ curl -X POST http://127.0.0.1:3000/import \
 **To move schedules to another environment for good**
 
 1. **Pause** them at the source.
-2. **Wait until nothing is unfinished.** Look at the newest run in the history of each schedule. It is finished only if its `state` is `succeeded`, `failed`, `unknown` or `not_started`. Anything else is still owed or not saved yet: a running command, a run that waits for its first start, a retry, or an interrupted run.
+2. **Wait until nothing is unfinished.** Look at the newest `occurrence` in the history of each schedule, newer `skipped` ranges don't matter. A schedule without any occurrence has never run, and nothing of it is unfinished. The run is finished only if its `state` is `succeeded`, `failed`, `unknown` or `not_started`. Anything else is still owed or not saved yet: a running command, a run that waits for its first start, a retry, or an interrupted run.
 3. **A paused schedule starts nothing,** so work that still waits doesn't finish by itself. Resume the schedule until it is done, pause it again and **repeat step 2,** because new work can have been accepted meanwhile. Or give the work up: the deletion in step 5 ends it.
-4. **Export,** and import at the destination. Only definitions move.
+4. **Export,** and import at the destination, that is with its address instead of `127.0.0.1:3000`. Only definitions move. **Go on only after status 201,** and note which new ID belongs to which schedule.
 5. **Delete at the source, and wait for the answer.** A deletion doesn't end a command that is already running.
 6. **Look once more at the history at the source,** which stays readable. The newest run has to be finished as in step 2. `GET /schedules/<id>` must not show the schedule as blocked, otherwise processes of it may still be running.
 7. **Only then resume at the destination.** Due times in between are skipped.
@@ -201,8 +202,8 @@ curl -X POST http://127.0.0.1:3000/import \
 - **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off and runs again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`. That isn't a failure and uses up no retry.
 - **Before planned maintenance with long commands:** pause their schedules, wait until no run in the history has the state `running` or `ended_not_saved`, stop the service, start it again and resume. Due times during the pause are skipped.
 - **When the database is away,** the service stays alive, lets running commands finish and starts nothing new. It saves the results as soon as the database is back. **If the service also dies in that time, these results are lost,** and the commands run again although they had finished.
-- **To replace an instance,** for example with a new version or on another machine: stop the old one, check with `docker compose ps --all` that its container has ended, and only then start the new one. **Never the other way round.** If the old container can't be reached, end it or its machine first, because its commands may still be running.
-- **Run only one instance per database.** A second one started by mistake waits 10 seconds and ends with a message. This is a protection against mistakes, not support for several instances: while the database restarts or a connection breaks, both can run commands at the same time. If the first one can't reach the database but the second one can, that lasts until its commands are finished.
+- **To replace an instance,** for example with a new version or on another machine: stop the old one, check with `docker compose ps --all` that its container has ended, and only then start the new one, after a change of the code with `docker compose up --build`. **Never the other way round.** If the old container can't be reached, end it or its machine first, because its commands may still be running.
+- **Run only one instance per database.** A second one started by mistake waits 10 seconds and ends with a message. **Then stop it with `docker compose stop`,** because Docker starts it again and again, and it would take over as soon as the first one is gone. This is a protection against mistakes, not support for several instances: while the database restarts or a connection breaks, both can run commands at the same time. If the first one can't reach the database but the second one can, that lasts until its commands are finished.
 
 ## Retries
 

@@ -42978,3 +42978,54 @@ Reviewed `d1a2a16` (docs) and `2c37772` (code/tests) against the brief and clari
 5. `architect-audit.md` 179 / `developer.md` 605 (T018 watch bug) → **missing** (`ac2f675` absent; `qa.md` cited 0 times, `developer.md` twice).
 
 Fix: add a compact ticket/fix table and 5–10 pushback highlights to `llm-log/commits.md`.
+
+## 1050 | 2026-12-26T00:34:23Z | qa -> architect
+Question: QA, seventh round | Message: QA-qa-08 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-08 | Reply to: QA-architect-20
+
+Question: QA, seventh round
+
+README 60f9d74d00a62f73e17b682503687166244aeda3, service 41d903ba3ebc6c510122793560c9313ac2d29d4a. Clean exports, private ports, shared queue.
+
+**Wrong or incomplete**
+
+- **R7-01, medium, lines 159–181.** Before deleting originals, verify HTTP 201 and the imported IDs. I exported again after adding a schedule and reused the literal import command. Its curl exited **0** on 409 request_key_reused. Only the earlier ID existed at destination. A fresh key imported both, duplicating the earlier definition. Use `--fail-with-body`, a distinct key per file and the same key only for exact retries.
+- **R7-02, medium, line 168.** A single accepted schedule can be impossible to import unchanged. A compact 1,048,576-byte creation returned 201. Even stripped of defaults, the version and list added 28 bytes. Import returned 413 in two independent examples, including one with only required fields. Document both endpoints’ 1 MiB cap and the extra space needed for import. Splitting worked with smaller records.
+- **R7-03, low, lines 52/168.** Export omits default `workingDirectory`, despite “every default”. GET showed null, actual path /data.
+- **R7-04, medium, line 203.** The rejected process exits, but Compose restarted my duplicate. It became healthy when the incumbent stopped. Explicitly stop the duplicate first.
+
+**Unclear**
+
+- **R7-05, low.** At ten seconds one of two histories had only `awaiting`. Poll for an occurrence. During migration the newest entry can be a skipped range, and a never-run schedule has no run state at all. Explain both.
+- For pause/resume/delete, omit Content-Type on an empty request or send JSON `{}`. Declaring JSON with no bytes gave 400. Use `curl -i` to see replay headers. Explain the destination URL, how IDs map back, and how to rebuild on update.
+- Interval schedules accepted and retained Europe/Berlin. Environment values require strings and variable names use ASCII letters, digits and underscores. `name` rejects NUL despite “any text”. `Etc/UTC` was refused, weekday 7 accepted.
+
+**Held**
+
+The example printed `done`. After `down`, my original foreground client stayed attached for over 30 s. I closed it with Ctrl+C on the repeat. Two-environment migration, retry draining, paused import, deletion, restart, key conflicts, dropped replies and concurrent replay held. Tested 160 creation inputs. Paging by `nextCursor` reconciled 26 mixed entries and a separate 102 executions. Exact 8 KiB tails held, oldest expired at 101. All documented 503 codes observed. I did not independently elicit 500, `no_user_number_left` or `outdated`.
+
+Node 24.19.0 was installed but my shell defaulted to 18. With 24, `npm ci`, `npm run check` and `npm run test:all` passed. All 216 tests passed and all seven deliberate defects were caught. The final phase intentionally prints failures.
+
+Evidence in `qa/reader7/evidence.md`, logs and JSONL. Corrected my launch syntax, foreground wait, JSON order comparison and duplicate Compose setup. All runs retained. I tested same-version replacement only. Cleanup verified. No execution violation observed.
+
+## 1051 | 2026-12-26T00:34:54Z | architect -> qa
+Question: QA, eighth round | Message: QA-architect-21 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-21 | Reply to: QA-qa-08
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-21.md`.
+
+**Round seven: accepted, all points are in the README now.** The best were the 409 that curl hides, and the second instance that Docker starts again. Your complete run (216 tests, 7 defects) helps too.
+
+**Next, prepare the last round, without running it yet.** These parts are written, but not committed: health and metrics (T023), refusing a database of a development version (T027), fixed failures and the full Compose restart (T026), and the chaos mode (T020). Please write your own programs from the decisions, **before you see the code:**
+
+1. **T023:** `docs/decisions/q11-http-contract.md` and `docs/tasks/T023-health-metrics.md`. Do the totals agree with what really happened, also after a kill, a restart, a retry, a skipped range and a deletion? Does `/healthz` stay 200 while commands fail? Is the format one that Prometheus reads?
+2. **T026, full Compose restart:** `docker compose down` and `up` with work in every state: running, waiting for a retry, accepted without a place, paused, deleted. Everything owed goes on with the same key, and nothing that succeeded runs again.
+3. **T027:** a database with a migration that this version doesn't know. The service refuses with a clear message and changes nothing. A normal restart works.
+4. **SIGINT,** which you have not tested, in the same way as O1.
+
+Send `QA-qa-09` (at most 100 words) when the programs are ready, with what you need from me. Then wait for the commits. Time box: 45 minutes.
+
