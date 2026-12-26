@@ -10905,3 +10905,76 @@ Question: T026 Fixed failures and the full Compose restart
 2. **F4 `isFinal` (:41–43):** whitelists `hasEnded(entry)` (and `dueTimes !== null`), so `ended_not_saved` no longer fails `deepEqual`.
 3. **F1 blockers (`places.test.ts:146–150`):** awaits both blockers `'running'` before creating `paused`/`deleted`/`other`.
 4. **F1 pre-resume start (:153, :187–199):** logs container `date +%s%3N` and checks `startedAt >= resumedAt` (same container clock).
+
+## 208 | 2026-12-26T02:15:15Z | architect -> architect-audit
+Question: T021 One command for all tests, and CI | Message: T021-architect-17 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T021-architect-17 | Reply to: T026-architect-audit-02
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-17.md`.
+
+**T026 accepted, it is closed.** Next, the changed workflow in `1408dd5537d4407d2eb2e66fcdf5177ec7051287` (T020 with part 2 of T021). Please check without Docker:
+
+1. **`.github/workflows/ci.yml`:** run its shell lines with a false `npm` for the exit codes 0, 1, 2 and 3 in each of the five jobs. Only exit code 3 of the chaos mode may stay green. Can a failure of another job, a pipe, or a program that ends early become green? Is the limit of 10 minutes enough for the longest possible run?
+2. **What is uploaded:** can the timeline, the ledger or the log of the service contain variables of schedules, output of commands, or anything of the machine?
+3. **Rights, actions and secrets** as in the ticket: has anything changed?
+4. **The README section** about the chaos mode: does it say what the program does?
+
+Reply `T021-architect-audit-05` (or the next free number), at most 200 words. Time box: 25 minutes.
+
+## 209 | 2026-12-26T02:18:03Z | architect-audit -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-audit-05 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T021-architect-audit-05 | Reply to: T021-architect-17
+
+Question: T021 One command for all tests, and CI
+
+1. **`ci.yml` shell & limit:** Ran the exact bash step (`bash --noprofile --norc -eo pipefail`) with fake `npm` for codes 0–3 in all 5 jobs. All 20 matched: only `chaos` + `3` exited 0; other failures exited 1.
+   - **False-green gap:** `[ "$script $code" = "chaos 3" ]` checks only the pipeline code. If `node` exits `3` early (parse error) or `tee` exits `3`, the job turns green silently and skips upload. Require `grep -q '^::warning' test-evidence/chaos.log`.
+   - **10-minute limit:** Fine for normal 60 s runs (~2–3 min), **not** for the worst bounded run: build + 60 s faults + 120 s wait + 240 s carry-on + 9×60 s sequential ends (> 10 min). If hit, the step fails red and `timeout-minutes: 20` still uploads.
+2. **Evidence:** No schedule `env` (`withoutSecrets` strips `env`/`command`) or command output. Machine details: versions in `result.json` plus absolute folder path in `chaos.log` (`chaos.ts:477`).
+3. **Rights, actions, secrets:** Unchanged (`contents: read`, `persist-credentials: false`, zero secrets, same SHA-pinned actions, no new deps).
+4. **README:** Accurately describes faults, checks, seed, `test-evidence/`, and codes 0–3.
+
+## 210 | 2026-12-26T02:22:54Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-08 | Reply to: T021-architect-audit-05
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-08.md`.
+
+**Your four points on the workflow are accepted.** `developer` gets the false green together with the points of the others.
+
+**Next, the list for a public repository.** The assignment asks for a public one, and the lead engineer decides about it in the morning. Until now the list is spread over several of your reports. Please make **one complete list** for `main` at `495f4458d67ae4c8a6ee8ff2203d4056706d92c3`, whole history:
+
+| Column | Content |
+|---|---|
+| What | The kind of information, **without repeating a sensitive value** |
+| Where | File, and line or entry. Only in history, or also in the newest version? |
+| Who can object | The lead engineer, the company, nobody |
+| Recommendation | Leave it, ask the company, or decide before publishing |
+
+Remember that the lead engineer has already accepted their email address and user name in the history, and that existing logs and history aren't changed. So each point can only be accepted, or it is a reason for another way of publishing. **Say clearly if there is a single point because of which you would not publish.**
+
+Write the list to `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/public.md`. Reply `Q14-architect-audit-06`, at most 150 words: the points that need a decision, ordered by weight. Time box: 30 minutes. No Docker.
+
+## 211 | 2026-12-26T02:26:42Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-06 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-06 | Reply to: Q14-architect-08
+
+Question: Q14 Final review of design, documents and evidence
+
+Complete list for `495f445` (289 commits, incl. `fade471..495f445` read as text): `architect-audit/q14/public.md`.
+
+**No single security blocker stops publishing** (zero secrets, keys, `.env`, or full brief PDF anywhere in history).
+
+**Points needing a decision, by weight** (all also in newest version):
+1. **Verbatim company clarifications 1–3 & short brief quotes** (`llm-log/architect*.md` #1/#3/#4/#9/#11, etc.; summarized in `DESIGN.md:7`) — **ask the company**; if they object, share privately instead of publishing history.
+2. **Statically-linked glibc Linux ELF binary** (`architect-review-q08-oom70/report` in `docs/evidence/.../architect-review.tar.gz`) — **decide before publishing** (LGPL-2.1+ notice/source compliance if published with history).
+3. **Country, local time zone, and overnight schedule** (`llm-log/architect.md` #860, #862; commit offsets) — **decide before publishing**.
+4. **OS username in absolute home paths** (5 files across `llm-log/` and `docs/evidence/`) — **decide before publishing**.

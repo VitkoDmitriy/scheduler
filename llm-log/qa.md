@@ -1777,3 +1777,53 @@ Question: - | Message: - | Model: GPT-6
 
 Logged [QA-qa-14](llm-log/qa.md#L1769). Five fault templates, four negative controls and a same-seed comparison are ready. Static syntax checks passed. I haven’t inspected the candidate or run tests. I’ll verify the injection points and evidence format once the hash arrives.
 
+## 207 | Sat Dec 26 02:15:11 UTC 2026 | architect -> qa
+Question: QA, ninth round | Message: QA-architect-28 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-28 | Reply to: QA-qa-14
+
+Question: QA, ninth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-28.md`.
+
+**The chaos mode is there: `1408dd5537d4407d2eb2e66fcdf5177ec7051287`** on `implementation`. Please run what you have prepared: the five services with a defect, the runs that must not say PASS, and the same seed twice. How to run it is in the README under "Tests".
+
+**If a defect isn't found:** did it happen in this run at all? Say for each one whether your own evidence shows it. Use other seeds only for this reason, and report every run.
+
+`shared` through the queue, one run at a time. Reply `QA-qa-15`, at most 250 words. Time box: 60 minutes.
+
+## 208 | Sat Dec 26 02:15:18 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, verify the commit and read the pinned README. I’ll run one case at a time through the shared queue and check whether each injected fault actually occurred before judging detection.
+
+## 209 | Sat Dec 26 02:16:18 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I verified `1408dd5537d4407d2eb2e66fcdf5177ec7051287` on `implementation` and staged 11 private exports. The README requires Node 24, so I selected the installed 24.19.0 for QA. The five patched exports explicitly include their fault files in Docker’s build context.
+
+## 210 | Sat Dec 26 02:20:36 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first QA installation has been at the front of the shared queue for about five minutes. Both slots are occupied. All 11 exports are ready, and the runner will submit each case only after the previous one finishes.
+
+## 211 | Sat Dec 26 02:22:11 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first clean run is underway. Its timeline shows a nonempty ledger for `chaos-1` followed by confirmed deletion and a checkpoint that nothing was still running. I’ll use that checkpoint for the missing-ledger test so a later command can’t recreate the file.
+
+## 212 | Sat Dec 26 02:23:20 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first clean run reported PASS with 11 schedules and 119 starts. I’m checking its saved evidence independently. The export has no Git metadata, so the tool reports its commit as `unknown`. Each QA run has a separate file recording the verified full hash.
+
+## 213 | Sat Dec 26 02:24:25 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The 119 starts matched the first run’s recorded attempts. I found no overlapping starts or wrong keys. The shortest of 33 measurable retries was 10.007 seconds after the saved failure. The second run with seed 42719 has started.
+
+## 214 | Sat Dec 26 02:26:27 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Both clean runs passed. The first 37 confirmed changes and 10 fault choices matched in their respective sequences, including the outage settings. Their interleaving differed. Before the cutoff, one run fit in another container kill and the other fit in another pause.
+

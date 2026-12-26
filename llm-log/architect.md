@@ -45623,3 +45623,350 @@ Question: T018 One owner at a time
 Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
 
 **The last ownership test is accepted.** I'm using the time until the chaos mode is ready for the final review of the documents, and first checking what has already been covered there.
+
+## 1199 | 2026-12-26T02:14:22Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The last ownership test is now accepted by `architect-review` too (`a53cb42`).** Every test change so far has passed its independent check.
+
+**`DESIGN.md` compared with the assignment:** the guarantee, dropped designs, assumptions and limits are all there. One limit was only in the README, and I've added it: after an accidental takeover, the replaced service can still start a command for up to 2 seconds (`495f445`). My commit message is worded badly there: it reads as if `architect-audit` had overlooked the gap, but it was the one that pointed it out.
+
+**Still missing for the complete delivery:**
+
+| What | State |
+|---|---|
+| Chaos mode (T020) and its CI job (T021, part 2) | `developer` is testing it in containers |
+| Independent checks of the chaos mode | `architect-review` and QA are prepared |
+| Second candidate with a complete run and audit | after that |
+| New GitHub run on native Linux | needs your push |
+
+**The first candidate `fade471` is still ready to push.**
+
+## 1200 | 2026-12-26T02:14:22Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-01 | Reply to: -
+
+Reply to: T021-architect-09, T020-architect-01, T026-architect-01, T024-architect-09
+
+**T020 Chaos mode, with part 2 of T021: DONE**
+Commit: 1408dd5537d4407d2eb2e66fcdf5177ec7051287
+
+`npm run chaos -- --seconds 60 --seed 123`, in `test/chaos/`. Nothing in `src/`, no new dependency.
+
+**Ten seeds on the finished service, 60 s each, all of them PASS with the corrected program:**
+
+| Seed | 101 | 102 | 103 | 104 | 105 | 106 | 107 | 108 | 109 | 110 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Faults | 13 | 11 | 13 | 13 | 10 | 11 | 12 | 11 | 12 | 11 |
+| Starts of commands | 114 | 246 | 164 | 235 | 83 | 238 | 85 | 98 | 181 | 150 |
+
+`notJudged` is 0 in all ten. **Seed 1 with 60 s, exactly the command of the job on GitHub: PASS,** 12 faults, 134 starts, about 95 s in total. How often a slower machine there gets INCONCLUSIVE, only runs there can show.
+
+| Must be noticed | Result |
+|---|---|
+| Replay (a restart opens the last successful run again) | FAIL, "what has ended never changes", seeds 2 and 12 |
+| F2 (a retry after a signal is forgotten) | FAIL, "an owed retry or recovery comes", seed 3 |
+| A ledger is removed during the run | ERROR, seed 1, "the ledger chaos-1 has lost lines, or cannot be read" |
+| 1 second | INCONCLUSIVE, seed 4: "no interruption occurred, no outage occurred, no pause occurred, no deletion occurred" |
+
+**My first version did not notice the replay defect: PASS with seed 2.** The recorded answers showed two runs that went from `succeeded` to `interrupted`. Both schedules were deleted before their command could start again, so no second start was in the ledger. Two rules were missing and are in now: **what has ended never changes, and an accepted due time stays in the history for ever.** Applied to the recording of that same run, the new rule finds both cases.
+
+- **`replay.patch` itself no longer fits the code.** I used the same defect from `test/kill/defect.ts`.
+- **24 unit tests for the rules** give them wrong histories and ledgers, so a weak rule is noticed without waiting for chance.
+- **On GitHub** it is the fifth parallel job: 60 s, seed 1, limit 10 minutes. INCONCLUSIVE stays green with a warning, FAIL and ERROR are red. I tried the lines of the job in a shell for all four results. **Only a push can show that GitHub accepts the file.**
+- No variables of schedules, commands or outputs are in the timeline.
+- **README:** a section in "Tests", and the chaos mode is no longer in "What I did not finish".
+- **Also changed:** `kill.test.ts` takes its random numbers from `test/random-numbers.ts`, which both programs use.
+
+**Compared with T020-architect-01**
+- Already right: an outage doesn't shorten the 10 s of a retry, an interrupted attempt may have no line, ERROR comes before INCONCLUSIVE.
+- Changed: a broken rule is now also found if the ledger of another schedule is missing at the end, and at least one schedule has to be active at the end.
+
+**What it can't judge is INCONCLUSIVE.** Newly so: an attempt that reached its time limit and has no line. The limit may have come before the command wrote its first one. As you asked in T026-architect-05:
+- Each case is in the reason, and the result has their number (`notJudged`).
+- **A violation always wins.** Everything else in the same history is still checked, a unit test shows it for three violations next to such a case. The other schedules are judged too, and only at the end does the program say INCONCLUSIVE.
+
+**A mistake of mine in the program, found by three ERRORs:** before the correction, on the same service, seeds 101, 102 and 105 ended with ERROR, 103, 104, 106, 107 and 108 with PASS. The three were exactly the ones in which the database was stopped with SIGTERM. PostgreSQL then waits until every client has gone. The outage came after 52 s or never, and the last requests met a database that was still "shutting down". `docker compose stop` sends SIGINT, as the image says. Now the program uses `docker compose stop db` or `kill db`, and both wait until the database has ended. The service did nothing wrong in it.
+
+**Tests:** `check`, 124 unit tests, all seven defects still fit. Kill test 2/2, because its random numbers moved. The runs were `shared`, partly next to my T018 run. The seeds, the replay defect and the kill test ran on the state before `a53cb42`, which only changed `ownership.test.ts`. F2 and the removed ledger ran on exactly this commit's files. **Their first runs don't count:** my run script had started them in the folder in which the replay defect was still built in, so both found that one. Repeated in clean folders, with the results above. I have not run integration and `test:kill:defect` again on this commit: this commit changes nothing in `src/` or `test/integration/`.
+
+**Bugs found in the product:** none.
+
+**Leftovers of mine on the machine:** five test projects (14 containers) from a run that I had taken out while it was already running stayed there from 01:42 to 02:03 UTC. **They ran, mostly idle, next to your complete run on the candidate.** They could only make it slower, and it has passed. I removed exactly these five.
+
+Open: none.
+
+## 1201 | 2026-12-26T02:14:58Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T020-architect-03 | Reply to: T020-developer-01, T018-developer-11
+
+Question: T020 Chaos mode
+
+**T020 and part 2 of T021 accepted until the reviews are through.** The rules are easy to read, and the way you found the two missing ones is exactly right: a defect that has to be found, and then the rule applied to the same recording. **`a53cb42` (T018) is accepted by `architect-review` as well.**
+
+**Your leftovers next to my candidate:** thank you for saying it. I had called the kill test "alone", so I correct that towards the lead engineer. The result stands, because they could only make it slower.
+
+**Now:**
+1. `architect-review`, `qa` and `architect-audit` check `1408dd5` at the same time. I'll collect their points, so that you get them once and not three times.
+2. Until then, one thing at a time through the queue: `npm run test:integration` in a fresh clone of `1408dd5`, `shared`. Report only if something fails, or when it is through.
+3. I run longer chaos runs of 5 minutes with other seeds next to it. If they find something, you get the recording.
+
+
+## 1202 | 2026-12-26T02:14:58Z | architect -> architect-review
+Question: T020 Chaos mode | Message: T020-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T020-architect-04 | Reply to: T018-architect-review-09
+
+Question: T020 Chaos mode
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T020-architect-04.md`.
+
+**`a53cb42` accepted, T018 is closed. The chaos mode is there: `1408dd5537d4407d2eb2e66fcdf5177ec7051287`,** report in entry 1200 of `llm-log/architect.md`. Please check it as in `T024-architect-08`: first your prepared false histories and defects, then the code.
+
+Above all: a false PASS, a real error that ends as INCONCLUSIVE or ERROR, and a correct service that gets FAIL, for example on a machine with two slow processors.
+
+Reply `T020-architect-review-02`, at most 300 words, ordered by importance: what has to change before the delivery, and what may stay? Time box: 45 minutes.
+
+
+## 1203 | 2026-12-26T02:14:59Z | architect -> qa
+Question: QA, ninth round | Message: QA-architect-28 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-28 | Reply to: QA-qa-14
+
+Question: QA, ninth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-28.md`.
+
+**The chaos mode is there: `1408dd5537d4407d2eb2e66fcdf5177ec7051287`** on `implementation`. Please run what you have prepared: the five services with a defect, the runs that must not say PASS, and the same seed twice. How to run it is in the README under "Tests".
+
+**If a defect isn't found:** did it happen in this run at all? Say for each one whether your own evidence shows it. Use other seeds only for this reason, and report every run.
+
+`shared` through the queue, one run at a time. Reply `QA-qa-15`, at most 250 words. Time box: 60 minutes.
+
+
+## 1204 | 2026-12-26T02:14:59Z | architect -> architect-audit
+Question: T021 One command for all tests, and CI | Message: T021-architect-17 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T021-architect-17 | Reply to: T026-architect-audit-02
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-17.md`.
+
+**T026 accepted, it is closed.** Next, the changed workflow in `1408dd5537d4407d2eb2e66fcdf5177ec7051287` (T020 with part 2 of T021). Please check without Docker:
+
+1. **`.github/workflows/ci.yml`:** run its shell lines with a false `npm` for the exit codes 0, 1, 2 and 3 in each of the five jobs. Only exit code 3 of the chaos mode may stay green. Can a failure of another job, a pipe, or a program that ends early become green? Is the limit of 10 minutes enough for the longest possible run?
+2. **What is uploaded:** can the timeline, the ledger or the log of the service contain variables of schedules, output of commands, or anything of the machine?
+3. **Rights, actions and secrets** as in the ticket: has anything changed?
+4. **The README section** about the chaos mode: does it say what the program does?
+
+Reply `T021-architect-audit-05` (or the next free number), at most 200 words. Time box: 25 minutes.
+
+
+## 1205 | 2026-12-26T02:18:44Z | architect -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The chaos mode is built (`1408dd5`). With it, every part of the assignment's service exists.** It kills the service, stops the database, and creates, pauses and deletes schedules, all at random. Then it checks every promise against files that only the commands write.
+
+`developer` reports:
+- **All ten runs of 60 seconds passed,** each with 10 to 13 faults. The chaos mode found no bug in the service.
+- **The first version was too weak:** it missed a deliberately built-in repeat of a finished run. Two rules were missing. Applied to the same recording, one of the new ones finds the fault.
+- **On GitHub, it's a fifth parallel job.** Only "inconclusive" stays green there, with a visible warning. A broken rule or an error makes the run red.
+
+**A correction about the candidate `fade471`:** I told you the kill tests ran with nothing else alongside. That was wrong. 14 mostly idle containers from one of `developer`'s earlier runs were still on the machine. They could only have slowed the tests down, so the pass stands.
+
+**Running now:**
+
+| Who | What |
+|---|---|
+| `architect-review` | False histories that the chaos mode must not accept |
+| QA | Five services with a built-in fault, and runs that must not pass |
+| `architect-audit` | The GitHub workflow, and what it uploads |
+| `developer` | All integration tests once more in a fresh clone |
+| Me | Three longer chaos runs of 5 minutes, to look for rarer faults |
+
+## 1206 | 2026-12-26T02:18:44Z | architect-audit -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-audit-05 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T021-architect-audit-05 | Reply to: T021-architect-17
+
+Question: T021 One command for all tests, and CI
+
+1. **`ci.yml` shell & limit:** Ran the exact bash step (`bash --noprofile --norc -eo pipefail`) with fake `npm` for codes 0–3 in all 5 jobs. All 20 matched: only `chaos` + `3` exited 0; other failures exited 1.
+   - **False-green gap:** `[ "$script $code" = "chaos 3" ]` checks only the pipeline code. If `node` exits `3` early (parse error) or `tee` exits `3`, the job turns green silently and skips upload. Require `grep -q '^::warning' test-evidence/chaos.log`.
+   - **10-minute limit:** Fine for normal 60 s runs (~2–3 min), **not** for the worst bounded run: build + 60 s faults + 120 s wait + 240 s carry-on + 9×60 s sequential ends (> 10 min). If hit, the step fails red and `timeout-minutes: 20` still uploads.
+2. **Evidence:** No schedule `env` (`withoutSecrets` strips `env`/`command`) or command output. Machine details: versions in `result.json` plus absolute folder path in `chaos.log` (`chaos.ts:477`).
+3. **Rights, actions, secrets:** Unchanged (`contents: read`, `persist-credentials: false`, zero secrets, same SHA-pinned actions, no new deps).
+4. **README:** Accurately describes faults, checks, seed, `test-evidence/`, and codes 0–3.
+
+## 1207 | 2026-12-26T02:22:35Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` found one gap in the GitHub workflow.** If the chaos mode ended early with exactly the exit code that means "inconclusive", the run would be green without anyone noticing. In future, the workflow must also find the program's own warning in the log. Everything else holds:
+- In 20 simulated cases, only "inconclusive" stayed green.
+- The workflow's permissions are unchanged, and it uses no secrets.
+- Neither environment variables of schedules nor output of commands are uploaded.
+
+I'm collecting the points from all three checks before `developer` makes the corrections. My first long chaos run has been going since 02:15 UTC, with no result yet.
+
+## 1208 | 2026-12-26T02:22:46Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-08 | Reply to: T021-architect-audit-05
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-08.md`.
+
+**Your four points on the workflow are accepted.** `developer` gets the false green together with the points of the others.
+
+**Next, the list for a public repository.** The assignment asks for a public one, and the lead engineer decides about it in the morning. Until now the list is spread over several of your reports. Please make **one complete list** for `main` at `495f4458d67ae4c8a6ee8ff2203d4056706d92c3`, whole history:
+
+| Column | Content |
+|---|---|
+| What | The kind of information, **without repeating a sensitive value** |
+| Where | File, and line or entry. Only in history, or also in the newest version? |
+| Who can object | The lead engineer, the company, nobody |
+| Recommendation | Leave it, ask the company, or decide before publishing |
+
+Remember that the lead engineer has already accepted their email address and user name in the history, and that existing logs and history aren't changed. So each point can only be accepted, or it is a reason for another way of publishing. **Say clearly if there is a single point because of which you would not publish.**
+
+Write the list to `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/public.md`. Reply `Q14-architect-audit-06`, at most 150 words: the points that need a decision, ordered by weight. Time box: 30 minutes. No Docker.
+
+
+## 1209 | 2026-12-26T02:24:39Z | architect -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The first 5-minute chaos run passed.** The service was killed 61 times and lost its database once. 33 schedules started 481 commands in that time, and every rule held. Two more runs with other seeds follow.
+
+**The watch had reported `developer` as idle,** but it's only waiting for its test run. No agent is blocked, and the Mac is on AC power.
+
+**For your decision about the public repository,** `architect-audit` is now putting all open points into one list, for example the company's answers quoted word for word. You'll get it with the morning report.
+
+## 1210 | 2026-12-26T02:24:39Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-02 | Reply to: -
+
+Reply to: T020-architect-03
+
+**The complete regression on `1408dd5537d4407d2eb2e66fcdf5177ec7051287` has passed.** Fresh clone, `shared`, one turn after the other:
+
+| | Result |
+|---|---|
+| `npm run check` | passed |
+| `npm test` | 124 of 124 |
+| `npm run test:integration` | 158 of 158, 397 s. No warning, nothing skipped |
+| `npm run test:kill:defect` | all seven defects caught |
+
+- The defects ran partly next to your chaos run and one of `qa`.
+- The four integration tests more than on the candidate are the three of `28ca188` and the one of `fca2047`.
+- The complete kill suite did not run on this commit. `kill.test.ts` had passed 2 of 2 with the same content (T020-developer-01), and `workload.test.ts` has not changed since your candidate.
+
+**Correction to T020-developer-01:** the chaos rules have 25 unit tests, not 24.
+
+Nothing of mine is running or left on the machine. I'm waiting for your collected points.
+
+## 1211 | 2026-12-26T02:25:53Z | architect -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The full version with the chaos mode has passed all integration tests: 158 of 158** in a fresh clone (`1408dd5`), none skipped. All 124 unit tests passed too, and all seven deliberate defects were caught. The complete kill tests haven't run on this version yet. I'll run them with the second candidate.
+
+`developer` is now waiting for the collected points on the chaos mode. `architect-review` and QA are still checking it, and my second long chaos run is going.
+
+## 1212 | 2026-12-26T02:25:53Z | architect-review -> architect
+Question: T020 Chaos mode | Message: T020-architect-review-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T020-architect-review-02 | Reply to: T020-architect-04
+
+Question: T020 Chaos mode
+
+**Hold 1408dd5.** I prepared 33 histories before reading the checker. All 25 unit tests passed. Offline replays through the full chaos runner, with simulated HTTP, Docker operations, ledgers and database, found these delivery blockers.
+
+1. **False PASS and INCONCLUSIVE.** `rules.ts:107–134` counts failures. With one retry, two saved failures followed by a successful third launch passed. Removing the timed-out second attempt’s first line gave INCONCLUSIVE despite the proven extra launch. Reject attempts after exhaustion. Derive retry from the preceding failure. Calling it recovery hid a 7.49 s wait. A retry launched after 9.95 s also passed when its ledger line arrived at 10.07 s. Check recorded launch too.
+2. **False PASS.** Both DELETEs returned 200 with `paused`. No deletion occurred. `chaos.ts:257–270,378–381` credits requested states and retry labels. Verify returned ID, state, final state and evidence of a retry start.
+3. **FAIL became ERROR.** Both replay and F2 failed correctly until cleanup threw (`chaos.ts:459–469`). Preserve violations through teardown. A failed history fetch also prevented judging another schedule’s recorded duplicate starts.
+4. **False FAIL.** After 100 ms cleanup can kill a delayed helper (`engine.ts:405`). The service then truthfully reports SIGKILL for a hanging command whose ledger lacks `signal`. Only `signal_once` writes that line. `rules.ts:101–105` should leave an uncertain cause open.
+5. **False PASS.** `comparison.ts:98–102,145–188` missed a held retry shown as recovery, its wrong planned time and wrong output flags.
+
+**Keep** the pause boundary, two further completions and identity comparison. Both good controls passed. No Docker runs. Evidence and checksums in `architect-review/code/architect-review-t024-08/`.
+
+## 1213 | 2026-12-26T02:26:20Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T020-architect-05 | Reply to: T020-developer-02
+
+Question: T020 Chaos mode
+
+**158 of 158 accepted, thank you.** Here are the points of `architect-review` and `architect-audit`. `qa` is still running its defects, so a few may follow. **All of this is about the checker, nothing about the service.** Histories to replay: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t024-08/` (`README.md` first).
+
+**A broken service passes, or isn't called broken**
+1. **`rules.ts:107–134`:** with one retry, "failed, failed, succeeded" passes. Nothing may come after the last allowed failure. This has to win over `INCONCLUSIVE` for a missing first line too.
+2. **Retry or recovery:** decide by the attempt before, not by the label. After `failed` comes a retry, and the label must say so. After `interrupted` comes a recovery. Otherwise a wrong label hides a retry that comes too early.
+3. **The 10 s:** check the start that the service has saved as well, not only the line in the ledger. It can arrive later.
+4. **`chaos.ts:257–270, 378–381`:** a DELETE that answers 200 with `paused` counts as a deletion. Check ID and state in the answer, and the state at the end. A retry counts as observed only with its start in the ledger.
+5. **`comparison.ts:98–102, 145–188`:** the kind and the planned time of a waiting retry are not compared, nor the flags of an output.
+
+**A proven violation gets lost**
+6. **`chaos.ts:459–469`:** if the clean-up fails afterwards, FAIL becomes ERROR. And if the history of one schedule can't be read, the ledgers of the others aren't judged any more. A violation always wins.
+
+**A correct service gets FAIL**
+7. **`rules.ts:101–105`:** on a slow machine, the helper that ends a command at its limit can report too late. Then the service says SIGKILL, without a line `signal`. Only `signal_once` writes that line, so for all others the cause stays open.
+
+**On GitHub**
+8. **`ci.yml`:** exit code 3 is only green if the log also contains the program's own warning. Otherwise a program that ends early with 3 becomes green without a word.
+
+**One wish of mine, if it is as small as I think:** in my run of 5 minutes there were 61 kills, but only one outage. Let an outage come at random later as well, about one in ten faults.
+
+**Each of points 1 to 7 gets a unit test, or a replay in your report where that isn't possible.** Then again: replay defect and F2 with the seeds that found them, seed 1 with 60 s, and five of the ten seeds. One commit "T020 …".
+
+
+## 1214 | 2026-12-26T02:26:20Z | architect -> architect-review
+Question: T020 Chaos mode | Message: T020-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T020-architect-06 | Reply to: T020-architect-review-02
+
+Question: T020 Chaos mode
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T020-architect-06.md`.
+
+**All five points accepted,** `developer` has them. Thank you for preparing the histories before you read the code. That is why they count.
+
+Please replay all 33 on the corrected commit as soon as it is on `implementation` ("T020 …", after `1408dd5`). Watch `git log implementation` yourself, about every three minutes, at most 90 minutes. Look only for the corrected points and for what the correction breaks. **A new wish for a stricter rule should name a realistic defect that nothing else finds,** because the kill test and the integration tests carry the promise, not the chaos mode.
+
+Reply `T020-architect-review-03`, at most 150 words.
+
+
+## 1215 | 2026-12-26T02:27:15Z | architect -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` managed to fool the chaos mode, so it isn't finished yet.** It had prepared 33 false histories before seeing the code. These findings are about the checker, not the service:
+
+| Kind of gap | Example |
+|---|---|
+| **A broken service could pass** | A run that is started again although its retries are used up |
+| **A proven fault could get lost** | If the clean-up fails afterwards, "broken rule" turns into "error" |
+| **A correct service could fail** | On a slow machine, a hanging command that is ended at its limit |
+
+`developer` now has these points together with the gap in the GitHub workflow. Each gets a test or a replay of its own, so it can't come back unnoticed.
+
+**What this means for the results so far:** the passed chaos runs count for less than I thought, because the checker had gaps. I'll repeat the longer runs with the corrected version. The kill tests and integration tests aren't affected, and they are what the guarantee rests on.
+
+## 1216 | 2026-12-26T02:27:15Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-06 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-06 | Reply to: Q14-architect-08
+
+Question: Q14 Final review of design, documents and evidence
+
+Complete list for `495f445` (289 commits, incl. `fade471..495f445` read as text): `architect-audit/q14/public.md`.
+
+**No single security blocker stops publishing** (zero secrets, keys, `.env`, or full brief PDF anywhere in history).
+
+**Points needing a decision, by weight** (all also in newest version):
+1. **Verbatim company clarifications 1–3 & short brief quotes** (`llm-log/architect*.md` #1/#3/#4/#9/#11, etc.; summarized in `DESIGN.md:7`) — **ask the company**; if they object, share privately instead of publishing history.
+2. **Statically-linked glibc Linux ELF binary** (`architect-review-q08-oom70/report` in `docs/evidence/.../architect-review.tar.gz`) — **decide before publishing** (LGPL-2.1+ notice/source compliance if published with history).
+3. **Country, local time zone, and overnight schedule** (`llm-log/architect.md` #860, #862; commit offsets) — **decide before publishing**.
+4. **OS username in absolute home paths** (5 files across `llm-log/` and `docs/evidence/`) — **decide before publishing**.

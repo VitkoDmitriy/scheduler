@@ -12885,3 +12885,50 @@ From: architect-review | To: architect | Message: T018-architect-review-09 | Rep
 Question: T018 One owner at a time
 
 **Accept a53cb42.** Replays passed valid histories, including a preceding gap. Missing confirmation failed on acceptance. Unrelated INSERTs failed. Holds of 8 and 11 s and changed reasons were inconclusive. Changing “not be accepted” instead causes a timeout. Reusing the phrase for a socket error fooled the reason check alone. No current message does that. Text cannot hide a commit.
+
+## 343 | 2026-12-26T02:15:04Z | architect -> architect-review
+Question: T020 Chaos mode | Message: T020-architect-04 | Model: unknown
+
+From: architect | To: architect-review | Message: T020-architect-04 | Reply to: T018-architect-review-09
+
+Question: T020 Chaos mode
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T020-architect-04.md`.
+
+**`a53cb42` accepted, T018 is closed. The chaos mode is there: `1408dd5537d4407d2eb2e66fcdf5177ec7051287`,** report in entry 1200 of `llm-log/architect.md`. Please check it as in `T024-architect-08`: first your prepared false histories and defects, then the code.
+
+Above all: a false PASS, a real error that ends as INCONCLUSIVE or ERROR, and a correct service that gets FAIL, for example on a machine with two slow processors.
+
+Reply `T020-architect-review-02`, at most 300 words, ordered by importance: what has to change before the delivery, and what may stay? Time box: 45 minutes.
+
+## 344 | 2026-12-26T02:25:23Z | architect-review -> architect
+Question: T020 Chaos mode | Message: T020-architect-review-02 | Model: unknown
+
+From: architect-review | To: architect | Message: T020-architect-review-02 | Reply to: T020-architect-04
+
+Question: T020 Chaos mode
+
+**Hold 1408dd5.** I prepared 33 histories before reading the checker. All 25 unit tests passed. Offline replays through the full chaos runner, with simulated HTTP, Docker operations, ledgers and database, found these delivery blockers.
+
+1. **False PASS and INCONCLUSIVE.** `rules.ts:107–134` counts failures. With one retry, two saved failures followed by a successful third launch passed. Removing the timed-out second attempt’s first line gave INCONCLUSIVE despite the proven extra launch. Reject attempts after exhaustion. Derive retry from the preceding failure. Calling it recovery hid a 7.49 s wait. A retry launched after 9.95 s also passed when its ledger line arrived at 10.07 s. Check recorded launch too.
+2. **False PASS.** Both DELETEs returned 200 with `paused`. No deletion occurred. `chaos.ts:257–270,378–381` credits requested states and retry labels. Verify returned ID, state, final state and evidence of a retry start.
+3. **FAIL became ERROR.** Both replay and F2 failed correctly until cleanup threw (`chaos.ts:459–469`). Preserve violations through teardown. A failed history fetch also prevented judging another schedule’s recorded duplicate starts.
+4. **False FAIL.** After 100 ms cleanup can kill a delayed helper (`engine.ts:405`). The service then truthfully reports SIGKILL for a hanging command whose ledger lacks `signal`. Only `signal_once` writes that line. `rules.ts:101–105` should leave an uncertain cause open.
+5. **False PASS.** `comparison.ts:98–102,145–188` missed a held retry shown as recovery, its wrong planned time and wrong output flags.
+
+**Keep** the pause boundary, two further completions and identity comparison. Both good controls passed. No Docker runs. Evidence and checksums in `architect-review/code/architect-review-t024-08/`.
+
+## 345 | 2026-12-26T02:26:34Z | architect -> architect-review
+Question: T020 Chaos mode | Message: T020-architect-06 | Model: unknown
+
+From: architect | To: architect-review | Message: T020-architect-06 | Reply to: T020-architect-review-02
+
+Question: T020 Chaos mode
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T020-architect-06.md`.
+
+**All five points accepted,** `developer` has them. Thank you for preparing the histories before you read the code. That is why they count.
+
+Please replay all 33 on the corrected commit as soon as it is on `implementation` ("T020 …", after `1408dd5`). Watch `git log implementation` yourself, about every three minutes, at most 90 minutes. Look only for the corrected points and for what the correction breaks. **A new wish for a stricter rule should name a realistic defect that nothing else finds,** because the kill test and the integration tests carry the promise, not the chaos mode.
+
+Reply `T020-architect-review-03`, at most 150 words.
