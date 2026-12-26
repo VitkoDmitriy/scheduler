@@ -88,7 +88,12 @@ export async function startCommand(
       SCHEDULER_DUE_TIME: dueTime,
     },
     stdio: ['ignore', ...output.writeEnds],
-  }).finally(() => output.closeWriteEnds());
+  })
+    .finally(() => output.closeWriteEnds())
+    .catch(async (error: unknown) => {
+      await output.finish();
+      throw error;
+    });
   // From here on nothing may fail: the command runs.
   const exit = waitForExit(child);
   return {

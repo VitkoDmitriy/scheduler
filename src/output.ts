@@ -90,7 +90,10 @@ class TailReader {
 export interface CommandOutput {
   /** For the command: stdout and stderr. */
   readonly writeEnds: readonly [number, number];
-  /** To be called once the command has them, or could not be started. Otherwise nothing ends. */
+  /**
+   * To be called once the command has them, or could not be started. Otherwise nothing ends. Never
+   * fails.
+   */
   closeWriteEnds(): void;
   /** To be called at the end of the command. Never fails, and ends within the limit. */
   finish(): Promise<Output>;
@@ -103,7 +106,16 @@ export interface CommandOutput {
 export async function openOutput(): Promise<CommandOutput> {
   const opened: number[] = [];
   const readers: TailReader[] = [];
-  const closeWriteEnds = () => opened.splice(0).forEach((pipe) => closeSync(pipe));
+  const closeWriteEnds = () => {
+    for (const pipe of opened.splice(0)) {
+      try {
+        closeSync(pipe);
+      } catch {
+        // The command may run already, and this must not turn it into one that has not started. The
+        // others are closed all the same. Never again: the number may belong to another file by now.
+      }
+    }
+  };
   try {
     const directory = await mkdtemp(join(tmpdir(), 'output-'));
     try {
@@ -144,7 +156,8 @@ async function finish(stdout: TailReader, stderr: TailReader): Promise<Output> {
   });
   await Promise.race([bothClosed, limit]);
   clearTimeout(timer);
-  // If the service itself was held up, what has arrived meanwhile is read before giving up.
-  await Promise.race([bothClosed, nextLook()]);
+  // If the service itself was held up, what has arrived meanwhile is read before giving up. One look
+  // finds the last data, and only the next one the end after it.
+  for (let look = 0; look < 2; look += 1) await Promise.race([bothClosed, nextLook()]);
   return { stdout: stdout.finish(), stderr: stderr.finish() };
 }
