@@ -107,11 +107,14 @@ describe('runs', () => {
     test('a running command is shown as running', async () => {
       const { id } = await project.createSchedule({ command: 'sleep 60', intervalSeconds: 1 });
       let occurrence: Json;
+      let firstDueAt: string | undefined;
       // Its start is saved a moment before the launch, so an attempt alone does not say that it runs.
       await waitForEntries(id, 'a running command', (entries) => {
-        occurrence = entries.at(-1);
+        occurrence = entries[0];
+        firstDueAt ??= entries.findLast(({ type }) => type === 'occurrence')?.dueAt;
         return occurrence?.state === 'running';
       });
+      assert.equal(occurrence.dueAt, firstDueAt, 'the first one runs, and no later one');
       assert.equal(occurrence.attempts.length, 1);
       const { startedAt, ...attempt } = occurrence.attempts[0];
       assert.ok(startedAt);

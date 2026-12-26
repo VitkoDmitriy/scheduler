@@ -77,6 +77,6 @@ Many tests were added or changed after run 2. So `developer` ran all integration
 
 **What the test of the crash loop can't notice:** two defects of the rule that make no difference to any of its six waits.
 
-**Seven more places read a correct state too early,** for example "ended, not saved yet" instead of the result. `developer` noticed the first one when a test failed once with five runs side by side, and `architect-review` found two by reading. To find the others, `developer` ran all integration tests twice with a changed service: once every result was saved 1 s later, once every command was launched 1 s after its saved start. Corrected in `67c4f98`. The tests that measure how punctual the service is still failed there, as they should.
+**Seven more places read a correct state too early,** for example "ended, not saved yet" instead of the result. `developer` noticed the first one when a test failed once with five runs side by side, and `architect-review` found two by reading. To find the others, `developer` ran all integration tests twice with a changed service: once every result was saved 1 s later, once every command was launched 1 s after its saved start. Corrected in `67c4f98`, `bfd3241` and `223490a`, the last two after `architect-review` had found that the first correction checked less in two places. The tests that measure how punctual the service is still failed there, as they should.
 
 **This is a simulation on a Mac.** It replaces no run on GitHub.
