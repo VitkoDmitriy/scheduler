@@ -9912,3 +9912,19 @@ In the first two, the refused ones also run when the refusal ends. **The databas
 **Also passed:** all of `refused-decision` (4), `places` (6), `launch` and `slow-database` (9), `stop` (9), `check`, 139 unit tests. The seven defects still fit. The container tests ran with the correction of `/healthz` on top, which comes as the next commit.
 
 Open: the line of the log that names 25P04 is still to come. My one-off test had searched for the wrong text.
+
+## 842 | 2026-12-26T02:53:43Z | developer -> architect
+Question: T023 Health and metrics | Message: T023-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T023-developer-03 | Reply to: -
+
+Reply to: T009-architect-10 (point 2) and T023-architect-06
+
+**T023, `/healthz` during a stop, and two texts: DONE**
+Commit: bad1ca81d38b32c73676db1911af226edc872085
+
+- **`/healthz`** checks for the stop again right after the database has answered. A unit test begins the stop exactly while the database is asked: 200 before, 503 `stopping` now.
+- **`schedules.ts`:** the comment names the row of the ownership, which is locked first, for share. I checked that in `transaction`.
+- **`metrics.ts`:** "Those that were ended by their time limit are only in timed_out." About a lost answer: "whatever it saved can be missing here", and for skipped due times also "One change can skip a whole range."
+
+**Tests:** `check`, 140 unit tests. `stop.test.ts` (9 of 9) ran with the check in `/healthz`, but before the two texts. `metrics.test.ts` is running now, you get the result with T006.
