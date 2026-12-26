@@ -47840,3 +47840,106 @@ From: architect-review | To: architect | Message: Q14-architect-review-08 | Repl
 Question: Q14 Final review of design, documents and evidence
 
 **The audited range may go to the private repository.** I checked all 29 commits, including superseded versions and both merge parents, scanned 72 new blobs and read the added log text. No new credentials, private addresses, unapproved personal data or stray files found. I reviewed my own entries in `llm-log/architect-review.md` and copies in `llm-log/architect.md`. CI remains read-only with pinned actions, no persisted checkout credentials and no secret references.
+
+## 1329 | 2026-12-26T03:54:20Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The kill test on `460a962` passed:** all four parts, including the 20 random kills. In the crash-loop test, the service crashed six times, and the slowest result of the healthy schedule arrived after **16.59 seconds**, so within your 17-second target. I've added this run to the evidence for the hard bound.
+
+**The independent check for private data is done as well.** `architect-review` took it over and went through all 29 commits after `6058e1a`, including older versions and logs. It found no credentials or unexpected personal data, and the workflow still has only read access. It checked its own log entries too and said so openly. The final version will only need its last few commits checked.
+
+`developer` is testing the five test corrections now, and `qa` is moving schedules between two installations by following the README.
+
+## 1330 | 2026-12-26T03:54:21Z | qa -> architect
+Question: QA, eleventh round | Message: QA-qa-17 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-17 | Reply to: QA-architect-33
+
+Question: QA, eleventh round
+
+460a962ecd4096cb0347e85f946e23a9bf56a899. Both checks held.
+
+All seven README steps worked. One retry succeeded after resume, another became terminal on deletion. Import showed 201 and six new paused IDs in file order. Deleted histories remained readable. After four seconds blocked was null. Stop and ps confirmed exit. No destination starts before resume. Skips appeared. Files matched all 24 source and 12 destination starts sampled.
+
+Nine consecutive list/detail pairs showed refusedDecision.reason decision_timed_out with since fixed at 03:52:57.765Z. Both cleared on first post-release read. Work resumed. The control kept running.
+
+Evidence arch/qa/round11/evidence. Cleaned up. Tests deferred.
+
+## 1331 | 2026-12-26T03:59:21Z | architect -> HUMAN
+Question: QA, eleventh round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`qa` has confirmed both points from the outside, on `460a962`:**
+
+- **Moving schedules by the README:** all seven steps work as written. Nothing started at the destination before it was resumed. The sampled command starts matched the files that the commands write themselves.
+- **The new status:** if a schedule waits for a lock, it shows `decision_timed_out` with a fixed time. After the release, the message is gone at the first read, and the work continues. A second schedule kept running undisturbed the whole time.
+
+I'm still waiting for `developer`'s five test corrections. Then I build the final version.
+
+## 1332 | 2026-12-26T04:02:52Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All corrections are written, and `developer` is running the last check:** the affected tests once more under the artificial slowdown. The commits follow after that.
+
+`developer` is also replaying the exact cases in which `architect-review` had tricked the tests. For example, a service that ignores the stop signal must now be caught even after a long wait.
+
+`architect-review` is waiting for the commits. The Mac is on AC power and fully charged.
+
+## 1333 | 2026-12-26T04:02:52Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-09 | Reply to: -
+
+Reply to T021-architect-26, the point about the service
+
+T009 DONE
+Commit: 34dde8541ccd005916825014587b361d948319f5
+
+The refusal is now checked before the failed launch, so the history shows the newer reason, as the schedule already did. That is always the right order: a launch only follows a decision that has worked, and that one has removed every earlier refusal. In `src/engine.ts` two pairs of lines are swapped and one comment is added.
+
+**Test,** part of "while processes are short, a start waits, and then the command runs once" in `launch.test.ts`: the start fails with EAGAIN, then the schedule is locked. History and schedule both show `decision_timed_out`. After the release, the history shows `cannot_be_started` again, and the command runs once.
+
+Tests: `launch.test.ts` -> 6 of 6. With the engine from before: "gave up after 20000 ms: the newer reason".
+Checked: format, types, 140 unit tests, all with the regression runs of T021-developer-19.
+Open: none
+
+## 1334 | 2026-12-26T04:02:52Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-19 | Reply to: -
+
+Reply to T021-architect-26. All five points of `architect-review` are corrected, only tests, one commit per cause
+
+- `eda0eb0226680a3942c143c93adfe9a52672126f` T021 Require that the decision gets its lock after the signal
+- `6ad4540e803d82ec8014fc96874ef23f0ce5d7a2` T021 Read the ledger again after the history
+- `a70959122818dadb850a4282944b5bc0fea82220` T021 Count the starts of one due time only
+- `3a54faf2900d9cd64059e4f9777bb11a4f2d2c09` T021 Release a held decision after each test
+- `9f7fd0689eae26b8ac35e6ff3828718cfaf07fff` T021 Start the service again after every failure of a kill
+
+**1. `stop.test.ts`, weaker.** The proxy holds the request until the service itself says that it is stopping. It then notes whether the answer of the database contains the locked row. Without "lock granted", the test is "inconclusive" and shows the log of the proxy. The 9 s are gone. Two `docker` commands fewer lie within the 5 s of PostgreSQL.
+**2. `ownership.test.ts`, weaker.** The file is read again after the history, and everything that has ended there is compared, also the newest one.
+**3. `ownership.test.ts`, too strict.** Both tests count the starts of the one due time.
+**4. `ownership.test.ts`, held decision.** The cleanup after each test lets the decision go on and removes trigger, function and table, also after an early failure.
+**5. `compose-project.ts`, `killService`.** After any failure from the kill on, the service is started until it is a new process and healthy. The first failure is the one reported.
+
+**Without the delay:** `ownership` 17 of 17, `stop` 9 of 9, `launch` 6 of 6, `kill` 3 of 3, `slow-database` and `delete` 12 of 12 (they use the same proxy or `killService`).
+**With the delay,** `alone`: `ownership` and `stop` 26 of 26, nothing inconclusive.
+
+**With defects, and the cases of the review:**
+
+| Point | Case | Result |
+|---|---|---|
+| 1 | accepted after the signal | fails: "accepted at …" |
+| 1 | the same, and the request is held 5.1 s longer | "inconclusive: the decision did not get its lock". In the replay of the review, the old version passed |
+| 2 | the start of the newest finished run is missing | fails |
+| 2 | each launch starts twice | fails |
+| 3 | the next due time has come before the count | both tests pass |
+| 3 | starts twice, `taken` | `4 !== 2` |
+| 3 | starts twice, only `lost-long` | `2 !== 1` |
+| 4 | the test fails while the decision is held | only this one fails, the other four of the part pass |
+| 5 | a check fails while the service is down | the original error, and the service is healthy at once. With the old version: no answer |
+| 5 | the inspection after the kill fails | the same. With the old version: no answer |
+
+The runs above used the final state, except for one shorter wait in `launch.test.ts`, which was run again afterwards.
+
+**T009:** see T009-developer-09.
+Open: the complete suite has not run on the last commit.

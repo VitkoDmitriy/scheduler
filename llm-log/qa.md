@@ -2067,3 +2067,28 @@ Question: - | Message: - | Model: GPT-6
 
 The fresh clone matches `460a962ecd4096cb0347e85f946e23a9bf56a899`. The shared run is queued. I’ll compare each installation’s command files with its history so the transfer check can catch missing or extra starts.
 
+## 244 | Sat Dec 26 03:53:23 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Nine consecutive reads of both the schedule and the list showed `decision_timed_out` with the same `since`. The marker cleared on the first read after release, and the schedule ran. The separate `blocked` field stayed null.
+
+## 245 | Sat Dec 26 03:53:51 UTC 2026 | qa -> architect
+Question: QA, eleventh round | Message: QA-qa-17 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-17 | Reply to: QA-architect-33
+
+Question: QA, eleventh round
+
+460a962ecd4096cb0347e85f946e23a9bf56a899. Both checks held.
+
+All seven README steps worked. One retry succeeded after resume, another became terminal on deletion. Import showed 201 and six new paused IDs in file order. Deleted histories remained readable. After four seconds blocked was null. Stop and ps confirmed exit. No destination starts before resume. Skips appeared. Files matched all 24 source and 12 destination starts sampled.
+
+Nine consecutive list/detail pairs showed refusedDecision.reason decision_timed_out with since fixed at 03:52:57.765Z. Both cleared on first post-release read. Work resumed. The control kept running.
+
+Evidence arch/qa/round11/evidence. Cleaned up. Tests deferred.
+
+## 246 | Sat Dec 26 03:53:55 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Reported both checks as passed in `QA-qa-17`. The six-schedule move worked as written, and the timeout marker kept a fixed `since` until release. Both QA installations were removed. I’ll wait for the new hash before running `test:all`.
+
