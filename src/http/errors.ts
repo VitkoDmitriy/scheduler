@@ -5,6 +5,9 @@ import { NotOwner } from '../db/ownership.ts';
 /** Every code that an error answer can have. */
 export type ErrorCode =
   | 'invalid_request'
+  /** Nothing was done: a website of somebody else can have sent the request. */
+  | 'host_not_allowed'
+  | 'origin_not_allowed'
   | 'not_found'
   | 'schedule_deleted'
   | 'request_key_reused'

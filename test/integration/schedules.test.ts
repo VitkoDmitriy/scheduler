@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { ComposeProject } from './compose-project.ts';
+import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ISO_UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
@@ -47,6 +47,55 @@ describe('schedules', () => {
       isSuspect: false,
       waitsAfterInterruptions: null,
     });
+  });
+
+  test('other containers reach the service by its name and its address', async () => {
+    for (const host of ['scheduler', '$(getent hosts scheduler | cut -d " " -f 1)']) {
+      const ask = `wget -q -O - "http://${host}:3000/healthz"`;
+      const answer = await project.compose('exec', '-T', 'db', 'sh', '-c', ask);
+      assert.deepEqual(JSON.parse(answer), { status: 'ok' });
+    }
+  });
+
+  test('a request with a foreign Host or Origin changes nothing', async () => {
+    const active = await project.createSchedule({ command: 'true', intervalSeconds: 3600 });
+    const paused = await project.createSchedule({ command: 'true', intervalSeconds: 1 });
+    await waitUntil('a run', async () => (await project.history(paused.id)).some(hasEnded));
+    assert.equal((await project.post(`/schedules/${paused.id}/pause`, undefined)).status, 200);
+    await waitUntil('nothing is open', async () => {
+      const isDone = (entry: Json) =>
+        entry.type === 'skipped' ? entry.dueTimes !== null : hasEnded(entry);
+      return (await project.history(paused.id)).every(isDone);
+    });
+    const read = async () => [
+      await project.get('/schedules'),
+      await project.history(active.id),
+      await project.history(paused.id),
+    ];
+    const before = await read();
+
+    const settings = { command: 'true', intervalSeconds: 3600 };
+    const changes: [method: string, path: string, body?: unknown][] = [
+      ['POST', '/schedules', settings],
+      ['POST', '/import', { version: 1, schedules: [settings] }],
+      ['POST', `/schedules/${active.id}/pause`],
+      ['POST', `/schedules/${paused.id}/resume`],
+      ['DELETE', `/schedules/${active.id}`],
+      ['DELETE', `/schedules/${paused.id}`],
+    ];
+    const foreign = [
+      [{ host: 'example.com' }, 'host_not_allowed'],
+      [{ origin: 'http://example.com' }, 'origin_not_allowed'],
+    ] as const;
+    for (const [headers, code] of foreign) {
+      for (const [method, path, body] of changes) {
+        const content = body === undefined ? undefined : JSON.stringify(body);
+        const answer = await project.send(method, path, content, headers);
+        assert.deepEqual([answer.status, JSON.parse(answer.text).error.code], [403, code], path);
+      }
+    }
+
+    assert.deepEqual(await read(), before);
   });
 
   test('all values can be read and listed, also after a restart of the service and of Compose', async () => {
