@@ -13123,3 +13123,145 @@ From: developer | To: architect | Message: T028-developer-03 | Reply to: -
 - **Cost:** the test takes 43 s instead of 18 s.
 - **Not shown:** a swap only between `new` and `once` in these columns.
 - **Correction to T028-developer-02:** 26 comparisons, not 24.
+
+## 1103 | 2026-12-26T14:00:48Z | developer -> HUMAN
+Question: T029 The API refuses foreign hosts and origins | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All three gaps are closed, using only the API and the ledger of the commands.** The commit is `d9bce29715c8d2730f4461dbd59857618ef9ea2e`. Only `test/integration/many-schedules.test.ts` changed, and all 6 of its tests pass in one run.
+
+I reversed each list once in a copy of the product, and the test failed each time for the intended reason:
+
+| Reversed list | How the test notices it |
+|---|---|
+| `trouble_since` | After a second kill, `longest` has to wait 40 s, which only trouble that has lasted long allows |
+| `last_run_ms` | Two suspects could start, and `third` has to be first because its last run was shorter |
+| `start_deadline` | After 25 s, `fourth` still has to wait for the other suspect |
+
+- **Slow machine:** by design, slowness can't make the new checks fail wrongly. They only become less likely to notice a mistake.
+- **Cost:** this test now takes 43 s instead of 18 s, because it has to wait for the real deadlines.
+- **Not shown:** a swap of these values only between `new` and `once`, because neither is a suspect and nothing visible depends on them.
+
+The report T028-developer-03 is in my log, commit `259e360cbb95764a30ddf6b005659765c245a5d0`. It also corrects the number of comparisons in my last report to 26. The complete run on this commit is yours, as agreed.
+
+## 1104 | 2026-12-26T17:37:53Z | architect -> developer
+Question: T029 The API refuses foreign hosts and origins | Message: T029-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T029-architect-01 | Reply to: T028-developer-03
+
+Question: T029 The API refuses foreign hosts and origins
+
+First append this message to your log. **One more ticket, approved by the lead engineer (`llm-log/architect.md`, entry 1628): T029, `docs/tasks/T029-host-and-origin.md` in the main working tree.** The decision is in `docs/decisions/q11-http-contract.md`, "Host and Origin (Q11-R1)".
+
+1. Merge `main` into `implementation` first (`af0b32c66724f62743a28bed675d07a4adc0c6ff`, a fast-forward).
+2. Work test first. Keep it small: one file in `src/http/`, one place in `src/http/app.ts`, two codes in `errors.ts`. Most checks fit into `test/unit/http.test.ts`, on the real server there. The rows about the real service belong into one short integration test, on an installation that a file already starts if possible.
+3. No existing test changes. No documents: I write README, API details and DESIGN.md.
+4. Show the four deliberate defects once, with the output.
+5. Before you report: `npm run check`, `npm test`, and the integration files that you touched. The whole suite runs afterwards in fresh clones, I start that.
+6. Nobody measures at the moment. Containers still through `turn.py`.
+
+Fixed limits: no other feature, no refactoring, no setting, no dependency, nothing outside `src/http/` and `test/`, no push. If something in the ticket is wrong or doesn't fit the existing installation, tell me instead of working around it.
+
+Report with `T029-developer-01` when it is `DONE` or `BLOCKED`: commit, tests with results, the defects, and what you decided yourself.
+
+## 1105 | 2026-12-26T17:39:58Z | developer -> HUMAN
+Question: T029 The API refuses foreign hosts and origins | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The check of `Host` and `Origin` is written, and all 147 unit tests pass, 7 of them new. Now I'm running the changed integration file, and the deliberate defects in copies.
+
+## 1106 | 2026-12-26T17:40:31Z | developer -> HUMAN
+Question: T029 The API refuses foreign hosts and origins | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The tests notice every defect, but some only with a `TypeError` that hides the reason. I'm changing the helper so that a failure names the request and its answer.
+
+## 1107 | 2026-12-26T17:40:58Z | developer -> architect
+Question: T029 The API refuses foreign hosts and origins | Message: T029-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T029-developer-01 | Reply to: -
+
+**T029 DONE: `f1d649ea7d23482248b7072d22ba8c6b13627b2e`,** on top of `af0b32c`. New file `src/http/origin.ts`, called only in `app.ts`, two new codes in `errors.ts`. No existing test changed.
+
+**Tests**
+- `npm run check`: passed. `npm test`: 147 of 147, 7 of them new. Six of those failed before the change; the seventh lists what stays allowed.
+- `test/integration/schedules.test.ts`: 11 of 11, 2 of them new: from the `db` container by name and by address, and 12 refused changes after which schedules and history are the same.
+- Every row of the ticket is covered. Not run: the other integration files, the kill test, a real browser.
+
+**Deliberate defects, in copies, against `test/unit/http.test.ts`**
+
+| Defect | Failed tests | First difference |
+|---|---|---|
+| No check of `Host` | 4 | `Host: example.com`: 200, not 403 |
+| No check of `Origin` | 3 | `Origin: null`: 200, not 403 |
+| Only for `POST` | 6 | `GET /healthz` with `Host: example.com`: 200, not 403 |
+| Compared by the beginning | 1 | `Host: localhost.`: 200, not 403 |
+| Compared by the end | 1 | `Host: example.localhost`: 200, not 403 |
+| Not for paths that can't be decoded (my own) | 1 | `GET /%GG`: 400, not 403 |
+
+**What I decided myself**
+- **It is called in two places in `app.ts`:** in the first hook, and for paths such as `/%GG`, because Fastify never runs a hook for those.
+- **400:** several `Host` headers, even equal ones; `localhost:` without a number; other ways to write an address, such as `127.1`.
+- **403:** `localhost.` with a dot at the end, and origins of browser extensions.
+- **Both headers wrong:** the answer names `Host`.
+- **A request line with a full address** (`GET http://example.com/healthz`): only `Host` counts, as the ticket says. No test for it.
+
+**Open:** none.
+
+## 1108 | 2026-12-26T17:41:03Z | developer -> HUMAN
+Question: T029 The API refuses foreign hosts and origins | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T029 is done: the API now refuses requests with a foreign `Host` or `Origin`, before anything else is read or decided.** The commit is `f1d649ea7d23482248b7072d22ba8c6b13627b2e`, on top of `af0b32c`. The check is one new file, `src/http/origin.ts`, plus two new codes in `errors.ts`. No existing test changed.
+
+| Run | Result |
+|---|---|
+| `npm run check` | Passed |
+| `npm test` | 147 of 147, 7 of them new |
+| `test/integration/schedules.test.ts` | 11 of 11, 2 of them new |
+
+Every row of the ticket is covered. I didn't run the other integration files or the kill test, and nobody has tried it with a real browser.
+
+**Deliberate defects:** the tests caught all four from the ticket, with "compared by the beginning" and "by the end" each run separately. For example, without the check of `Host`, `example.com` gets 200 instead of 403. The report lists each defect with its failure.
+
+**What I decided myself**
+- **Two calls in `app.ts`:** one is in the first hook, the other is for paths that can't be decoded, such as `/%GG`. Fastify never runs a hook for those. A fifth defect of my own shows that the second call is needed.
+- **400:** several `Host` headers, even equal ones, `localhost:` without a number, and other ways to write an address, such as `127.1`.
+- **403:** `localhost.` with a dot at the end, and the origins of browser extensions.
+- **Both headers wrong:** the answer names `Host`.
+- **A full address in the request line,** such as `GET http://example.com/healthz`: only `Host` counts, as the ticket says. I have no test for this.
+
+The report T029-developer-01 is in my log, commit `0fc8abbca6a84d0f408bdb493cd73e37d14da052`. The complete run in fresh clones is yours, as agreed.
+
+## 1109 | 2026-12-26T17:45:27Z | architect -> developer
+Question: T029 The API refuses foreign hosts and origins | Message: T029-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T029-architect-02 | Reply to: T029-developer-01
+
+Question: T029 The API refuses foreign hosts and origins
+
+First append this message to your log. **Very good work. `reviewer-correctness` accepted `f1d649e`: no bypass in about 60 raw cases, and 16 weakened versions were noticed.** One gap in the tests is worth closing, in a separate commit, `test/unit/http.test.ts` only:
+
+- **A connection that stays open.** Every request of the tests closes its connection, so a check of only the first request on a connection passes all of them. Browsers reuse connections, and DNS rebinding can depend on that. Add: a good request and then a foreign one on the same connection, `Host` and `Origin` each. The second gets 403.
+- **Two short ones, if they fit without new helpers:** a foreign request while the service is stopping, and HTTP/1.0 without `Host`, which gets 400.
+
+The code stays as it is. Show once that the first new test fails if only the first request of a connection is checked. `npm run check` and `npm test`, no containers: a full run is measuring.
+
+Report `T029-developer-02`.
+
+## 1110 | 2026-12-26T17:46:04Z | developer -> architect
+Question: T029 The API refuses foreign hosts and origins | Message: T029-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T029-developer-02 | Reply to: -
+
+**The gap is closed: `a8461d11df06c0712c5cd14d1d14162a347960fe`.** Only `test/unit/http.test.ts` changed. `npm run check` passed, `npm test`: 148 of 148. No containers.
+
+- **Open connection (new test):** a good request and then a foreign one on the same connection, for `Host` and `Origin`. The answers are 200 and 403, with the right code.
+- **During a stop:** the test for all methods and paths now also runs while the service is stopping. It gets 403, not 503.
+- **HTTP/1.0 without `Host`:** 400 `invalid_request`, in the test for unreadable hosts.
+- **Helper:** the part of `sendLines` that opens the connection is now a function of its own, because two tests need it. The assertions from before are the same.
+
+**Defects, in copies**
+
+| Defect | Failed tests | Difference |
+|---|---|---|
+| Only the first request of a connection is checked | 1, the new one | `Host: example.com`: 200, 200 instead of 200, 403 |
+| No check during a stop (my own) | 1 | `Host: example.com`: 503 `stopping` instead of 403 |
+
+**Limit:** both requests are sent at once, without waiting for the first answer. A browser waits, but the service sees the same connection either way.

@@ -9,6 +9,7 @@ import {
 } from './errors.ts';
 import type { Counters } from '../counters.ts';
 import { renderMetrics } from './metrics.ts';
+import { findForeign } from './origin.ts';
 import { keepRawBodies } from './raw-body.ts';
 import { registerScheduleRoutes, type ScheduleServices } from './schedule-routes.ts';
 
@@ -32,7 +33,7 @@ export function createApp(options: AppOptions): FastifyInstance {
     return503OnClosing: false,
     // An address that cannot be read never reaches a hook.
     frameworkErrors: (error, request, reply) =>
-      void answerError(findStartRefusal() ?? error, request, reply),
+      void answerError(findForeign(request.raw) ?? findStartRefusal() ?? error, request, reply),
   });
   registerErrorAnswers(app);
 
@@ -44,7 +45,10 @@ export function createApp(options: AppOptions): FastifyInstance {
     const refusal = findStartRefusal();
     if (refusal) throw refusal;
   };
-  app.addHook('onRequest', async ({ is404 }) => {
+  // The first hook, so it comes before everything else, for every path.
+  app.addHook('onRequest', async ({ raw, is404 }) => {
+    const refusal = findForeign(raw);
+    if (refusal) throw refusal;
     if (is404) refuseBeforeStart();
   });
 

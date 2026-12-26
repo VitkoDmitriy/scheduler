@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { connect } from 'node:net';
+import { text } from 'node:stream/consumers';
 import { after, before, test } from 'node:test';
 import { pino } from 'pino';
 import { Counters } from '../../src/counters.ts';
@@ -210,4 +212,201 @@ test('a path that cannot be decoded answers 400 in the same error format', async
   assert.equal(response.status, 400);
   const body = (await response.json()) as { error: { code: string } };
   assert.equal(body.error.code, 'invalid_request');
+});
+
+/** Everything that comes back on one connection, until the service closes it. */
+const exchange = (lines: string[]): Promise<string> => {
+  const socket = connect(Number(new URL(baseUrl).port), '127.0.0.1');
+  socket.write(lines.join('\r\n'));
+  return text(socket);
+};
+/** With exactly these header lines. `fetch` always sets a Host of its own. */
+const sendLines = async (lines: string[], target = 'GET /healthz', body = '') => {
+  const answer = await exchange([`${target} HTTP/1.1`, 'Connection: close', ...lines, '', body]);
+  const [, status] = /^HTTP\/1\.1 (\d+) /.exec(answer) ?? [];
+  const content = answer.slice(answer.indexOf('\r\n\r\n') + 4);
+  return { status: Number(status), content };
+};
+const assertRefused = async (
+  expected: [status: number, code: string],
+  ...request: Parameters<typeof sendLines>
+) => {
+  const { status, content } = await sendLines(...request);
+  const { error } = JSON.parse(content) as { error?: { code: string; message: string } };
+  assert.deepEqual([status, error?.code], expected, request.flat().join(' | '));
+  return error?.message ?? '';
+};
+const FOREIGN_HOST: [number, string] = [403, 'host_not_allowed'];
+const FOREIGN_ORIGIN: [number, string] = [403, 'origin_not_allowed'];
+const INVALID: [number, string] = [400, 'invalid_request'];
+
+test('an address of the service is accepted as Host, with every port and without one', async () => {
+  const names = ['127.0.0.1', 'localhost', 'LOCALHOST', '[::1]', 'host.docker.internal'];
+  const others = ['scheduler', 'Scheduler', '172.18.0.3', '[fd00::1:2]', '[FE80::1]'];
+  for (const name of [...names, ...others]) {
+    for (const port of [`:${new URL(baseUrl).port}`, '', ':80', ':1']) {
+      const { status } = await sendLines([`Host: ${name}${port}`]);
+      assert.equal(status, 200, name + port);
+    }
+  }
+});
+
+test('every other name as Host answers 403, and the message does not repeat it', async () => {
+  const similar = ['localhost', '127.0.0.1', 'scheduler', 'host.docker.internal'].flatMap(
+    (name) => [`${name}.example.com`, `example.${name}`, `x${name}`, `${name}x`],
+  );
+  // The last label of a name is never a number, so these are no names but addresses that are wrong.
+  const names = similar.filter((name) => !/\d$/.test(name));
+  for (const host of [
+    'example.com',
+    'example.com:3000',
+    'localhost.',
+    'docker.internal',
+    ...names,
+  ]) {
+    const message = await assertRefused(FOREIGN_HOST, [`Host: ${host}`]);
+    assert.match(message, /localhost/);
+    assert.doesNotMatch(message, /example/);
+  }
+});
+
+test('a Host that is missing or cannot be read answers 400', async () => {
+  const unreadable = [
+    ...['', ':3000', 'user@localhost', 'user:secret@localhost', 'localhost/path', 'localhost?a'],
+    ...['localhost#a', 'local host', 'localhost, example.com', 'http://localhost', '%6cocalhost'],
+    ...['localhost:', 'localhost:x', 'localhost:-1', 'localhost:65536', 'localhost:80:80'],
+    ...['127.0.0.256', '127.1', '2130706433', '0x7f.0.0.1', '127.0.0.1.', 'x127.0.0.1'],
+    ...['::1', '[::1', '[::g]', '[127.0.0.1]', '[localhost]', '[::1]x', '[fe80::1%eth0]'],
+  ];
+  for (const host of unreadable) await assertRefused(INVALID, [`Host: ${host}`]);
+  await assertRefused(INVALID, ['Host: localhost', 'Host: localhost']);
+  await assertRefused(INVALID, ['Host: localhost', 'Host: example.com']);
+  // Node.js refuses this one itself, and answers without a body.
+  assert.equal((await sendLines([])).status, 400);
+  // But not with the older version, where a Host is not required.
+  const answer = await exchange(['GET /healthz HTTP/1.0', '', '']);
+  assert.match(answer, /^HTTP\/1\.1 400 .*"code":"invalid_request"/s);
+});
+
+test('only Host counts, not what a proxy says about it', async () => {
+  for (const name of ['X-Forwarded-Host: ', 'X-Host: ', 'Forwarded: host=']) {
+    await assertRefused(FOREIGN_HOST, ['Host: example.com', `${name}localhost`]);
+    const { status } = await sendLines(['Host: localhost', `${name}example.com`]);
+    assert.equal(status, 200, name);
+  }
+});
+
+test('an Origin has to be the origin of the request itself', async () => {
+  const same = [
+    ['localhost:3000', 'http://localhost:3000'],
+    ['LOCALHOST:3000', 'http://localhost:3000'],
+    ['localhost', 'http://localhost:80'],
+    ['localhost:80', 'http://localhost'],
+    ['127.0.0.1:3000', 'http://127.0.0.1:3000'],
+    ['[::1]:3000', 'http://[::1]:3000'],
+    ['[0:0:0:0:0:0:0:1]', 'http://[::1]'],
+  ];
+  for (const [host, origin] of same) {
+    const { status } = await sendLines([`Host: ${host}`, `Origin: ${origin}`]);
+    assert.equal(status, 200, `${host} ${origin}`);
+  }
+  const others = [
+    ...[
+      'null',
+      'http://example.com',
+      'http://example.com:3000',
+      'http://localhost.example.com:3000',
+    ],
+    ...[
+      'https://localhost:3000',
+      'http://localhost',
+      'http://localhost:3001',
+      'http://localhost:30001',
+    ],
+    ...['http://127.0.0.1:3000', 'http://[::1]:3000', 'http://xlocalhost:3000'],
+    ...['chrome-extension://abcdefghijklmnop'],
+  ];
+  for (const origin of others) {
+    const lines = ['Host: localhost:3000', `Origin: ${origin}`];
+    assert.doesNotMatch(await assertRefused(FOREIGN_ORIGIN, lines), /example/);
+  }
+  await assertRefused(FOREIGN_ORIGIN, ['Host: localhost:443', 'Origin: https://localhost']);
+  await assertRefused(FOREIGN_HOST, ['Host: example.com', 'Origin: http://example.com']);
+});
+
+test('an Origin that cannot be read, or is more than one origin, answers 400', async () => {
+  const unreadable = [
+    ...['', 'localhost:3000', '//localhost:3000', 'http:localhost:3000', 'http://'],
+    ...['http://localhost:3000/', 'http://localhost:3000/path', 'http://localhost:3000?a'],
+    ...['http://user@localhost:3000', 'http://localhost:x', 'http://localhost:65536'],
+    ...['http://localhost:3000 http://localhost:3000', 'http://localhost:3000, null'],
+  ];
+  for (const origin of unreadable) {
+    await assertRefused(INVALID, ['Host: localhost:3000', `Origin: ${origin}`]);
+  }
+  const twice = Array(2).fill('Origin: http://localhost:3000');
+  await assertRefused(INVALID, ['Host: localhost:3000', ...twice]);
+});
+
+test('a foreign request is refused before anything else, whatever it asks for', async () => {
+  const targets = [
+    ...['GET /healthz', 'HEAD /healthz', 'GET /metrics', 'GET /schedules', 'POST /schedules'],
+    ...[
+      'POST /import',
+      'DELETE /schedules/1',
+      'POST /schedules/1/pause',
+      'POST /schedules/1/resume',
+    ],
+    ...['GET /nothing-here', 'PUT /nothing-here', 'PROPFIND /healthz', 'OPTIONS *', 'GET /%GG'],
+  ];
+  const foreign: [[number, string], string[]][] = [
+    [FOREIGN_HOST, ['Host: example.com']],
+    [FOREIGN_ORIGIN, ['Host: localhost', 'Origin: http://example.com']],
+  ];
+  const refuseAll = async () => {
+    for (const target of targets) {
+      for (const [expected, lines] of foreign) {
+        if (target.startsWith('HEAD')) {
+          assert.equal((await sendLines(lines, target)).status, 403);
+        } else {
+          await assertRefused(expected, lines, target);
+        }
+      }
+    }
+  };
+  await refuseAll();
+  for (const [expected, lines] of foreign) {
+    const json = [...lines, 'Content-Type: application/json'];
+    await assertRefused(expected, [...json, 'Content-Length: 10'], 'POST /schedules', '{ not json');
+    // The rest of the body never comes, so this only ends if nobody waits for it.
+    await assertRefused(expected, [...json, 'Content-Length: 99'], 'POST /schedules', '{');
+  }
+  isReady = false;
+  try {
+    await refuseAll();
+  } finally {
+    isReady = true;
+  }
+  isStopping = true;
+  try {
+    await refuseAll();
+  } finally {
+    isStopping = false;
+  }
+});
+
+// Browsers reuse a connection, and after DNS rebinding the first request can have been a good one.
+test('a foreign request is also refused on a connection that was used before', async () => {
+  const foreign = [
+    [['Host: example.com'], 'host_not_allowed'],
+    [['Host: localhost', 'Origin: http://example.com'], 'origin_not_allowed'],
+  ] as const;
+  for (const [lines, code] of foreign) {
+    const good = ['GET /healthz HTTP/1.1', 'Host: localhost', ''];
+    const last = ['GET /healthz HTTP/1.1', 'Connection: close', ...lines, '', ''];
+    const answers = await exchange([...good, ...last]);
+    const statuses = [...answers.matchAll(/HTTP\/1\.1 (\d+) /g)].map(([, status]) => status);
+    assert.deepEqual(statuses, ['200', '403'], lines.join(' | '));
+    assert.match(answers, new RegExp(`"code":"${code}"`));
+  }
 });
