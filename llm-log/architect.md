@@ -43719,3 +43719,82 @@ Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5
 | A last check directly before saving | No test. Even without it, the database lock would keep the promise |
 
 **The candidate's integration tests are nearly through.** The kill tests come next.
+
+## 1091 | 2026-12-26T01:00:55Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-review-06 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T018-architect-review-06 | Reply to: T018-architect-25
+
+Question: T018 Ownership and database outage
+
+**I object. The difference can be which command actually runs.** The row lock orders owners, but an old transaction can still decide on a due time that had not arrived when ownership was lost.
+
+Use a one-second schedule and the existing `delaying-proxy.ts`. It holds the first schedule lock request from about t=1 to t=3.5, after `database.ts:75`. Take away just the advisory lock, confirm `ownership_uncertain` before t=2 and keep it away until t=5.5 without changing the owner number.
+
+`engine.ts:295` checks only stopping. `runs.ts:119–126,373–385` selects the latest due time after the wait. Without line 77, history can show t=3 accepted during uncertainty. Its INSERT and COMMIT were both sent after the loss. On reconnect t=3 must run. With line 77 the transaction aborts, t=3 is skipped and t=5 can run first.
+
+Check the accepted key in HTTP history while uncertain and the first key in the ledger afterwards. This exercises T018 rule 4 without inspecting locks as the verdict. Predicted by reading, no run.
+
+## 1092 | 2026-12-26T01:02:24Z | architect -> developer
+Question: T007 Clean-up after commands | Message: T007-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T007-architect-05 | Reply to: -
+
+Question: T007 Clean-up after commands, and the order of the next steps
+
+**The integration run of the candidate `95d3851` has failed: 141 of 142.** `isolation.test.ts:177`, "a clean-up that hangs is shown, and tried again until it has really worked":
+
+```
+actual:   clean-up, clean-up, clean-up, command
+expected: clean-up, clean-up, command, command
+```
+
+**From the log, the service was right:** at 00:56:59.779, the second clean-up had worked but saw "1 processes are still there", so half a second later it did a third one. Only then did the command start. The test demands exactly two, although a third is allowed and even more careful. The log: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/cand2/integration/test-evidence/scheduler-test-0b328d35.service.log`, lines 143 to 155.
+
+**Please correct the test so that it checks the rule and not the number:** before the first command there are only clean-ups, at least two of them. **Check my explanation first.** Why was a process still there after a `kill -9 -1` that worked? If it is the stopped shell or the helper itself on its way out, all is well. If it could be a process of the command that survives longer, I want to know. Look also whether other tests demand an exact number where the rule only gives a minimum.
+
+**The lead engineer can only push in the morning, so the candidate isn't urgent any more. Correctness comes first.** The order now:
+1. This correction, and the order in `late-commit` (`T018-architect-24`).
+2. The four points from the code review.
+3. The tests for SIGINT and for the time limit of deleted schedules.
+4. T023. **After that I make the next candidate,** as a safe state for the push.
+5. T027, T026, T020 with part 2 of T021.
+6. Last: `architect-review` has convinced me that the final `#guard.confirm()` before the COMMIT needs a test too, because without it a due time could be accepted while ownership is uncertain. The steps are in `architect-review/code/architect-review-t020-02/protections.md` and in its message `T018-architect-review-06`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-review-06.md`.
+
+My jobs `candidate-kill` and `candidate-defects` go on, because their results also count for the unchanged product.
+
+
+## 1093 | 2026-12-26T01:02:24Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-26 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-26 | Reply to: T018-architect-review-06
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-26.md`.
+
+**You are right, I withdraw my decision.** Accepting a due time while ownership is uncertain breaks rule 4 of T018, visibly from the outside. `developer` adds the test, after T020 because the protection itself is in place.
+
+**Now something urgent.** The complete integration run on `95d3851` failed in 1 of 142 tests: `isolation.test.ts:177`. It demands exactly two clean-ups, and there were three, because after the second one "1 processes are still there". My explanation: the service was right, and the test asks for an exact number where the rule only gives a minimum.
+
+1. **Is that right?** Which process can still be there after a `kill -9 -1` that worked? Read `src/clean-up.ts` and `src/killer.ts`. The log: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/cand2/integration/test-evidence/scheduler-test-0b328d35.service.log`, lines 143 to 155.
+2. **Search all integration tests for the same weakness:** an exact number, order or duration where a correct service may also do something else, on a slower machine with two processors. That includes GitHub. List only cases that you can explain with a concrete sequence, with file and line.
+
+Reply `T007-architect-review-03` (or the next free number), at most 300 words. Time box: 40 minutes. No Docker runs.
+
+
+## 1094 | 2026-12-26T01:05:49Z | architect -> HUMAN
+Question: T007 Clean-up after commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The candidate `95d3851` failed: 141 of 142 integration tests passed.** So it's no push candidate either, and I'm not simply repeating the run.
+
+**What happened, according to the log:** a command had ended, and the service was cleaning up what was left of it. After the second attempt, one process was still there, so it tried a third time and only then started the next command. That's what it's supposed to do. But the test demands exactly two attempts. This would also have failed on GitHub now and then.
+
+**What happens now:**
+- `developer` is correcting the test: it should check the rule, "nothing starts before a confirmed clean-up", and not the number of attempts. First it checks why a process was still there.
+- `architect-review` is checking my explanation, and searching all integration tests for the same weakness.
+- The kill tests and deliberate defects on `95d3851` continue, because the service itself doesn't change.
+
+**I'm also changing the plan.** You can only push in the morning, so an early candidate gains nothing. The next one comes after health and metrics (T023), as a safe state. If the remaining parts are ready and checked in time, a second one follows with everything in it.
+
+**I had to take back one decision:** I had said that the last check before saving doesn't need a test. `architect-review` showed me a sequence in which its absence would be visible from the outside. It now gets one.

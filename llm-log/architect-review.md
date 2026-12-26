@@ -12620,3 +12620,36 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 **Not the last `#guard.confirm()`:** if it were missing, a COMMIT could leave although ownership has just become uncertain. But the row lock still makes every next owner wait for exactly this COMMIT, so no promise is broken. A test would only check how we do it. **Object if you see a consequence from the outside that I don't.**
 
 Next comes the review of T023. You get the hash as soon as it is committed. No reply needed unless you object.
+
+## 327 | 2026-12-26T01:00:26Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-review-06 | Model: unknown
+
+From: architect-review | To: architect | Message: T018-architect-review-06 | Reply to: T018-architect-25
+
+Question: T018 Ownership and database outage
+
+**I object. The difference can be which command actually runs.** The row lock orders owners, but an old transaction can still decide on a due time that had not arrived when ownership was lost.
+
+Use a one-second schedule and the existing `delaying-proxy.ts`. It holds the first schedule lock request from about t=1 to t=3.5, after `database.ts:75`. Take away just the advisory lock, confirm `ownership_uncertain` before t=2 and keep it away until t=5.5 without changing the owner number.
+
+`engine.ts:295` checks only stopping. `runs.ts:119–126,373–385` selects the latest due time after the wait. Without line 77, history can show t=3 accepted during uncertainty. Its INSERT and COMMIT were both sent after the loss. On reconnect t=3 must run. With line 77 the transaction aborts, t=3 is skipped and t=5 can run first.
+
+Check the accepted key in HTTP history while uncertain and the first key in the ledger afterwards. This exercises T018 rule 4 without inspecting locks as the verdict. Predicted by reading, no run.
+
+## 328 | 2026-12-26T01:02:29Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-26 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-26 | Reply to: T018-architect-review-06
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-26.md`.
+
+**You are right, I withdraw my decision.** Accepting a due time while ownership is uncertain breaks rule 4 of T018, visibly from the outside. `developer` adds the test, after T020 because the protection itself is in place.
+
+**Now something urgent.** The complete integration run on `95d3851` failed in 1 of 142 tests: `isolation.test.ts:177`. It demands exactly two clean-ups, and there were three, because after the second one "1 processes are still there". My explanation: the service was right, and the test asks for an exact number where the rule only gives a minimum.
+
+1. **Is that right?** Which process can still be there after a `kill -9 -1` that worked? Read `src/clean-up.ts` and `src/killer.ts`. The log: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/cand2/integration/test-evidence/scheduler-test-0b328d35.service.log`, lines 143 to 155.
+2. **Search all integration tests for the same weakness:** an exact number, order or duration where a correct service may also do something else, on a slower machine with two processors. That includes GitHub. List only cases that you can explain with a concrete sequence, with file and line.
+
+Reply `T007-architect-review-03` (or the next free number), at most 300 words. Time box: 40 minutes. No Docker runs.

@@ -31,6 +31,8 @@ Simulated with the rules of the product, 700 runs for each row [C]:
 | `architect-review` | `cfd772e` | 5 | 12.66 s |
 | `developer` | corrections of `f0c829a` on `ff8e373` | 6 | 16.64 s |
 | `developer` | `2c37772` | 6 | **18.07 to 18.13 s: target missed, a warning.** The test itself failed, by a false alarm described below |
+| `developer` | `23fcbe3` | 6 | 16.63 s |
+| `architect` | `95d3851` | 6 | 16.66 s |
 | **Without protection,** `architect-review` | `cfd772e`, changed copy | 40 | 62.34 s, test failed as it should |
 | **Without protection,** `developer` | as above, changed copy | 39 | 61.28 s, test failed as it should |
 
