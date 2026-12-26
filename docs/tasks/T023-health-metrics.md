@@ -26,7 +26,9 @@
 **Constraints**
 - **No label with an ID or a name of a schedule.** The only label is `outcome`, with fixed values.
 - Counters may start at 0 with the service, as is usual for Prometheus. Say so in the help text.
-- `/metrics` answers without the database too, with `scheduler_database_up 0`. Values that aren't known then are left out, not shown as 0.
+- **Before the service owns the database for the first time,** `/metrics` answers 503 like every other path (T018).
+- **After that, it answers without the database too,** with `scheduler_database_up 0`. Values that aren't known then are left out, not shown as 0.
+- An attempt that reached its time limit counts once, as `timed_out`. The signal SIGKILL alone doesn't prove a time limit.
 - Reading metrics never counts through the whole history.
 - No library, unless writing the format by hand turns out longer than using one.
 
@@ -34,7 +36,7 @@
 1. Database stopped: `/healthz` 503 within two seconds, `/metrics` answers. Database back: 200, without a restart.
 2. A command that always fails: `/healthz` stays 200.
 3. The numbers match what the test did: successes, failures, a retry, a recovery after a kill, a blocked schedule, waiting work with all places taken.
-4. With 1 and with 50 schedules, `/metrics` has the same number of lines.
+4. With 1 and with 50 schedules, `/metrics` has the same series: names and labels, not only the same number of lines.
 5. The port answers on `127.0.0.1` and not on another address of the machine.
 
 **Not included:** dashboards, alerts, a login.

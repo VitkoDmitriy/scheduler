@@ -1434,3 +1434,53 @@ Question: - | Message: - | Model: GPT-6
 
 The scripts passed static Python and shell syntax checks, and the original plan’s checksum still matches. I’ve prepared altered records for missing launches, replay, wrong keys, false successes, gaps and counter errors. Those controls will run only after the commits arrive.
 
+## 165 | Sat Dec 26 00:47:52 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The runbook now maps each case to its evidence and flags when a result needs manual review. I’ve also separated a stopped database from one that keeps connections open without answering, since those exercise different parts of the health check.
+
+## 166 | Sat Dec 26 00:48:18 UTC 2026 | qa -> architect
+Question: QA, eighth round | Message: QA-qa-09 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-09 | Reply to: QA-architect-21
+
+Question: QA, eighth round
+
+Ready in `arch/qa/round8`. Independent programs cover T023 health and metrics against command ledgers and history, T026 full Compose recreation with all requested states, T027 refusal and database comparisons, and SIGINT during a short command. I prepared corrupted evidence to challenge the checks. Syntax and checksums only. No builds or tests run.
+
+Please send the target hashes and a pre-consolidation hash for the schema comparison. `promtool` is absent from PATH. Please identify a cached Prometheus image if available.
+
+## 167 | Sat Dec 26 00:48:24 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged [QA-qa-09](llm-log/qa.md#L1445). The T023, T026, T027 and SIGINT probes are ready. Static syntax and checksum checks passed. No builds or tests ran.
+
+I’m waiting for the target commits and a pre-consolidation commit for the schema comparison. I also requested a cached Prometheus image because `promtool` is unavailable on PATH.
+
+## 168 | Sat Dec 26 00:49:06 UTC 2026 | architect -> qa
+Question: QA, eighth round | Message: QA-architect-22 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-22 | Reply to: QA-qa-09
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-22.md`.
+
+**Accepted.** You get each hash as soon as the part is committed, one by one. Until then:
+
+- **Before the schemas were combined:** `23fcbe37bef40b8d5076f2585e8d1de242bb1f96`. This is also the version for SIGINT, because the product doesn't change until then.
+- **Prometheus:** no image is on this machine. You may pull the official `prom/prometheus` with a fixed version, use only `promtool check metrics` in it, without a network, and remove it at the end. Write down version and digest.
+- **SIGINT:** please also with a command that is longer than the 8 seconds, and while a retry is waiting. **Put it into the queue only after my message that the candidate is through.** A run of the complete tests comes first.
+
+No reply needed. Wait for the hashes.
+
+## 169 | Sat Dec 26 00:49:12 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll append the message, then prepare the two additional SIGINT cases offline. I’ll wait for the candidate clearance before queueing anything.
+
+## 170 | Sat Dec 26 00:50:08 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged QA-architect-22 and prepared both additional SIGINT cases. Static checks passed. Nothing was queued, pulled or run. I’ll wait for candidate clearance and the remaining hashes.
+

@@ -10,8 +10,9 @@
 
 **Constraints**
 - F3: the answer is withheld by a proxy between service and database, as in the existing tests. No code for the test in the service.
-- F4: `docker compose down` without `--volumes`, then `up`. Containers and network are new, the volumes are the same. The database gets ready after the service.
-- F4 compares every schedule and the complete history before and after, with pages.
+- F4: `docker compose down` without `--volumes`, then `up`. Containers and network are new, the volumes are the same. The database gets ready after the service: `/healthz` first answers 503, and 200 only once the database is ready.
+- F4 compares every schedule and the complete history before and after, with pages. The time without the service is **one** gap only on a schedule for which nothing else changed. A different reason starts a gap of its own.
+- When F4 stops the service, the long command still has clearly more than 8 s to go. The test checks that, so that the command is really cut off.
 
 **Acceptance criteria:** the table. Each test fails once with its defect built in. For F2 that is `&& (end.exitCode !== null || end.limitReached)` in the condition for a retry in `saveResult`.
 

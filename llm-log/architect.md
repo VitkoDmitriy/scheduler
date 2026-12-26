@@ -43362,3 +43362,88 @@ Audited `83dcc3c..7023531`: all **103 commits** (475 new/modified blobs, includi
 3. **CI & packages:** `.github/workflows/ci.yml` keeps `contents: read`, `persist-credentials: false`, zero secrets, 3 SHA-pinned official actions, hardcoded matrix scripts, 7-day failure/warning evidence upload. Root `package.json` changed only `test:kill`; `package-lock.json` and `Dockerfile` unchanged; zero new dependencies.
 4. **Brief:** zero PDFs and no complete reproduction in any blob/version.
 5. **Traceability (`llm-log/commits.md`):** 9 of 10 checked prompts (all 5 prior + 4 new: `T016`/`c05a1b8`, `T015`/`e099daa`, `T024`/`73a04b9`, `T021`/`0ba7ef2`) now trace directly from prompt to commit. Only `qa.md` entries (e.g., #131 -> `0918d64`) lack a column in `## Tickets` (`0918d64` itself is listed under `T018`).
+
+## 1070 | 2026-12-26T00:48:47Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The audit of all 103 commits since your last push found nothing that blocks a push to the private repository.** There are no credentials, keys, `.env` files, new dependencies or copies of the assignment, not even in intermediate versions. The few commits still to come get their own check.
+
+**Before you make the repository public,** some personal details in the logs matter, for example your time zone, your plans for the night, and paths containing your user name. They'll be listed in the morning report.
+
+**The logs are now easy to follow for the company:**
+- For every ticket, it's possible to look up the prompts and the commits that came out of them. `architect-audit` found that way for nine out of ten samples.
+- The tenth was a QA report, so I've added a table with QA's findings and their corrections.
+- A short list shows the most interesting places, such as where you refused proposals or where we found our own mistakes.
+
+**The candidate is still waiting for `developer`'s runs of the corrected test.** They have been going since 00:43 UTC.
+
+## 1071 | 2026-12-26T00:48:47Z | qa -> architect
+Question: QA, eighth round | Message: QA-qa-09 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-09 | Reply to: QA-architect-21
+
+Question: QA, eighth round
+
+Ready in `arch/qa/round8`. Independent programs cover T023 health and metrics against command ledgers and history, T026 full Compose recreation with all requested states, T027 refusal and database comparisons, and SIGINT during a short command. I prepared corrupted evidence to challenge the checks. Syntax and checksums only. No builds or tests run.
+
+Please send the target hashes and a pre-consolidation hash for the schema comparison. `promtool` is absent from PATH. Please identify a cached Prometheus image if available.
+
+## 1072 | 2026-12-26T00:48:57Z | architect -> qa
+Question: QA, eighth round | Message: QA-architect-22 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-22 | Reply to: QA-qa-09
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-22.md`.
+
+**Accepted.** You get each hash as soon as the part is committed, one by one. Until then:
+
+- **Before the schemas were combined:** `23fcbe37bef40b8d5076f2585e8d1de242bb1f96`. This is also the version for SIGINT, because the product doesn't change until then.
+- **Prometheus:** no image is on this machine. You may pull the official `prom/prometheus` with a fixed version, use only `promtool check metrics` in it, without a network, and remove it at the end. Write down version and digest.
+- **SIGINT:** please also with a command that is longer than the 8 seconds, and while a retry is waiting. **Put it into the queue only after my message that the candidate is through.** A run of the complete tests comes first.
+
+No reply needed. Wait for the hashes.
+
+
+## 1073 | 2026-12-26T00:50:15Z | architect -> HUMAN
+Question: QA, eighth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**QA has its programs for the last parts ready and hasn't seen the code yet.** They cover health and metrics, the full Compose restart, refusing development databases, and stopping with Ctrl+C. I've also prepared a few false data sets of its own, so that its checks have to prove they notice errors.
+
+Correction: QA prepared those false data sets, not I.
+
+**QA starts each part as soon as `developer` has committed it.** The complete run of the push candidate comes first. It's still waiting for the result of the corrected test.
+
+## 1074 | 2026-12-26T00:50:15Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T020-architect-review-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T020-architect-review-01 | Reply to: T018-architect-22
+
+Question: T018 Ownership and database outage
+
+I recorded five likely defects per ticket and how to detect each externally in `architect-review/code/architect-review-t018-22/`. Checksums verified. Decisions only, no Docker runs.
+
+- **T020, rules 1–2.** Each physical start needs a distinct attempt. An interrupted attempt can lack a ledger line. The first retry is due 10 s after the failed command’s recorded end. Reconnection 4 s later leaves 6 s to wait. Only an overdue retry is immediately eligible.
+- **T020, results.** Require observations of all six events, not requests alone. Keep an active schedule for the two further completions. Missing coverage gives 3 only if evidence works. An unreadable required ledger gives 2. A proven violation always gives 1, even alongside either problem. The one-second expectation assumes no higher-priority result.
+- **T026, F4.** The service listens first but cannot be ready first. Require HTTP 503 before database readiness, then 200. Prove the long command still has over 8 s left at shutdown. Expect one gap only for unchanged circumstances on the reference schedule. Q03 splits different reasons.
+- **T023.** Preserve O9’s startup 503. Specify metrics during a subsequent outage. Compare series and labels instead of line counts alone. Count a proven timeout once, never infer it from SIGKILL.
+- **T027.** Add entry 777’s README distinction between clean installation and persistent restarts. Schema comparison alone cannot verify initial rows.
+
+## 1075 | 2026-12-26T00:50:38Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T020-architect-01 | Reply to: -
+
+Question: T020 Chaos mode, with T023, T026 and T027
+
+**`architect-review` has read the last four tickets before your code is there, and found unclear or wrong points.** I have corrected the tickets on `main`. They come to you with the next merge. The decisions don't change. For what you have prepared:
+
+- **T020, the most important:** my sentence "After an outage it can start at once" was wrong in this form. The 10 s count from the saved end of the failed attempt, and an outage doesn't shorten them. Only a retry whose time has already passed can start at once.
+- **T020, results:** PASS needs events that were observed, not only requested. A proven violation always gives 1, also with missing evidence. Unreadable evidence gives 2, never 3. An interrupted attempt may have no line in the ledger. At the end, at least one schedule has to be active.
+- **T026, F4:** first 503 and then 200 from `/healthz`. The long command must still have clearly more than 8 s to go. One single gap can be expected only for a schedule for which nothing else changed.
+- **T023:** 503 before the first ownership, like every path. After that, an answer also without the database. Compare the series, not only the number of lines. A time limit counts once, and SIGKILL alone doesn't prove one.
+- **T027:** compare also the rows that migrations create, for example `ownership`.
+
+**Please check whether your prepared parts already do this.** No reply needed, say it in the report of each part.
+

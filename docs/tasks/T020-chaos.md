@@ -11,11 +11,11 @@
 **What it does**
 1. **Faults:** kills the process or the container of the service, commands that fail, hang until their limit or leave processes behind, and one outage of the database. Each kind once early on, then at random.
 2. **Changes:** create with a request key, pause, resume, delete. For one schedule one after the other. After a lost answer or a 503 it repeats the request until it is confirmed, and only then judges by the new state.
-3. **At the end** the faults stop. Every active schedule completes two more due times. Then all are paused, and when nothing runs, the API is compared with the database. At most one retry per schedule, so that the end takes a limited time.
+3. **At the end** the faults stop. Every active schedule completes two more due times. At least one schedule has to be active then. Then all are paused, and when nothing runs, the API is compared with the database. At most one retry per schedule, so that the end takes a limited time.
 
 **Rules**
-- Those of the random kill test: starts and attempts one to one, no overlap, own key and due time, no start after a visible success.
-- At most `retries + 1` saved failures. Interruptions don't count. **A retry that is owed comes,** at least 10 s after the saved failure. After an outage it can start at once.
+- Those of the random kill test: every start has an attempt of its own, no overlap, own key and due time, no start after a visible success. **An interrupted attempt may have no line in the ledger,** because its command was perhaps never launched. Any other missing line counts as the kill test counts it.
+- At most `retries + 1` saved failures. Interruptions don't count. **A retry that is owed comes,** at least 10 s after the saved end of the failed attempt. **An outage doesn't shorten that:** if the database is back after 4 s, 6 s are left. Only a retry whose time has passed meanwhile can start at once.
 - **After a confirmed pause or deletion** the program waits until nothing of this schedule runs, or restarts the service, and only then notes the length of the ledger. Every later start is a violation, after a pause until the first request to resume. It never relies on times that the service reports. If the order is unclear, the case is inconclusive.
 - The same request key gives one schedule. Every past due time appears exactly once: accepted, skipped or awaiting.
 
@@ -29,10 +29,10 @@
 
 | | When | Exit code |
 |---|---|---|
-| PASS | Interruption, failed command, retry, outage, confirmed pause and confirmed deletion all occurred, all rules held | 0 |
-| FAIL | A rule was broken. Wins over everything else | 1 |
+| PASS | Interruption, failed command, retry, outage, confirmed pause and confirmed deletion were all **observed,** not only requested. All rules held | 0 |
+| FAIL | A rule was broken, and that is proven. Wins over everything else, also over missing evidence and situations that didn't occur | 1 |
 | ERROR | Docker, the program or the evidence didn't work, for example a missing or unreadable ledger | 2 |
-| INCONCLUSIVE | Something required didn't occur or can't be judged, although everything worked. With the reason | 3 |
+| INCONCLUSIVE | Something required didn't occur or can't be judged, although all evidence is there and readable. With the reason | 3 |
 
 **Kept after every run:** seed, settings, versions, timeline of all events and answers, ledger, log of the service. **No variables of schedules and no output of commands.** The seed repeats the choices, not the timing.
 

@@ -12552,3 +12552,18 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 For each of them, write down in your own folder the five defects that you would most expect, and how you would notice each one from the outside. Read `docs/tasks/T020-chaos.md`, `T023-health-metrics.md`, `T026-fixed-failures.md`, `T027-development-databases.md` and the decisions that they link to. For T020, think above all of a checker that says PASS although it has seen too little, and of a result "inconclusive" that hides a real error.
 
 **If a ticket itself asks for something wrong or superfluous, say so now.** Reply `T020-architect-review-01`, at most 250 words. Time box: 30 minutes. No Docker runs.
+
+## 323 | 2026-12-26T00:49:51Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T020-architect-review-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T020-architect-review-01 | Reply to: T018-architect-22
+
+Question: T018 Ownership and database outage
+
+I recorded five likely defects per ticket and how to detect each externally in `architect-review/code/architect-review-t018-22/`. Checksums verified. Decisions only, no Docker runs.
+
+- **T020, rules 1–2.** Each physical start needs a distinct attempt. An interrupted attempt can lack a ledger line. The first retry is due 10 s after the failed command’s recorded end. Reconnection 4 s later leaves 6 s to wait. Only an overdue retry is immediately eligible.
+- **T020, results.** Require observations of all six events, not requests alone. Keep an active schedule for the two further completions. Missing coverage gives 3 only if evidence works. An unreadable required ledger gives 2. A proven violation always gives 1, even alongside either problem. The one-second expectation assumes no higher-priority result.
+- **T026, F4.** The service listens first but cannot be ready first. Require HTTP 503 before database readiness, then 200. Prove the long command still has over 8 s left at shutdown. Expect one gap only for unchanged circumstances on the reference schedule. Q03 splits different reasons.
+- **T023.** Preserve O9’s startup 503. Specify metrics during a subsequent outage. Compare series and labels instead of line counts alone. Count a proven timeout once, never infer it from SIGKILL.
+- **T027.** Add entry 777’s README distinction between clean installation and persistent restarts. Schema comparison alone cannot verify initial rows.

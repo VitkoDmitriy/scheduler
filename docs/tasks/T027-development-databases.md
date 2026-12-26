@@ -14,7 +14,7 @@
 
 **Acceptance criteria**
 1. The service refuses a database with an unknown name, with the message. Schema and rows are the same before and after.
-2. The schema from the one file is the same as from all the single files. Compare it once with `pg_dump --schema-only` and report the result.
+2. The schema from the one file is the same as from all the single files. Compare it once with `pg_dump --schema-only` and report the result. **Also compare the rows that the migrations themselves create,** for example that of `ownership`. A comparison of the schema doesn't show them.
 3. An empty database works. After an ordinary restart, and after `docker compose down` and `up` with the same volume, schedules, history and owed work are still there. Use the existing tests where they show it already.
 
 **Not included:** converting old databases, a version number of its own, any automatic deletion.
