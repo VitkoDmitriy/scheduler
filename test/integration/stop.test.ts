@@ -81,7 +81,6 @@ describe('stopping in order', { concurrency: true }, () => {
       await waitForLines(project, 'ends', 1);
       const stopped = project.compose('stop', 'scheduler');
       await waitForStopping(project);
-      const startsBefore = (await project.readLedger('others')).length;
       for (const [method, path, body] of [
         ['POST', '/schedules', { command: 'true', intervalSeconds: 1 }],
         ['POST', `/schedules/${id}/pause`],
@@ -90,13 +89,25 @@ describe('stopping in order', { concurrency: true }, () => {
         assert.deepEqual(await code(project, method, path, body), [503, 'stopping'], path);
       }
       assert.equal((await project.get(`/schedules/${id}`)).body.state, 'active', 'still readable');
+      const { nextDueAt } = (await project.get(`/schedules/${short.id}`)).body;
+      await sleep(Date.parse(nextDueAt) + 300 - Date.now()); // Now another start would be due.
       await project.giveSign('ends-end');
       await stopped;
       assert.equal(await project.waitForServiceEnd(), 0);
-      const others = (await project.readLedger('others')).length;
-      assert.ok(others <= startsBefore + 1, 'nothing new started, only what ran could end');
+      const others = (await project.readLedger('others')).filter(([event]) => event === 'start');
+      const log = await project.compose('logs', '--no-color', '--no-log-prefix', 'scheduler');
+      const line = log.split('\n').findLast((text) => text.includes('"msg":"stopping"'));
+      const stoppedAt = JSON.parse(line ?? '').time;
 
       await startAgain(project);
+      // The service notes both times itself. When the first line of a command comes says nothing.
+      const history = await project.history(short.id);
+      assert.ok(others.length > 0, 'inconclusive: nothing has started before the stop');
+      for (const [, dueTime] of others) {
+        const startedAt = history.find(({ dueAt }) => dueAt === dueTime)?.attempts[0].startedAt;
+        const afterMs = Date.parse(startedAt) - stoppedAt;
+        assert.ok(afterMs <= 0, `the run of ${dueTime} started ${afterMs} ms after the stop`);
+      }
       const entry = await waitForEnd(project, id);
       assert.deepEqual(states(entry), ['succeeded']);
       await sleep(2_000);

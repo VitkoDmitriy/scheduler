@@ -4,8 +4,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 
 const TOLERANCE_MS = 1_500;
-/** Between the launch of a command and its first line. What follows a confirmation later is wrong. */
-const FIRST_LINE_MS = 300;
 /** How far the clocks of the test and of the containers can be apart. */
 const CLOCKS_MS = 50;
 const NOTE =
@@ -298,8 +296,10 @@ describe('pause and resume', { concurrency: true }, () => {
       await sleep(4_000);
       const starts = await readStarts(project, 'late-answer');
       assert.equal(starts.length, 2, 'the start that was saved, and nothing after the pause');
-      const late = (starts[1]?.time ?? NaN) - confirmedAt;
-      assert.ok(late < FIRST_LINE_MS, `launched ${late} ms after the confirmation of the pause`);
+      const second = (await project.history(id)).find(({ dueAt }) => dueAt === starts[1]?.dueTime);
+      // Noted directly before the launch. The first line of the command can come much later.
+      const late = Date.parse(second?.attempts[0].startedAt) - confirmedAt;
+      assert.ok(late <= CLOCKS_MS, `launched ${late} ms after the confirmation of the pause`);
       assert.ok(confirmedAt - sentAt > 500, 'inconclusive: the answer was already there');
     });
   });
@@ -381,9 +381,11 @@ describe('pause and resume', { concurrency: true }, () => {
       const pauses: { confirmedAt: number; resumedAt: number }[] = [];
       for (let count = 0; count < 100; count += 1) {
         // Most are short, to hit many moments. A due time comes in each long one: while the schedule
-        // is active, it leads to a start, and while it is paused, a late launch would be seen.
+        // is active, it leads to a start, and while it is paused, a late launch would be seen. So a
+        // long pause is requested just after a due time, when a start is most likely on its way.
         const wait = (isLong: boolean) =>
           sleep(isLong ? 1_300 + Math.random() * 1_000 : Math.random() * 300);
+        if (count % 8 === 0) await sleep(1_000 - ((Date.now() - Date.parse(createdAt)) % 1_000));
         await wait(count % 8 === 4);
         const { confirmedAt } = await request(project, id, 'pause');
         await wait(count % 8 === 0);
@@ -396,7 +398,10 @@ describe('pause and resume', { concurrency: true }, () => {
       // Only this part of each pause says something. Without a due time in it, nothing would start
       // there anyway.
       const judged = pauses
-        .map(({ confirmedAt, resumedAt }) => ({ from: confirmedAt + FIRST_LINE_MS, to: resumedAt }))
+        .map(({ confirmedAt, resumedAt }) => ({
+          from: confirmedAt + CLOCKS_MS,
+          to: resumedAt - CLOCKS_MS,
+        }))
         .filter(({ from, to }) => from < to);
       const dueTimes = judged.map(({ from, to }) => {
         const count = (time: number) => Math.floor((time - Date.parse(createdAt)) / 1_000);
@@ -406,15 +411,25 @@ describe('pause and resume', { concurrency: true }, () => {
       const judgedMs = judged.reduce((sum, { from, to }) => sum + to - from, 0);
       context.diagnostic(`judged: ${judgedMs} ms with ${judgedDueTimes} due times`);
       assert.ok(judgedMs >= 10_000 && judgedDueTimes >= 8, 'inconclusive: too little was judged');
-      for (const { time } of starts) {
+      const history = (await project.history(id)).reverse();
+      const launches: { dueAt: string; time: number }[] = history.flatMap(
+        ({ dueAt, attempts = [] }) =>
+          attempts.map(({ startedAt }: Json) => ({ dueAt, time: Date.parse(startedAt) })),
+      );
+      // The service notes the time directly before the launch, the command only with its first line.
+      for (const { time, dueTime } of starts) {
+        const launch = launches.find(({ dueAt }) => dueAt === dueTime);
+        assert.ok(launch && launch.time <= time, `the launch for ${dueTime} is missing or later`);
+      }
+      for (const { time } of launches) {
         const violated = judged.find(({ from, to }) => time > from && time < to);
-        assert.equal(violated, undefined, `a start at ${iso(time)}, although it was paused`);
+        assert.equal(violated, undefined, `a start at ${violated && iso(time)}, while paused`);
       }
       assert.equal(new Set(starts.map(({ key }) => key)).size, starts.length, 'never twice');
 
       // Every due time is either accepted or skipped, and exactly once.
       let next = Date.parse(createdAt) + 1_000;
-      for (const entry of (await project.history(id)).reverse()) {
+      for (const entry of history) {
         const isRun = entry.type === 'occurrence';
         assert.equal(isRun ? entry.dueAt : entry.firstDueAt, iso(next));
         next = Date.parse(isRun ? entry.dueAt : entry.lastDueAt) + 1_000;

@@ -40,8 +40,17 @@ describe('a creation that is repeated', () => {
 
   test('20 equal requests at the same moment create one schedule and get the same bytes', async () => {
     const body = content('at once');
-    const answers = await Promise.all(Array.from({ length: 20 }, () => create(body, 'at-once')));
+    const answers = await Promise.all(
+      Array.from({ length: 20 }, async () => {
+        const askedAt = performance.now();
+        const answer = await create(body, 'at-once');
+        return { ...answer, tookMs: performance.now() - askedAt };
+      }),
+    );
 
+    // Nobody waits for the key longer than half a second. Such an answer never comes earlier.
+    const gaveUp = answers.filter(({ status, tookMs }) => status === 503 && tookMs >= 500);
+    assert.equal(gaveUp.length, 0, 'inconclusive: the first request held the key for over 500 ms');
     assert.deepEqual(new Set(answers.map(({ status }) => status)), new Set([201]));
     assert.equal(new Set(answers.map(({ text }) => text)).size, 1, 'the same bytes');
     const repeated = answers.filter(({ headers }) => headers['idempotency-replayed'] === 'true');

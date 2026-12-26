@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ComposeProject, waitUntil } from './compose-project.ts';
+import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
 
 const TOLERANCE_MS = 1_000;
 
@@ -140,7 +140,8 @@ describe('commands are kept apart', () => {
     // The next shell of this user has to end its processes. It stops itself, and nobody continues it.
     const shell = `#!/bin/dash
 if test "$(id -u)" = ${user}; then
-  case "$*" in *'kill -9 -1'*) echo clean-up;; *) echo command;; esac >> /data/hung-shells
+  case "$*" in *'kill -9 -1'*) name=clean-up;; *) name=command;; esac
+  echo "$name $(date +%s%3N)" >> /data/hung-shells
   test -e /data/hung-once || { touch /data/hung-once; kill -STOP $$; }
 fi
 exec /bin/dash "$@"
@@ -166,20 +167,35 @@ exec /bin/dash "$@"
     assert.deepEqual(others, { reason: 'clean_up_not_ended', detail });
     assert.ok(Math.abs(Date.parse(since) - Number(endedAt)) < TOLERANCE_MS, 'since its start');
     assert.equal(newest.waiting.reason, 'last_run_not_cleaned_up');
-    assert.deepEqual(shells, [['clean-up']], 'and it hangs');
+    assert.deepEqual(
+      shells.map(([name]) => name),
+      ['clean-up'],
+      'and it hangs',
+    );
 
     await waitForLines('hung', 2);
     const [, [, startedAt = ''] = []] = await project.readLedger('hung');
     const waited = Number(startedAt) - Number(endedAt);
-    assert.ok(waited >= 5_000 && waited < 8_000, `started again after ${waited} ms`);
+    assert.ok(waited >= 5_000, `started again after ${waited} ms, while it was hanging`);
     assert.equal(await readBlocked(), null);
     // The second clean-up ends the one that hangs. If that one is not quite gone yet, a third one is
     // right, so there is no upper limit.
-    const all = (await project.readLedger('hung-shells')).flat();
-    const first = all.indexOf('command');
-    assert.ok(first >= 2, `nothing starts before a second clean-up has worked: ${all.join(', ')}`);
+    const all = await project.readLedger('hung-shells');
+    const names = all.map(([name]) => name);
+    const first = names.indexOf('command');
+    assert.ok(
+      first >= 2,
+      `nothing starts before a second clean-up has worked: ${names.join(', ')}`,
+    );
     // A command needs two shells: the first one sets its limit of processes.
-    assert.deepEqual(all.slice(first, first + 2), ['command', 'command']);
+    assert.deepEqual(names.slice(first, first + 2), ['command', 'command']);
+    // Only the first one was given time. Every further one and the start follow without a long wait.
+    const times = all.slice(0, first + 1).map(([, time]) => Number(time));
+    const pauses = times.slice(1).map((time, index) => time - (times[index] ?? NaN));
+    assert.ok(
+      pauses.every((pause, index) => pause < (index === 0 ? 8_000 : 3_000)),
+      `${pauses.join(', ')} ms between them`,
+    );
 
     await waitForLines('hung-neighbour', 8);
     const starts = await project.readLedger('hung-neighbour');
@@ -202,9 +218,21 @@ exec /bin/dash "$@"
     await waitForLines('killer', 6);
 
     assert.equal(await project.serviceStart(), started, 'the service was not restarted');
-    const runs = (await project.history(neighbour.id)).filter(({ attempts }) => attempts?.length);
-    assert.ok(runs.some(({ state }) => state === 'succeeded'));
-    assert.ok(runs.every(({ state }) => state === 'succeeded' || state === 'running'));
+    const readRuns = async () =>
+      (await project.history(neighbour.id)).filter(({ attempts }) => attempts?.length);
+    // Every run that has begun until now, also the one that is still going on.
+    const begun = new Set((await readRuns()).map(({ dueAt }) => dueAt));
+    assert.ok(begun.size >= 2, `only ${begun.size} runs of the other schedule`);
+    let runs: Json[] = [];
+    await waitUntil('their ends', async () => {
+      runs = (await readRuns()).filter(({ dueAt }) => begun.has(dueAt));
+      return runs.every(hasEnded);
+    });
+    assert.equal(runs.length, begun.size);
+    for (const { dueAt, attempts } of runs) {
+      const states = attempts.map(({ state }: Json) => state);
+      assert.deepEqual(states, ['succeeded'], `the run of ${dueAt}`);
+    }
     assert.ok((await project.history(killer.id)).length >= 5);
   });
 

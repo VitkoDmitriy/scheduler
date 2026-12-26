@@ -117,8 +117,15 @@ describe('output of commands', { concurrency: true }, () => {
       );
       assert.equal(attempt.exitCode, 4);
       assert.ok(attempt.durationMs < 1_000);
-      assert.deepEqual(output.stdout, { text: 'last\n', empty: false, ...COMPLETE });
-      assert.deepEqual(output.stderr, { text: 'error\n', empty: false, ...COMPLETE });
+      for (const [name, text] of [
+        ['stdout', 'last\n'],
+        ['stderr', 'error\n'],
+      ] as const) {
+        const { incomplete, ...stream } = output[name];
+        assert.deepEqual(stream, { text, empty: false, truncated: false });
+        // Right if the clean-up takes longer than the short wait for the end of the output.
+        assert.equal(incomplete, false, `inconclusive: ${name} was still open after 100 ms`);
+      }
       const [[user = ''] = []] = await project.readLedger('left');
       const find = `grep -l "^Uid:.${user}" /proc/[0-9]*/status || true`;
       await waitUntil('nothing is left', async () => {
@@ -212,29 +219,37 @@ describe('output of commands', { concurrency: true }, () => {
       assert.deepEqual(await readOutput(project, id.toUpperCase(), entry), running);
       const holder = await hold(user);
       try {
-        const readState = async () => (await project.history(id))[0].attempts[0];
-        let firstEnded = 0;
         let attempt: Json;
+        let duringWait: Json;
+        let lastRunningAt = 0;
+        // One look directly after the other, because the wait is short.
         const seeTheEnd = async () => {
-          await waitUntil('the end', async () => {
-            for (;;) {
-              attempt = await readState();
-              if (attempt.state !== 'ended_not_saved') break;
-              firstEnded ||= Date.now();
-            }
-            return attempt.state === 'failed';
-          });
-          return Date.now();
+          const deadline = Date.now() + 60_000;
+          for (;;) {
+            const askedAt = Date.now();
+            assert.ok(askedAt < deadline, 'gave up waiting for the end');
+            attempt = (await project.history(id))[0].attempts[0];
+            if (attempt.state === 'failed') return Date.now();
+            if (attempt.state === 'running') lastRunningAt = askedAt;
+            if (attempt.state === 'ended_not_saved') duringWait ??= attempt;
+          }
         };
         const [seenAt] = await Promise.all([seeTheEnd(), project.giveSign('held-end')]);
+        const unseenMs = seenAt - lastRunningAt;
+        assert.ok(duringWait || unseenMs < 90, `inconclusive: no look for ${unseenMs} ms`);
+        assert.ok(duringWait, 'the wait was not shown');
         const seenAfter = seenAt - Date.parse(attempt.endedAt);
-        assert.ok(firstEnded > 0, 'the wait was seen');
         assert.ok(seenAfter >= 90 && seenAfter < 600, `saved ${seenAfter} ms after the end`);
 
         assert.equal(attempt.exitCode, 7);
         const [[endedAt] = []] = await project.readLedger('held-ends');
         const tooLong = attempt.durationMs - (Number(endedAt) - startedAt);
-        assert.ok(tooLong >= 0 && tooLong < 90, `${tooLong} ms too long, so with the wait`);
+        assert.ok(tooLong >= 0, `${-tooLong} ms less than the command has noted itself`);
+        // Both were known at the end already, so the wait that came afterwards is not in them.
+        assert.deepEqual(
+          [attempt.endedAt, attempt.durationMs],
+          [duringWait.endedAt, duringWait.durationMs],
+        );
         const output = await readOutput(project, id, entry);
         const incomplete = { empty: false, truncated: false, incomplete: true };
         assert.equal(output.state, 'available');

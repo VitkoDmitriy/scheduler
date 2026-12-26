@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
+import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
 
 const DELETED = {
   reason: 'deleted',
@@ -241,13 +241,14 @@ describe('delete', { concurrency: true }, () => {
       const [start] = await project.readLedger('next');
       assert.ok(start);
       const [{ startedAt }] = (await findOldest(project, next.id)).attempts;
-      const ends = await Promise.all(
-        blockers.map(async ({ id }) => {
-          const { state, attempts } = await findOldest(project, id);
-          assert.equal(state === 'succeeded' || state === 'running', true, state);
-          return Date.parse(attempts[0].endedAt ?? '9999-01-01');
-        }),
-      );
+      // A place is free from the end of a command, and its result is saved a little later.
+      let finished: Json[] = [];
+      await waitUntil('both results', async () => {
+        finished = await Promise.all(blockers.map(({ id }) => findOldest(project, id)));
+        return finished.every(hasEnded);
+      });
+      for (const entry of finished) assert.deepEqual(states(entry), ['succeeded']);
+      const ends = finished.map(({ attempts }) => Date.parse(attempts[0].endedAt));
       assert.ok(Date.parse(startedAt) >= Math.min(...ends), 'a place was free too early');
       await sleep(2_500);
       assert.equal(await countStarts(project, 'dropped'), 0);

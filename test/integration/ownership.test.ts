@@ -171,6 +171,12 @@ describe('one owner of the database', { concurrency: true }, () => {
         return (await readCode(project, 'GET', '/healthz'))[1] === 'ownership_uncertain';
       });
       await sleep(500); // What was sent before can still arrive.
+      await waitUntil('whatever was launched has noted its start and has ended', async () => {
+        const attempts = (await project.history(short.id)).flatMap((entry) => entry.attempts ?? []);
+        const launched = attempts.filter(({ startedAt }) => startedAt !== null);
+        if (launched.some(({ state }) => state === 'running')) return false;
+        return (await countStarts(project, 'lost-short')) === launched.length;
+      });
       const startsBefore = await countStarts(project, 'lost-short');
       const historyBefore = await project.history(short.id);
 
@@ -184,7 +190,12 @@ describe('one owner of the database', { concurrency: true }, () => {
         assert.deepEqual(answer, [503, 'ownership_uncertain'], `${method} ${path}`);
       }
       await waitForLines(project, 'lost-long', 2);
-      const during = await readOldest(project, long.id);
+      // The shell writes its last line before it ends.
+      let during: Json;
+      await waitUntil('its end is noticed', async () => {
+        during = await readOldest(project, long.id);
+        return states(during)[0] !== 'running';
+      });
       assert.deepEqual(states(during), ['ended_not_saved'], 'its end is known, but not saved');
       assert.deepEqual(await project.history(short.id), historyBefore, 'nothing was saved');
       assert.equal(await countStarts(project, 'lost-short'), startsBefore, 'nothing has started');
