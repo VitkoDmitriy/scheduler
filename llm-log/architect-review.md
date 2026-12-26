@@ -12673,3 +12673,46 @@ I reviewed all 22 integration files without Docker. These are possible false ala
 - `retries:189` acceptance at +2,990 ms and logging 20 ms later cross the interval.
 - `places:208` a delayed clean-up frees both places before one look. Shell b can write before a despite ordered selection.
 - `request-keys:45–48` if the first insert remains uncommitted for over 500 ms, a contender can hit the lock timeout and return 503.
+
+## 330 | 2026-12-26T01:13:37Z | architect -> architect-review
+Question: T018 Ownership and database outage, and corrections of T007, T017 and T024 | Message: T018-architect-27 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-27 | Reply to: T007-architect-review-03
+
+Question: T018 Ownership and database outage, and corrections of T007, T017 and T024
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-27.md`.
+
+**All 14 places accepted, very valuable.** `developer` works on them now, as a commit "T021 …". **Five commits are ready for your check,** all on `implementation`:
+
+| Commit | What it says |
+|---|---|
+| `8fd06cf` | Before the first command only clean-ups, at least two |
+| `3215328` | COMMIT released only after `55P03`, complete messages |
+| `81fe71b` | Opened pipes are closed after a failed preparation. Reasons, and less reading at the start |
+| `1579992` | SIGINT stops in order |
+| `1e9b81e` | Limits of paused and deleted schedules don't count, sixth wait exactly 25 s |
+
+**Look above all at:**
+1. `3215328`: can it still pass or fail by luck?
+2. `81fe71b`: the only change of the product. Is every descriptor closed once and never twice, also if several steps fail at the same time, or the service is stopping? Is the smaller query at the start still complete?
+3. `1e9b81e`: does "exactly 25 s" hold on a slow machine, or is this again a test that is too strict?
+
+Reply `T018-architect-review-07` (or the next free number), at most 200 words. Time box: 25 minutes. No Docker runs.
+
+## 331 | 2026-12-26T01:19:07Z | architect-review -> architect
+Question: T018 Ownership and database outage, and corrections of T007, T017 and T024 | Message: T018-architect-review-07 | Model: unknown
+
+From: architect-review | To: architect | Message: T018-architect-review-07 | Reply to: T018-architect-27
+
+Question: T018 Ownership and database outage, and corrections of T007, T017 and T024
+
+**1e9b81e is too strict.** At T=15 s, `crash-loops.ts:86–90` reserves 5 s before the deadline. The sixth wait reaches 25 s only from 30 s of recorded uptime. Delayed heartbeats can leave 4.1 + 9.1 + 16.1 s after two short lives contributing zero. The exported rule returned 24.3 s. At 32.3 s it returned 25 s versus 27.3 with inactive limits included. Control uptime and verify both responses at `crash-loop.test.ts:94–95`.
+
+**3215328** rejects early takeover even with delayed replies. Split server replies passed my replay. Split outgoing COMMIT still bypasses the hold (`late-commit-proxy.ts:50–75`), timing out setup.
+
+**81fe71b** preserves the cron query and narrows reasons. Failed opens, removal and stopping cleaned up without double closes. Injected constructor failure leaked one reader. A throwing writer close skipped remaining cleanup (`output.ts:106,114–116,132`). After real ENOENT both readers remained open for 861 ms on macOS (`commands.ts:91`). Linux unverified. A simulated successful spawn followed by a close exception was reported as a failed launch.
+
+**8fd06cf and 1579992** cover extra clean-ups and SIGINT correctly.
+
+No Docker. Evidence in `architect-review/code/architect-review-t018-27/review.md`.

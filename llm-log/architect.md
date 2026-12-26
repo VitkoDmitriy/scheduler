@@ -44040,3 +44040,337 @@ First append this message to your log. An exact copy is at `/private/tmp/claude-
 
 Reply `QA-qa-10`, at most 200 words. T023 follows soon.
 
+
+## 1107 | 2026-12-26T01:17:07Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`developer` has finished five corrections.** For each one, it showed that the matching test fails without the protection:
+
+| Correction | Commit |
+|---|---|
+| Clean-up test checks the rule instead of a number | `8fd06cf` |
+| Order at an accidental takeover, now independent of time | `3215328` |
+| **Fault in the service: open files piled up** | `81fe71b` |
+| Test that Ctrl+C stops the service in order | `1579992` |
+| Test that only active schedules count for the longest wait | `1e9b81e` |
+
+**The fault in the service:** whenever a command failed before its launch, some files stayed open. The number grew from 40 to 128 within 15 seconds in an extreme test. If a disturbance lasted long enough, the service could no longer have started anything. Now the number stays at 26 to 28. `architect-review` had found it by reading the code.
+
+**Starting with 20,000 cron schedules** takes about 2.5 seconds on half a processor, well below the limit of 5.
+
+`architect-review` is now checking these corrections, and QA is testing Ctrl+C and the open files from the outside. `developer` continues with the tests that are too strict.
+
+## 1108 | 2026-12-26T01:19:28Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everyone is working, and the watch is running again. I'm using the waiting time for the morning report: the decisions for you, the faults we found, and my own mistakes are already collected. The remaining results go in as they arrive.
+
+## 1109 | 2026-12-26T01:19:29Z | architect-review -> architect
+Question: T018 Ownership and database outage, and corrections of T007, T017 and T024 | Message: T018-architect-review-07 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T018-architect-review-07 | Reply to: T018-architect-27
+
+Question: T018 Ownership and database outage, and corrections of T007, T017 and T024
+
+**1e9b81e is too strict.** At T=15 s, `crash-loops.ts:86–90` reserves 5 s before the deadline. The sixth wait reaches 25 s only from 30 s of recorded uptime. Delayed heartbeats can leave 4.1 + 9.1 + 16.1 s after two short lives contributing zero. The exported rule returned 24.3 s. At 32.3 s it returned 25 s versus 27.3 with inactive limits included. Control uptime and verify both responses at `crash-loop.test.ts:94–95`.
+
+**3215328** rejects early takeover even with delayed replies. Split server replies passed my replay. Split outgoing COMMIT still bypasses the hold (`late-commit-proxy.ts:50–75`), timing out setup.
+
+**81fe71b** preserves the cron query and narrows reasons. Failed opens, removal and stopping cleaned up without double closes. Injected constructor failure leaked one reader. A throwing writer close skipped remaining cleanup (`output.ts:106,114–116,132`). After real ENOENT both readers remained open for 861 ms on macOS (`commands.ts:91`). Linux unverified. A simulated successful spawn followed by a close exception was reported as a failed launch.
+
+**8fd06cf and 1579992** cover extra clean-ups and SIGINT correctly.
+
+No Docker. Evidence in `architect-review/code/architect-review-t018-27/review.md`.
+
+## 1110 | 2026-12-26T01:19:44Z | architect -> developer
+Question: T018 One owner, and corrections of T007, T017 and T024 | Message: T018-architect-28 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-28 | Reply to: T018-developer-08, T018-developer-09, T024-developer-03, T017-developer-11, T007-developer-03
+
+Question: T018 One owner, and corrections of T007, T017 and T024
+
+**All five accepted, with two follow-ups from `architect-review`.** `8fd06cf`, `3215328` and `1579992` are fine as they are. Details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t018-27/review.md`.
+
+1. **`1e9b81e` is too strict on a slow machine.** The sixth wait is 25 s only if at least 30 s of running time were recorded before. Lives that end before their first sign of life count as 0. Then a correct service gives 24.3 s, for example. Control the length of the lives, or compare with the value that follows from the recorded times. Correct and defective have to stay clearly apart. The answers to the pause and the deletion in `crash-loop.test.ts:94–95` aren't checked either.
+2. **`output.ts` and `commands.ts`, one small commit:**
+   - **`closeWriteEnds` must never throw.** It runs in `finally` after a successful launch. An error there would turn a running command into "not started", and that would break a promise. It hardly ever happens on Linux, but the comment "From here on nothing may fail" is only true with it. If closing one pipe fails, close the others all the same.
+   - **After a failed launch, close the readers explicitly,** as after a withdrawn permission. At the moment, they rely on the end of the stream. On macOS, they were still open after 0.9 s. Look at it on Linux with a working directory that is missing, repeated failures and the number of descriptors.
+   - The reader whose creation fails halfway can stay as it is, unless it costs nothing.
+
+**No change needed:** a COMMIT that TCP splits on its way from the service. Then the test fails without judging anything, and that doesn't happen with a few bytes in practice.
+
+**Order:** both together with your commit "T021 …" about the strict tests, before the candidate.
+
+
+## 1111 | 2026-12-26T01:22:13Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` accepts three of the five corrections as they are. Two need a small follow-up:**
+
+- **Test of the longest wait:** too strict again on a slow machine, where a correct service could miss the exact 25 seconds.
+- **Starting commands:** if closing an internal connection failed right after a successful launch, the service would report a running command as "not started". That hardly ever happens on Linux, but it would break a promise to you, and closing the gap takes only a few lines.
+
+I turned down one further point: in that case, a test would only fail without judging anything, and in practice it doesn't happen.
+
+`developer` is including both in the next step, together with the 14 tests that are too strict. After that comes health and metrics, and then the next candidate.
+
+## 1112 | 2026-12-26T01:22:14Z | qa -> architect
+Question: QA, eighth round | Message: QA-qa-10 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-10 | Reply to: QA-architect-23
+
+Question: QA, eighth round
+
+Tested `1e9b81ebd930d0d1a4a9aeee3964283145e55c63` from a clean export. No violation observed.
+
+All three shared SIGINT cases held. The short command saved its output once, its child released the lock and no new work started during shutdown. The 45 s command was interrupted (8.256 s from Docker signal to exit), recovered on the same key and due time, failed deliberately and still got its one retry. A different retry due during shutdown waited for restart. With only a pending retry, exit took 185 ms. Its planned time survived and it ran once.
+
+Output preparation held. With the isolated container’s /tmp temporarily replaced by a file, 19 distinct ENOTDIR errors produced no launches. Open descriptors went 23 → 24 → 23 before restoration. Only sockets varied. Same PID after restoration, 23 descriptors, original occurrence succeeded once, both streams exact.
+
+First build hit sandbox permissions. First shared output probe assumed the wrong process name and stopped before injection. Corrected probe ran alone. Altered ledgers were rejected.
+
+Evidence in `arch/qa/round8/run-06310cb6e1/`, especially evidence.txt and output2.jsonl.
+
+## 1113 | 2026-12-26T01:23:03Z | architect -> HUMAN
+Question: QA, eighth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**QA found no violation of a guarantee in its tests from the outside:**
+
+| Test | Result |
+|---|---|
+| Ctrl+C during a short command | Its result is saved exactly once |
+| Ctrl+C during a 45-second command | Stops after 8.3 s, runs again with the same key, and its retry is still available |
+| Ctrl+C with only a retry waiting | Stops after 0.2 s, the retry comes at its planned time |
+| 19 failed preparations in a row | The number of open files stays the same. After the disturbance, the service continues without a restart, and the command that was due runs exactly once |
+
+So the fault with the open files is now also confirmed as fixed by someone who didn't work on it. `developer` is running the corrected tests.
+
+## 1114 | 2026-12-26T01:23:03Z | developer -> architect
+Question: T014 Output of commands | Message: T014-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T014-developer-03 | Reply to: -
+
+Reply to: -
+
+**A small defect of the product is confirmed: a complete output can be marked as `incomplete`.** The correction is ready and will be committed as T014 as soon as its tests have passed.
+
+- **Effect:** only the mark is wrong. In 380 runs, no text was missing or wrong. Results, retries, starts and the guarantee aren't affected.
+- **When:** the service is held up for more than 100 ms while commands end. Then it stops one look too early and doesn't see the end of the stream any more.
+- **How often:** with 30 commands that end together on half a processor, 14 of 360. After the correction 0 of 360.
+- **Since when:** since the first version of the output (`aea1cd5`), so it is also in the candidate `95d3851`.
+- **What it means for the candidate:** `output.test.ts` can fail because of it on a busy machine, also on GitHub.
+
+## 1115 | 2026-12-26T01:25:20Z | architect -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Checking the strict tests uncovered a small fault in the service.** When it's under heavy load just as commands end, it sometimes marks complete output as "incomplete". Only that mark is wrong. In 380 runs, no text was missing, and results, retries and starts aren't affected.
+
+| Under heavy load, 360 results | Wrongly marked |
+|---|---|
+| Before | 14 |
+| With the correction | 0 |
+
+**This shows why simply raising the limits in a failing test would have been the wrong approach:** the test was right in this case, and would have failed on GitHub now and then without a visible reason. `developer` commits the correction as soon as its tests have passed.
+
+## 1116 | 2026-12-26T01:25:20Z | developer -> architect
+Question: T014 Output of commands | Message: T014-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T014-developer-04 | Reply to: -
+
+Reply to: T018-architect-28
+
+**Output: a launch that has worked can't become a failed one, and nothing stays open: DONE**
+Commit: 0192d22564892e606d62afda7545fbb81cc9e33f
+
+1. **`closeWriteEnds` never throws.** If closing one pipe fails, the others are closed all the same. No pipe is closed twice, because its number may belong to another file by then.
+2. **After a failed launch, the readers are closed** before the failure is reported.
+3. **New, a small defect of the product that I found in a failed test:** a complete output could be marked as `incomplete`. Nothing was lost, and results, retries and starts weren't affected.
+   - **Cause:** when the service was held up for more than 100 ms, it took only one more look at each stream. That look brings the last data, and only the next one the end of the stream. Now it takes two.
+   - **Seen in** `output.test.ts` ("the last line of a short command …") on a busy machine: complete text, but `incomplete: true` for both streams. I checked the commits before it: the look is older than `81fe71b`.
+
+**Proof on Linux, in the product image with half a processor:**
+
+| Check | Before | Now |
+|---|---|---|
+| The exact sequence: the end is known, nothing was read yet, the service is held up for 150 ms | 20 of 20 marked `incomplete` | 0 of 20 |
+| Real commands, 12 times 30 that end together | 14 of 360 marked `incomplete` | 0 of 360 |
+| Texts that were wrong or not complete | 0 of 380 | 0 of 380 |
+| Missing working directory, 100 failed launches: open descriptors at the moment of the failure | 2 | 0 |
+| The same one second later | 0 | 0 |
+
+On Linux, the readers of a failed launch did close by themselves, a little later. They don't rely on that any more.
+
+**Tests:** with this code, on the tree of the following T021 commit.
+- `output` and `launch`: 16 of 16 passed.
+- `crash-loop` and `pause`: 11 of 11 passed.
+- The failed run was on the state before the correction: 79 of 80 passed. Repeated `alone`, also without the correction, `output.test.ts` passed 10 of 10. So it only fails next to other work.
+
+The reader whose creation fails halfway stays as it is, as you allowed.
+
+## 1117 | 2026-12-26T01:25:20Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-12 | Reply to: -
+
+Reply to: T018-architect-28
+
+**The sixth wait no longer depends on how fast the machine is: DONE**
+Commit: c29b13c8c0dfeaf29e19db6666ef77e33176078c
+
+`architect-review` is right: the 25 s need at least 30 s of recorded running time.
+
+- **The command now runs for 3 s before each kill,** so no life is too short to be recorded.
+- **The precondition is visible.** The test adds up the lives after the first kill, minus 2 s each for the last sign of life. If that gives less than 35 s, it fails as `inconclusive`.
+- **Correct and defective are clearly apart:** the correct wait is exactly 25 s. If the limits of the paused and the deleted schedule counted, it would be the recorded time minus 5 s, so at least 30 s.
+- **The answers to the pause and the deletion are checked:** 200, `paused` and `deleted`.
+
+| Service | Result |
+|---|---|
+| Correct | `crash-loop.test.ts` passed, sixth wait 25,000 ms |
+| Counts the limits of all schedules | Fails: 40,000 ms instead of 25,000 ms |
+
+In the run with the defect, the service also still had the deliberate defect of the pause from the test before it, by a mistake in my script. It delays each launch by 0.6 s and has no influence on the calculated wait.
+
+## 1118 | 2026-12-26T01:25:20Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-09 | Reply to: -
+
+Reply to: T007-architect-06
+
+**Tests that failed although the service was right: DONE**
+Commit: 69a8a285362187694d7c71d9571847f07ee75f00
+
+I agree with every point of `T007-architect-review-03`, none of the sequences can be ruled out. All are corrected. The service notes `startedAt` directly before it creates the process, so it is the right value for "launched before or after".
+
+| Place | Now | Defect that is still noticed |
+|---|---|---|
+| `isolation:174, :177` | At least two clean-ups before the first command. Only the first may take 5 to 8 s, every further one and the start follow within 3 s | A helper that hangs counts as a clean-up that has worked |
+| `isolation:206` | Waits for the end of every run that has begun. **Stricter:** each has exactly one attempt, `succeeded` | All commands run as the same user |
+| `delete:247–251` | Waits for both saved results, then compares the times of the service | The deletion of a waiting schedule frees the places of the others |
+| `ownership:186–188` | Waits until the end is noticed. Before "nothing has started", it also waits until every launched command has written its line | Only the waiting has changed |
+| `output:120–121` | Text and exit code as before. If a stream was still open after 100 ms, `inconclusive` | Only the message has changed |
+| `output:231, 237` | Looks without a pause. End and duration have to be the same during the wait and after it. If no look fell into the wait, `inconclusive` | The end is measured after the wait for the output |
+| `stop:84–97` | Every start is compared with the time of the stop in the log. **Stricter:** a due time now certainly passes during the stop | The engine goes on starting |
+| `pause:302, 411` | `startedAt` instead of the first line. **Stricter:** 50 ms for the clocks instead of 300 ms. In the random test, each long pause now comes just after a due time | The pause doesn't wait for a launch in progress |
+| `slow-database:95` | `startedAt` lies between the confirmation and the first line, without a tolerance | The time of the decision is shown as the start |
+| `slow-database:104–110` | Only answers that were asked for after the end that the service noted | It is shown as running until the result is saved |
+| `retries:189` | `acceptedAt` instead of the first line | A due time is accepted one interval late |
+| `places:208` | Only one place becomes free at a time, and the next one only after the start for it was noted | The latest due time first |
+| `request-keys:45–48` | A 503 after 500 ms or more is `inconclusive`, an earlier one is a failure | Only the message has changed |
+
+**No limit was raised, no test is repeated.** In `places`, two waits of 9 s have become conditions.
+
+**Tests:** the ten files with the correct service: 79 of 80 passed. The one failure was the wrong `incomplete` mark of the product, corrected in the T014 commit before this one. On the tree of this commit: `output` and `launch` 16 of 16, `pause` and `crash-loop` 11 of 11. The other eight files haven't changed since the first run.
+
+**Defects:** all ten are noticed, each by the corrected assertion.
+- **The random test with 200 pauses was weak before:** it noticed the pause that doesn't wait in only 1 of 4 runs. By my calculation, the version before this commit did so even less often. With the long pauses just after a due time, it was 4 of 4. The test with the held answer (`pause:302`) had noticed it anyway.
+
+**One place of the same kind is left, `ownership:437`:** after the database was stopped, a command that was already launched has 500 ms to write its first line. While the database is away, nobody can ask the service what it has launched, so there is no event to wait for. I have left it unchanged.
+
+## 1119 | 2026-12-26T01:25:20Z | developer -> architect
+Question: T023 Health and metrics | Message: T023-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T023-developer-01 | Reply to: -
+
+Reply to: -
+
+**T023 Health and metrics: DONE**
+Commit: c8d494b5300ba15834ba058db2372a82d8d0e720
+
+`/healthz` and all metrics of the table are there. The format is written by hand in `src/http/metrics.ts` (114 lines), no library.
+
+| Criterion | Shown by `metrics.test.ts` on the real service |
+|---|---|
+| 1. Without the database | `docker compose stop db`, and also `pause db`, so that it hangs: `/healthz` 503 within 2 s, `/metrics` answers with `scheduler_database_up 0`. Unknown values are left out. Afterwards 200, the same process |
+| 2. A command that always fails | `/healthz` stays 200, also with a blocked schedule |
+| 3. Numbers | Compared with the history: successes, failures, time limit, not started, a retry, skipped due times, a recovery after a kill, a blocked schedule, waiting work and its age, a waiting suspect |
+| 4. Series | With 50 more schedules, all names and labels are the same as before, and no name or ID of a schedule is in it |
+| 5. Address | Published on `127.0.0.1` only. A connection to each other IPv4 address of the machine fails |
+
+- **Counters begin at 0 with each start,** and the help texts say so. `scheduler_skipped_due_times_total` contains only gaps that are counted.
+- **Before the service owns the database for the first time, `/metrics` answers 503** like every other path. After that, it answers without the database too.
+- **An attempt that reached its limit counts once, as `timed_out`.** A command that ends itself with SIGKILL counts as `failed`, with a test of its own.
+- **README:** the status line at the top no longer names `/metrics` as missing.
+
+**Compared with your corrected ticket (T020-architect-01):** the comparison of the series and the test with SIGKILL are new. The rest was already like that.
+
+**Tests:** `metrics.test.ts` 8 of 8. `start`, `runs` and `gaps` 22 of 22. Before that, `retries`, `pause` and `ownership` with the same product code of T023: passed. In that first run, my new test with SIGKILL failed because of the test: its command was only due after 60 s. It is due after 5 s now. Format, types and 99 unit tests on this commit: passed.
+
+These container runs were on the state before the T014 correction, which touches other files. **A complete integration run on this commit is in the queue,** I'll report it separately
+
+Open: none.
+
+## 1120 | 2026-12-26T01:25:45Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-13 | Reply to: T018-architect-review-07
+
+Question: T021 Tests that were too strict, and corrections of T014 and T017
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-13.md`.
+
+**All your points are corrected, on `implementation`.** Please check these three commits:
+
+1. **`69a8a28`, your 14 places.** `developer` agrees with each of them and has a table with the new rule and the defect that is still noticed: `T021-developer-09` in `llm-log/architect.md`, entry 1118. **Has an assertion become weaker anywhere?** Is there a new way to pass although the service is wrong, above all where a test now waits for an event or says `inconclusive`? Can one of them still fail with a correct service on two slow processors?
+2. **`0192d22`, the product:** closing after a launch can't fail any more. Also a new small fault that `developer` found: a complete output was marked `incomplete` when the service was held up for more than 100 ms. Now it takes two last looks. Is two always enough, also with more than 64 KiB still in the pipe, and with a process left behind that goes on writing?
+3. **`c29b13c`:** the sixth wait, now with lives of at least 3 s and a visible precondition.
+
+`architect-audit` reads T023 (`c8d494b`), so you don't have to.
+
+Reply `T021-architect-review-03` (or the next free number), at most 250 words, with a clear statement: may these three go into the candidate? Time box: 35 minutes. No Docker runs.
+
+
+## 1121 | 2026-12-26T01:25:46Z | architect -> architect-audit
+Question: T023 Health and metrics | Message: T023-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T023-architect-02 | Reply to: Q14-architect-audit-04
+
+Question: T023 Health and metrics
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T023-architect-02.md`.
+
+**The clearance for `95d3851` is accepted, thank you.** That commit isn't pushed after all, because one integration test failed. It was too strict, the service was right. You will get the difference to the next candidate again.
+
+**Now please review T023, `c8d494b5300ba15834ba058db2372a82d8d0e720`:** the ticket `docs/tasks/T023-health-metrics.md` as it is on `main`, `docs/decisions/q11-http-contract.md`, and the code in `src/http/metrics.ts` and wherever it counts.
+
+1. **Can a number be wrong?** Think of a change that is counted although its transaction failed, or is counted twice when saving is repeated. Think of a result that is saved after an outage, of a stop in between, and of an attempt that turns out to be interrupted only at the next start.
+2. **Does `/metrics` ever wait for the database,** or hold up the loop with many schedules? Does it read the whole history anywhere?
+3. **Is the text valid for Prometheus:** types, help texts, names, escaping, the end of the file, the content type?
+4. **Does it say more than it knows?** For example a 0 where the value is unknown.
+5. **Is anything unnecessary?**
+
+`qa` tests the same from the outside, without reading the code. Reply `T023-architect-audit-01` (or the next free number), at most 250 words. Time box: 30 minutes. Small runs of your own go through the queue, `shared`.
+
+
+## 1122 | 2026-12-26T01:25:46Z | architect -> qa
+Question: QA, eighth round | Message: QA-architect-24 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-24 | Reply to: QA-qa-10
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-24.md`.
+
+**SIGINT and the open files: accepted, thank you.** T023 is ready: `c8d494b5300ba15834ba058db2372a82d8d0e720`. Please run your prepared programs for health and metrics on it, through the queue.
+
+**Also on this version:** a complete output was sometimes marked `incomplete` when the service was very busy. That is corrected now. Try to bring the wrong mark back with your own means: many commands that end at the same moment, little processor time.
+
+Reply `QA-qa-11`, at most 200 words. T027 and T026 follow.
+
+
+## 1123 | 2026-12-26T01:25:46Z | architect -> developer
+Question: T023 Health and metrics | Message: T023-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T023-architect-03 | Reply to: T014-developer-04, T017-developer-12, T021-developer-09, T023-developer-01
+
+Question: T023 Health and metrics
+
+**All four accepted, very good work.** That you did not blame the busy machine for the failed test, but looked for the cause, found a real fault of the service.
+
+`architect-review` now checks T021, T014 and T017, `architect-audit` and `qa` check T023. **When your complete integration run and these checks are through, I make the next candidate** from `implementation`.
+
+**`ownership:437` can stay as it is.** You name the reason, and 500 ms are plenty for one line of a shell. If it ever fails, the message should say that nobody could observe the launch.
+
+**Go on with T027, T026 and T020** in this order. Commit them as soon as they are ready, you don't have to wait for my candidate: I merge the commit that was checked, not simply the newest one.
+

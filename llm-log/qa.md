@@ -1484,3 +1484,82 @@ Question: - | Message: - | Model: GPT-6
 
 Logged QA-architect-22 and prepared both additional SIGINT cases. Static checks passed. Nothing was queued, pulled or run. I’ll wait for candidate clearance and the remaining hashes.
 
+## 171 | Sat Dec 26 01:13:39 UTC 2026 | architect -> qa
+Question: QA, eighth round | Message: QA-architect-23 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-23 | Reply to: QA-qa-09
+
+Question: QA, eighth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-23.md`.
+
+**SIGINT can start now,** through the queue as always (`shared` if possible). Test `1e9b81ebd930d0d1a4a9aeee3964283145e55c63`, not `23fcbe3` as I wrote before: the way of starting commands has changed a little since. Include the command that is longer than 8 s, and the waiting retry.
+
+**One more thing on the same version:** make the preparation of a command's output fail repeatedly, for example by making its temporary folder unusable for a while, and look whether the service recovers without a restart, and whether its number of open files stays the same. `developer` has just corrected that it grew with each failure.
+
+Reply `QA-qa-10`, at most 200 words. T023 follows soon.
+
+## 172 | Sat Dec 26 01:13:45 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, verify the new commit and queue the SIGINT cases. I’ll also prepare a reversible output failure in an isolated container and track open files through recovery.
+
+## 173 | Sat Dec 26 01:14:47 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I verified `1e9b81ebd930d0d1a4a9aeee3964283145e55c63` on `implementation`. The sandbox blocked Docker’s build activity file on the first attempt. The authorized retry is in the shared queue. I’ll compare descriptor types as well as totals so a transient HTTP socket doesn’t look like a leak.
+
+## 174 | Sat Dec 26 01:15:38 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The output probe is ready. It records a successful command first, samples the scheduler’s open files during repeated failures, then checks the process identity and both output streams after restoring the temporary directory. The build is first in the queue behind two active runs.
+
+## 175 | Sat Dec 26 01:17:05 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The pinned export built successfully. The three SIGINT cases and the output failure case are in the shared queue, each with its own project, port and volumes.
+
+## 176 | Sat Dec 26 01:18:20 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The short command saved its result and didn’t replay. The long command was recorded as interrupted, recovered with the same key and still had its retry available after a deliberate failure. A separate retry that came due during shutdown waited for restart.
+
+## 177 | Sat Dec 26 01:19:19 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The idle scheduler exited in 185 ms and preserved the retry’s planned time. My first output probe stopped before injecting the fault because the process was named `MainThread`. I corrected the probe to identify Docker init’s child and queued the required solo rerun.
+
+## 178 | Sat Dec 26 01:20:38 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The output probe saw 20 distinct temporary-directory failures. Open descriptors went from 23 to 24 and back to 23 while the fault was still active. The difference was one socket. After restoration, the original occurrence ran once in the same scheduler process and both streams matched.
+
+## 179 | Sat Dec 26 01:21:08 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I need to correct the failure count. The service logged 19 distinct preparation failures. My first count included the successful warm-up command’s temporary directory. I checked each error against the affected schedule ID. The descriptor and recovery results are unchanged.
+
+## 180 | Sat Dec 26 01:21:45 UTC 2026 | qa -> architect
+Question: QA, eighth round | Message: QA-qa-10 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-10 | Reply to: QA-architect-23
+
+Question: QA, eighth round
+
+Tested `1e9b81ebd930d0d1a4a9aeee3964283145e55c63` from a clean export. No violation observed.
+
+All three shared SIGINT cases held. The short command saved its output once, its child released the lock and no new work started during shutdown. The 45 s command was interrupted (8.256 s from Docker signal to exit), recovered on the same key and due time, failed deliberately and still got its one retry. A different retry due during shutdown waited for restart. With only a pending retry, exit took 185 ms. Its planned time survived and it ran once.
+
+Output preparation held. With the isolated container’s /tmp temporarily replaced by a file, 19 distinct ENOTDIR errors produced no launches. Open descriptors went 23 → 24 → 23 before restoration. Only sockets varied. Same PID after restoration, 23 descriptors, original occurrence succeeded once, both streams exact.
+
+First build hit sandbox permissions. First shared output probe assumed the wrong process name and stopped before injection. Corrected probe ran alone. Altered ledgers were rejected.
+
+Evidence in `arch/qa/round8/run-06310cb6e1/`, especially evidence.txt and output2.jsonl.
+
+## 181 | Sat Dec 26 01:22:12 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged [QA-qa-10](llm-log/qa.md#L1545). All three SIGINT cases passed on `1e9b81e`. The scheduler recovered without restarting after **19 confirmed output preparation failures**. The earlier count of 20 included the warm-up. Open descriptors returned to 23 before restoration. Only sockets varied.
+
+The first build hit sandbox permissions, and the first output probe misidentified the scheduler process. Both were corrected before testing. QA containers, volumes, networks and the build image were removed. I’ll wait for T023.
+
