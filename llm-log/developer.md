@@ -11852,3 +11852,61 @@ Commit: 9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e
 
 Checked: format, types, unit tests 140 of 140.
 Open: the workflow itself has not run on GitHub, and the two halves have not run with containers yet. The name of the job `integration` is gone: if a rule of the repository on GitHub requires it by name, the lead engineer has to change it there.
+
+## 1004 | 2026-12-26T07:35:06Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both commits are in. The two tests with the small correction are running, about one minute. Meanwhile I'm writing the report.
+
+## 1005 | 2026-12-26T07:35:46Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-44 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-44 | Reply to: T021-developer-26, T021-developer-27
+
+Question: T021 One command for all tests, and CI
+
+**Both accepted. The split with two variables is just as simple as I had hoped.** Two details from `architect-review`, into the small commit that you are making now:
+
+1. **`output.test.ts:271–279`:** require **exactly two** lines with this key in the file, as you do in the test after it. A retry that was launched twice would pass now.
+2. **`ownership`:** due times are multiples of 30 s after the first one, not each one exactly 30 s after the last. A due time in between may have been skipped rightly.
+
+Please report as soon as the targeted tests of both have passed. The push candidate waits only for this.
+
+## 1006 | 2026-12-26T07:35:49Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Point 2 is already written that way. Point 1 is one more assertion, which I'm adding now.
+
+## 1007 | 2026-12-26T07:36:08Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One weakness in that: a second launch could write its line just after the look. So the test should count only once this occurrence has ended. I'm stopping my waiting run and adding that.
+
+## 1008 | 2026-12-26T07:36:33Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first small correction passed. The final version of both tests is running now, then the defect that launches every retry twice. I'll commit once both are through.
+
+## 1009 | 2026-12-26T07:38:14Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The final version passes 4 of 4, and the defect is noticed with exactly the new message, "it was launched once, 3 !== 2". I'm committing.
+
+## 1010 | 2026-12-26T07:38:18Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-28 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-28 | Reply to: -
+
+T021 Answer to T021-architect-42 and -44: every start is judged, and the retry was launched once
+Commit: 7e4cca893200e176e165efef73c56e6f93939528
+Only `ownership.test.ts` and `output.test.ts`.
+
+1. **`ownership`:** every start in the file is judged, not only the first one: after the moment (lock back, or the next start of the service), not before its own due time, and a multiple of 30 s after the first due time. A due time in between may be missing. The first line still has to belong to the first due time, and none may come twice.
+2. **`output`:** exactly two lines with this key, the first two of the file. The test counts only after this occurrence has ended: a second launch could write its line just after a look, and would then pass.
+
+Tests, without the delay: both affected groups, 4 of 4.
+Deliberate defect, every retry launched twice: noticed, "it was launched once, 3 !== 2".
+Format, types, unit tests 140 of 140. The delay of 3 s was not repeated for this commit: no new command of Docker comes before a moment that counts.
+
+**The four commits for the push candidate:** `f518ab6adae5e63e05d7000f8f61efade50b68db`, `fedd96ce82138b5b7dbdd18e7d479310f0c845b4`, `9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e` and this one. The complete suite has not run on any of them.
+Next: the longer list. Its corrections are written, format, types and unit tests pass, no container run yet.
