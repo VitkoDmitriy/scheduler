@@ -47,10 +47,11 @@ const readCode = async (project: ComposeProject, method: string, path: string, b
   return [answer.status, answer.body?.error?.code];
 };
 
-/** Cuts the connection that holds the lock, and only that one. */
+/** Cuts the connection that holds the lock, and only that one. Locks with two numbers are others. */
 const cutOwner = (project: ComposeProject) =>
   project.sql(
-    `select pg_terminate_backend(pid) from pg_locks where locktype = 'advisory' and granted`,
+    `select pg_terminate_backend(pid) from pg_locks
+     where locktype = 'advisory' and objsubid = 1 and granted`,
   );
 
 /**
@@ -232,6 +233,71 @@ describe('one owner of the database', { concurrency: true }, () => {
       const { schedules } = (await project.get('/schedules')).body;
       assert.ok(schedules.every(({ name, state }: Json) => name === null && state === 'active'));
       assert.equal(await project.serviceStart(), started, 'without a restart');
+    });
+
+    test('lost during a decision: the due time is not accepted', async () => {
+      const { id } = await project.createSchedule({
+        command: command('decision', 0),
+        intervalSeconds: 5,
+      });
+      // Only a preparation: the decision waits in the database until the test lets it go on.
+      await project.sql(
+        `create table go_on ();
+         create function wait_for_test() returns trigger language plpgsql as $$ begin
+           perform pg_advisory_xact_lock(7, 7);
+           perform set_config('transaction_timeout', '0', true);
+           while not exists (select from go_on) loop perform pg_sleep(0.05); end loop;
+           return new; end $$;
+         create trigger held before insert on occurrences for each row
+           when (new.schedule_id = '${id}') execute function wait_for_test()`,
+      );
+      // Only this trigger takes that lock, and it is given back after the COMMIT or the rollback.
+      const countHeld = () =>
+        project.sql(
+          `select count(*) from pg_locks
+           where locktype = 'advisory' and (classid, objid, objsubid) = (7, 7, 2) and granted`,
+        );
+      await waitUntil('the decision is in progress', async () => (await countHeld()) === '1');
+      const heldSince = Date.now();
+      const other = await takeLockAway(project, 60);
+      const isUncertain = async () =>
+        (await readCode(project, 'GET', '/healthz'))[1] === 'ownership_uncertain';
+      await waitUntil('it is noticed', isUncertain);
+      assert.equal(await countHeld(), '1', 'inconclusive: the decision has ended before');
+      await project.sql('insert into go_on default values');
+      await waitUntil('the decision has ended', async () => (await countHeld()) === '0');
+      // After 10 s, the service gives up the decision, and then nothing is accepted anyway.
+      const heldMs = Date.now() - heldSince;
+      assert.ok(heldMs < 8_000, `inconclusive: the decision was held for ${heldMs} ms`);
+      assert.deepEqual(await project.history(id), [], 'nothing was accepted');
+      // It can have ended for another reason, for example because its connection broke.
+      const readReason = async (): Promise<string | undefined> => {
+        const lines = (await readLog(project)).split('\n');
+        const first = lines.find((line) => line.includes(id) && line.includes('not be accepted'));
+        return first && JSON.parse(first).err.message;
+      };
+      await waitUntil('the reason is known', async () => (await readReason()) !== undefined);
+      const reason = await readReason();
+      assert.match(
+        reason ?? '',
+        /uncertain whether this service is the owner/,
+        `inconclusive: it ended because of "${reason}"`,
+      );
+      assert.ok(await isUncertain(), 'inconclusive: the lock is back already');
+
+      const backAt = Date.now();
+      await Promise.all([assert.rejects(other.isOver), cutOwner(project)]);
+      await project.waitForHealth(200);
+      await waitForLines(project, 'decision', 2);
+      const accepted = (await project.history(id)).filter(({ type }) => type === 'occurrence');
+      const { dueAt, acceptedAt, attempts } = accepted.at(-1) ?? {};
+      assert.ok(Date.parse(acceptedAt) >= backAt, 'decided again, and only now');
+      assert.equal(attempts.length, 1);
+      assert.equal((await readLines(project, 'decision'))[0]?.key, `${id}/${dueAt}`);
+      await project.request('DELETE', `/schedules/${id}`);
+      await project.sql(
+        'drop trigger held on occurrences; drop function wait_for_test; drop table go_on',
+      );
     });
 
     test('somebody else was the owner meanwhile: it ends and saves nothing', async () => {
@@ -456,7 +522,13 @@ describe('one owner of the database', { concurrency: true }, () => {
       assert.equal((await readLines(project, 'away-works')).at(-1)?.event, 'end', 'it finished');
       // Fails while somebody still holds the lock: then the time limit has not worked.
       await project.compose('exec', '-T', 'observer', 'flock', '-n', '/data/away-lock', 'true');
-      assert.equal(await countStarts(project, 'away-short'), startsBefore, 'nothing has started');
+      // Without the database, nobody can ask what was launched just before the outage.
+      assert.equal(
+        await countStarts(project, 'away-short'),
+        startsBefore,
+        'something has started, or a launch before the outage took over 500 ms for its first line, ' +
+          'which nobody could observe',
+      );
 
       await project.compose('start', 'db');
       await project.waitForHealth(200);

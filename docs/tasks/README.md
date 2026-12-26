@@ -18,7 +18,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T010](T010-retries.md) | Retries with backoff | T007, T009 | DONE |
 | [T011](T011-pause-resume.md) | Pause and resume | T010 | DONE |
 | [T012](T012-delete.md) | Delete | T011 | DONE |
-| [T021](T021-ci.md) | One command for all tests, and CI. **Part 1 comes first,** right after the corrections of T008 and T009. Corrected after the [first run on GitHub](../evidence/q13-failure-checks/ci/README.md) | part 2: T026, T020 | IN_PROGRESS |
+| [T021](T021-ci.md) | One command for all tests, and CI. **Part 1 comes first,** right after the corrections of T008 and T009. Corrected after the [first run on GitHub](../evidence/q13-failure-checks/ci/README.md) | part 2: T026, T020 | DONE |
 | [T013](T013-cron.md) | Cron expressions and time zones | T008 | DONE |
 | [T014](T014-output.md) | Output of commands | T010 | DONE |
 | [T015](T015-export-import.md) | Export and import | T012, T013, T016 | DONE |
@@ -30,8 +30,8 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T023](T023-health-metrics.md) | Health and metrics | T011 | DONE |
 | [T024](T024-shutdown.md) | Stopping in order | T014, T018 | DONE |
 | [T027](T027-development-databases.md) | Refuse the database of a development version | T013 to T019, T023 to T025 | DONE |
-| [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | IN_PROGRESS |
-| [T020](T020-chaos.md) | Chaos mode | T012, T014, T018, T026 | READY |
+| [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | DONE |
+| [T020](T020-chaos.md) | Chaos mode | T012, T014, T018, T026 | DONE |
 
 **Planned, waiting for a decision.** These get a ticket as soon as the question is decided.
 

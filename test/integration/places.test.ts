@@ -134,6 +134,76 @@ describe('places', { concurrency: true }, () => {
       await Promise.all(schedules.map(({ id }) => project.request('DELETE', `/schedules/${id}`)));
     });
 
+    test('whoever is paused or deleted while waiting for a place does not get it', async () => {
+      const blocker = (name: string) => ({
+        command: `while ! [ -e /data/free-${name} ]; do sleep 0.05; done`,
+        intervalSeconds: 1,
+      });
+      const blockers = await Promise.all([
+        project.createSchedule(blocker('one')),
+        project.createSchedule(blocker('two')),
+      ]);
+      const oldest = async (id: string) => (await project.history(id)).at(-1);
+      await waitUntil('both places are taken', async () => {
+        const entries = await Promise.all(blockers.map(({ id }) => oldest(id)));
+        return entries.every((entry) => entry?.state === 'running');
+      });
+      const create = (name: string, intervalSeconds: number) =>
+        project.createSchedule({
+          command: `echo "$NAME $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY $(date +%s%3N)" >> /data/withdrawn`,
+          intervalSeconds,
+          env: { NAME: name },
+        });
+      const [paused, deleted, other] = await Promise.all([
+        create('paused', 2),
+        create('deleted', 2),
+        create('other', 3),
+      ]);
+      await waitUntil('all three wait for a place', async () => {
+        const entries = await Promise.all([paused, deleted, other].map(({ id }) => oldest(id)));
+        return entries.every((entry) => entry?.waiting?.reason === 'no_place');
+      });
+      const { dueAt } = await oldest(paused.id);
+      const answers = await Promise.all([
+        project.post(`/schedules/${paused.id}/pause`, undefined),
+        project.request('DELETE', `/schedules/${deleted.id}`),
+      ]);
+      assert.deepEqual(
+        answers.map(({ status }) => status),
+        [200, 200],
+      );
+
+      // One place becomes free. Both have waited longer than the one that gets it.
+      const free = (name: string) =>
+        project.compose('exec', '-T', 'scheduler', 'touch', `/data/free-${name}`);
+      await free('one');
+      const readStarts = () => project.readLedger('withdrawn').catch(() => []);
+      await waitUntil('the other one has run twice', async () => (await readStarts()).length >= 2);
+      assert.deepEqual([...new Set((await readStarts()).map(([name]) => name))], ['other']);
+      assert.equal((await oldest(paused.id)).waiting.reason, 'paused');
+      const ended = await oldest(deleted.id);
+      assert.deepEqual([ended.state, ended.attempts], ['not_started', []]);
+
+      // Such a due time is skipped by the resume, and that entry says when the resume was decided.
+      await waitUntil('a due time passes during the pause', async () => {
+        return (await project.get(`/schedules/${paused.id}/history`)).body?.awaiting !== null;
+      });
+      await project.post(`/schedules/${paused.id}/resume`, undefined);
+      const startsOf = async (wanted: string) =>
+        (await readStarts()).filter(([name]) => name === wanted);
+      await waitUntil('it runs', async () => (await startsOf('paused')).length >= 1);
+      const [[, dueTime, key, startedAt] = []] = await startsOf('paused');
+      assert.deepEqual([dueTime, key], [dueAt, `${paused.id}/${dueAt}`]);
+      const gap = (await project.history(paused.id)).find((entry) => entry.rule?.resumedAt);
+      const afterMs = Number(startedAt) - Date.parse(gap?.rule.resumedAt);
+      assert.ok(afterMs >= 0, `it started ${-afterMs} ms before the resume`);
+      assert.deepEqual(await startsOf('deleted'), []);
+
+      const all = [...blockers, paused, other];
+      await Promise.all(all.map(({ id }) => project.request('DELETE', `/schedules/${id}`)));
+      await free('two');
+    });
+
     test('a place that is free, or only reserved, is never called taken', async () => {
       const create = (command: string, intervalSeconds: number, retries = 0) =>
         project.createSchedule({ command, intervalSeconds, retries });

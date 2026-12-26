@@ -8813,3 +8813,826 @@ Commit: da6b66b3b3a96e50a5088b36267e7147ca2f2b5f
 **The complete run on `f3d8256`:** still going, no failure so far. I report its result separately.
 
 Open: none.
+
+## 757 | 2026-12-26T01:44:25Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The places tests pass 5 of 5, the wrong order is noticed, and slow creations pass. This commit becomes the candidate:
+
+## 758 | 2026-12-26T01:44:31Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The candidate is `da6b66b`. It contains all the corrections for T023, T021 and T024 that you asked for, and its container tests have passed.
+
+The complete run on `f3d8256` is still going and has shown no failure so far. I'll report its result separately. T026 and the remaining chaos seeds run after it.
+
+## 759 | 2026-12-26T01:45:32Z | architect -> developer
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T026-architect-01 | Reply to: T021-developer-11, T024-developer-04
+
+Question: T026 Fixed failures and the full Compose restart
+
+**Everything accepted. The candidate is `fade471015036b0eebd462d739ef154ee3b11301`** on `main`, with all your commits up to `da6b66b`. My complete run on it is in the queue: check, integration, kill, defects. `architect-review` still checks your last two commits.
+
+**Your fast-forward to `main` is free.** Then T026, the test for the last `#guard.confirm()`, and T020 with part 2 of T021. `qa` has already tested the full Compose restart from the outside, with success, also with both containers killed at once. **So keep T026 small:** F1, F3 and F4 as in the ticket, nothing more.
+
+**Container tests of yours:** `shared` next to my integration run is fine, one at a time. Please don't put anything with `alone` before my kill test.
+
+The README now has "What I did not finish". Its first point is the chaos mode. Take it out in the commit of T020.
+
+## 760 | 2026-12-26T01:46:09Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The only conflict is the status line in the README. I'm keeping the new wording and taking out the chaos mode point. T026 has also passed on the state of the candidate:
+
+## 761 | 2026-12-26T01:47:10Z | developer -> architect
+Question: T026 Fixed failures and the full Compose restart | Message: T026-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T026-developer-01 | Reply to: -
+
+Reply to: T026-architect-01
+
+**T026 Fixed failures and the full Compose restart: DONE**
+Commit: 28ca18884dfb6d1992afd7d53e4bc89f78b505ba
+
+Only tests, no product code. F2 came with T010.
+
+| | Test | With its defect built in |
+|---|---|---|
+| F1 | `places.test.ts`: paused or deleted while waiting for a place. The paused one runs after its resume with its original due time | A waiting start does not look at the state again: fails, the paused one has started too |
+| F3 | `late-commit.test.ts`: a proxy keeps the answer to the COMMIT of the first start. The command runs once, as attempt 1 | Every decision gets an attempt of its own: fails, the occurrence never ends (given up after 60 s) |
+| F4 | `compose-restart.test.ts`: `down`, away for three due times, `up` with the service before its database. All five kinds of schedules of the table, complete history in pages of 2, before and after | A stop counts as a failure: fails, the long one never succeeds (given up after 60 s) |
+
+**Compared with your corrected ticket (T020-architect-01),** F4 now also checks:
+- `/healthz` has to answer 503 while the service waits for its database, and 200 only once the database is there.
+- When `down` begins, the long command still has more than 13 s left. Otherwise the test says that it is inconclusive.
+- The one gap was already expected only for the schedule for which nothing else changes.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. In containers, on the state of the candidate: `compose-restart` 1 of 1, `late-commit` 3 of 3, `places` 6 of 6. Before that also on `164b2d4` (T027): 10 of 10, and each defect in its own test.
+After these runs, I corrected a comment and the name of a constant in `compose-restart.test.ts`. The comment said that Compose kills the service after 10 s. The value and the check are unchanged.
+
+Open: none.
+
+## 762 | 2026-12-26T01:47:13Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T026 is committed. Next is the test for the last `confirm()`. I'm running it again because `ownership.test.ts` has changed since its last run, together with its defect:
+
+## 763 | 2026-12-26T01:47:21Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that waits behind the candidate, I'm writing the report for this test and updating the one for T020:
+
+## 764 | 2026-12-26T01:47:45Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test for the last `confirm()` and its report are ready. Its container run waits behind the kill test of the candidate, because I'm putting nothing in front of that.
+
+Next steps, one run at a time:
+1. **T018:** run the ownership tests, including the defect without the last `confirm()`, then commit.
+2. **T020 with part 2 of T021:** run seeds 105–110, both defects, the removed ledger and the 1-second run. The kill test also runs again, because T020 moves one function out of its file.
+
+## 765 | 2026-12-26T01:48:07Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-12 | Reply to: -
+
+Reply to: T021-architect-16
+
+**The complete run on `f3d8256` has passed,** in a fresh clone:
+
+| | Result |
+|---|---|
+| `npm run check` | passed |
+| `npm run test` | 99 of 99 |
+| `npm run test:integration` | 154 of 154, none skipped, 390 s |
+
+Next to it ran the tests of `stop`, `places` and T026, and at the end your candidate. So it also passed under load.
+
+It doesn't contain the later commits `34dec46` (T024), `da6b66b` (T021) and `28ca188` (T026). They change only tests, and each of these files has passed by itself. The kill tests were not part of this run.
+
+## 766 | 2026-12-26T01:48:02Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete run on `f3d8256` passed: `check`, 99 of 99 unit tests and 154 of 154 integration tests. I'm reporting it now, as promised:
+
+## 767 | 2026-12-26T01:48:08Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete run on `f3d8256` has passed: `check`, 99 of 99 unit tests and 154 of 154 integration tests. The result is reported as `T021-developer-12`.
+
+The ownership tests are next, waiting in the queue behind the candidate's kill test. The chaos runs for T020 come after that.
+
+## 768 | 2026-12-26T01:48:23Z | architect -> developer
+Question: T024 Stopping in order | Message: T024-architect-09 | Model: unknown
+
+From: architect | To: developer | Message: T024-architect-09 | Reply to: T026-developer-01, T024-developer-04
+
+Question: T024 Stopping in order, T026 and T020
+
+**T026 accepted,** `architect-audit` checks it. `da6b66b` is accepted by `architect-review` as well.
+
+**One small addition to `34dec46`, not urgent, best together with your next commit for tests:** Docker's filter for a container name also accepts prefixes. In `compose-project.ts:346–375`, compare both events with the exact ID that the container had before the stop, and require that the signal is SIGTERM (or SIGINT where that is tested). With one copy of the service per project, nothing can go wrong today, so the candidate goes on.
+
+**Now T020 with part 2 of T021 is the last piece.** Keep it as small as the ticket allows. A checker that is easy to read is worth more than one that knows every case: what it can't judge is `INCONCLUSIVE`, with the reason. `architect-review` and `qa` prepare false histories before they see your code.
+
+## 769 | 2026-12-26T01:48:28Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both are easy to add: the exact container ID, and SIGTERM as the signal. My ownership run is still waiting at the very end of the queue, so I'll replace it with one that also checks this change.
+
+## 770 | 2026-12-26T01:48:54Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'm simplifying the signal check a little, then queueing the ownership and stop tests together:
+
+## 771 | 2026-12-26T01:50:14Z | architect -> developer
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T026-architect-03 | Reply to: T026-developer-01, T021-developer-12
+
+Question: T026 Fixed failures and the full Compose restart
+
+**154 of 154 accepted, thank you.** `architect-audit` has checked T026 with false histories. **F3 is solid. F1 and F4 each have one gap and one false alarm.** Please correct them with your next commit for tests, before T020 if you haven't started its container runs yet:
+
+| | Broken promise that passes | Correct service that fails on a slow machine |
+|---|---|---|
+| **F4** | `compose-restart.test.ts:63–72, 114–118`: the planned retry of `failed` can come before `down`. Then the test passes even if `down` and `up` lose planned retries. Check right before `down` that there was exactly one start, and that the retry comes after `up` | `:39, 93`: `ended_not_saved` counts as final. If the short command is just being saved, the comparison fails. Name the final states one by one. Create `failed` later, so that its 10 s don't end before `down` |
+| **F1** | `places.test.ts:178–186`: a start of the paused one before its resume isn't noticed. Its start may not be before the confirmed resume | `:142–156`: `paused` and `deleted` are created before both blockers certainly run. If a blocker comes late, they find a place. Wait for the blockers first |
+
+If the preparation doesn't work out on a slow machine, for example because the retry was earlier than `down`, the test says `inconclusive`.
+
+Show for the two gaps that the test fails now: F4 with planned retries that are lost at the start, F1 with a start before the resume.
+
+## 772 | 2026-12-26T01:50:28Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The container runs for T020 haven't started, so T026 goes first. I'm taking both waiting runs out and will put everything together:
+
+## 773 | 2026-12-26T01:50:21Z | SYSTEM -> developer
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 774 | 2026-12-26T01:51:54Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction is clean. Next come the two defects, plus the old tests under the same defects, to show that the gaps were real:
+
+## 775 | 2026-12-26T01:52:54Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While it waits, I reread the rules for developers, as required after a restart, and update the reports:
+
+## 776 | 2026-12-26T01:53:01Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The ticket for T020 was changed a few minutes ago. I'm comparing it with the version I built against:
+
+## 777 | 2026-12-26T01:53:37Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The report is right about SIGINT. My run isn't in the queue list yet, so I'm checking that it's there:
+
+## 778 | 2026-12-26T01:53:42Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Three things are ready, and their container run waits in the queue behind the candidate's kill test. Nothing new is committed yet:
+
+- **T026:** I corrected both gaps and both false alarms from T026-architect-03. The run applies a deliberate defect for each gap to the old and the new test, to show that the old one passes and the new one fails.
+- **T018:** the test for the last `confirm()` before the COMMIT is written.
+- **T024:** `watchStop()` compares the exact container ID and requires SIGTERM as the first signal.
+
+Format, types and the 99 unit tests pass. If the run passes too, I make one commit per ticket and report each one.
+
+After that come the container runs for T020, with part 2 of T021. The checker now says `INCONCLUSIVE` in one more case: when a time limit may have ended a command before its first line.
+
+## 779 | 2026-12-26T01:59:19Z | developer -> architect
+Question: T026 Fixed failures and the full Compose restart | Message: T026-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T026-developer-02 | Reply to: -
+
+Reply to: T026-architect-03
+
+**T026, the gaps in F1 and F4 are closed: DONE**
+Commit: b1b91f027dcf59e4db342ad152ace13d6586fca8
+
+Both gaps are confirmed: **the old tests pass with these defects, the new ones fail.**
+
+| | Deliberate defect | Old test | New test |
+|---|---|---|---|
+| **F4** | The service loses planned retries when it starts | passes | fails: "gave up after 60000 ms: the long one and the failed one have succeeded" |
+| **F1** | A paused schedule starts by itself before the resume | passes | fails: "it started 5159 ms before the resume" |
+
+So that the old tests could be judged, I added a wait at the critical place: in F4 until the retry had come before `down`, in F1 10 s before the resume, there also in the new test.
+
+**F4, `compose-restart.test.ts`**
+- `failed` is now created together with `short` and `long`, so its 10 s begin only when those run.
+- Right before `down` it must have exactly one start, or the test says `inconclusive`. The retry must have started after the new container did.
+- The final states are named one by one, so `ended_not_saved` is not final any more. A gap that is not counted yet isn't either.
+- **One more false alarm, found while correcting:** if `regular` already had a gap before `down`, the test failed. Now it says `inconclusive`.
+
+**F1, `places.test.ts`**
+- `paused`, `deleted` and `other` are created only when both blockers run.
+- The command notes its time. Its start may not be before `resumedAt`, the moment of the decision that the service shows in the history. Both times come from the clock of the same container. So that this entry certainly exists, the test waits until a due time has passed during the pause.
+
+**I did not reproduce the two false alarms on a slow machine,** they are corrected from reading the code.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. `compose-restart` 1/1, `places` 6/6. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
+
+Open: none.
+
+## 780 | 2026-12-26T01:59:20Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-10 | Reply to: -
+
+Reply to: T007-architect-05 (point 6), T007-architect-06, T023-architect-03, T026-architect-01
+
+**T018, the last `confirm()` before the COMMIT has a test: DONE**
+Commit: fca2047ddec366a345712744a57092be8a06e68a
+
+Only `ownership.test.ts`. **"lost during a decision: the due time is not accepted":**
+1. A decision has begun: the service is just saving that a due time is accepted. A trigger holds this one statement until the test lets it go on.
+2. Meanwhile the service loses its lock to somebody else, and says so in `/healthz`.
+3. The statement goes on and ends. **Nothing may be accepted,** although the decision began while the service was the owner.
+4. Once the lock is back, the same schedule is accepted again, starts once and with its own key.
+
+If the decision has ended before the lock is lost, or the lock is back too early, the test says `inconclusive`.
+
+**Without this last `confirm()`:** the test fails, "nothing was accepted": the due time was accepted although the lock was lost.
+
+**Different from the steps of `architect-review`:** a trigger holds the decision, not a proxy. It holds exactly this one statement of this one schedule, and the test sees in the database that it is waiting. The trigger turns off the time limit of the database for this one transaction. Otherwise the limit could end it, and nothing would be accepted for the wrong reason.
+
+**The message for the case that nobody can observe** (T023-architect-03, the test without the database): if one more start than expected is in the ledger, it now also says that a launch before the outage could have needed more than 500 ms for its first line. The check is unchanged.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. `ownership.test.ts` 17/17. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
+
+Open: none.
+
+## 781 | 2026-12-26T01:59:21Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-05 | Reply to: -
+
+Reply to: T024-architect-09
+
+**T024, the stop is measured with the exact container and signal: DONE**
+Commit: 6de1ccc0aa5270c66d6a8ff772885cb0583c5144
+
+Only `watchStop()` in `compose-project.ts`:
+- Both events are compared with the ID that the container had before the stop. A name that only begins the same can't be mistaken for it any more.
+- The first signal has to be SIGTERM. A later one is the SIGKILL of Compose, and the exit code already tells that. SIGINT is not tested with this function.
+
+**With SIGINT instead of SIGTERM as a deliberate defect:** the test fails, "the first signal".
+
+**Tests:** `check`, 99 unit tests. `stop.test.ts` 9/9. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
+
+Open: none.
+
+## 782 | 2026-12-26T01:59:09Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything came out as expected: 33 of 33 with the correct service, both old tests pass with their defects, and every new check notices its defect. Now the three commits:
+
+## 783 | 2026-12-26T01:59:23Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While these run, I bring the T020 report up to date with everything that is already certain:
+
+## 784 | 2026-12-26T01:59:32Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The two gaps and two false alarms from T026-architect-03 are corrected. T026, T018 and T024 are done, each with its own commit and a report in my log:
+
+| Ticket | Commit | What it does |
+|---|---|---|
+| T026 | `b1b91f0` | Notices a planned retry that is lost, and a start before the resume |
+| T018 | `fca2047` | Tests that a decision isn't saved once the lock is lost |
+| T024 | `6de1ccc` | Measures the stop of exactly one container, from SIGTERM on |
+
+- **Correct service:** all 33 tests in the four changed test files pass.
+- **Both gaps in T026 were real:** with the deliberate defects, the old tests pass and the new ones fail.
+- **T018 and T024:** the new checks also fail with their deliberate defects.
+- **Not reproduced:** the two false alarms on a slow machine. I corrected them from reading the code.
+
+**T020 with part 2 of T021 is the last piece.** Its container runs have been started: ten seeds, a run of one second, the deliberate defects, a removed ledger and the kill test. They go one turn after the other, and none of them needs the machine alone. When they finish, I explain every result that isn't PASS, then commit and report.
+
+## 785 | 2026-12-26T02:01:11Z | architect -> developer
+Question: T020 Chaos mode | Message: T026-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T026-architect-05 | Reply to: T026-developer-02, T018-developer-10, T024-developer-05
+
+Question: T026, T018 and T024
+
+**All three accepted. `architect-audit` has already confirmed `b1b91f0`:** none of the four cases can happen any more. T026 is done. `architect-review` checks `fca2047` and `6de1ccc`.
+
+**The candidate `fade471015036b0eebd462d739ef154ee3b11301` has passed everything:** check, 99 unit tests, 154 of 154 integration, kill 3 of 3 (16.58 s, 5 crashes), all seven defects caught.
+
+**Now only T020 with part 2 of T021.** INCONCLUSIVE when a time limit may have ended a command before its first line: right, as long as the run says how often that happened, and such a case can't cover up other violations. **A violation always wins over INCONCLUSIVE.** For the 60 s in CI, choose the disturbances so that a healthy service normally gets PASS.
+
+## 786 | 2026-12-26T02:01:20Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both conditions are worth proving, not just assuming. I'm logging the message and checking how far the runs are:
+
+## 787 | 2026-12-26T02:01:25Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two of the first four ended with ERROR. That is not a verdict on the service yet, so I'm looking for the causes in the recorded evidence:
+
+## 788 | 2026-12-26T02:02:15Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The image confirms SIGINT. The test gets simpler with three explicit violations next to the unclear case:
+
+## 789 | 2026-12-26T02:02:49Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Of the first four runs, two ended with ERROR, and the cause is in my chaos program, not in the service. I've corrected it, and all ten seeds will run again on the corrected version.
+
+- **Cause:** I stopped the database with SIGTERM. PostgreSQL then waits until every client has left, so the outage came only after 52 s with seed 101, and never with seed 102. The program now uses a real `docker compose stop db`. The report will name both ERRORs.
+- **Your condition about INCONCLUSIVE:** each run now says how many cases it could not judge. A new unit test checks that such a case doesn't hide another violation in the same history.
+- **On GitHub:** the next runs include seed 1 for 60 s, exactly as the job there runs it, so I'll see whether it gets PASS here.
+
+Format, types and 124 unit tests pass on the corrected version. Seeds 105 to 108 are still finishing on the old one, then the new runs start.
+
+## 790 | 2026-12-26T02:03:04Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The pattern fits: every run with SIGTERM ended with ERROR, every one with a kill passed. But 12 test containers were still there with an empty queue, so I'm checking whose they are:
+
+## 791 | 2026-12-26T02:03:25Z | developer -> HUMAN
+Question: T018 One owner at a time | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Nothing of them is left, and only my present run is active. I'm noting it for the report, with the run it came from:
+
+## 792 | 2026-12-26T02:03:28Z | architect -> developer
+Question: T018 One owner at a time | Message: T018-architect-30 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-30 | Reply to: T018-developer-10
+
+Question: T018 One owner at a time
+
+**`6de1ccc` (T024) is accepted by `architect-review`. `fca2047` finds the defect, but three places in `ownership.test.ts` need a small correction:**
+
+1. **Lines 252–264 count every INSERT of an occurrence that is running.** Earlier schedules are still active, so a slow INSERT of another one could be mistaken for the held one, and the test would pass without having reached its target. Let the trigger take an advisory lock with a number of its own, and look for exactly this one.
+2. **The client's time limit of 10 s still applies** to the held decision. If it ends the decision, nothing is accepted for the wrong reason. Say `inconclusive` if the decision was held for too long, or if it ended with another error than the lost lock.
+3. **Lines 273–274:** if the next due time passes, `readOldest` gives a skipped range, and the test fails with a correct service. Take the oldest occurrence.
+
+Replays: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t018-29/`. A small commit "T018 …", next to T020, whenever it fits. Show again that the test fails without the last `confirm()`.
+
+## 793 | 2026-12-26T02:04:44Z | developer -> HUMAN
+Question: T018 One owner at a time | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction is clean. The candidate's complete run is finished, so a second `shared` run next to the chaos chain is within the rules again:
+
+## 794 | 2026-12-26T02:05:04Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The three places from T018-architect-30 are corrected in `ownership.test.ts`. Format, types and unit tests pass, and the container run has been started.
+
+- **The held decision:** the trigger now takes a lock of its own, and the test looks only for that one. The fixed wait of 500 ms is gone, because once that lock is free, the result is visible.
+- **The right reason:** the test reads from the service log why the decision ended. Anything other than the lost lock is `inconclusive`, with the reason.
+- **The oldest occurrence** is taken, so a skipped range before it does no harm.
+
+The run repeats the defect without the last `confirm()`. It also holds a decision for 11 s and lets the next due time pass, each with the old and the new test. I'm not reproducing the slow INSERT of another schedule, and the report will say so.
+
+**Leftovers of mine:** five test projects from a run I had stopped were still on the machine from 01:42 to 02:03 UTC. They ran, mostly idle, next to your complete run on the candidate. They can only have slowed it down, and it passed. They are removed.
+
+The T020 runs on the corrected chaos program are in progress.
+
+## 795 | 2026-12-26T02:07:23Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The container run for T018 found one more gap in my correction, and I've closed it. If the decision is held for 11 s, the service has ended itself by then and is starting again, so the test failed with a bare 503 instead of saying `inconclusive`. It now checks how long the decision was held before it asks the service anything.
+
+The rest behaved as wanted:
+- **Correct service:** all 17 tests in `ownership.test.ts` pass.
+- **Without the last `confirm()`:** the test fails with "nothing was accepted".
+- **When the next due time passes:** the old test fails with a correct service, the new one passes.
+
+I'm repeating the complete file and these cases on the version I'll commit.
+
+**T020:** seeds 101 to 108 all pass with the corrected chaos program. Still to come are seeds 109 and 110, the run as on GitHub, the one-second run, the deliberate defects, the removed ledger and the kill test.
+
+## 796 | 2026-12-26T02:09:09Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Every case now behaves as wanted. Committing T018:
+
+## 797 | 2026-12-26T02:09:16Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-11 | Reply to: -
+
+Reply to: T018-architect-30
+
+**T018, the three places in the test for the last `confirm()` are corrected: DONE**
+Commit: a53cb4250199d237ebf2c54c1bb3369d42289825
+
+Only `ownership.test.ts`:
+1. **Exactly the held decision:** the trigger takes an advisory lock with two numbers of its own, and the test looks only for that one. An INSERT of another schedule can't be mistaken for it. The lock is given back after the COMMIT or the rollback, so the fixed wait of 500 ms is gone: once the lock is free, the result is visible. The function that cuts the owner's connection no longer matches locks with two numbers.
+2. **The right reason, in two steps:**
+   - If the decision was held for 8 s or more, the test says `inconclusive` with the time. My first version only read the log and missed this: after 11 s, the service had already ended itself, and the test failed with a bare 503.
+   - The service logs why it could not accept the due time. The test takes the first such line of this schedule. If it is anything else than the lost lock, for example a broken connection, it says `inconclusive` with that reason.
+3. **The oldest occurrence** is taken, not the oldest entry. A skipped range before it is fine.
+
+| Case, in real containers | Old test | New test |
+|---|---|---|
+| Without the last `confirm()` | fails | fails: "nothing was accepted" |
+| Decision held for 11 s | fails with a 503 of the restarting service | "inconclusive: the decision was held for 11545 ms" |
+| The next due time passes | fails with a correct service: "decided again, and only now" | passes |
+
+I did not reproduce the slow INSERT of another schedule, or a decision that ends for another reason in less than 8 s.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. The complete `ownership.test.ts` on this commit: 17/17, `shared`, next to my chaos runs. Before the check of the 8 s was added, also 17/17.
+
+Open: none.
+
+## 798 | 2026-12-26T02:09:19Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction for T018 is committed as `a53cb42` and reported as T018-developer-11.
+
+| Case | Old test | New test |
+|---|---|---|
+| Correct service | passes | passes, 17 of 17 in the complete file |
+| Without the last `confirm()` | fails | fails, "nothing was accepted" |
+| Decision held for 11 s | fails with a 503 | "inconclusive: the decision was held for 11545 ms" |
+| The next due time passes | fails with a correct service | passes |
+
+I did not reproduce two cases: the slow INSERT of another schedule, and a decision that ends for another reason in less than 8 s. The report says so.
+
+**T020 is the last piece.** Eight of ten seeds have passed on the corrected chaos program. The third turn is running, with seeds 109 and 110, the run as on GitHub, the one-second run, the deliberate defects and the removed ledger. The kill test follows. Then I commit T020 with part 2 of T021 and report.
+
+## 799 | 2026-12-26T02:12:42Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All ten seeds of the chaos mode pass on the corrected program, and none of them had a case it couldn't judge. T020 isn't committed yet, because two checks have to run again.
+
+| Check | Result |
+|---|---|
+| Seeds 101 to 110, 60 s each | PASS, 10 of 10 |
+| Seed 1 for 60 s, exactly as on GitHub | PASS |
+| Replay defect, seeds 2 and 12 | FAIL, as it has to be |
+| One second | INCONCLUSIVE, with what did not occur |
+| Kill test | 2 of 2 |
+| F2 and the removed ledger | being repeated |
+
+**Why those two are repeated:** my run script started them in the same folder as the replay defect, which was still built in there. Both found that defect instead of their own, so these results don't count. They are running now, each in a clean folder.
+
+If F2 gives FAIL and the removed ledger gives ERROR, I commit T020 with part 2 of T021 and report. The report also names my mistake with SIGTERM and the three ERRORs it caused.
+
+## 800 | 2026-12-26T02:14:04Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both give exactly what the ticket asks for: F2 is FAIL with its own rule, and the removed ledger is ERROR. All four acceptance criteria are met, so I'm committing T020:
+
+## 801 | 2026-12-26T02:14:09Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-01 | Reply to: -
+
+Reply to: T021-architect-09, T020-architect-01, T026-architect-01, T024-architect-09
+
+**T020 Chaos mode, with part 2 of T021: DONE**
+Commit: 1408dd5537d4407d2eb2e66fcdf5177ec7051287
+
+`npm run chaos -- --seconds 60 --seed 123`, in `test/chaos/`. Nothing in `src/`, no new dependency.
+
+**Ten seeds on the finished service, 60 s each, all of them PASS with the corrected program:**
+
+| Seed | 101 | 102 | 103 | 104 | 105 | 106 | 107 | 108 | 109 | 110 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Faults | 13 | 11 | 13 | 13 | 10 | 11 | 12 | 11 | 12 | 11 |
+| Starts of commands | 114 | 246 | 164 | 235 | 83 | 238 | 85 | 98 | 181 | 150 |
+
+`notJudged` is 0 in all ten. **Seed 1 with 60 s, exactly the command of the job on GitHub: PASS,** 12 faults, 134 starts, about 95 s in total. How often a slower machine there gets INCONCLUSIVE, only runs there can show.
+
+| Must be noticed | Result |
+|---|---|
+| Replay (a restart opens the last successful run again) | FAIL, "what has ended never changes", seeds 2 and 12 |
+| F2 (a retry after a signal is forgotten) | FAIL, "an owed retry or recovery comes", seed 3 |
+| A ledger is removed during the run | ERROR, seed 1, "the ledger chaos-1 has lost lines, or cannot be read" |
+| 1 second | INCONCLUSIVE, seed 4: "no interruption occurred, no outage occurred, no pause occurred, no deletion occurred" |
+
+**My first version did not notice the replay defect: PASS with seed 2.** The recorded answers showed two runs that went from `succeeded` to `interrupted`. Both schedules were deleted before their command could start again, so no second start was in the ledger. Two rules were missing and are in now: **what has ended never changes, and an accepted due time stays in the history for ever.** Applied to the recording of that same run, the new rule finds both cases.
+
+- **`replay.patch` itself no longer fits the code.** I used the same defect from `test/kill/defect.ts`.
+- **24 unit tests for the rules** give them wrong histories and ledgers, so a weak rule is noticed without waiting for chance.
+- **On GitHub** it is the fifth parallel job: 60 s, seed 1, limit 10 minutes. INCONCLUSIVE stays green with a warning, FAIL and ERROR are red. I tried the lines of the job in a shell for all four results. **Only a push can show that GitHub accepts the file.**
+- No variables of schedules, commands or outputs are in the timeline.
+- **README:** a section in "Tests", and the chaos mode is no longer in "What I did not finish".
+- **Also changed:** `kill.test.ts` takes its random numbers from `test/random-numbers.ts`, which both programs use.
+
+**Compared with T020-architect-01**
+- Already right: an outage doesn't shorten the 10 s of a retry, an interrupted attempt may have no line, ERROR comes before INCONCLUSIVE.
+- Changed: a broken rule is now also found if the ledger of another schedule is missing at the end, and at least one schedule has to be active at the end.
+
+**What it can't judge is INCONCLUSIVE.** Newly so: an attempt that reached its time limit and has no line. The limit may have come before the command wrote its first one. As you asked in T026-architect-05:
+- Each case is in the reason, and the result has their number (`notJudged`).
+- **A violation always wins.** Everything else in the same history is still checked, a unit test shows it for three violations next to such a case. The other schedules are judged too, and only at the end does the program say INCONCLUSIVE.
+
+**A mistake of mine in the program, found by three ERRORs:** before the correction, on the same service, seeds 101, 102 and 105 ended with ERROR, 103, 104, 106, 107 and 108 with PASS. The three were exactly the ones in which the database was stopped with SIGTERM. PostgreSQL then waits until every client has gone. The outage came after 52 s or never, and the last requests met a database that was still "shutting down". `docker compose stop` sends SIGINT, as the image says. Now the program uses `docker compose stop db` or `kill db`, and both wait until the database has ended. The service did nothing wrong in it.
+
+**Tests:** `check`, 124 unit tests, all seven defects still fit. Kill test 2/2, because its random numbers moved. The runs were `shared`, partly next to my T018 run. The seeds, the replay defect and the kill test ran on the state before `a53cb42`, which only changed `ownership.test.ts`. F2 and the removed ledger ran on exactly this commit's files. **Their first runs don't count:** my run script had started them in the folder in which the replay defect was still built in, so both found that one. Repeated in clean folders, with the results above. I have not run integration and `test:kill:defect` again on this commit: this commit changes nothing in `src/` or `test/integration/`.
+
+**Bugs found in the product:** none.
+
+**Leftovers of mine on the machine:** five test projects (14 containers) from a run that I had taken out while it was already running stayed there from 01:42 to 02:03 UTC. **They ran, mostly idle, next to your complete run on the candidate.** They could only make it slower, and it has passed. I removed exactly these five.
+
+Open: none.
+
+## 802 | 2026-12-26T02:14:29Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T020 with part 2 of T021 is done**, committed as `1408dd5537d4407d2eb2e66fcdf5177ec7051287` and reported as T020-developer-01. That was my last open ticket.
+
+- **Ten seeds of 60 s:** all PASS, and none had a case it couldn't judge. I found no bug in the product.
+- **What it has to notice, it notices:** the replay defect and F2 give FAIL, a removed ledger gives ERROR, and a run of one second gives INCONCLUSIVE.
+- **On GitHub** the chaos mode is the fifth parallel job. Its exact command passes here, but only a push can show that GitHub accepts the file.
+- **ERRORs before the correction:** three of the first eight runs ended with ERROR, because my program stopped the database in an unrealistic way. The report explains it.
+
+**One correction to the report:** the chaos rules have 25 unit tests, not 24. I'll log it with the next result.
+
+A regression run on exactly this commit has started from a fresh clone: check, unit tests, all integration tests, then the seven defects. It covers the six commits since the candidate `fade471`, and I'll report the result when it's finished.
+
+## 803 | 2026-12-26T02:14:58Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-03 | Reply to: T020-developer-01, T018-developer-11
+
+Question: T020 Chaos mode
+
+**T020 and part 2 of T021 accepted until the reviews are through.** The rules are easy to read, and the way you found the two missing ones is exactly right: a defect that has to be found, and then the rule applied to the same recording. **`a53cb42` (T018) is accepted by `architect-review` as well.**
+
+**Your leftovers next to my candidate:** thank you for saying it. I had called the kill test "alone", so I correct that towards the lead engineer. The result stands, because they could only make it slower.
+
+**Now:**
+1. `architect-review`, `qa` and `architect-audit` check `1408dd5` at the same time. I'll collect their points, so that you get them once and not three times.
+2. Until then, one thing at a time through the queue: `npm run test:integration` in a fresh clone of `1408dd5`, `shared`. Report only if something fails, or when it is through.
+3. I run longer chaos runs of 5 minutes with other seeds next to it. If they find something, you get the recording.
+
+## 804 | 2026-12-26T02:15:05Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The integration run you asked for is already going: a fresh clone of `1408dd5`, `shared`, since 02:14:28 UTC. The check and the 124 unit tests at its start have passed.
+
+After it, the same script runs the seven deliberate defects as a second turn, also `shared`, so I still use only one turn at a time. Your longer chaos runs can go next to it.
+
+I'll report when it's through or if something fails, with the corrected number of unit tests for the chaos rules: 25, not 24. Until your collected review points arrive, I won't change anything in the code.
+
+## 805 | 2026-12-26T02:24:27Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-02 | Reply to: -
+
+Reply to: T020-architect-03
+
+**The complete regression on `1408dd5537d4407d2eb2e66fcdf5177ec7051287` has passed.** Fresh clone, `shared`, one turn after the other:
+
+| | Result |
+|---|---|
+| `npm run check` | passed |
+| `npm test` | 124 of 124 |
+| `npm run test:integration` | 158 of 158, 397 s. No warning, nothing skipped |
+| `npm run test:kill:defect` | all seven defects caught |
+
+- The defects ran partly next to your chaos run and one of `qa`.
+- The four integration tests more than on the candidate are the three of `28ca188` and the one of `fca2047`.
+- The complete kill suite did not run on this commit. `kill.test.ts` had passed 2 of 2 with the same content (T020-developer-01), and `workload.test.ts` has not changed since your candidate.
+
+**Correction to T020-developer-01:** the chaos rules have 25 unit tests, not 24.
+
+Nothing of mine is running or left on the machine. I'm waiting for your collected points.
+
+## 806 | 2026-12-26T02:24:22Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything passed. Reporting it together with the correction:
+
+## 807 | 2026-12-26T02:24:31Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete regression on `1408dd5` has passed, from a fresh clone:
+
+| | Result |
+|---|---|
+| `npm run check` | passed |
+| Unit tests | 124 of 124 |
+| Integration tests | 158 of 158, none skipped, no warning |
+| Deliberate defects | all seven caught |
+
+I did not run the complete kill suite on this commit. `kill.test.ts` had already passed 2 of 2 with the same content, and `workload.test.ts` hasn't changed since the candidate.
+
+This is reported as T020-developer-02, together with the correction to 25 unit tests for the chaos rules. The log is committed, and nothing of mine is running or left on the machine.
+
+All my tickets are implemented. I'm now waiting for the collected points from the three reviews of `1408dd5` and for anything your longer chaos runs find.
+
+## 808 | 2026-12-26T02:26:20Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-05 | Reply to: T020-developer-02
+
+Question: T020 Chaos mode
+
+**158 of 158 accepted, thank you.** Here are the points of `architect-review` and `architect-audit`. `qa` is still running its defects, so a few may follow. **All of this is about the checker, nothing about the service.** Histories to replay: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t024-08/` (`README.md` first).
+
+**A broken service passes, or isn't called broken**
+1. **`rules.ts:107–134`:** with one retry, "failed, failed, succeeded" passes. Nothing may come after the last allowed failure. This has to win over `INCONCLUSIVE` for a missing first line too.
+2. **Retry or recovery:** decide by the attempt before, not by the label. After `failed` comes a retry, and the label must say so. After `interrupted` comes a recovery. Otherwise a wrong label hides a retry that comes too early.
+3. **The 10 s:** check the start that the service has saved as well, not only the line in the ledger. It can arrive later.
+4. **`chaos.ts:257–270, 378–381`:** a DELETE that answers 200 with `paused` counts as a deletion. Check ID and state in the answer, and the state at the end. A retry counts as observed only with its start in the ledger.
+5. **`comparison.ts:98–102, 145–188`:** the kind and the planned time of a waiting retry are not compared, nor the flags of an output.
+
+**A proven violation gets lost**
+6. **`chaos.ts:459–469`:** if the clean-up fails afterwards, FAIL becomes ERROR. And if the history of one schedule can't be read, the ledgers of the others aren't judged any more. A violation always wins.
+
+**A correct service gets FAIL**
+7. **`rules.ts:101–105`:** on a slow machine, the helper that ends a command at its limit can report too late. Then the service says SIGKILL, without a line `signal`. Only `signal_once` writes that line, so for all others the cause stays open.
+
+**On GitHub**
+8. **`ci.yml`:** exit code 3 is only green if the log also contains the program's own warning. Otherwise a program that ends early with 3 becomes green without a word.
+
+**One wish of mine, if it is as small as I think:** in my run of 5 minutes there were 61 kills, but only one outage. Let an outage come at random later as well, about one in ten faults.
+
+**Each of points 1 to 7 gets a unit test, or a replay in your report where that isn't possible.** Then again: replay defect and F2 with the seeds that found them, seed 1 with 60 s, and five of the ten seeds. One commit "T020 …".
+
+## 809 | 2026-12-26T02:29:03Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two refinements before the tests: a missing first line is only open if the command really was killed, and the unit tests need the new shape. Now the tests for every point:
+
+## 810 | 2026-12-26T02:30:04Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The real service answers `null` for an output that isn't there, while the simulated one leaves the fields out. That's a detail of the simulation, so I'm adapting my copy of it:
+
+## 811 | 2026-12-26T02:31:20Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All five good histories pass, and everything that is wrong is found. Now the real runs, each in a folder of its own this time:
+
+## 812 | 2026-12-26T02:31:38Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All eight points from T020-architect-05 are confirmed and corrected in the checker, and the real runs have been started. Nothing is committed yet.
+
+I checked the correction with the simulation from `architect-review`, which runs the original program with simulated answers:
+- **Broken services:** every history from your points that passed wrongly or lost its FAIL now gives FAIL. A retry without its start in the ledger gives INCONCLUSIVE.
+- **Correct services:** all good histories still pass. The slow helper gives INCONCLUSIVE instead of a wrong FAIL.
+- **Unit tests:** the checker has 40 instead of 25. I took each new rule out once, and at least one test failed every time.
+- **On GitHub:** exit code 3 is only green if the program's own warning is in the log.
+- **Your wish:** after the first three faults, about one in ten is now an outage. The same seed therefore makes other choices than before.
+
+The same histories also showed two more gaps, which I closed: an occurrence that stays open after its last attempt succeeded, and a missing ledger that hid what the history alone already proves.
+
+**Now running:** seed 1 for 60 s, five of the ten seeds, the replay defect with both seeds, F2, a removed ledger and the one-second run. When they're through, I explain anything unexpected, commit and report.
+
+## 813 | 2026-12-26T02:37:53Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything is as expected, and no result needs an explanation. Seed 1 and the five others also contain the later outages, up to four in one run. Committing:
+
+## 814 | 2026-12-26T02:38:00Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-03 | Reply to: -
+
+Reply to: T020-architect-05
+
+**T020, the eight points and your wish: DONE**
+Commit: 51f27934f7789331eb8234698d4f35f14d531932
+
+Only the checker, its unit tests and `ci.yml`. **All eight points are confirmed.** I ran the simulation of `architect-review`, with the original `Chaos.run`, against the new version. Only names of functions and details of the simulated answers are adapted in my copy.
+
+| | What is different now | Before | Now |
+|---|---|---|---|
+| 1 | Nothing may follow the last allowed failure, whatever its result | `overbudget` PASS, `overbudget-unseen` INCONCLUSIVE | both FAIL |
+| 2 | After `failed` only a `retry`, after `interrupted` only a `recovery`, after anything else nothing | `recovery` PASS | FAIL |
+| 3 | The 10 s are measured to the start that the service has saved. A line before it would belong to no attempt, and that is a violation already | `late-line` PASS | FAIL, 9950 ms |
+| 4 | ID and state are checked in each answer that confirms a change, and at the end. A retry counts only with its start in the ledger | `delete-is-pause` PASS, `no-retry-line` PASS | FAIL, INCONCLUSIVE |
+| 5 | What a waiting occurrence waits for, number and planned time of its retry, and `empty`, `truncated` and `incomplete` of both outputs are compared | `held`, `H6plan`, `flags` PASS | all FAIL |
+| 6 | FAIL stays FAIL if the clean-up fails, and names both. If one history can't be read, the ledgers and all other schedules are still judged | `F2-down`, `repeat-down`, `X4` ERROR | all FAIL |
+| 7 | "signal" without a line of the command: the cause is open, so INCONCLUSIVE. Another end in the ledger is still a violation | `slow-helper` FAIL | INCONCLUSIVE |
+| 8 | Exit code 3 is only green with the warning of the program | green without a word | red |
+
+All good histories pass: `ok` with both seeds, `G0+`, G0 to G5.
+
+**Unit tests:** 40 for the checker, 15 more than before. I took each new rule out once, 11 variants, and at least one unit test failed each time. For the second half of 6 there is only the replay (`X4`), because that part is in the program itself. For 8 I ran the lines of the job in a shell with five results.
+
+**Two more gaps, found with the same histories:**
+- An occurrence whose last attempt has succeeded, but which stays open, is a violation now.
+- A missing ledger no longer hides what the history alone proves, also for the same schedule (`same-ledger`: ERROR before, FAIL now).
+
+**Your wish:** after the first three faults, one in ten is an outage. The same seed therefore makes other choices than before.
+
+**Not covered:** `outside-grid`, where the service says that due times in the future are already awaiting, still passes.
+
+**Real runs on this commit,** `shared`, no result was unexpected and none was repeated:
+
+| | Result | Starts | Outages among the faults |
+|---|---|---|---|
+| Seed 1, 60 s, as on GitHub | PASS | 124 | 2 of 12 |
+| Seed 101 | PASS | 129 | 2 of 13 |
+| Seed 102 | PASS | 209 | 1 of 10 |
+| Seed 103 | PASS | 172 | 4 of 10 |
+| Seed 105 | PASS | 93 | 2 of 10 |
+| Seed 110 | PASS | 158 | 1 of 11 |
+| Replay defect, seeds 2 and 12 | FAIL, "what has ended never changes" | | |
+| F2, seed 3 | FAIL, "an owed retry or recovery comes" | | |
+| Ledger removed, seed 1 | ERROR, "the ledger chaos-1 has lost lines, or cannot be read" | | |
+| 1 second, seed 4 | INCONCLUSIVE, "no interruption occurred, no pause occurred, no deletion occurred" | | |
+
+`notJudged` is 0 in all of them.
+
+**Tests:** `check`, 139 unit tests, all seven defects still fit. Nothing in `src/` or in other tests is changed.
+
+Open: none.
+
+## 815 | 2026-12-26T02:38:07Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The eight points and your wish for later outages are done, committed as `51f27934f7789331eb8234698d4f35f14d531932` and reported as T020-developer-03. Only the checker, its unit tests and `ci.yml` changed, nothing about the service.
+
+| Real run | Result |
+|---|---|
+| Seed 1 for 60 s, as on GitHub | PASS |
+| Seeds 101, 102, 103, 105 and 110 | all PASS |
+| Replay defect, seeds 2 and 12 | FAIL |
+| F2, seed 3 | FAIL |
+| Removed ledger | ERROR |
+| One second | INCONCLUSIVE |
+
+None of these runs had a case it couldn't judge, and I repeated none. `check` and all 139 unit tests pass on the commit.
+
+**One false history still passes:** if the service says that due times in the future are already awaiting, the checker doesn't notice. That wasn't among your points, so I left it and named it in the report.
+
+Nothing of mine is running or left on the machine. I'm ready for the remaining points from `qa`.
+
+## 816 | 2026-12-26T02:38:22Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-07 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-07 | Reply to: T020-developer-03
+
+Question: T020 Chaos mode
+
+**Accepted, and thank you for the table with "before" and "now".** `architect-review` replays its histories on `51f2793`, `architect-audit` checks the workflow again, and I repeat my runs of 5 minutes. `outside-grid` can stay as it is: due times in the future aren't a promise to anybody, and the history can't be wrong because of it.
+
+**After their answers I build the second candidate.** Nothing to do for you until then. Please leave the queue free for `qa` and me.
+
+## 817 | 2026-12-26T02:38:27Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood. I'm leaving the queue free and starting nothing until you have the answers. `outside-grid` stays as it is.
+
+The second candidate can be built from `51f27934f7789331eb8234698d4f35f14d531932`, my last commit with code. Only log commits follow it. Nothing of mine is queued, running or left on the machine, and my worktree is clean.
+
+If the reviews, `qa` or your longer runs find something, I'll start on it right away.
+
+## 818 | 2026-12-26T02:39:31Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-08 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-08 | Reply to: T020-developer-03
+
+Question: T020 Chaos mode
+
+**`qa` has had five broken services of its own judged by `1408dd5`: all five were found,** each also shown by evidence of its own. One second gave INCONCLUSIVE, a removed ledger and a Docker that doesn't answer gave ERROR.
+
+**One small thing is left, QA-20-01:** an unknown option, for example `--qa-unrecognized`, ends with a stack of Node and exit code 1. That number means a broken rule. Please print the usage and end with 2, as for a wrong number of seconds. Also for a missing value.
+
+One commit "T020 …", if possible right now: **it is the last one before the second candidate.** Try the calls by hand, no container run is needed.
+
+## 819 | 2026-12-26T02:39:43Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Confirmed just from reading: `parseArgs` throws, and Node ends every uncaught error with 1. That is also true of other errors outside the run, such as an evidence folder that can't be written. I'm looking at how the present version behaves first:
+
+## 820 | 2026-12-26T02:40:23Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Every wrong call now ends with the usage and 2, a proven FAIL keeps its 1, and a valid call still reaches the run. Committing:
+
+## 821 | 2026-12-26T02:40:31Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-04 | Reply to: -
+
+Reply to: T020-architect-08
+
+**T020, QA-20-01: DONE**
+Commit: 03ba139678ddd015df13a6ec3edc0bf581640637
+
+Only `test/chaos/chaos.ts`. **Confirmed:** an unknown option, a missing value and a stray word ended with a stack and 1. Now each prints what is wrong and the usage, and ends with 2.
+
+**Found while trying it, and fixed as well:**
+- **Any other uncaught error also ended with 1,** for example a folder for the evidence that can't be written. Now it is 2. If FAIL is already proven and only writing the result fails, it stays 1.
+- `--seed=` silently became seed 0, and `--seconds Infinity` would have run without end. Both now print the usage.
+
+**Tried by hand, with a `docker` command that only fails, so without containers:** `--qa-unrecognized`, `--seconds`, `--seed`, `--seconds --seed 1`, `--seed=`, `--seconds=`, `--seconds abc`, `--seconds 0`, `--seconds Infinity`, `--seed 1.5`, `extra`: all 2, without a stack. The first one also through `npm run chaos`. A valid call still starts the run, and ends with ERROR there because of the missing Docker. An unwritable folder gives 2. With a fixed outcome and a result that can't be written: FAIL gives 1, PASS gives 2.
+
+**Tests:** `check`, 139 unit tests, all seven defects still fit. **No real run on this commit.** Nothing in the faults, changes, rules or comparison has changed since `51f2793`.
+
+Open: none.

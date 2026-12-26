@@ -15,14 +15,15 @@ jobs:
       # A failure must not hide the results of the others.
       fail-fast: false
       matrix:
-        # Together the same as `npm run check` and `npm run test:all`. Each has a machine of its own,
-        # so nothing runs next to the tests that measure time. The limits leave room for a slow
-        # machine. The chaos mode is still missing.
+        # Together the same as `npm run check` and `npm run test:all`, and the chaos mode. Each has a
+        # machine of its own, so nothing runs next to the tests that measure time. The limits leave
+        # room for a slow machine.
         include:
           - { name: check, scripts: check test, minutes: 5 }
           - { name: integration, scripts: 'test:integration', minutes: 17 }
           - { name: kill, scripts: 'test:kill', minutes: 9 }
           - { name: defects, scripts: 'test:kill:defect', minutes: 10 }
+          - { name: chaos, scripts: chaos, arguments: '-- --seconds 60 --seed 1', minutes: 10 }
     defaults:
       run:
         # Also ends a step whose first command of a pipe fails.
@@ -41,7 +42,13 @@ jobs:
           mkdir test-evidence
           failed=()
           for script in $SCRIPTS; do
-            npm run "$script" 2>&1 | tee "test-evidence/${script//:/-}.log" || failed+=("$script")
+            code=0
+            log="test-evidence/${script//:/-}.log"
+            npm run "$script" $ARGUMENTS 2>&1 | tee "$log" || code=$?
+            # The chaos mode could not judge something. Then it also says so in a warning.
+            if [ "$script $code" = "chaos 3" ] &&
+              grep -q '^::warning title=Chaos mode::inconclusive' "$log"; then code=0; fi
+            if [ $code != 0 ]; then failed+=("$script"); fi
           done
           if grep -q '^::warning' test-evidence/*.log; then echo "warned=true" >> "$GITHUB_OUTPUT"; fi
           echo "Failed: ${failed[*]:-none}"
@@ -49,6 +56,7 @@ jobs:
         timeout-minutes: ${{ matrix.minutes }}
         env:
           SCRIPTS: ${{ matrix.scripts }}
+          ARGUMENTS: ${{ matrix.arguments }}
           TEST_EVIDENCE: test-evidence
       - if: failure() || steps.tests.outputs.warned
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

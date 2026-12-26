@@ -234,6 +234,7 @@ They need Docker and Node.js 24 or newer.
 | `npm ci` | Installs what the other two need |
 | `npm run check` | Format, types and build |
 | `npm run test:all` | All tests: units, the real service in containers, the kill test, and a check that the kill test notices deliberate defects |
+| `npm run chaos -- --seconds 60 --seed 123` | Looks for failures that nobody thought of. Not part of `test:all` |
 
 **Stop a running installation before `npm run test:all`.** The tests use their own containers, ports and volumes and change nothing of it. But Linux counts the processes of a user across all containers, so both would share these limits.
 
@@ -241,11 +242,21 @@ A test that says `inconclusive` has not found an error. The machine was too slow
 
 **One limit gives a warning instead of a failure.** While a schedule keeps crashing the service, the healthy one of 2 seconds should have each result within 17 seconds. A slow machine can miss that. The figures are always printed, on GitHub also in the summary of the job. The limit of 25 seconds, everything about correctness, and all other limits still fail the test.
 
+**The chaos mode** kills the service, stops the database, and creates, pauses, resumes and deletes schedules, all at random. Then it checks every promise against the files that only the commands write, and compares the API with the database. The seed repeats the choices, not the exact moments. What happened is kept in `test-evidence/`.
+
+| Result | Exit code | Meaning |
+|---|---|---|
+| `PASS` | 0 | All rules held |
+| `FAIL` | 1 | A rule was broken |
+| `ERROR` | 2 | Docker, the program or the evidence did not work |
+| `INCONCLUSIVE` | 3 | Something did not happen or could not be judged. On GitHub a warning, not a failure |
+
 GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). There, the parts run at the same time on machines of their own, and all of them run even if one fails, so that one run shows everything.
 
 ## What I did not finish
 
-- **The chaos mode is missing,** a program that disturbs the service at random. It was one of the optional parts. The kill test already contains 20 kills at random moments, and the other failures have fixed tests.
+Every part that the assignment asks for is there. These limits remain:
+
 - **A healthy command can starve while another one keeps crashing the service.** Only an operator can end that, see [above](#when-the-service-keeps-crashing).
 - **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while. For up to 2 seconds, the old one can even still start a command, in rare cases one that has already succeeded.
 - **Long commands were never tested in a crash loop.** The tests use commands of up to 10 seconds, for hours there are only calculations.

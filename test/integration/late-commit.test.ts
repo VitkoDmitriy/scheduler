@@ -96,3 +96,60 @@ describe('a start that is committed after the death of the service', () => {
     }
   });
 });
+
+describe('a start that is committed, but whose answer never arrives', () => {
+  let project: ComposeProject;
+
+  before(async () => {
+    project = await ComposeProject.create(
+      'test/integration/compose.observer.yaml',
+      'test/integration/compose.lost-answer-proxy.yaml',
+    );
+    await project.compose('up', '--detach', '--build');
+    await project.waitForHealth(200);
+  });
+  after(() => project.remove());
+
+  test('the command runs exactly once, as the attempt that was saved', async () => {
+    const started = await project.serviceStart();
+    const { id, createdAt } = await project.createSchedule({
+      command: 'echo "$SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/lost; sleep 1',
+      intervalSeconds: 5,
+    });
+    const first = new Date(Date.parse(createdAt) + 5_000).toISOString();
+    const readFirst = async () => (await project.history(id)).find(({ dueAt }) => dueAt === first);
+    const proxyLog = () => project.compose('logs', '--no-color', '--no-log-prefix', 'proxy');
+
+    await waitUntil('the lost answer', async () => (await proxyLog()).includes('withholding'));
+    let saved: Json;
+    await waitUntil('the start is saved', async () => {
+      saved = await readFirst();
+      return saved?.attempts.length > 0;
+    });
+    // Nothing claims that the command runs.
+    assert.equal(saved.state, 'waiting');
+    assert.equal(saved.waiting.reason, 'start_not_confirmed');
+    assert.deepEqual(
+      saved.attempts.map(({ number }: Json) => number),
+      [1],
+    );
+
+    await waitUntil('a later occurrence has ended as well', async () => {
+      const history = await project.history(id);
+      return history.filter(({ state }) => state === 'succeeded').length >= 2;
+    });
+    const { state, attempts } = await readFirst();
+    assert.equal(state, 'succeeded');
+    assert.deepEqual(
+      attempts.map((attempt: Json) => [attempt.number, attempt.state]),
+      [[1, 'succeeded']],
+      'the same attempt, and no other one',
+    );
+    const starts = await project.readLedger('lost');
+    assert.deepEqual(
+      starts.filter(([dueTime]) => dueTime === first),
+      [[first, `${id}/${first}`]],
+    );
+    assert.equal(await project.serviceStart(), started, 'the service stayed alive');
+  });
+});
