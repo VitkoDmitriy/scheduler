@@ -68,7 +68,7 @@ There is no promise of how long the wait is.
 
 ### Rights and limits
 
-**The service** runs as root with only two rights: `SETUID` and `SETGID`, to start and end commands as another user. As a normal user it handed them on to every command. **A command** has no rights, cannot get any, and cannot see the environment of the service. Its only group is 20000, for folders that several schedules share. This protects against mistakes, not against hostile code: network, memory, disk and shared folders are open. **That includes the database:** its login is in `compose.yaml`, so a command can change the history if it wants to ([Q11](q11-http-contract.md#commands-and-the-database)).
+**The service** runs as root with only two rights: `SETUID` and `SETGID`, to start and end commands as another user. As a normal user it handed them on to every command. **A command** has no special rights in the system, cannot get any, and cannot see the environment of the service. Its only group is 20000, for folders that several schedules share. This protects against mistakes, not against hostile code: network, memory, disk and shared folders are open. **That includes the database:** its login is in `compose.yaml`, so a command can change the history if it wants to ([Q11](q11-http-contract.md#commands-and-the-database)).
 
 **At most 512 processes and threads for each schedule.** The operator can change that. The shell that starts a command sets the limit. It does not apply to the clean-up.
 

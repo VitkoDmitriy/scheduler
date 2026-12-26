@@ -1,13 +1,25 @@
-# API details
+# API reference
 
-The requests and the settings of a schedule are in the [README](../README.md#the-api). This page has what a client needs beyond that.
+The endpoints and the fields of a schedule are in the [README](../README.md#the-api). This page covers what a client needs beyond that.
 
+- [Which requests are accepted](#which-requests-are-accepted)
 - [History](#the-history) and [errors](#errors)
 - [Creating a schedule safely](#creating-a-schedule-safely)
 - [What a command can rely on](#what-a-command-can-rely-on)
 - [When a schedule is due](#when-a-schedule-is-due)
 - [Retries](#retries)
 - [Pause, resume and delete](#pause-resume-and-delete)
+
+## Which requests are accepted
+
+There is no authentication. To make it harder for a website in a browser on the same machine to use the API, the service checks two headers before it does anything else with a request, on every path:
+
+- **`Host`** has to be an IP address, `localhost`, `host.docker.internal` or `scheduler`, with any port. A client that uses another name, for example a domain of its own on a reverse proxy, gets 403 with `host_not_allowed`.
+- **`Origin`** may be missing. If it is there, it has to be `http://` with the same host and port as `Host`, where no port means 80. Any other origin, also `null`, gets 403 with `origin_not_allowed`. Browsers send this header with requests that can change something, but not with every `GET`. `curl` and most other clients don't send it.
+
+If one of them can't be read or is there twice, the answer is 400 with `invalid_request`. Some malformed requests are refused by Node.js before that, with 400 and no body. Headers of proxies, such as `X-Forwarded-Host`, are ignored.
+
+**This is neither authentication nor complete protection in the browser.** Other programs can send any header, and a cross-site `GET` without `Origin` is still answered, although it changes nothing.
 
 ## The history
 
@@ -33,10 +45,11 @@ If the service is killed while a command starts, the `startedAt` of that attempt
 | Status | `code` | Was a schedule changed? |
 |---|---|---|
 | 400, 413, 415 | `invalid_request` | No |
+| 403 | `host_not_allowed`, `origin_not_allowed` ([why](#which-requests-are-accepted)) | No |
 | 404 | `not_found` | No |
 | 409 | `schedule_deleted`, `request_key_reused`, `no_user_number_left` | No |
 | 503 | `starting`, `stopping`, `another_owner`, `ownership_uncertain` | No |
-| 503 | `database_unavailable` | **Unknown.** Repeat the request. A creation or an import only [with the same key](#creating-a-schedule-safely) and the same body, otherwise there can be two |
+| 503 | `database_unavailable` | **Unknown.** A creation or an import can be repeated safely only [with the key of the first request](#creating-a-schedule-safely) and the same body, otherwise there can be two. Repeat a pause or a resume only if you [still want it](#pause-resume-and-delete) |
 | 500 | `internal_error` | Unknown |
 
 ## Creating a schedule safely
@@ -53,7 +66,7 @@ curl -i -X POST http://127.0.0.1:3000/schedules \
 - **Same key, same body:** you get the original answer with the same ID and the header `Idempotency-Replayed: true`, and nothing is created or changed. That also holds after a restart, and if the schedule has been paused or deleted since. `GET /schedules/<id>` shows its current state.
 - **Same key, other body:** 409, or 400 or 413 if the new body is not valid. **Only the exact bytes count.** Other spaces, another order of the fields or a new serialization of the same data are another body. So keep the body and send it again unchanged.
 - A key for a creation and the same key for an import have nothing to do with each other. Keys never expire.
-- **Without the header, every request creates a schedule.** After a lost answer, a repeat can leave you with two schedules that both run your command, and their `SCHEDULER_IDEMPOTENCY_KEY` values differ. Look at the list of schedules before you repeat such a request. **That is no proof:** the lost one may still be on its way.
+- **Without the header, every successful request creates a schedule.** After a lost answer, a repeat can leave you with two schedules that both run your command, and their `SCHEDULER_IDEMPOTENCY_KEY` values differ. Look at the list of schedules before you repeat such a request. **That is no proof:** the lost one may still be on its way.
 
 This header protects your request to the service. `SCHEDULER_IDEMPOTENCY_KEY` protects what your command does, but only if the command, or whatever receives its effects, uses it.
 

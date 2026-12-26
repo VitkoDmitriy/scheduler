@@ -29,7 +29,7 @@
 
 **Errors** have one form: a fixed code, a sentence for people, and the field if there is one. The reason of a status has a fixed code too, for example `interrupted_cause_unknown`. **The sentence never claims more than the code.**
 
-**Access:** the port is published only at `127.0.0.1` of the machine. Inside the container and its network the service listens everywhere, so commands can reach it too. There is no login. Whoever reaches the port can run commands in the container. Requests from websites are refused, see [below](#host-and-origin-q11-r1).
+**Access:** the port is published only at `127.0.0.1` of the machine. Inside the container and its network the service listens everywhere, so commands can reach it too. There is no login. Whoever reaches the port can run commands in the container. Requests with a foreign `Host` or `Origin` are refused, see [below](#host-and-origin-q11-r1).
 
 **`/healthz`** answers 200 if the service is ready and reached the database within a second, otherwise 503 with the reason. It doesn't look at schedules, so a failing command never makes the service unhealthy. Docker doesn't restart the service because of it.
 
@@ -37,7 +37,7 @@
 
 ### Host and Origin (Q11-R1)
 
-**Approved on 26 December 2026.** The first version relied on the port being published only at `127.0.0.1`. That keeps out other machines, but not a website that is open in a browser on the same machine. With DNS rebinding, its name can point to `127.0.0.1`, and the browser then treats the service as part of that website. The service accepted every `Host`, so such a page could have created schedules and read the export.
+**Approved on 26 December 2026.** The first version relied on the port being published only at `127.0.0.1`. That keeps out other machines, but not a website that is open in a browser on the same machine. With DNS rebinding, its name can point to `127.0.0.1`, and the browser then treats the service as part of that website. The service accepted every `Host`, so it would have let such a page create schedules and read the export. Whether a browser allows that wasn't tested.
 
 - **`Host`** has to be an IP address, `localhost`, `host.docker.internal` or `scheduler`, the name of the service in Compose. Every port is fine. DNS rebinding needs a name, so addresses need no list. Any other name gets 403 with `host_not_allowed`.
 - **`Origin`,** if a request has one, has to match the scheme, name and port of the request itself, otherwise 403 with `origin_not_allowed`. Browsers send it with every request that can change something, other clients usually don't.
@@ -49,11 +49,11 @@
 | Only check `Host` | Rejected by the lead engineer. A page that knows the ID of a schedule could still pause or resume it |
 | **Check `Host` and `Origin`** (chosen) | About one small file, no setting |
 
-**What it isn't:** authentication. A program on the machine can send any `Host` it likes, and still run commands. **What it costs:** a client that uses another name, for example through a reverse proxy with its own domain, is refused. So is the name of a container instead of that of the service.
+**What it isn't:** authentication, or complete protection in the browser. A program on the machine can send any `Host` it likes, and still run commands. **What it costs:** a client that uses another name, for example through a reverse proxy with its own domain, is refused. So is the name of a container instead of that of the service. A proxy that replaces `Host` has to check its public `Host` and `Origin` itself.
 
 **What remains:** `scheduler` and `host.docker.internal` are names that the DNS of a hostile network could answer. A public website alone can't do that. A cross-site `GET` without `Origin` is still answered. It changes nothing, and the browser doesn't show the answer to the website.
 
-**What was checked:** `architect-review` and `architect-audit` confirmed separately at the service that a foreign `Host` could create a schedule and read the export (`llm-log/architect.md`, entries 1625 and 1626). Whether a browser lets such an attack through depends on its own protections. Nobody tried that. `reviewer-correctness` reviewed the change with about 60 raw requests and found no bypass (entry 1632). [Record](../evidence/q11-trust-boundaries/README.md).
+**What was checked:** `architect-review` and `architect-audit` confirmed separately at the service that a request with a foreign `Host` could create a schedule. One also read the list of schedules with it, the other the export (`llm-log/architect.md`, entries 1625 and 1626). Whether a browser lets such an attack through depends on its own protections. Nobody tried that. `reviewer-correctness` reviewed the change with about 60 raw requests and found no bypass (entry 1632). [Record](../evidence/q11-trust-boundaries/README.md).
 
 ### Commands and the database
 

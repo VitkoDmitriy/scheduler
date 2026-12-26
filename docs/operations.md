@@ -1,6 +1,6 @@
 # Operations
 
-For whoever runs the service. How to start it is in the [README](../README.md#quick-start), what a client needs is in the [API details](api.md).
+For whoever runs the service. How to start it is in the [README](../README.md#quick-start), what a client needs is in the [API reference](api.md).
 
 - [When the service keeps crashing](#when-the-service-keeps-crashing)
 - [Stopping, updates and outages](#stopping-updates-and-outages)
@@ -42,7 +42,7 @@ The details and the figures are in [DESIGN.md](../DESIGN.md#crash-loops-q08).
 - **This is only about development versions.** Restarts, `docker compose down` followed by `up`, and a restart of the machine keep the volume with all schedules, the history and owed work. **Only `docker compose down --volumes` deletes them.**
 - **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off. Every run without a saved result starts again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`, that of a paused schedule only after its resume, and that of a deleted one never. That isn't a failure and uses up no retry.
 - **Before planned maintenance with long commands:** pause their schedules, wait until no run in the history has the state `running` or `ended_not_saved`, stop the service, start it again and resume. Due times during the pause are skipped.
-- **When the database is away,** the service stays alive, lets running commands finish and starts nothing new. It saves the results as soon as the database is back. **If the service dies in that time, or right afterwards before a result is saved, that result is lost,** and the command runs again with the same key although it had finished. Each schedule goes on as soon as its own result is saved, not only when all are.
+- **When the database is unavailable,** the service stays alive, lets running commands finish and starts nothing new once it has noticed. It saves the results as soon as the database is back. **If the service dies in that time, or right afterwards before a result is saved, that result is lost,** and the command runs again with the same key although it had finished. Each schedule goes on as soon as its own result is saved, not only when all are.
 - **To replace an instance,** for example with a new version or on another machine: stop the old one, check with `docker compose ps --all` that its container has ended, and only then start the new one, after a change of the code with `docker compose up --build`. **Never the other way round.** If the old container can't be reached, end it or its machine first, because its commands may still be running.
 - **Run only one instance per database.** A second one started by mistake waits 10 seconds and ends with a message. **Then stop it with `docker compose stop`,** because Docker starts it again and again, and it would take over as soon as the first one is gone. This is a protection against mistakes, not support for several instances: while the database restarts or a connection breaks, both can run commands at the same time. If the first one can't reach the database but the second one can, that lasts until its commands are finished.
 
@@ -75,7 +75,9 @@ curl -i --fail-with-body -X POST http://127.0.0.1:3000/import \
 
 ## Access, health and metrics
 
-- **Anyone who can reach the port can run commands in the container.** There is no login. The port is therefore only open on the machine itself (`127.0.0.1`, port 3000 or the one in `SCHEDULER_PORT`). **Commands run in the same container, so they can always reach it.** Run only commands you trust.
+- **Anyone who can reach the port can run commands in the container.** Authentication is not implemented. The port is therefore only open on the machine itself (`127.0.0.1`, port 3000 or the one in `SCHEDULER_PORT`). **Commands run in the same container, so they can always reach it.** Run only commands you trust.
+- **Requests with a foreign `Host` or `Origin` are refused** ([rules](api.md#which-requests-are-accepted)). That is neither authentication nor complete protection in the browser. If a client of yours gets 403 with `host_not_allowed`, use an IP address or `localhost`, and from another container of the same Compose project `scheduler`. **A reverse proxy that replaces `Host` takes this protection away,** unless it checks its own public `Host` and `Origin` first. Replacing `Host` alone also doesn't make a public `Origin` match.
+- **Commands can reach the database** and can log in with the credentials in `compose.yaml`, with all rights. So a command could change the history on purpose. All guarantees assume that none does.
 - **`/healthz`** says whether the service and its database work. It says nothing about your commands.
 - **`/metrics`** has totals for Prometheus, for example how many attempts failed, how many runs wait for a place, and how old the oldest interrupted run is. A failed attempt can still succeed as a retry, and one that reached its time limit has a number of its own. The counters start at 0 with each start of the service and can miss a rare event. **The history is exact,** apart from [the number of skipped due times](#history-and-output) in one rare case. Which schedule is blocked, and why, is in `GET /schedules`.
 

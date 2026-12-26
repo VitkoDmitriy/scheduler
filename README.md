@@ -1,55 +1,103 @@
 # Scheduler
 
-A service that runs shell commands on a cron expression or an interval, and keeps a record of every run. You register commands over HTTP, PostgreSQL holds the state, and everything starts with Docker Compose.
+A single-instance scheduling service. Register shell commands over HTTP with a cron expression or a fixed interval; the service runs them when they are due and keeps a durable history of every run, including runs cut short by a crash.
 
-**The guarantee is at-least-once.** Every due time that the service has accepted is run until one attempt is completed and its result is saved. If the service dies in the middle of a run, the run starts again after the restart, with the same key. So a command can run twice, and it can recognize that by the key. A pause holds accepted work back, a deletion ends it, and so does a command that can never be launched.
+**Stack:** TypeScript (strict), Node.js 24, Fastify, PostgreSQL 17, Docker Compose. Cron expressions are parsed by [Croner](https://github.com/Hexagon/croner).
 
-**Whoever can reach the API can run commands in the container.** There is no login, so the port is only open on the machine itself.
+[Guarantee](#execution-guarantee) · [Quick start](#quick-start) · [Recovery demo](#recovery-demo) · [Tests](#tests) · [API](#the-api) · [Writing commands](#writing-commands) · [Security](#security-model) · [Limitations](#what-i-did-not-finish) · [Documentation](#documentation)
 
-| When this happens | The service does this |
+## Execution guarantee
+
+**Execution is at-least-once.** Once the service has accepted a due time, it keeps starting attempts until one completes and its result is saved. If the service dies during a run, that run starts again after the restart. A command can therefore run more than once. Every attempt for the same due time of a schedule receives the same idempotency key, so that a repeat can be recognized.
+
+*Completes* means that the command ended, successfully or not. Three things suspend or end the guarantee for accepted work: pausing the schedule holds the work back until it is resumed, deleting the schedule ends the obligation, and so does a command that can never be launched.
+
+| Event | Behavior |
 |---|---|
-| It is killed while a command runs | The attempt is recorded as interrupted, and the same due time gets a new one |
-| It was down for several due times | First it finishes what it had accepted before. Of the missed due times only the latest one runs, and the others are recorded as skipped |
-| A command fails, and that is saved | It is repeated only if the schedule asks for retries |
-| A command takes longer than its period | Its next run waits, because runs of a schedule never overlap. Then only the latest due time runs |
-| The database is away | Once it notices, nothing new starts. Running commands finish, and their results are kept in memory until the database is back. If the service dies before that, these commands run again |
+| The service is killed while a command runs | After the restart, the attempt is recorded as interrupted, and the same due time gets a new attempt |
+| The service was down for several due times | Previously accepted work is finished first. Of the missed due times, only the latest one runs; the others are recorded as skipped |
+| A command fails and the failure is saved | It is retried only if the schedule has retries configured |
+| A command runs longer than its period | Runs of one schedule never overlap. The next run waits, and then only the latest due time runs |
+| Database unavailable | Once the service detects the outage, it starts nothing new. Running commands finish, and their results are held in memory until they can be saved. If the service dies before that, even just after the database is back, those commands run again |
 
-All of this assumes one running instance. The reasons and the exact limits are in [DESIGN.md](DESIGN.md).
+All of this assumes one running instance, stored data that survives, trusted commands and a database that nothing else modifies. [DESIGN.md](DESIGN.md) explains the reasoning and the exact limits.
+
+**To verify it,** follow the [recovery demo](#recovery-demo) or run the [kill test](#tests) with `npm run test:kill`.
 
 ## Quick start
 
-You need Docker with Compose.
+**Prerequisites:** Docker with Compose, `curl` and a shell such as `bash` or `zsh` with the usual tools (`grep`, `cut`, `head`, `seq`). Run all commands from the repository root, in the same terminal session.
+
+1. Start the service, and wait up to about a minute for it to become ready:
+
+   ```sh
+   export SCHEDULER_PORT=3000
+   URL="http://127.0.0.1:$SCHEDULER_PORT"
+   docker compose up -d
+   curl -sf --max-time 2 --retry 60 --retry-delay 1 --retry-max-time 60 \
+     --retry-all-errors "$URL/healthz"
+   ```
+
+   The expected response is `{"status":"ok"}`. If port 3000 is in use, choose another value for `SCHEDULER_PORT`.
+
+2. Create a schedule that runs every 15 seconds, and keep its ID:
+
+   ```sh
+   ID=$(curl -s "$URL/schedules" \
+     -H 'Content-Type: application/json' \
+     --data-binary '{"name":"report","command":"echo \"report for $SCHEDULER_DUE_TIME\"; sleep 8","intervalSeconds":15}' \
+     | grep -o '"id":"[^"]*"' | cut -d '"' -f 4)
+   echo "$ID"
+   ```
+
+3. After about 25 seconds, the first run has normally completed. Read the history:
+
+   ```sh
+   curl -s "$URL/schedules/$ID/history"
+   ```
+
+**Troubleshooting:** if the wait ends without a response, the service is not ready. These commands show why:
 
 ```sh
-docker compose up -d
-until curl -sf http://127.0.0.1:3000/healthz; do sleep 1; done
+curl -i --max-time 2 "$URL/healthz"
+docker compose ps --all
+docker compose logs --tail 50 scheduler db
 ```
 
-If port 3000 is taken, put `SCHEDULER_PORT=3100` or another one before each command of Docker, and use it in the addresses. Then create a schedule that runs every 15 seconds:
+`503` means that the service is running but still waiting, and the error code names the reason, for example `database_unavailable`. If there is no response at all, check that both containers are running. A container in the state `Created` was never started: if another program is using the port, only the output of `docker compose up -d` says so. Choose another `SCHEDULER_PORT` and start again from step 1.
 
-```sh
-curl -X POST http://127.0.0.1:3000/schedules \
-  -H 'Content-Type: application/json' \
-  --data-binary '{"name":"report","command":"echo \"report for $SCHEDULER_DUE_TIME\"; sleep 8","intervalSeconds":15}'
-```
+**Shutdown:** `docker compose down` stops everything and keeps the data. `docker compose down --volumes` also **deletes all schedules, their history and the files in `/data`.**
 
-The answer contains its `id`. After about 25 seconds, the first run is in the history:
+## Recovery demo
 
-```sh
-curl http://127.0.0.1:3000/schedules/<id>/history
-```
+This kills the service while a command is running, and shows that the run is recovered. It continues from the quick start.
 
-`docker compose logs -f scheduler` shows the log. `docker compose down` stops everything and keeps the data, `docker compose down --volumes` also deletes the data.
+1. Wait until the command is running, note its due time, then kill the service and start it again:
 
-## See it recover from a kill
+   ```sh
+   DUE_AT=
+   for i in $(seq 60); do
+     RUN=$(curl -s "$URL/schedules/$ID/history?limit=1")
+     if echo "$RUN" | grep -q '"state":"running"'; then
+       DUE_AT=$(echo "$RUN" | grep -o '"dueAt":"[^"]*"' | head -n 1 | cut -d '"' -f 4)
+       break
+     fi
+     sleep 0.5
+   done
+   echo "Running: ${DUE_AT:-nothing}"
+   [ -n "$DUE_AT" ] && docker compose kill scheduler && docker compose up -d
+   ```
 
-Kill the service while the command from above is running, and start it again. The command runs from second 15 to 23 after the creation, and again every 15 seconds:
+   If it prints `Running: nothing`, nothing was killed. Check that `echo "$ID"` shows the ID from the quick start.
 
-```sh
-docker compose kill scheduler && docker compose up -d
-```
+2. After about 15 seconds, read the history and the output of the second attempt. The history can already contain newer runs as well:
 
-This is a real answer of `GET /schedules/<id>/history`. The service was killed 2 seconds after the first start, and the example leaves out some fields:
+   ```sh
+   curl -s "$URL/schedules/$ID/history"
+   curl -s "$URL/schedules/$ID/history/$DUE_AT/attempts/2/output"
+   ```
+
+This is an actual response from such a run, in which the service was killed about 2 seconds after the first start. Some fields are omitted:
 
 ```json
 {
@@ -84,57 +132,67 @@ This is a real answer of `GET /schedules/<id>/history`. The service was killed 2
 }
 ```
 
-One due time, two attempts, and both are visible. What the second one has printed is at `/schedules/<id>/history/<dueAt>/attempts/2/output`, with the `dueAt` of the run that was interrupted. Here it is `report for 2026-12-26T09:30:27.706Z`. The second attempt got the original due time, although it started later.
+One due time has two attempts, and both are visible. The output of the second attempt is `report for 2026-12-26T09:30:27.706Z`: it received the original due time, although it started later.
 
 ## Tests
 
-You need Docker, and Node.js 24 or newer. Run `npm ci` first, and stop a running installation, because both would share limits of the machine.
+**Prerequisites:** Docker, and Node.js 24 or newer. Run `npm ci` first. Stop a running installation with `docker compose down`, because it shares machine-wide limits with the tests.
 
-| Command | What it does | Took |
+| Command | Purpose | Duration |
 |---|---|---|
 | **`npm run test:kill`** | **The kill test** | 4.5 min |
-| `npm run test:kill:defect` | Builds seven deliberate defects into copies of the service, and shows that the kill test catches each one | 3.5 min |
-| `npm run test:all` | All tests, including both above | 15 min |
-| `npm run check` and `npm test` | Format, types and build, and the unit tests | Seconds |
+| `npm run test:kill:defect` | Builds seven deliberate defects into copies of the service and verifies that the kill test catches each one | 3.5 min |
+| `npm run test:all` | All required tests, including both of the above | 15 min |
+| `npm run check` and `npm test` | Formatting, type check and build; unit tests | Seconds |
 | `npm run chaos -- --seconds 60 --seed 123` | Kills the service, stops the database and changes schedules at random. Not part of `test:all` | About 1.5 min |
 
-The times are from one complete run on a Mac with Docker Desktop. A slower machine needs longer.
+Durations are approximate, from an earlier run on a Mac with Docker Desktop. Slower machines need longer.
 
-**What [the kill test](test/kill/kill.test.ts) shows:** a run that is killed twice is completed at its third attempt, always with the same key. A run whose success is visible never starts again, and the schedule goes on with its next due times. A second test kills the service 20 times at random moments and then checks that every start belongs to an attempt in the history. Work that gets lost before it is started or shown anywhere is not noticed by this one, but by other tests. **The judge is a file that only the commands write,** so a wrong history can't hide a broken promise.
+**What [the kill test](test/kill/kill.test.ts) verifies:**
 
-- A fixed test that says `inconclusive` fails. The situation that it wanted to check did not come about, usually because the machine was too slow.
-- One limit only gives a warning: 17 seconds for a healthy command while another one keeps crashing the service. [Why](DESIGN.md#crash-loops-q08).
-- The chaos mode ends with `PASS` (exit code 0), `FAIL` (1), `ERROR` (2) or `INCONCLUSIVE` (3), which is only a warning on GitHub. [What they mean](docs/decisions/q13-failure-checks.md#what-we-will-do).
+- A run that is killed twice completes on its third attempt, always with the same key.
+- After its success is visible, that run does not start again while the test watches, and the schedule continues with its next due times.
+- After 20 kills at random moments, every start belongs to an attempt in the history. This part cannot detect work that is lost before it is started or shown anywhere. Other tests cover specific cases of that.
 
-[GitHub](.github/workflows/ci.yml) runs all of this on every push, with the parts side by side and the chaos mode with seed 1.
+**The evidence is a file that only the commands write.** The test compares the history with it, so the service's own history is never the only proof that a command ran.
+
+**Reading the results:**
+
+- A fixed test that reports `inconclusive` fails. The situation it was meant to check did not occur, usually because the machine was too slow.
+- One limit only produces a warning: 17 seconds for a healthy command while another one keeps crashing the service ([rationale](DESIGN.md#crash-loops-q08)).
+- Chaos mode ends with `PASS` (exit code 0), `FAIL` (1), `ERROR` (2) or `INCONCLUSIVE` (3). On GitHub, `INCONCLUSIVE` is only a warning ([definitions](docs/decisions/q13-failure-checks.md#what-we-will-do)).
+
+[GitHub Actions](.github/workflows/ci.yml) runs all of this on every push, in parallel jobs, with chaos mode fixed to seed 1.
 
 ## The API
 
-Requests and answers are JSON, except `/metrics`, which is text for Prometheus. All times are in UTC. A body can have up to 1 MiB. Requests without a body, such as a pause, must not have the header `Content-Type: application/json`.
+Requests and responses are JSON, except for `/metrics`, which uses the Prometheus text format. All timestamps are in UTC. Request bodies are limited to 1 MiB. Requests without a body, such as a pause, must not send `Content-Type: application/json`.
 
-| Request | What it does |
+| Request | Purpose |
 |---|---|
-| `POST /schedules` | Creates a schedule, see below. Status 201 |
-| `GET /schedules` | All schedules that aren't deleted |
-| `GET /schedules/<id>` | One schedule, also a deleted one |
-| `POST /schedules/<id>/pause`, `POST /schedules/<id>/resume` | [Pause and resume](docs/api.md#pause-resume-and-delete) |
-| `DELETE /schedules/<id>` | Deletes it for good. Its history stays |
-| `GET /schedules/<id>/history` | Runs and skipped due times, newest first. `?limit=` from 1 to 100, 20 by default. For older ones, pass on `nextCursor` as `?cursor=` until it is `null` |
-| `GET /schedules/<id>/history/<dueAt>/attempts/<number>/output` | The end of the output of one attempt. `dueAt` and `number` as the history shows them |
-| `GET /export`, `POST /import` | [Export and import](docs/operations.md#export-and-import) |
-| `GET /healthz`, `GET /metrics` | [Health and metrics](docs/operations.md#access-health-and-metrics) |
+| `POST /schedules` | Create a schedule ([fields](#creating-a-schedule)). Responds with 201 |
+| `GET /schedules` | List all schedules that are not deleted |
+| `GET /schedules/{id}` | Read one schedule, including a deleted one |
+| `POST /schedules/{id}/pause`<br>`POST /schedules/{id}/resume` | [Pause or resume](docs/api.md#pause-resume-and-delete) |
+| `DELETE /schedules/{id}` | Delete permanently. The history is retained |
+| `GET /schedules/{id}/history` | Runs and skipped due times, newest first. `limit` is 1 to 100, 20 by default. For older entries, pass `nextCursor` as `cursor` until it is `null` |
+| `GET /schedules/{id}/history/{dueAt}/attempts/{number}/output` | The end of the output of one attempt, with `dueAt` and `number` as shown in the history |
+| `GET /export`<br>`POST /import` | [Export and import](docs/operations.md#export-and-import) |
+| `GET /healthz`<br>`GET /metrics` | [Health and metrics](docs/operations.md#access-health-and-metrics) |
 
-**A new schedule** needs `command` and exactly one of `intervalSeconds` and `cron`. Unknown fields are refused.
+### Creating a schedule
 
-| Field | Value | If it is missing |
+A schedule requires `command` and exactly one of `intervalSeconds` and `cron`. Unknown fields are rejected.
+
+| Field | Accepted values | Default |
 |---|---|---|
 | `command` | Text for `/bin/sh`, not blank | Required |
-| `intervalSeconds` | 1 to 1,000,000,000 | |
-| `cron` | [Five fields](docs/api.md#when-a-schedule-is-due) | |
-| `timezone` | `UTC` or a name such as `Europe/Berlin`, for `cron`. An interval accepts it too, but it has no effect | `UTC` |
-| `name` | Any text without NUL characters, only to be shown | None |
-| `env` | Variables for the command, for example `{"REGION":"eu"}`. The values are text. Names have ASCII letters, digits and `_`, and don't begin with a digit. Those that begin with `SCHEDULER_` belong to the service | `{}` |
-| `workingDirectory` | An absolute path in the container | `null`. The command then runs in `/data` |
+| `intervalSeconds` | 1 to 1,000,000,000 | – |
+| `cron` | [Five numeric fields](docs/api.md#when-a-schedule-is-due) | – |
+| `timezone` | `UTC` or a name such as `Europe/Berlin`. Applies to `cron`; accepted for an interval, but without effect | `UTC` |
+| `name` | Any text without NUL characters, for display only | None |
+| `env` | Environment variables, for example `{"REGION":"eu"}`. Values are strings. Names consist of ASCII letters, digits and `_`, and do not start with a digit. The prefix `SCHEDULER_` is reserved | `{}` |
+| `workingDirectory` | An absolute path in the container | `/data`. Leave the field out; it is then shown as `null` |
 | `retries` | 0 to 5 | 0 |
 | `timeLimitSeconds` | 1 to 86,400 | 3,600 |
 
@@ -151,44 +209,76 @@ For example, every weekday at 02:30 in Berlin, with two retries:
 }
 ```
 
-**Errors** look like `{"error":{"code":"invalid_request","message":"...","field":"cron"}}`. After `503` with `database_unavailable` it is unknown whether the change was saved, so repeat the request. For a creation or an import, send a header `Idempotency-Key` from the beginning. Then a repeat creates nothing twice.
+### Errors and safe retries
 
-The [API details](docs/api.md) have all states of a run, all error codes, safe repeats, the rules for cron and clock changes, retries, and pause and resume.
+Errors have the form `{"error":{"code":"invalid_request","message":"...","field":"cron"}}`. Clients should rely on `code`, not on the text.
 
-## Writing a command
+**After `503` with `database_unavailable`, or when no response arrives, it is unknown whether the change was saved.** A creation or an import is safe to repeat only if the first request already had an `Idempotency-Key` header. Use a new key for each intended change, and repeat the request with **the same key and an identical body**:
 
-- **Its key and due time** are in `SCHEDULER_IDEMPOTENCY_KEY` and `SCHEDULER_DUE_TIME`, the same for each attempt. If a repeat would do harm, use the key to recognize it. Use the due time instead of the clock, because a run can start late.
-- **It runs in the container of the service,** in a shell, as a user of its own without special rights. Files go to `/data`, which all commands share.
-- **Programs:** the image is `node:24-bookworm-slim`, with a shell, the usual tools of Debian, Perl and Node.js, but without `curl`, `git` or Python. Add what you need to the [Dockerfile](Dockerfile), or put it into `/data`.
-- **It ends after an hour,** unless the schedule has another `timeLimitSeconds`. The service then kills it. When it ends, everything that it has left in the background is ended too. If that doesn't work, the schedule is shown as blocked, and its next run waits.
+```sh
+BODY='{"name":"cleanup","command":"echo done","intervalSeconds":3600}'
+curl -i "$URL/schedules" \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: create-cleanup-1' \
+  --data-binary "$BODY"
+```
 
-[More about this](docs/api.md#what-a-command-can-rely-on).
+Repeating this request creates nothing new and returns the original response. Without the header, a repeat can create a second schedule. Pause, resume and delete need no key, but repeat a pause or a resume only if you still want that state: it also undoes what someone else has sent in the meantime. [Details](docs/api.md#creating-a-schedule-safely)
+
+The [API reference](docs/api.md) covers all run states, error codes, the rules for cron and clock changes, retries, and pause and resume.
+
+## Writing commands
+
+- **Idempotency key and due time** are in `SCHEDULER_IDEMPOTENCY_KEY` and `SCHEDULER_DUE_TIME`, and are the same for every attempt of the same run. If a repeat would do harm, use the key to detect it. Use the due time instead of the current time, because a run can start late.
+- **Environment:** commands run in the service's container, in a shell, each schedule under its own unprivileged user. Files belong in `/data`, which all commands share.
+- **Available programs:** the image is `node:24-bookworm-slim`, with a shell, the usual Debian tools, Perl and Node.js, but without `curl`, `git` or Python. Add what you need to the [Dockerfile](Dockerfile), or place it in `/data`.
+- **Time limit:** an attempt is killed after one hour, unless the schedule sets `timeLimitSeconds`.
+- **Background processes:** when a command ends, all processes it left behind are ended too. If that fails, the schedule is reported as blocked, and its next run waits.
+
+See [what a command can rely on](docs/api.md#what-a-command-can-rely-on).
+
+## Security model
+
+**Authentication is not implemented. Whoever can reach the API can run commands in the container.** Callers and commands are trusted.
+
+- **Network:** the port is published only on `127.0.0.1` of the host.
+- **Requests from websites:** the API accepts only IP addresses, `localhost`, `host.docker.internal` and `scheduler` as `Host`, and rejects requests whose `Origin` does not match it ([rules](docs/api.md#which-requests-are-accepted)). This mitigates DNS rebinding and cross-site requests that would change something. It is neither authentication nor complete protection in the browser: a cross-site `GET` without `Origin` is still answered, and any local program can use the API.
+- **Commands can modify the database.** They can reach PostgreSQL, and its credentials are in `compose.yaml`, so a command could deliberately change the execution history. The guarantee assumes that none does. Run only commands you trust.
 
 ## What I did not finish
 
-Every function that the assignment asks for is there. These limits remain:
+All functionality requested in the assignment is implemented. These limitations remain:
 
-- **A healthy command can starve while another one keeps crashing the service.** Only an operator can end that. [How](docs/operations.md#when-the-service-keeps-crashing).
-- **With very many schedules, the start takes longer.** Until it has recovered, the service answers with 503. With 29,999 schedules, the most that are possible, that took 9 seconds with a quarter of a processor, and 52 seconds with a tenth each for service and database. Saving all interruptions still has to fit into 5 seconds. The slowest case measured took 4.1. [Measurements](docs/evidence/q14-many-schedules/README.md).
-- **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while. The old one can even still start a command until it notices the loss, in rare cases one that has already succeeded. It starts nothing more once its last proof of ownership is 2 seconds old, unless its process or the machine is suspended at the wrong moment. With only one, losing the lock unnoticed for a moment repeats nothing.
-- **There is no login, and nothing deletes old history.** Both were left out on purpose.
-- **Commands share memory, processor, disk and network.** One can slow down or harm the others.
-- **Long commands were never tested in a crash loop.** The tests use commands of up to 10 seconds, for hours there are only calculations.
-- **Tested on one Mac with Docker Desktop, and on native Linux only by the [CI](.github/workflows/ci.yml) of this repository.** Not with rootless Docker, remapped users or SELinux.
-
-**What I would do next,** in this order: a login, before several people use the service. A limit for the age of the history. A memory limit for each command, so that one can't use up the memory of all. More details are in [DESIGN.md](DESIGN.md#known-limits).
-
-## More documentation
-
-| Document | For |
+| Limitation | Details |
 |---|---|
-| [DESIGN.md](DESIGN.md) | The guarantee, every decision with its reasons, dropped designs, and where to find what in the code |
-| [API details](docs/api.md) | Whoever writes a client or a command |
-| [Operations](docs/operations.md) | Crash loops, outages, updates, moving schedules, metrics, disk space |
-| [GLOSSARY.md](GLOSSARY.md) | Words with a fixed meaning |
-| [Decisions](docs/decisions/), [evidence](docs/evidence/README.md) | The full reasoning, experiments and measurements |
-| [llm-log/](llm-log/commits.md) | All prompts, and which commit came out of each |
+| **A healthy command can starve during a crash loop** | While another command keeps crashing the service, it can take an operator to end this. [What to do](docs/operations.md#when-the-service-keeps-crashing) |
+| **Slower startup at large scale** | The service responds with 503 until recovery is complete. With 29,999 schedules, the maximum, that took, for example, 9 seconds with a quarter of a processor, and 52 seconds with a tenth each for service and database. Recording all interruptions must also fit into one 5-second transaction; the slowest case measured took 4.1 seconds. [Measurements](docs/evidence/q14-many-schedules/README.md) |
+| **Single instance only** | If a second instance takes over by mistake, commands of both can overlap for a while. Until the old one notices the loss, it can even start another command, in rare cases one that has already succeeded. It starts nothing once its last proof of ownership is 2 seconds old, unless its process or the machine is suspended at the wrong moment. With a single instance, briefly losing the lock unnoticed repeats nothing. [Details](docs/decisions/q08-2-stopping-and-outages.md#how-long-a-proof-of-ownership-counts) |
+| **No authentication, no history expiry** | Anyone with access to the port has full control. The history is kept indefinitely and grows without limit. Both were left out on purpose |
+| **Limited isolation between commands** | Each schedule has its own system user, but all share memory, processor, disk, network and access to the database. One command can slow down or harm the others |
+| **Long commands untested in a crash loop** | The crash-loop tests use commands of up to 10 seconds. For commands that run for hours, there are only calculations |
+| **Limited platform coverage** | Tested on one Mac with Docker Desktop, and on native Linux only by [CI](.github/workflows/ci.yml). Not tested with rootless Docker, remapped users or SELinux |
 
-## Work of others
+**What I would do next,** in this order:
 
-Older commits contain a small program for Linux with parts of the GNU C Library, which is under the GNU Lesser General Public License. It belonged to one experiment. The current version and the service don't contain it. [Notice, license, and how to get the source](docs/evidence/q08-crash-loop/measured/results/memory/glibc-notice/README.md).
+1. Authentication, before several people use the service.
+2. History retention: an age limit for old entries.
+3. A memory limit per command, so that one cannot exhaust the memory of all.
+4. A database account with least privileges, and stronger isolation of commands.
+
+[DESIGN.md](DESIGN.md#known-limits) describes further limits.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [DESIGN.md](DESIGN.md) | Architecture, the guarantee and its cost, every decision with its rationale, rejected designs, and a map of the code |
+| [API reference](docs/api.md) | Details for writing clients and commands |
+| [Operations](docs/operations.md) | Crash loops, outages, updates, moving schedules, metrics, disk usage |
+| [Working with AI](llm-log/README.md) | How this project was built with AI agents: selected decisions, the logs, and the [index](llm-log/commits.md) from prompts to commits |
+| [Decisions](docs/decisions/) and [evidence](docs/evidence/README.md) | The full reasoning, experiments and measurements |
+| [Glossary](GLOSSARY.md) | Terminology |
+
+## Third-party notices
+
+Older commits contain a small Linux program that includes parts of the GNU C Library, licensed under the GNU Lesser General Public License. It belonged to one experiment, and neither the current version nor the service contains it. [Notice, license and how to obtain the source](docs/evidence/q08-crash-loop/measured/results/memory/glibc-notice/README.md).
