@@ -27,6 +27,10 @@ const readLines = async (project: ComposeProject, ledger: string): Promise<Line[
   }));
 const countStarts = async (project: ComposeProject, ledger: string): Promise<number> =>
   (await readLines(project, ledger)).filter(({ event }) => event === 'start').length;
+const readStartsOf = async (project: ComposeProject, ledger: string, { dueAt }: Json) =>
+  (await readLines(project, ledger)).filter(
+    ({ event, dueTime }) => event === 'start' && dueTime === dueAt,
+  );
 /** Works until the test gives the sign with this name. */
 const untilSign = (name: string) => `until [ -e /data/${name} ]; do sleep 0.05; done`;
 const waitForLines = (project: ComposeProject, ledger: string, count: number) =>
@@ -256,8 +260,10 @@ describe('one owner of the database', { concurrency: true }, () => {
         return (await countStarts(project, 'lost-short')) >= startsBefore + 2;
       });
       await waitUntil('the result', async () => hasEnded(await readOldest(project, long.id)));
-      assert.deepEqual(states(await readOldest(project, long.id)), ['succeeded']);
-      assert.equal(await countStarts(project, 'lost-long'), 1);
+      const saved = await readOldest(project, long.id);
+      assert.deepEqual(states(saved), ['succeeded']);
+      // The next due time can have come meanwhile, so only this one counts.
+      assert.equal((await readStartsOf(project, 'lost-long', saved)).length, 1);
       const { schedules } = (await project.get('/schedules')).body;
       assert.ok(schedules.every(({ name, state }: Json) => name === null && state === 'active'));
       assert.equal(await project.serviceStart(), started, 'without a restart');
@@ -362,8 +368,9 @@ describe('one owner of the database', { concurrency: true }, () => {
       await project.waitForHealth(200);
 
       await waitUntil('the end', async () => hasEnded(await readOldest(project, id)));
-      assert.deepEqual(states(await readOldest(project, id)), ['interrupted', 'succeeded']);
-      const starts = (await readLines(project, 'taken')).filter(({ event }) => event === 'start');
+      const repeated = await readOldest(project, id);
+      assert.deepEqual(states(repeated), ['interrupted', 'succeeded']);
+      const starts = await readStartsOf(project, 'taken', repeated);
       assert.equal(starts.length, 2);
       assert.equal(starts[0]?.key, starts[1]?.key);
       assert.match(await readLog(project), /has taken over this database/);
