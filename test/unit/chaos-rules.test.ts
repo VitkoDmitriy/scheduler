@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Ledgers, type LedgerLine } from '../chaos/ledgers.ts';
-import { Violation } from '../chaos/results.ts';
-import { judgeChange, judgeSchedule, type Judged } from '../chaos/rules.ts';
+import { cleanUpAfter, Violation, type Outcome } from '../chaos/results.ts';
+import { judgeChange, judgeHistory, judgeStarts, judgeState, type Judged } from '../chaos/rules.ts';
 import type { ComposeProject, Json } from '../integration/compose-project.ts';
 
 // The chaos mode has to notice a broken promise. Here it gets histories and ledgers that are wrong.
@@ -54,13 +54,19 @@ function goodRun() {
     ],
     now: CREATED + 55_000,
     unclear: [] as string[],
+    seen: new Set<string>(),
   };
+}
+
+function judge(run: Judged): void {
+  judgeHistory(run);
+  judgeStarts(run);
 }
 
 function brokenRule(change: (run: ReturnType<typeof goodRun>) => void): string | undefined {
   const run = goodRun();
   change(run);
-  return ruleOf(() => judgeSchedule(run satisfies Judged));
+  return ruleOf(() => judge(run));
 }
 
 function ruleOf(judge: () => void): string | undefined {
@@ -84,6 +90,8 @@ describe('the rules of the chaos mode for a history', () => {
   const DUE_TIMES = 'every past due time exactly once';
   const ONE_TO_ONE = 'starts and attempts one to one';
   const OWED = 'an owed retry or recovery comes';
+  const KIND = 'only a retry after a failure, and a recovery after an interruption';
+  const USED_UP = 'nothing after the last allowed failure';
   const cases: [string, string, Parameters<typeof brokenRule>[0]][] = [
     ['a gap is missing', DUE_TIMES, ({ entries }) => entries.splice(1, 1)],
     ['a gap counts too few', DUE_TIMES, ({ entries }) => (entries[1].dueTimes = 1)],
@@ -99,7 +107,10 @@ describe('the rules of the chaos mode for a history', () => {
     [
       'it was not started, but did run',
       ONE_TO_ONE,
-      ({ entries }) => (entries[0].attempts[1].state = 'not_started'),
+      ({ entries }) => {
+        entries[0].attempts[1].state = 'not_started';
+        entries[0].state = 'not_started';
+      },
     ],
     [
       'a failure is shown as a success',
@@ -109,17 +120,35 @@ describe('the rules of the chaos mode for a history', () => {
     [
       'a retry comes too early',
       'a retry at least 10 s after the failure',
-      ({ entries, lines }) => {
-        entries[2].attempts[1].startedAt = at(20.9);
-        lines[2] = line('start', 'b', 20.99, 10);
-      },
+      // The line can come much later than the start itself.
+      ({ entries }) => (entries[2].attempts[1].startedAt = at(20.95)),
+    ],
+    [
+      'an early retry is called a recovery',
+      KIND,
+      ({ entries }) =>
+        Object.assign(entries[2].attempts[1], { kind: 'recovery', startedAt: at(15) }),
+    ],
+    [
+      'a recovery is called a retry',
+      KIND,
+      ({ entries }) => (entries[0].attempts[1].kind = 'retry'),
     ],
     [
       'one retry too many',
-      'at most retries + 1 failures',
+      USED_UP,
       ({ entries, lines }) => {
         entries[2].attempts.push(attempt(3, 'retry', 'failed', 33, 34));
         lines.push(line('start', 'e', 33.1, 10), line('failed', 'e', 34, 10));
+      },
+    ],
+    [
+      'one retry too many, and it succeeds',
+      USED_UP,
+      ({ entries, lines }) => {
+        entries[2].attempts.push(attempt(3, 'retry', 'succeeded', 33, 34));
+        entries[2].state = 'succeeded';
+        lines.push(line('start', 'e', 33.1, 10), line('ok', 'e', 34, 10));
       },
     ],
     [
@@ -141,7 +170,7 @@ describe('the rules of the chaos mode for a history', () => {
     ],
     [
       'again after a success',
-      'nothing after a success',
+      KIND,
       ({ entries, lines }) => {
         entries[0].attempts.push(attempt(3, 'recovery', 'succeeded', 45, 46));
         lines.push(line('start', 'e', 45.1, 40), line('ok', 'e', 46, 40));
@@ -151,6 +180,11 @@ describe('the rules of the chaos mode for a history', () => {
       'an old one is still open',
       'one occurrence after the other',
       ({ entries }) => (entries[2].state = 'waiting'),
+    ],
+    [
+      'it has succeeded, but stays open',
+      'an occurrence ends with its last attempt',
+      ({ entries }) => (entries[0].state = 'waiting'),
     ],
   ];
   for (const [what, rule, change] of cases) {
@@ -162,6 +196,7 @@ describe('the rules of the chaos mode for a history', () => {
       run.entries[0].attempts[1] = {
         ...attempt(2, 'recovery', 'failed', 42, 44),
         reason: 'time_limit',
+        timeLimit: { reached: true },
       };
       run.entries[0].state = 'waiting';
       run.lines.splice(5, 2);
@@ -170,7 +205,7 @@ describe('the rules of the chaos mode for a history', () => {
     test('proves nothing, and is told', () => {
       const run = goodRun();
       withoutLine(run);
-      judgeSchedule(run);
+      judge(run);
       assert.equal(run.unclear.length, 1);
       assert.match(run.unclear[0] ?? '', /attempt 2, failed, 0 starts/);
     });
@@ -179,7 +214,16 @@ describe('the rules of the chaos mode for a history', () => {
       const others: [string, Parameters<typeof brokenRule>[0]][] = [
         [DUE_TIMES, ({ entries }) => entries.splice(1, 1)],
         [ONE_TO_ONE, ({ lines }) => lines.push(line('start', 'e', 30, 30))],
-        ['nothing after a success', ({ entries }) => (entries[0].attempts[0].state = 'succeeded')],
+        [KIND, ({ entries }) => (entries[0].attempts[0].state = 'succeeded')],
+        // Its own last allowed failure, and still another start.
+        [
+          USED_UP,
+          ({ schedule, entries }) => {
+            schedule.retries = 0;
+            entries.splice(2, 1, occurrence(10, 'failed', [attempt(1, 'first', 'failed', 10, 11)]));
+            entries[0].attempts.push(attempt(3, 'retry', 'succeeded', 54, 55));
+          },
+        ],
       ];
       for (const [rule, change] of others) {
         const broken = brokenRule((run) => {
@@ -190,6 +234,62 @@ describe('the rules of the chaos mode for a history', () => {
         assert.equal(broken, rule);
       }
     });
+  });
+});
+
+describe('what a run has seen', () => {
+  test('a signal that nobody has noted leaves the cause open', () => {
+    // The helper that ends a command at its limit can report too late.
+    const run = goodRun();
+    const [first] = run.entries[2].attempts;
+    Object.assign(first, { reason: 'signal', timeLimit: { reached: true } });
+    run.lines.splice(1, 1);
+    judge(run);
+    assert.equal(run.unclear.length, 1);
+    assert.match(run.unclear[0] ?? '', /attempt 1, failed, 1 starts: nobody has noted/);
+  });
+
+  test('a signal is wrong if the command has noted another end', () => {
+    const change = ({ entries }: ReturnType<typeof goodRun>) =>
+      (entries[2].attempts[0].reason = 'signal');
+    assert.equal(brokenRule(change), 'the result is the one of the command');
+  });
+
+  test('a retry counts only with its start', () => {
+    const run = goodRun();
+    judge(run);
+    assert.deepEqual([...run.seen].sort(), ['failed command', 'interruption', 'retry']);
+
+    const without = goodRun();
+    without.entries[2].attempts = [
+      attempt(1, 'first', 'failed', 10, 11),
+      attempt(2, 'retry', 'interrupted', 21),
+      attempt(3, 'recovery', 'succeeded', 23, 24),
+    ];
+    without.entries[2].state = 'succeeded';
+    without.lines.splice(2, 2, line('start', 'b', 23.1, 10), line('ok', 'b', 24, 10));
+    judge(without);
+    assert.equal(without.seen.has('retry'), false);
+  });
+
+  test('a change that is confirmed has to be there', () => {
+    const wanted = { id: 'a', name: 'one', state: 'deleted' };
+    const shown = (answer: Json) => ruleOf(() => judgeState(wanted, answer));
+    assert.equal(shown({ id: 'a', state: 'deleted' }), undefined);
+    for (const answer of [{ id: 'a', state: 'paused' }, { id: 'b', state: 'deleted' }, undefined]) {
+      assert.equal(shown(answer), 'a confirmed change has happened');
+    }
+  });
+
+  test('stays proven if the clean-up fails', async () => {
+    const after = async (outcome: Outcome) => {
+      const cleanUp = () => Promise.reject(new Error('no Docker'));
+      return cleanUpAfter({ outcome, reason: 'before' }, cleanUp);
+    };
+    const reason = 'before, but the clean-up failed: Error: no Docker';
+    assert.deepEqual(await after('FAIL'), { outcome: 'FAIL', reason });
+    assert.deepEqual(await after('PASS'), { outcome: 'ERROR', reason });
+    assert.deepEqual(await after('INCONCLUSIVE'), { outcome: 'ERROR', reason });
   });
 });
 

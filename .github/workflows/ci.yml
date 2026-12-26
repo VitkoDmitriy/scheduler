@@ -43,9 +43,11 @@ jobs:
           failed=()
           for script in $SCRIPTS; do
             code=0
-            npm run "$script" $ARGUMENTS 2>&1 | tee "test-evidence/${script//:/-}.log" || code=$?
-            # The chaos mode could not judge something. It has printed a warning with the reason.
-            if [ "$script $code" = "chaos 3" ]; then code=0; fi
+            log="test-evidence/${script//:/-}.log"
+            npm run "$script" $ARGUMENTS 2>&1 | tee "$log" || code=$?
+            # The chaos mode could not judge something. Then it also says so in a warning.
+            if [ "$script $code" = "chaos 3" ] &&
+              grep -q '^::warning title=Chaos mode::inconclusive' "$log"; then code=0; fi
             if [ $code != 0 ]; then failed+=("$script"); fi
           done
           if grep -q '^::warning' test-evidence/*.log; then echo "warned=true" >> "$GITHUB_OUTPUT"; fi

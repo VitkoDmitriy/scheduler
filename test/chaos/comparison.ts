@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { hasEnded, type ComposeProject, type Json } from '../integration/compose-project.ts';
+import { RETRY_WAIT_MS } from './rules.ts';
 
 /** Everything that is saved about the schedules, their due times and their attempts, as JSON. */
 const SAVED = `select json_build_object(
@@ -8,7 +9,9 @@ const SAVED = `select json_build_object(
   'attempts', (select json_agg(a order by number) from attempts a),
   'skipped', (select json_agg(r) from skipped_ranges r),
   'outputs', (select json_agg(json_build_object('attempt_id', attempt_id,
-    'stdout', convert_from(stdout, 'UTF8'), 'stderr', convert_from(stderr, 'UTF8'))) from outputs)
+    'stdout', convert_from(stdout, 'UTF8'), 'stderr', convert_from(stderr, 'UTF8'),
+    'stdout_truncated', stdout_truncated, 'stdout_incomplete', stdout_incomplete,
+    'stderr_truncated', stderr_truncated, 'stderr_incomplete', stderr_incomplete)) from outputs)
 )`;
 
 /**
@@ -53,6 +56,10 @@ export async function findDifferences(
     const savedEntries = [
       ...occurrences.map((one) => ({
         type: 'occurrence',
+        waiting: savedWaiting(
+          one,
+          attempts.filter(({ due_at }) => due_at === one.due_at),
+        ),
         dueAt: iso(one.due_at),
         acceptedAt: iso(one.accepted_at),
         outcome: one.outcome,
@@ -97,8 +104,13 @@ export async function findDifferences(
         const state = output ? 'available' : hasEndedItself ? 'expired' : 'unavailable';
         compare(
           `output of ${schedule.id}, due ${iso(due_at)}, attempt ${number}`,
-          { status, state: body?.state, stdout: body?.stdout?.text, stderr: body?.stderr?.text },
-          { status: 200, state, stdout: output?.stdout, stderr: output?.stderr },
+          { status, state: body?.state, stdout: body?.stdout, stderr: body?.stderr },
+          {
+            status: 200,
+            state,
+            stdout: savedStream(output, 'stdout'),
+            stderr: savedStream(output, 'stderr'),
+          },
         );
       });
     }
@@ -168,6 +180,7 @@ function shownEntry(entry: Json) {
     type: 'occurrence',
     dueAt: entry.dueAt,
     acceptedAt: entry.acceptedAt,
+    waiting: entry.waiting && { for: entry.waiting.for, retry: entry.waiting.retry },
     outcome: hasEnded(entry) ? entry.state : null,
     isDeleted: entry.reason === 'deleted',
     previous,
@@ -187,6 +200,24 @@ function shownEntry(entry: Json) {
       };
     }),
   };
+}
+
+/** What comes next is not saved. It follows from the attempts that have ended. */
+function savedWaiting({ outcome }: Json, attempts: readonly Json[]) {
+  if (outcome !== null) return null;
+  const last = attempts.findLast(({ result }) => result !== null);
+  if (last?.result !== 'failed') return { for: last ? 'recovery' : 'first_attempt', retry: null };
+  const number = attempts.filter(({ result }) => result === 'failed').length;
+  // Each wait is twice as long as the one before.
+  const plannedAt = Date.parse(last.ended_at) + RETRY_WAIT_MS * 2 ** (number - 1);
+  return { for: 'retry', retry: { number, plannedAt: new Date(plannedAt).toISOString() } };
+}
+
+function savedStream(output: Json | undefined, name: 'stdout' | 'stderr') {
+  if (!output) return null;
+  const text = output[name];
+  const [truncated, incomplete] = [output[`${name}_truncated`], output[`${name}_incomplete`]];
+  return { text, empty: text === '' && !incomplete, truncated, incomplete };
 }
 
 function savedAttempt(row: Json) {

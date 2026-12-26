@@ -9,15 +9,14 @@ import { randomNumbers } from '../random-numbers.ts';
 import { KINDS, settingsFor, type Kind } from './commands.ts';
 import { findDifferences } from './comparison.ts';
 import { isInProgress, Ledgers } from './ledgers.ts';
-import { Inconclusive, rule, Violation } from './results.ts';
-import { judgeChange, judgeSchedule } from './rules.ts';
+import { cleanUpAfter, Inconclusive, rule, Violation, type Outcome } from './results.ts';
+import { judgeChange, judgeHistory, judgeStarts, judgeState } from './rules.ts';
 
 // Disturbs the real service from outside, only through HTTP and Docker, and then checks that every
 // promise was kept. The seed repeats the choices, not the exact moments. Run it with:
 // npm run chaos -- --seconds 60 --seed 123
 
-const EXIT_CODES = { PASS: 0, FAIL: 1, ERROR: 2, INCONCLUSIVE: 3 } as const;
-type Outcome = keyof typeof EXIT_CODES;
+const EXIT_CODES: Record<Outcome, number> = { PASS: 0, FAIL: 1, ERROR: 2, INCONCLUSIVE: 3 };
 
 /** Docker waits twice as long after each quick crash. A killed container resets that. */
 const CRASHES_IN_A_ROW = 5;
@@ -108,7 +107,8 @@ class Chaos {
       this.#isOver = true;
       this.#isWatching = false;
       const ends = await Promise.allSettled(parts);
-      // A broken rule wins over the error that may have come first.
+      // A broken rule wins over the error that may have come first, also one that only the ledgers show.
+      ends.push(...(await Promise.allSettled([this.#ledgers.read()])));
       for (const end of ends) {
         if (end.status === 'rejected' && end.reason instanceof Violation) throw end.reason;
       }
@@ -139,9 +139,10 @@ class Chaos {
     const early = shuffle(['process', 'container', 'outage'] as const, random);
     let crashes = 0;
     while (await pause(early.length > 0 ? 2 : 1, early.length > 0 ? 4 : 7)) {
-      let fault = early.shift() ?? (random() < 0.5 ? 'process' : 'container');
+      let fault = early.shift() ?? pickFault(random());
       if (fault === 'process' && crashes === CRASHES_IN_A_ROW) fault = 'container';
-      crashes = fault === 'process' ? crashes + 1 : 0;
+      if (fault === 'process') crashes += 1;
+      if (fault === 'container') crashes = 0;
       record('fault', { fault });
       if (fault === 'process') await this.#project.crashService();
       else if (fault === 'container') await this.#project.killService();
@@ -256,16 +257,19 @@ class Chaos {
 
   async #resume(target: Target): Promise<void> {
     await this.#ledgers.endQuiet(target.id);
-    await this.#request('POST', `/schedules/${target.id}/resume`);
+    const answer = await this.#request('POST', `/schedules/${target.id}/resume`);
     target.state = 'active';
+    judgeState(target, answer);
   }
 
   /** A pause or a deletion. What was already running may still write to its ledger. */
   async #end(target: Target, state: 'paused' | 'deleted'): Promise<void> {
     const path = `/schedules/${target.id}`;
-    if (state === 'paused') await this.#request('POST', `${path}/pause`);
-    else await this.#request('DELETE', path);
+    const answer = await (state === 'paused'
+      ? this.#request('POST', `${path}/pause`)
+      : this.#request('DELETE', path));
     target.state = state;
+    judgeState(target, answer);
     // Not the pauses at the end, when nothing disturbs them.
     if (!this.#isOver) this.#seen.add(state === 'paused' ? 'pause' : 'deletion');
     const deadline = Date.now() + QUIET_LIMIT_MS;
@@ -349,41 +353,38 @@ class Chaos {
   }
 
   async #judge(): Promise<void> {
-    const shown = await this.#compare();
-    const now = Date.parse(await this.#project.sql('select now()'));
     const problems: unknown[] = [];
+    const keep = keepUnlessViolation(problems);
+    await this.#compare().catch(keep);
     // Judges the ledgers once more, after everything that has happened.
-    await this.#ledgers.read().catch(keepUnlessViolation(problems));
-    for (const target of this.#targets) {
-      await this.#judgeTarget(target, shown.get(target.id) ?? [], now).catch(
-        keepUnlessViolation(problems),
-      );
-    }
+    await this.#ledgers.read().catch(keep);
+    for (const target of this.#targets) await this.#judgeTarget(target).catch(keep);
     // Only now, because a rule that is broken elsewhere wins over evidence that is missing.
     if (problems.length > 0) throw problems[0];
   }
 
-  async #judgeTarget({ id, name }: Target, entries: readonly Json[], now: number): Promise<void> {
+  async #judgeTarget(target: Target): Promise<void> {
+    const { id, name } = target;
+    const entries = await this.#project.history(id, 7);
+    const now = Date.parse(await this.#project.sql('select now()'));
     for (const [dueAt, earlier] of this.#shown.get(id) ?? []) {
       const entry = entries.find((one) => isOccurrence(one) && one.dueAt === dueAt);
       judgeChange(name, earlier, entry);
     }
-    const attempts = entries.flatMap((entry) => entry.attempts ?? []);
-    if (attempts.some(hasEnded)) this.#ledgers.assertReadable(id);
     const path = `/schedules/${id}`;
-    const schedule = (await this.#project.get(path)).body;
-    const { awaiting } = (await this.#project.get(`${path}/history?limit=1`)).body;
+    const schedule = await this.#request('GET', path);
+    judgeState(target, schedule);
+    const { awaiting } = await this.#request('GET', `${path}/history?limit=1`);
     const lines = this.#ledgers.lines(id);
-    judgeSchedule({ name, schedule, entries, awaiting, lines, now, unclear: this.unclear });
-    for (const { state, kind } of attempts) {
-      if (state === 'interrupted') this.#seen.add('interruption');
-      if (state === 'failed') this.#seen.add('failed command');
-      if (kind === 'retry') this.#seen.add('retry');
-    }
+    const notes = { unclear: this.unclear, seen: this.#seen };
+    const judged = { name, schedule, entries, awaiting, lines, now, ...notes };
+    judgeHistory(judged);
+    if (entries.some((entry) => entry.attempts?.some(hasEnded))) this.#ledgers.assertReadable(id);
+    judgeStarts(judged);
   }
 
   /** Nothing changes any more, but the last count or result can still be on its way. */
-  async #compare(): Promise<Map<string, Json[]>> {
+  async #compare(): Promise<void> {
     for (let attempt = 1; ; attempt += 1) {
       const shown = await Promise.all(
         this.#targets.map(async ({ id }) => ({
@@ -392,9 +393,7 @@ class Chaos {
         })),
       );
       const differences = await findDifferences(this.#project, shown);
-      if (differences.length === 0) {
-        return new Map(shown.map(({ schedule, entries }) => [schedule.id, entries]));
-      }
+      if (differences.length === 0) return;
       record('the service and the database differ', { attempt, differences });
       const RULE = 'the service shows what is saved';
       rule(RULE, attempt < 10, () => differences.slice(0, 5).join('; '));
@@ -410,6 +409,12 @@ const keepUnlessViolation = (problems: unknown[]) => (error: unknown) => {
   if (error instanceof Violation) throw error;
   problems.push(error);
 };
+
+/** One in ten is an outage of the database, the others are kills of the service. */
+function pickFault(chance: number): 'process' | 'container' | 'outage' {
+  if (chance < 0.1) return 'outage';
+  return chance < 0.55 ? 'process' : 'container';
+}
 
 /** Never resolved, only rejected. */
 async function failure(work: Promise<void> | undefined): Promise<never> {
@@ -435,9 +440,12 @@ async function readVersions(): Promise<Record<string, string>> {
   return { node: process.version, platform: process.platform, commit, docker, compose };
 }
 
-async function main(): Promise<{ outcome: Outcome; reason: string; counts: object }> {
+type Result = { outcome: Outcome; reason: string; counts: object };
+
+async function main(): Promise<Result> {
   const project = await ComposeProject.create('test/integration/compose.observer.yaml');
   let chaos: Chaos | undefined;
+  let result: Result;
   try {
     await project.compose('up', '--detach', '--build');
     await project.waitForHealth(200);
@@ -445,7 +453,7 @@ async function main(): Promise<{ outcome: Outcome; reason: string; counts: objec
     await chaos.run();
     const reasons = [...chaos.missing.map((event) => `no ${event} occurred`), ...chaos.unclear];
     if (reasons.length > 0) throw new Inconclusive(reasons.join(', '));
-    return { outcome: 'PASS', reason: 'every rule held', counts: chaos.counts };
+    result = { outcome: 'PASS', reason: 'every rule held', counts: chaos.counts };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     record('ended early', { reason });
@@ -455,16 +463,15 @@ async function main(): Promise<{ outcome: Outcome; reason: string; counts: objec
         : error instanceof Inconclusive
           ? 'INCONCLUSIVE'
           : 'ERROR';
-    return { outcome, reason, counts: chaos?.counts ?? {} };
-  } finally {
-    await project.remove(chaos?.ledgerNames);
+    result = { outcome, reason, counts: chaos?.counts ?? {} };
   }
+  return cleanUpAfter(result, () => project.remove(chaos?.ledgerNames));
 }
 
 console.log(`chaos mode: ${seconds} s, seed ${seed}`);
 const versions = await readVersions();
 const { outcome, reason, counts } = await main().catch((error: unknown) => {
-  // For example, Docker could not remove the containers.
+  // For example, Docker does not answer at all.
   return { outcome: 'ERROR' as const, reason: String(error), counts: {} };
 });
 const result = { outcome, reason, seed, seconds, ...counts, versions };

@@ -3,7 +3,7 @@ import { hasEnded, type Json } from '../integration/compose-project.ts';
 import type { LedgerLine } from './ledgers.ts';
 import { rule } from './results.ts';
 
-const RETRY_WAIT_MS = 10_000;
+export const RETRY_WAIT_MS = 10_000;
 /** Times are cut to whole milliseconds. */
 const ROUNDING_MS = 5;
 
@@ -19,15 +19,27 @@ export interface Judged {
   readonly now: number;
   /** Gets what cannot be judged, with the reason. */
   readonly unclear: string[];
+  /** Gets what has happened, not only been asked for. */
+  readonly seen: Set<string>;
 }
 
-/** What must be true when nothing runs any more. */
-export function judgeSchedule(judged: Judged): void {
+/** What must be true when nothing runs any more, as far as the history alone shows it. */
+export function judgeHistory(judged: Judged): void {
   judgeDueTimes(judged);
-  judgeAttempts(judged);
   for (const [age, entry] of judged.entries.filter(isOccurrence).entries()) {
     judgeOccurrence(judged, entry, age === 0);
   }
+}
+
+/** To be called with the last confirmed state, for the answer that confirms it and at the end. */
+export function judgeState(
+  { id, name, state }: { id: string; name: string; state: string },
+  shown: Json,
+): void {
+  const isRight = shown?.id === id && shown.state === state;
+  rule('a confirmed change has happened', isRight, () => {
+    return `${name}, ${id} is ${state}, but the answer shows ${shown?.id} as ${shown?.state}`;
+  });
 }
 
 /**
@@ -73,7 +85,7 @@ function judgeDueTimes({ name, schedule, entries, awaiting, now }: Judged): void
 }
 
 /** Starts and attempts match one to one. */
-function judgeAttempts({ name, entries, lines, unclear }: Judged): void {
+export function judgeStarts({ name, entries, lines, unclear, seen }: Judged): void {
   const RULE = 'starts and attempts one to one';
   const unmatched = new Set(lines.filter(({ event }) => event === 'start'));
   for (const { dueAt, attempts } of entries.filter(isOccurrence)) {
@@ -86,7 +98,9 @@ function judgeAttempts({ name, entries, lines, unclear }: Judged): void {
         ({ dueTime, time }) => dueTime === dueAt && time >= from && time < until,
       );
       const what = () => `${name}, due ${dueAt}, attempt ${number}, ${state}, ${own.length} starts`;
-      if (reason === 'time_limit' && own.length === 0) {
+      const isKilledAtLimit =
+        attempt.timeLimit?.reached && ['time_limit', 'signal'].includes(reason);
+      if (own.length === 0 && isKilledAtLimit) {
         unclear.push(`${what()}: its limit may have come before its first line`);
         continue;
       }
@@ -99,15 +113,18 @@ function judgeAttempts({ name, entries, lines, unclear }: Judged): void {
       for (const start of own) unmatched.delete(start);
 
       const end = lines.find(({ event, id }) => event !== 'start' && id === own[0]?.id)?.event;
-      const expected = state === 'succeeded' ? 'ok' : reason === 'exit_code' ? 'failed' : 'signal';
-      const isEndKnown = state === 'succeeded' || (state === 'failed' && reason !== 'time_limit');
       const RESULT = 'the result is the one of the command';
-      rule(RESULT, !isEndKnown || end === expected, () => `${what()}, ${reason}, but ${end}`);
+      if (reason === 'signal' && !end) {
+        unclear.push(`${what()}: nobody has noted who sent the signal`);
+      } else if (state === 'succeeded' || (state === 'failed' && reason !== 'time_limit')) {
+        const expected =
+          state === 'succeeded' ? 'ok' : reason === 'exit_code' ? 'failed' : 'signal';
+        rule(RESULT, end === expected, () => `${what()}, ${reason}, but ${end}`);
+      }
 
-      if (attempt.kind !== 'retry' || !own[0]) continue;
-      const waited = own[0].time - Date.parse(attempts[index - 1].endedAt);
-      const RETRY = 'a retry at least 10 s after the failure';
-      rule(RETRY, waited >= RETRY_WAIT_MS - ROUNDING_MS, () => `${what()}, after ${waited} ms`);
+      if (state === 'interrupted') seen.add('interruption');
+      if (state === 'failed') seen.add('failed command');
+      if (own[0] && attempts[index - 1]?.state === 'failed') seen.add('retry');
     }
   }
   const [left] = unmatched;
@@ -115,21 +132,36 @@ function judgeAttempts({ name, entries, lines, unclear }: Judged): void {
 }
 
 function judgeOccurrence({ name, schedule }: Judged, entry: Json, isNewest: boolean): void {
-  const states: string[] = entry.attempts.map(({ state }: Json) => state);
-  const failures = states.filter((state) => state === 'failed').length;
+  const { attempts } = entry;
+  const states: string[] = attempts.map(({ state }: Json) => state);
   const what = () => `${name}, due ${entry.dueAt}, ${entry.state}: ${states.join(', ')}`;
   const allowed = schedule.retries + 1;
-  rule('at most retries + 1 failures', failures <= allowed, what);
-  rule('nothing after a success', !states.slice(0, -1).includes('succeeded'), what);
+  let failures = 0;
+  for (const [index, { kind, state, startedAt }] of attempts.entries()) {
+    const previous = attempts[index - 1];
+    rule('nothing after the last allowed failure', failures < allowed, what);
+    // Whatever else came before, nothing may follow it.
+    const FOLLOWS: Json = { failed: 'retry', interrupted: 'recovery' };
+    const expected = previous ? FOLLOWS[previous.state] : 'first';
+    const KIND = 'only a retry after a failure, and a recovery after an interruption';
+    rule(KIND, kind === expected, () => `${what()}, attempt ${index + 1} is a ${kind}`);
+    if (expected === 'retry' && startedAt) {
+      // A line in the ledger before this time would belong to no attempt.
+      const waited = Date.parse(startedAt) - Date.parse(previous.endedAt);
+      const RETRY = 'a retry at least 10 s after the failure';
+      rule(RETRY, waited >= RETRY_WAIT_MS - ROUNDING_MS, () => `${what()}, after ${waited} ms`);
+    }
+    if (state === 'failed') failures += 1;
+  }
+  // Interruptions don't count. So otherwise only the deletion ends an occurrence.
+  const last = states.at(-1);
+  const isDone = failures === allowed || last === 'succeeded' || last === 'not_started';
   if (!hasEnded(entry)) {
     rule('one occurrence after the other', isNewest, what);
+    rule('an occurrence ends with its last attempt', !isDone, what);
     return;
   }
-  if (entry.state === 'succeeded') {
-    rule('a success needs a successful attempt', states.at(-1) === 'succeeded', what);
-    return;
-  }
-  // Interruptions don't count. So only the deletion ends an occurrence earlier.
-  const isUsedUp = failures === allowed || states.at(-1) === 'not_started';
-  rule('an owed retry or recovery comes', isUsedUp || entry.reason === 'deleted', what);
+  const isSuccess = entry.state === 'succeeded';
+  rule('a success needs a successful attempt', isSuccess === (last === 'succeeded'), what);
+  rule('an owed retry or recovery comes', isDone || entry.reason === 'deleted', what);
 }
