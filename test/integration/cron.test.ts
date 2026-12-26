@@ -296,8 +296,7 @@ describe('cron', { concurrency: true }, () => {
          from occurrences where schedule_id in (${ids}) and outcome = 'succeeded'`,
         `insert into attempts (id, schedule_id, due_at, number, started_at)
          values (gen_random_uuid(), '${owed}', '${completed}', 1, '${completed}')`,
-        `alter table schedules drop column decided_until`,
-        `delete from schema_migrations where name like '009c%'`,
+        `update schedules set decided_until = '${completed}' where id in (${ids})`,
       ]) {
         await project.sql(statement);
       }

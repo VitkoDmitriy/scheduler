@@ -257,6 +257,20 @@ export class ComposeProject {
     );
   }
 
+  /** Starts the service as compose.yaml alone describes it, and waits until it ends. */
+  async startWithoutExtras(): Promise<{ exitCode: number; output: string }> {
+    const args = ['compose', '--project-name', this.name, '--file', 'compose.yaml'];
+    const options = { env: this.#env(), timeout: 30_000 };
+    try {
+      const command = [...args, 'run', '--rm', '--no-deps', 'scheduler'];
+      const { stdout, stderr } = await run('docker', command, options);
+      return { exitCode: 0, output: stdout + stderr };
+    } catch (error) {
+      const { code, stdout, stderr } = error as { code: number; stdout: string; stderr: string };
+      return { exitCode: code, output: stdout + stderr };
+    }
+  }
+
   /** Starts the image of the service alone, with other Docker options, and waits until it ends. */
   async runImage(
     options: string[],

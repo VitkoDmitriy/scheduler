@@ -2,7 +2,7 @@
 
 Register a command and when it should run. The service runs it and keeps a record of every run.
 
-**Status:** this version lacks two parts: the message that refuses the database of a development version, and the chaos mode. Everything else described here exists and is tested. The reasons are in [DESIGN.md](DESIGN.md), the terms in [GLOSSARY.md](GLOSSARY.md).
+**Status:** this version lacks one part: the chaos mode. Everything else described here exists and is tested. The reasons are in [DESIGN.md](DESIGN.md), the terms in [GLOSSARY.md](GLOSSARY.md).
 
 ## First steps
 
