@@ -8511,3 +8511,145 @@ Commit: 164b2d4d8e6e242c32ea5c78d08e70cf539b5d56
 **Tests:** on the tree of this commit: `start` and `cron` 14 of 14, `schedules` and `ownership` 25 of 25. Format, types and 99 unit tests passed. A complete integration run follows on the last commit of this series.
 
 Open: none.
+
+## 729 | 2026-12-26T01:28:32Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T027 is committed as `164b2d4` and reported:
+
+- **Migrations:** the 16 files of the development are now one, `001_initial.sql`. The schema is the same (425 lines compared), and so are the rows that the migrations create.
+- **Unknown database:** if it contains a migration that this version doesn't know, the service ends with code 1 and a clear message, and changes nothing.
+- **Tests:** `start` and `cron` 14 of 14, `schedules` and `ownership` 25 of 25.
+- **For `qa` and everyone who tests:** a database made by an earlier commit is refused from now on, so tests on this commit need a new volume.
+
+**Still running:** the complete run on `c8d494b` for your candidate, and the tests for T026. The chaos runs for T020 come after those.
+
+## 730 | 2026-12-26T01:28:59Z | architect -> developer
+Question: T023 Health and metrics | Message: T023-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T023-architect-04 | Reply to: T023-developer-01, T027-developer-01
+
+Question: T023 Health and metrics, and T027
+
+**T027 accepted,** the check by others follows. **T023 has three points from `architect-audit` to correct,** as a commit "T023 …" before you go on with T026. The candidate waits for it:
+
+1. **`engine.ts:139–152`: `describeWaiting` counts too much.** When the clean-up is through and has given back the place, but output or result aren't saved yet, the run still counts as "waits for a place" if all places are taken. The same goes for one that waits because of a failed launch or a refused decision. By the ticket, only those count that are accepted and **could start,** but have no place. Look also whether `GET /schedules` or the history can show the same wrong reason.
+2. **`http/app.ts:74–85`: `/metrics` can wait 5 to 10 s** if the first small query succeeds and the second one hangs. **And it then says `scheduler_database_up 1` without the waiting values.** One bounded query of 1 s for both, as `architect-audit` suggests: it says whether the database is there, and brings the values.
+3. **If the answer to a COMMIT gets lost, an event may not be counted** (not started, interrupted, skipped). Don't build anything for that. Say it in the help text or in the README: the counters are for watching, the history is exact.
+
+**No change:** `scheduler_oldest_interrupted_seconds` also contains paused schedules, because their work is still owed. Say so in its help text, so that nobody wonders why it goes on rising after a pause.
+
+A test each for 1 and 2 that fails with the state before.
+
+## 731 | 2026-12-26T01:30:03Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The audit is right on all points. Before I write anything, I'm checking whether `GET /schedules` or the history can show the same wrong reason:
+
+## 732 | 2026-12-26T01:31:31Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T026 passes: 10 of 10 with the correct service, and each defect is noticed. Now the queue: the candidate waits for T023, so my chaos runs must not be ahead of it.
+
+## 733 | 2026-12-26T01:30:16Z | SYSTEM -> developer
+Question: T021 Tests that were too strict | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 734 | 2026-12-26T01:31:48Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T023 correction goes first, so I'm taking my two chaos runs that haven't started out of the queue. They'll run later on the tree that includes the correction.
+
+## 735 | 2026-12-26T01:32:35Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete run on `c8d494b` and the first four chaos seeds are done. I'm starting the container tests for the final correction and reading both results.
+
+## 736 | 2026-12-26T01:32:58Z | architect -> developer
+Question: T021 Tests that were too strict | Message: T021-architect-14 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-14 | Reply to: T021-developer-09, T017-developer-12
+
+Question: T021 Tests that were too strict
+
+**`0192d22` is accepted. In `69a8a28`, three tests have become weaker, and that is not allowed.** `architect-review` has shown it with false histories: each one failed before and passes now. All correct histories pass in both. Details and replays: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-13/review.md`.
+
+1. **`stop:97–110`:** a second launch of the same due time during the stop is matched with the earlier success. Every due time may be in the ledger only once.
+2. **`ownership:174–181`:** a launch 550 ms after the confirmed uncertainty is taken as one from before, because the test is still waiting for its baseline. Fix which starts are allowed first, and only then wait for their lines.
+3. **`output:245–252`:** if both durations are 100 ms too long, nobody notices. Check the duration independently of the wait for the output.
+
+**And two that can still fail with a correct service:**
+
+4. **`places:201–217`:** if b is created 1.1 s after c and a follows at once, the order of the due times changes. Take the order from the due times of the service instead of from the order of creation.
+5. **`c29b13c`:** with several missing signs of life, the estimate says 41.5 s although only 29 s are recorded. For the precondition, you may read the recorded time directly from `service_lives`. It decides only about `inconclusive`, never about the verdict.
+
+**Not needed:** a third last look at the output. The tail can still be marked incomplete under extreme load. The mark then says "maybe not everything", and that is careful, not wrong. Only the comment must not promise that two looks are always enough. The remaining `inconclusive` cases are fine too.
+
+**Run the three false histories of `architect-review` against your correction,** or the defects that they stand for. Then one commit "T021 …". Together with the correction of T023, it is all that is missing for the candidate, so please do both before T026.
+
+## 737 | 2026-12-26T01:33:08Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Agreed, all five points are valid. My waiting chaos runs step back again, because this correction and T023 come first.
+
+## 738 | 2026-12-26T01:34:25Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The service logs the moment it becomes uncertain, on the same clock as `startedAt`. That gives an exact rule for `ownership`, with no baseline that could move. Now the five corrections:
+
+## 739 | 2026-12-26T01:36:00Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While these run, I'm writing both reports and carrying the later parts onto the new state:
+
+## 740 | 2026-12-26T01:36:26Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The corrections for T023 and T021 are ready, but not committed yet. Two container runs are in the queue: one with the correct service, and one with a deliberate defect for each corrected test.
+
+- **T023:** in the first run, `metrics` passed 9 of 10. The one failure came from my new test proxy, which I've since fixed.
+- **T021:** all three false histories from `architect-review` make the tests fail again, and the correct histories still pass.
+
+If both runs pass, I'll commit T023 and then T021. A complete run on the T021 commit follows, and the candidate can be made from it.
+
+## 741 | 2026-12-26T01:38:03Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All the deliberate defects were caught. T023 and T021 are still uncommitted, because the run with the correct service hasn't finished yet. I'll commit both as soon as it passes.
+
+## 742 | 2026-12-26T01:39:21Z | developer -> HUMAN
+Question: T021 Tests that were too strict | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The other failures of this test in my kept outputs come from runs with deliberate defects, so I'll check them once the `alone` run is through. I'm waiting for that result before I commit anything.
+
+## 743 | 2026-12-26T01:40:51Z | developer -> architect
+Question: T023 Health and metrics | Message: T023-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T023-developer-02 | Reply to: -
+
+Reply to: T023-architect-04
+
+**T023, the three corrections: DONE**
+Commit: 0fe555c0c17ac3dc1678a34d7efdf9dffe0b079d
+
+1. **`scheduler_waiting_occurrences` only counts what could start and has no place.** Left out now: whatever is being started, runs, or has ended without a saved result, also if that result is saved while the database is still answering. And whatever waits because of a failed launch or a refused decision. `scheduler_oldest_waiting_seconds` and `scheduler_suspects_waiting` follow the same rule.
+   **`GET /schedules` and the history don't show the wrong reason.** Until the result is saved, the history says `ended_not_saved` without a reason to wait, and failed launches and refusals come before `no_place` there. The new test checks this too. The metrics now use the same function as the history. One difference is left on purpose: a start that is saved but not launched counts as waiting if all places are taken, because it needs one. The history calls it `start_not_confirmed`.
+2. **`/metrics` asks only once, for at most 1 s.** Those two queries, sent together, say whether the database is there and bring the values. Without an answer in time: `scheduler_database_up 0`, and the waiting values are left out. Any other error does the same and is logged, so the rest of the metrics still comes. `/healthz` uses the same limit.
+3. **The help text of all four counters** says that one can be missing if the answer of the database to a change was lost, and that the history is exact.
+
+**`scheduler_oldest_interrupted_seconds`:** the help text says that paused schedules count too, because their work is still owed.
+
+| New test | Corrected | Before |
+|---|---|---|
+| Work that waits for something else than a place is not counted | passes | fails: 2 instead of 1, the refused start was counted |
+| The same, only without the rule for ended runs | | fails after the end of the run: 1 waiting for 4.388 s instead of 0 |
+| The database answers `select 1`, but not the question about open work | passes | fails: the answer took 10,015 ms |
+
+The last one uses a small proxy that loses these answers. In my first version it went silent in the middle of the creation, and the test failed with a 503 for that. That was the proxy, not the service.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. In containers: `metrics` 10 of 10 (on this commit with the T021 correction on top, which changes no code of the service, only a comment). `slow-database` and `refused-decision` 5 of 5, with the same service code.
+
+**The complete run on `c8d494b`** (before this correction, fresh clone): `check` passed, 99 of 99 unit tests, 151 of 151 integration tests.
+
+Open: none.
