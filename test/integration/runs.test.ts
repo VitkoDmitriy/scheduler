@@ -9,6 +9,9 @@ const begin = (file: string) => `echo "start $(${NOTE}${file}`;
 const end = (file: string) => `echo "end $(${NOTE}${file}`;
 /** How late a command may start on a busy test machine. */
 const TOLERANCE_MS = 1_000;
+/** Notes a time in seconds that no correction of the clock changes, in steps of 10 ms. */
+const noteUptime = (file: string) => `cut -d ' ' -f 1 /proc/uptime >> /data/${file}`;
+const UPTIME_STEP_MS = 10;
 
 describe('runs', () => {
   let project: ComposeProject;
@@ -247,8 +250,10 @@ describe('runs', () => {
 
   test('a result is saved after an outage of the database, and the command is not repeated', async () => {
     const { id } = await project.createSchedule({
-      command: `${begin('outage')}; until [ -e /data/outage-end ]; do sleep 0.05; done
-        ${end('outage')}; exit 7`,
+      // Its own duration first: once `outage` has its last line, the test goes on.
+      command: `${noteUptime('outage-uptime')}; ${begin('outage')}
+        until [ -e /data/outage-end ]; do sleep 0.05; done
+        ${noteUptime('outage-uptime')}; ${end('outage')}; exit 7`,
       intervalSeconds: 5,
     });
     await waitForEntries(id, 'a running command', (entries) => entries[0]?.state === 'running');
@@ -274,8 +279,10 @@ describe('runs', () => {
       lines.map(([event]) => event),
       ['start', 'end'],
     );
-    const [[, startedAt] = [], [, endedAt] = []] = lines;
-    const more = durationMs - (Number(endedAt) - Number(startedAt));
-    assert.ok(more >= 0 && more < TOLERANCE_MS, `${more} ms more than the command has noted`);
+    // Both with a clock that nobody corrects. The service rounds as well.
+    const [[from] = [], [to] = []] = await project.readLedger('outage-uptime');
+    const more = durationMs - (Number(to) - Number(from)) * 1_000;
+    const isRight = more > -UPTIME_STEP_MS - 1 && more < TOLERANCE_MS;
+    assert.ok(isRight, `${more} ms more than the command has noted`);
   });
 });

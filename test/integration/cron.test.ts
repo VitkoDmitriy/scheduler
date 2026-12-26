@@ -114,17 +114,14 @@ describe('cron', { concurrency: true }, () => {
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
       const from = Date.now();
-      // The next minute can begin between two looks.
-      await waitUntil('the start', async () => (await readStarts(project, 'long')).length >= 1);
-      const starts = await readStarts(project, 'long');
-      const [start, ...later] = starts;
+      // The next minute can begin between two looks. One look has to be enough: the kill has to come
+      // before the count has ended.
+      let start: Awaited<ReturnType<typeof readStarts>>[number] | undefined;
+      await waitUntil('the start', async () => {
+        [start] = await readStarts(project, 'long');
+        return start !== undefined;
+      });
       assert.ok(start && start.time - from < 5_000, 'the start did not wait for the count');
-      for (const [index, { time, dueTime = '' }] of later.entries()) {
-        const due = Date.parse(dueTime);
-        const earlier = Date.parse(starts[index]?.dueTime ?? '');
-        const isNext = due > earlier && due % MINUTE_MS === 0 && due <= time;
-        assert.ok(isNext, `${dueTime} started at ${iso(time)}, after ${iso(earlier)}`);
-      }
 
       const readGap = async (): Promise<Json> => {
         const { status, body } = await project.get(`/schedules/${long.id}/history?limit=100`);
@@ -133,6 +130,11 @@ describe('cron', { concurrency: true }, () => {
       };
       const gap = await readGap();
       assert.equal(gap.dueTimes, null, 'inconclusive: it is already counted');
+      // Decided once, for the latest minute at that moment. The command can note its start later.
+      const latest = Math.floor(Date.parse(gap.decidedAt) / MINUTE_MS) * MINUTE_MS;
+      assert.equal(start.dueTime, iso(latest), 'the latest due time comes first');
+      assert.equal(gap.rule.acceptedDueAt, iso(latest));
+      assert.equal(gap.lastDueAt, iso(latest - MINUTE_MS), 'everything before it is skipped');
 
       const other = await create({ intervalSeconds: 1, env: { LEDGER: 'other' } });
       // At the same time, because the count goes on meanwhile.
@@ -154,6 +156,13 @@ describe('cron', { concurrency: true }, () => {
       assert.equal((await readGap()).dueTimes, null, 'inconclusive: counted before the kill');
 
       assert.ok(slowest < 1_000, `an answer took ${slowest} ms`);
+      const starts = (await readStarts(project, 'long')).filter(({ time }) => time < killedAt);
+      for (const [index, { time, dueTime = '' }] of starts.slice(1).entries()) {
+        const due = Date.parse(dueTime);
+        const earlier = Date.parse(starts[index]?.dueTime ?? '');
+        const isNext = due > earlier && due % MINUTE_MS === 0 && due <= time;
+        assert.ok(isNext, `${dueTime} started at ${iso(time)}, after ${iso(earlier)}`);
+      }
       const others = (await readStarts(project, 'other')).filter(({ time }) => time < killedAt);
       assert.ok(others.length >= 3);
       for (const { time, dueTime } of others) {
