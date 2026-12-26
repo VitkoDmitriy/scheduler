@@ -13,6 +13,8 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const SIGNALS = ['SIGINT', 'SIGTERM'] as const;
+/** As Docker writes it in its events. */
+const SIGTERM = '15';
 /** The service logs every request, and some tests send thousands. Node.js would stop at 1 MB. */
 const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
 const REMOVE = ['down', '--volumes', '--remove-orphans', '--rmi', 'local', '--timeout', '1'];
@@ -344,30 +346,35 @@ export class ComposeProject {
    * machine.
    */
   async watchStop(): Promise<() => Promise<{ tookMs: number; exitCode: number }>> {
+    const container = await this.#inspectService('{{.Id}}');
     const events = spawn(
       'docker',
       [
         'events',
         // What happens before Docker listens is told afterwards.
         `--since=${await this.serviceStart()}`,
-        `--filter=container=${this.name}-scheduler-1`,
+        `--filter=container=${container}`,
         '--filter=event=kill',
         '--filter=event=die',
-        '--format={{.TimeNano}} {{.Action}} {{index .Actor.Attributes "exitCode"}}',
+        '--format={{.Actor.ID}} {{.TimeNano}} {{.Action}} {{index .Actor.Attributes "signal"}}{{index .Actor.Attributes "exitCode"}}',
       ],
       { stdio: ['ignore', 'pipe', 'inherit'] },
     );
     const watch = async () => {
       let signalledAt: number | undefined;
       for await (const line of createInterface(events.stdout)) {
-        const [time, action, exitCode] = line.split(' ');
+        const [id, time, action, detail] = line.split(' ');
+        assert.equal(id, container, 'inconclusive: Docker has told something of another container');
         if (action === 'kill') {
-          signalledAt ??= Number(time);
+          // A later one is the SIGKILL of Compose, and the exit code tells that too.
+          if (signalledAt !== undefined) continue;
+          assert.equal(detail, SIGTERM, 'the first signal');
+          signalledAt = Number(time);
         } else {
           assert.ok(signalledAt !== undefined, 'inconclusive: Docker has told no signal');
-          assert.ok(exitCode, 'inconclusive: Docker has told no exit code');
+          assert.ok(detail, 'inconclusive: Docker has told no exit code');
           const tookMs = (Number(time) - signalledAt) / 1_000_000;
-          return { tookMs, exitCode: Number(exitCode) };
+          return { tookMs, exitCode: Number(detail) };
         }
       }
       return undefined;
