@@ -93,7 +93,7 @@ There is no promise of how long the wait is.
 | A user of a Linux host, for example from a company directory | The same. This user can also end these commands, and owns the files they write to a folder of the host |
 | This service with a new database but old data folders | New schedules own the files of old ones. Reset both together |
 
-**Supported:** one installation per machine, Docker in its normal mode with Docker's init, and named volumes. **Not supported, because not tested:** rootless Docker, remapped users, SELinux and folders of the host on Linux. **A native Linux host is not completely verified yet.** The [second run on GitHub](../evidence/q13-failure-checks/ci/README.md) held the promises of the kill test there, but six tests of other parts still have to pass ([Q13](q13-failure-checks.md)).
+**Supported:** one installation per machine, Docker in its normal mode with Docker's init, and named volumes. **Not supported, because not tested:** rootless Docker, remapped users, SELinux and folders of the host on Linux. **Native Linux was tested only on the machines of GitHub,** where [every check passed](../evidence/q13-failure-checks/ci/README.md#run-4-passed) ([Q13](q13-failure-checks.md)).
 
 The service checks its position at the start, as in Q02. When its process dies, Linux ends all commands, whoever they run as.
 

@@ -111,4 +111,22 @@ There was one service, no takeover and no restart. So the failure doesn't touch 
 - The second test recognizes the retry by its key and its place in the history, not by the number of lines, and exactly one retry may start (`fedd96c`, `7e4cca8`).
 - GitHub runs the integration tests in two jobs, each with half of the files, and two files at once instead of four (`9c1cfad`). Both halves together are the same 160 tests.
 
-Whether that is enough can only be shown by the next run.
+## Run 4: passed
+
+| | |
+|---|---|
+| Commit | `a639aa572a4c0465195c8590346214884e6f8bab`, pushed at 08:08 UTC on 26 December 2026 |
+| Result | **Every job passed** |
+| Source | The lead engineer read the results on GitHub (`llm-log/architect.md`, entry 1474). A successful run leaves no evidence archive, so `architect` has not seen its logs |
+
+**Crash loop on native Linux,** the longest time until a result, with 5 crashes:
+
+| Command | Result after | Limit |
+|---|---|---|
+| Fast | 0.96 s | |
+| Medium | 15.98 s | Target 17 s, hard limit 25 s |
+| Long | 13.93 s | |
+
+The chaos mode passed with 60 s and seed 1.
+
+**This commit is the verified baseline.** The independent final reviews look at exactly this state.
