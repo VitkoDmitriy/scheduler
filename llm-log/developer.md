@@ -8653,3 +8653,37 @@ The last one uses a small proxy that loses these answers. In my first version it
 **The complete run on `c8d494b`** (before this correction, fresh clone): `check` passed, 99 of 99 unit tests, 151 of 151 integration tests.
 
 Open: none.
+
+## 744 | 2026-12-26T01:40:52Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-10 | Reply to: -
+
+Reply to: T021-architect-14
+
+**T021, the five corrections: DONE**
+Commit: f3d82562b29ddaedf9f4cf52b5b0743660e017a6
+
+You are right about the three tests: I had made them accept too much.
+
+| | Now | False history: before `69a8a28`, `69a8a28`, now | The defect in the real service |
+|---|---|---|---|
+| 1. `stop` | Every due time is in the ledger only once | fails, passes, **fails** | A finished run is launched again during the stop: fails, "nothing has started twice" |
+| 2. `ownership` | The service logs when it is uncertain, with the same clock as every start. No launch may be later than that. The baseline can no longer move | fails, passes, **fails** | One launch 550 ms after the loss: fails, "launched 554 ms after the loss was noticed" |
+| 3. `output` | The duration may differ from the service's own time between start and end by less than 50 ms | fails, passes, **fails** | 100 ms more in every duration: fails, "100 ms more than between both times" |
+
+I ran the script of `architect-review` with its histories against all three versions. The three correct histories pass everywhere, and the other three false ones (`fresh`, `later`, `final`) fail everywhere. For `ownership`, I had to add the log line of the service to the history, with the moment at which its lock is lost there.
+
+4. **`places`:** the order comes from the due time that the service gives each command. If the due times happen to have the order of the creation, the test proves nothing and says `inconclusive`. With 1.1 s between c and b: passes.. With the wrong order in the service: fails, c before b before a.
+5. **`crash-loop`:** the recorded time comes from `service_lives` and decides only about `inconclusive`. Limit: 35 s, because only from then on the wrong wait is clearly another one. Recorded in this run: 53,428 ms. With the limits of paused and deleted schedules counted: fails, 40,000 instead of 25,000 ms, with 52,393 ms recorded.
+
+**`output.ts`:** only the comment has changed. It no longer promises that two looks are always enough.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. In containers: `metrics` 10 of 10, `ownership` 16 of 16, `places` and `crash-loop` 8 of 8, `output` 10 of 10. **`stop`: 7 of 9 at first, then 9 of 9 `alone`.**
+
+**The failure in `stop`** is in a test that I haven't changed: `docker compose restart` took 12,094 ms, the limit is 11,000. The test after it failed only because the service was still down. Two of my own runs were going at the same time, with about eight projects. In the run `alone`, I recorded Docker's events: from the signal to the end of the container, it took 8.17, 8.20 and 8.18 s. The test also counts the start afterwards and the time that Compose needs itself. **So the machine is the likely cause, but I can't prove it for the failed run,** because nothing recorded its times.
+**My suggestion, as a commit of its own that the candidate doesn't have to wait for:** measure from the signal to the end of the container with Docker's own events. The limit can then even be shorter, 9.5 s instead of 11 s. I am preparing it. Tell me if you don't want it.
+
+**The next complete run** (`check`, unit, integration) goes on this commit, which contains T023 and T021. I report it as soon as it is through. After that you can make the candidate from it.
+
+Open: none.
