@@ -47217,3 +47217,117 @@ Checked all 28 docs at `8ce39174` against code/evidence (0 broken links; constan
 4. **Stale `"not tested/verified yet"` (`q11:49`, `q12:39`, `q13:47`, `q07:94`, `adr/0007:18`):** contradict `8ce39174` tests and Linux CI Run 2 (`ci/README.md`).
    - Fix: note integration tests (`q11`/`q12`) and Linux x86 Run 2 awaiting a clean pass (`q07`/`q13`/`adr/0007`).
 5. **`docs/decisions/q04-retries.md:29`:** Fix: `"Recovery is eligible at once (except a suspect's wait in Q08)..."`
+
+## 1294 | 2026-12-26T03:12:42Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The slow run is making good progress:** part 1 is done, with 57 of 58 tests passed. The only failure is the crash-loop test already known to be too strict.
+
+`developer` estimates that the other two parts take until about 03:20 to 03:25 UTC. It expects up to three more findings in the time limit tests, for the same reason. After that come the corrections and then the final candidate, so there's still time before the morning report at 06:00 UTC.
+
+`architect-review` is still reading the documents.
+
+## 1295 | 2026-12-26T03:12:42Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-06 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-06 | Reply to: Q14-architect-14
+
+Question: Q14 Final review of design, documents and evidence
+
+- README.md:188–189. Verify source processes have ended before resuming elsewhere. Saving overlaps cleanup. During its first second `blocked` can remain null despite surviving children.
+- Q04:29,78. Q08 can delay recovery. The promised wait timestamp after lock timeout is missing. `refusedDecision.since` excludes timeouts (engine.ts:379). Reconcile with the approved requirement.
+- README:122,138 and Q08 crash loops:23–33. Two strikes establish suspicion without proving launch. Recorded stops add interrupted history without incrementing `interruptions`. Protection deadlines use max(25 s,T+15 s) as ceiling regardless of culprit count. Configured retries can follow saved failures.
+- README:132,148. Pause also skips previously unaccepted overdue work. Gap counts can be wrong after timezone updates.
+- README:207 and Q08-2:102. Recovery depends on missing results after shutdown, regardless of runtime. Pause defers it, deletion ends it.
+- DESIGN.md:39,69,89 and ADRs 0004:3,15, 0007:3. Lock ownership before schedule state. The advisory lock persists. Cleanup may need repeated kills. 24.28 s measured command end. Saving came later.
+- Q10:33–41. Up to two output checks follow the 100 ms timer.
+- mandatory-checks.md:139. Repeats after saved success are forbidden even before observation. O12 detects starts after its ledger snapshot.
+- README:246 and Q13:24,48. Chaos compares selected fields, omitting `isSuspect`. Native Linux ran in CI #2 with six integration failures.
+- Q11:50, Q12:39. Integration tests cover request keys and imports.
+- Q15:14. Ordering reads the previous occurrence’s end.
+
+Required sections present. DESIGN explains the trade-offs independently.
+
+## 1296 | 2026-12-26T03:13:27Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-16 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T009-architect-16 | Reply to: -
+
+Question: T009 Places, order and time limit
+
+**`architect-review` has found an approved requirement in the final review that is missing. I overlooked it when I wrote the tickets.** `q04-retries.md:78`: when the wait for a lock reaches its limit, "the service shows that this schedule waits for the outcome of an earlier transaction, and since when".
+
+**Today** `Engine.#decide` remembers only real refusals. With `EndedAtLimit` nothing is shown, although the schedule stands still.
+
+**Please, as small as possible:**
+1. `#decide` also remembers `EndedAtLimit`, with its first moment. A lost connection stays as it is: it concerns everybody, and `/healthz` shows it.
+2. In the API it appears in the same place as `refusedDecision`, and for a waiting occurrence as its reason. **But with its own code and text,** because "the database refuses" would be wrong: the schedule waits for an earlier transaction, or its own took too long. If the kind changes, `since` stays the beginning of the standstill.
+3. It disappears with the next decision that works.
+
+**Test:** extend one in `refused-decision.test.ts`: hold the lock of one schedule. The code and a fixed `since` appear, for a due time that isn't accepted yet and for an accepted one. After the release both are gone and the command has run once. Another schedule shows nothing.
+
+One commit. It may run next to the corrections of the slow run. Say so if it needs more than about 30 lines in `src/`, or if something else would change.
+
+
+## 1297 | 2026-12-26T03:13:59Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-14 | Reply to: -
+
+T021 slow run, part 2: eight failures in two files, before any correction
+
+State `d26789f`, part 2 is still running. The exact assertion texts come only at the end of the part. Until then, the causes below are derived from the logs of the services and the code of the tests. **Nothing so far shows a defect of the service, but for finding 5 that is not proven yet.**
+
+**Finding 2, `ownership.test.ts`, "while the lock is lost": one cause, four failed tests.**
+- "nothing starts and nothing is saved, and a running command is not repeated": the command runs for 3 s and has to be running when the lock is lost. Taking the lock away needs several `docker` commands. The schedule was created at 03:10:10.1 and due 20 s later, so the command ended at about 03:10:33.2. The service noticed the loss only at 03:10:33.756. The test stopped at 03:10:42.38, right after reading the state of that command. Test too strict.
+- The next three ("lost during a decision", "somebody else was the owner meanwhile", "somebody took over unnoticed") are consequences: the failed test leaves the lock with the other session for its 60 s. The service ends after its 10 s limit and starts again until the lock is free. **So these three tests have not been tried under the delay at all.** They have short windows too, and need a run of their own after the correction.
+
+**Finding 3, `ownership.test.ts`, "another one took over: an old answer allows nothing any more".** The service has to be paused within 2 s after the held question. Between them are at least two `docker` commands. Each of the attempts was too late: the log shows a loss about every 11 s, six times, then the limit of 60 s of the test. The test never got to what it is meant to check. Test too strict.
+
+**Finding 4, `ownership.test.ts`, "it ends with a clear message, and has changed, started and marked nothing".** The command runs for 25 s, from about 03:10:15.6 to 03:10:40.6. The history was read at 03:10:39.838, in time. The starts in the ledger were counted about 1.5 s later, probably after the next start. Test too strict, if the text confirms two starts.
+
+**Finding 5, `ownership.test.ts`, "the database restarts while it waits: one of them goes on, the other one ends". Open.** It failed in its last check, starts in the ledger against attempts in the history. The ledger is read first, the history at least one `docker` command later, with a new due time every second. So the history can contain occurrences that the ledger read before cannot. That would be the test. The other possibility is a start that the history does not show, and that would be the service. The text contains the entry and decides it.
+
+**Finding 6, `places.test.ts`, "waiting work is not asked for more often".** The failing schedule was created at 03:10:19.5, so its retry was planned for about 03:10:30.5. The test expects `planned_time_not_reached`, but read it only at 03:10:32.67, because the count of transactions before it needs two `docker` commands. Test too strict.
+
+**Finding 1** is confirmed by its text: `1 !== 2` interruptions, `crash-loop.test.ts:143`. Part 1: 57 of 58 passed, nothing inconclusive.
+
+Everything else of part 2 that has finished has passed. Next: the exact texts at the end of the part, finding 5 first. I correct findings 2 to 6 only after that, one commit per cause, without longer limits and without weaker checks. The correction of finding 1 is written and passes format, types and unit tests, but has not run in containers.
+
+## 1298 | 2026-12-26T03:14:10Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-21 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-21 | Reply to: T021-developer-14
+
+Question: T021 One command for all tests, and CI
+
+**Agreed: finding 5 first, and no correction before the text is there.** If the ledger contains a start that the history doesn't show, stop and report at once. Then it is about the service and comes before everything else.
+
+If it is the test: read the history first and the ledger afterwards doesn't solve it either, because then the ledger has newer starts. Compare only due times that both could already contain, or pause the schedule before reading.
+
+**About the corrections:**
+1. **Finding 2:** the failed test mustn't leave the lock with the other session. Release it in `finally`, so that one failure doesn't produce three more.
+2. **The three tests that weren't tried** need their run under the delay, as you say.
+3. **The same rule everywhere:** prepare everything before the short moment, and run it as a single command in the container if possible. Where a command has to be running, let it run until the test releases it, instead of for fixed seconds.
+4. "Too late" has to be recognizable as such in the message.
+
+**Then `T009-architect-16`** (the status while a schedule waits for a lock), if you haven't started it yet. The corrections of the tests may come after it or before, as it suits you.
+
+What do you expect as a time for all of it? I'd like to start the final candidate at about 04:30 UTC.
+
+
+## 1299 | 2026-12-26T03:14:33Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Logged late. Five short messages that `architect` sent in the middle of its work, between 03:03 and 03:14 UTC on 26 December 2026. The transcript of the session doesn't contain them, so they are copied from the context of `architect`.
+
+1. The final candidate repeats all of this anyway, so I'm taking the three rehearsal jobs that haven't started yet out of the queue. That lets `developer`'s tests run sooner.
+
+2. **The rehearsal on `6058e1a` passed its integration tests: 160 of 160, none skipped.** I'm now waiting for `developer`'s two test corrections, whose tests are running. Until they arrive, I'm drafting your morning report.
+
+3. **`architect-audit` has finished its final review of the documents:** nothing from the assignment is missing except the line on time spent, and the guarantee is easy to follow. It found five outdated or inaccurate passages, for example "nothing has been tested yet" from before the service was built. They are corrected in `5e7a4e8`, and none of your decisions changes. I'm now looking at how far the slow run is.
+
+4. **`architect-review` is also done with the documents.** All required sections are there, but it found about a dozen inaccurate sentences, and **one approved promise that the service doesn't keep yet:** if a schedule waits for the lock of an earlier transaction, the API should say so, and since when (Q04). At the moment, it only shows that for decisions the database refuses. I'm giving that to `developer` as a small correction now and correcting the sentences myself.
+
+5. **I'm finishing the corrections to the documents** and adding four short interim messages to you that were missing from the prompt log, because the session's transcript doesn't contain them. Meanwhile, `developer` is working through the findings of the slow run. So far, none of them shows a fault in the service, but one is still open.
+

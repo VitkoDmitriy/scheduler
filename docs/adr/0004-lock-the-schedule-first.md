@@ -1,6 +1,6 @@
 # Lock the schedule and wait for the confirmation before reading or writing
 
-After a crash or a lost connection, the last transaction may still be running in the database. So every decision about a schedule, and every saved result, is one short transaction that first locks the schedule. It sends nothing else until the lock is confirmed. The next decision then waits for earlier transactions, and a late request of the old process can at most ask for the lock, but never write. The required behavior does not depend on the engine. This mechanism does, and is detailed in Q08.
+After a crash or a lost connection, the last transaction may still be running in the database. So every decision about a schedule, and every saved result, is one short transaction that locks the schedule before it reads or changes anything about it. It sends nothing else until the lock is confirmed. Only the row of the owner is locked before, for share, so that a service that has been replaced can't change anything ([Q08-2](../decisions/q08-2-stopping-and-outages.md)). The next decision then waits for earlier transactions, and a late request of the old process can at most ask for the lock, but never write. The required behavior does not depend on the engine. This mechanism does, and is detailed in Q08.
 
 ## Considered options
 
@@ -12,6 +12,6 @@ After a crash or a lost connection, the last transaction may still be running in
 ## Consequences
 
 - Every decision costs a lock and a round trip, and a stuck transaction delays its own schedule until the server ends it.
-- No lock or transaction is held while a command runs.
+- No transaction is held while a command runs, and no lock on a schedule. Only the lock of the owner stays, on a connection of its own.
 - A saved start whose reply was lost is launched only after a new look at the state under the lock, so never after a confirmed pause or deletion (Q04-R1, see [ADR 0005](0005-pause-holds-owed-work-delete-ends-it.md)).
 - It relies on a single service instance. A second one would not corrupt the history, but could run a command twice at the same time.

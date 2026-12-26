@@ -20,17 +20,17 @@ First, when a protection is good enough (Q08-1, [below](#how-it-was-judged-q08-1
 
 **1. Commands run out of memory before the service does.** Each command raises its own `oom_score_adj` to 1000, so Linux prefers it when memory runs out. **This is best effort. It isolates nothing and guarantees nothing.** A command can lower the value again, a healthy command can be hit instead of the hungry one, and it doesn't help if the service itself uses up the memory. All three were seen [M]. Such a command has failed by a signal, like any other, and that uses up a retry.
 
-**2. Whoever keeps being interrupted waits longer and longer (R3d).** At the start, the service judges all schedules together that were running when it died.
+**2. Whoever keeps being interrupted waits longer and longer (R3d).** At the start, the service judges all schedules together that had an open attempt when it died. That doesn't prove that their commands had been launched. A planned stop that could still be recorded isn't counted.
 
 - **Each interruption is a strike.** If suspects were running, only they get one. If several were, the one that started first gets none, as long as no other started at the same moment.
-- **From two strikes on, a schedule is a suspect.** It waits before its next attempt: 0, 0, 5, 10, 20 s and so on. The wait is at most 25 s, or as long as its trouble has lasted if that is longer. In total it is never held back longer than k × (T + 15 s), or 25 s if that is longer. k is the number of schedules that keep crashing the service, T the longest time limit of an active schedule.
+- **From two strikes on, a schedule is a suspect.** It waits before its next attempt: 0, 0, 5, 10, 20 s and so on. The wait is at most 25 s, or as long as its trouble has lasted if that is longer. The approved upper limit is k × (T + 15 s), or 25 s if that is longer. k is the number of schedules that keep crashing the service, T the longest time limit of an active schedule. **The service doesn't know k, so it keeps to T + 15 s after each crash.**
 - **One suspect runs at a time,** the one with the shortest last run first. It doesn't wait for another suspect at its deadline, after a resume or for a planned retry. So two can still run together.
 - **Everyone else** keeps the order "longest waiting first" ([Q07](q07-running-commands.md#places)).
 - **It ends** with a success at the first attempt. After a recovery that succeeded, the next due time can still wait, because the same command may crash the service again.
 
 **A suspect is not the culprit.** It was running when the service died, more than once. A healthy schedule can be a suspect too. The service never says who caused a crash, and never pauses, gives up or fails a schedule because of one.
 
-**3. What stays exactly as it was.** Accepted work is never dropped. Attempts never overlap. A crash uses up no retry. Nothing runs again after its result is saved. Same key, same due time, complete history. Pause and deletion work during every wait. **Once the crashes stop and the database is there, everything that is owed runs by itself, without an operator.**
+**3. What stays exactly as it was.** Accepted work is never dropped. Attempts never overlap. A crash uses up no retry. Nothing runs again after its success is saved, and a saved failure is followed only by its planned retries. Same key, same due time, complete history. Pause and deletion work during every wait. **Once the crashes stop and the database is there, everything that is owed runs by itself, without an operator.**
 
 **4. The status says why something waits:** a fixed code, the number of interruptions, and the end of the wait if it is known. `/metrics` has the number of schedules that wait for this reason and the age of the oldest unfinished interrupted occurrence. What to do then is in the [README](../../README.md#when-the-service-keeps-crashing).
 

@@ -119,7 +119,7 @@ A command can bring down the whole service, for example by using up the memory. 
 
 **Step in if a run stays unfinished and is interrupted again and again.** As long as the crashes go on, even a healthy command can be interrupted forever.
 
-1. **Look who waits.** `GET /schedules` shows `isSuspect: true` for schedules that were interrupted repeatedly, so that they wait and take turns. **It doesn't mean that they are the cause.** `interruptions` is the number of interrupted attempts. It goes back to 0 after a run that succeeds at its first attempt. `waitsAfterInterruptions` is `null` if the schedule doesn't wait because of them. Otherwise it is an object: its `until` is the end of the wait, or `null` while another suspect has its turn. That turn includes its start and the saving of its result, not only the time in which its command runs. `/metrics` has the age of the oldest unfinished run that was interrupted (`scheduler_oldest_interrupted_seconds`). If that is more than twice your longest time limit, don't wait any longer.
+1. **Look who waits.** `GET /schedules` shows `isSuspect: true` for schedules that were interrupted repeatedly, so that they wait and take turns. **It doesn't mean that they are the cause.** `interruptions` is the number of attempts that a crash has interrupted. A planned stop doesn't count, although the history shows it as `interrupted` too. The number goes back to 0 after a run that succeeds at its first attempt. `waitsAfterInterruptions` is `null` if the schedule doesn't wait because of them. Otherwise it is an object: its `until` is the end of the wait, or `null` while another suspect has its turn. That turn includes its start and the saving of its result, not only the time in which its command runs. `/metrics` has the age of the oldest unfinished run that was interrupted (`scheduler_oldest_interrupted_seconds`). If that is more than twice your longest time limit, don't wait any longer.
 2. **Find the likely ones.** Begin with those that have `isSuspect: true`, and compare in `GET /schedules/<id>/history` when their attempts with the state `interrupted` started. The history can't always show who ran at the same time: an interrupted attempt has no end, and its command may not even have been launched. One that was interrupted every time *may* be the cause. **It can just as well be a victim:** a healthy command that takes long is also running at every crash. Look at the log of the service, and at what Docker has noticed about its container in the last hour. The word `oom` means that the memory ran out. Docker keeps only its newest events, so look soon:
 
    ```sh
@@ -129,13 +129,13 @@ A command can bring down the whole service, for example by using up the memory. 
 4. **Let the healthy command finish.** Look in its history for the result. In our calculations, this took at most about twice the longest time limit. If the service crashes again meanwhile, pause the next likely one.
 5. **Repair the cause, and resume one schedule at a time,** with `POST /schedules/<id>/resume`, best while no long command is running. A resume ends only the wait after interruptions. The run still needs a free place, and a planned retry keeps its time. If it still brings the service down, it interrupts everyone who is running. Check first that repeating its work does no harm.
 
-If you paused a healthy schedule by mistake, nothing that was owed is lost. It goes on after the resume with the same key. Only the due times during the pause are skipped.
+If you paused a healthy schedule by mistake, nothing that was owed is lost. It goes on after the resume with the same key. The due times during the pause are skipped, and with them one that had passed just before but wasn't accepted yet.
 
 **What the protection can't do**
 
 - **A healthy command can starve** while the crashes go on, even next to a single crashing schedule, and even a short one. Nobody knows how often that happens in practice.
 - **The service doesn't know who caused a crash.** "Waits after interruptions" is no accusation.
-- **It can take a while.** Other schedules can be late by some seconds after each crash. A schedule that was interrupted repeatedly can wait as long as its trouble has lasted, up to the longest time limit of your schedules, and longer if several keep crashing the service. A pause and a resume end the wait.
+- **It can take a while.** Other schedules can be late by some seconds after each crash. A schedule that was interrupted repeatedly can wait as long as its trouble has lasted, but after each crash at most the longest time limit of your schedules plus 15 seconds. If several keep crashing the service, that can add up. A pause and a resume end the wait.
 - **Out of memory:** Linux is asked to end commands before the service. That makes crashes rarer, but it is no isolation. It can hit a healthy command, a command can switch it off for itself, and it doesn't help if the service itself needs too much.
 - **Tested with short commands** of up to 10 seconds, on a Mac with Docker Desktop: six situations with a separate test service, and one of them also with this service. For commands that take hours there are only calculations. In the one that was tested with both, a healthy command of 2 seconds should have each result within 17 seconds. That is a target, no promise: a slower machine can miss it, and under load it once took 24 seconds. In this test, the service crashed 5 or 6 times with the protection, and about 40 times without it.
 
@@ -145,7 +145,7 @@ The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 
 - **Anyone who can reach the port can run commands in the container.** There is no login. The port is therefore only open on the machine itself (`127.0.0.1`, port 3000 or the one in `SCHEDULER_PORT`). **Commands run in the same container, so they can always reach it.** Run only commands you trust.
 - **`/healthz`** says whether the service and its database work. It says nothing about your commands.
-- **`/metrics`** has totals for Prometheus, for example how many attempts failed, how many runs wait for a place, and how old the oldest interrupted run is. A failed attempt can still succeed as a retry, and one that reached its time limit has a number of its own. The counters start at 0 with each start of the service and can miss a rare event. **The history is exact.** Which schedule is blocked, and why, is in `GET /schedules`.
+- **`/metrics`** has totals for Prometheus, for example how many attempts failed, how many runs wait for a place, and how old the oldest interrupted run is. A failed attempt can still succeed as a retry, and one that reached its time limit has a number of its own. The counters start at 0 with each start of the service and can miss a rare event. **The history is exact,** apart from [the number of skipped due times](#when-a-schedule-is-due) in one rare case. Which schedule is blocked, and why, is in `GET /schedules`.
 
 ## When a schedule is due
 
@@ -185,7 +185,7 @@ curl -i --fail-with-body -X POST http://127.0.0.1:3000/import \
 3. **A paused schedule starts nothing,** so work that still waits doesn't finish by itself. Resume the schedule until it is done, pause it again and **repeat step 2,** because new work can have been accepted meanwhile. Or give the work up: the deletion in step 5 ends it.
 4. **Export,** and import at the destination, that is with its address instead of `127.0.0.1:3000`. Only definitions move. **Go on only after status 201,** and note which new ID belongs to which schedule.
 5. **Delete at the source, and wait for the answer.** A deletion doesn't end a command that is already running.
-6. **Look once more at the history at the source,** which stays readable. The newest run has to be finished as in step 2. `GET /schedules/<id>` must not show the schedule as blocked, otherwise processes of it may still be running.
+6. **Look once more at the history at the source,** which stays readable. The newest run has to be finished as in step 2. **Then wait two more seconds:** the service saves a result while it still removes leftover processes, and shows only after a second that this doesn't work. `blocked` in `GET /schedules/<id>` has to be `null` now, otherwise processes of it may still be running.
 7. **Only then resume at the destination.** Due times in between are skipped.
 
 ## Pause, resume and delete
@@ -204,7 +204,7 @@ curl -i --fail-with-body -X POST http://127.0.0.1:3000/import \
 
 - **The first installation needs an empty database,** which `docker compose up` creates by itself. A database made by a development version from before the first delivery isn't supported, because its history can be incomplete. The service refuses it with a message, changes nothing in it, and never deletes or resets data by itself. If you have such a database and still need its content, keep its volume and start the delivered version with a new one.
 - **This is only about development versions.** Restarts, `docker compose down` followed by `up`, and a restart of the machine keep the volume with all schedules, the history and owed work. **Only `docker compose down --volumes` deletes them.**
-- **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off and runs again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`. That isn't a failure and uses up no retry.
+- **`docker compose stop`, `restart` and `down`** give running commands 8 seconds to finish. Whatever takes longer is cut off. Every run without a saved result starts again after the next start, with the same `SCHEDULER_IDEMPOTENCY_KEY`, that of a paused schedule only after its resume, and that of a deleted one never. That isn't a failure and uses up no retry.
 - **Before planned maintenance with long commands:** pause their schedules, wait until no run in the history has the state `running` or `ended_not_saved`, stop the service, start it again and resume. Due times during the pause are skipped.
 - **When the database is away,** the service stays alive, lets running commands finish and starts nothing new. It saves the results as soon as the database is back. **If the service also dies in that time, these results are lost,** and the commands run again although they had finished.
 - **To replace an instance,** for example with a new version or on another machine: stop the old one, check with `docker compose ps --all` that its container has ended, and only then start the new one, after a change of the code with `docker compose up --build`. **Never the other way round.** If the old container can't be reached, end it or its machine first, because its commands may still be running.
@@ -243,7 +243,7 @@ A fixed test that says `inconclusive` has not found an error. The machine was to
 
 **One limit gives a warning instead of a failure.** While a schedule keeps crashing the service, the healthy one of 2 seconds should have each result within 17 seconds. A slow machine can miss that. The figures are always printed, on GitHub also in the summary of the job. The limit of 25 seconds, everything about correctness, and all other limits still fail the test.
 
-**The chaos mode** kills the service, stops the database, and creates, pauses, resumes and deletes schedules, all at random. Then it checks every promise against the files that only the commands write, and compares the API with the database. The seed repeats the choices, not the exact moments. What happened is kept in `test-evidence/`.
+**The chaos mode** kills the service, stops the database, and creates, pauses, resumes and deletes schedules, all at random. Then it checks every promise against the files that only the commands write, and compares the definitions, states, histories and outputs that the API shows with the database. The seed repeats the choices, not the exact moments. What happened is kept in `test-evidence/`.
 
 | Result | Exit code | Meaning |
 |---|---|---|

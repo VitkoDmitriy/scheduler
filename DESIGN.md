@@ -36,7 +36,7 @@ flowchart LR
 3. **Finish.** The command ends. Result and the end of its output are saved in one transaction. At the same time, everything it left behind is ended.
 4. **Recover.** After a restart, every attempt without a saved result is marked as interrupted, and the same due time gets a new attempt with the same key.
 
-**PostgreSQL holds the only truth.** The service keeps nothing in memory that a restart would need, except results that it can't save because the database is away. Every decision about a schedule is one short transaction that locks the schedule first and reads its state afterwards. That settles what a lost answer or a COMMIT in doubt has left open.
+**PostgreSQL holds the only truth.** The service keeps nothing in memory that a restart would need, except results that it can't save because the database is away. Every decision about a schedule is one short transaction. It first makes sure that this service is still the owner, then locks the schedule, and only then reads its state. That settles what a lost answer or a COMMIT in doubt has left open.
 
 ## The decisions
 
@@ -66,7 +66,7 @@ Once a pause or deletion is confirmed, no command of this schedule is launched a
 
 ### Running commands (Q07)
 
-**Each schedule has its own user number,** so one call ends everything it has started, also processes that detached themselves, and nothing else. There are 29,999 numbers for each installation, and none is used twice. At most 8 commands run at the same time by default, whoever has waited longest is next, and a command ends after 1 h unless the schedule says otherwise. This protects schedules from each other's mistakes, not from attacks. [Details](docs/decisions/q07-running-commands.md), [ADR 0007](docs/adr/0007-one-user-number-per-schedule.md)
+**Each schedule has its own user number,** so the service can end everything it has started, also processes that detached themselves, and nothing else. It repeats that until nothing is left. There are 29,999 numbers for each installation, and none is used twice. At most 8 commands run at the same time by default, whoever has waited longest is next, and a command ends after 1 h unless the schedule says otherwise. This protects schedules from each other's mistakes, not from attacks. [Details](docs/decisions/q07-running-commands.md), [ADR 0007](docs/adr/0007-one-user-number-per-schedule.md)
 
 ### Stopping, database outage and a second instance (Q08-2)
 
@@ -86,7 +86,7 @@ A command can take down the service each time it runs, for example by using up t
 
 **Known exception, approved by the lead engineer:** while the crashes go on and nobody steps in, a healthy command can starve. Once they stop, everything that is owed runs by itself. The [README](README.md#when-the-service-keeps-crashing) says what an operator can do.
 
-**17 s is a target, not a guarantee.** One healthy command of 2 s should have its result within 17 s in this workload. That depends on milliseconds and on how fast the service restarts, and was missed on the real service, once with 24.28 s under load. So CI shows a miss as a warning. 25 s and 5 to 10 crashes are hard bounds, and correctness is never only a warning. [Details](docs/decisions/q08-crash-loops.md), [ADR 0009](docs/adr/0009-growing-waits-after-repeated-crashes.md), [hard bounds](docs/evidence/q08-crash-loop/hard-bound/README.md)
+**17 s is a target, not a guarantee.** One healthy command of 2 s should have its result within 17 s in this workload. That depends on milliseconds and on how fast the service restarts, and was missed on the real service, once with 24.28 s until the end of the command, under load. So CI shows a miss as a warning. 25 s and 5 to 10 crashes are hard bounds, and correctness is never only a warning. [Details](docs/decisions/q08-crash-loops.md), [ADR 0009](docs/adr/0009-growing-waits-after-repeated-crashes.md), [hard bounds](docs/evidence/q08-crash-loop/hard-bound/README.md)
 
 ### Cron, intervals and time zones (Q09)
 

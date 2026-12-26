@@ -13158,3 +13158,24 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 No matters of taste, no new features. Name file, line and the correct sentence. Work alone, don't ask the other reviewer. No Docker, since a measurement is running.
 
 Reply with the next free `Q14-architect-review-NN`, at most 250 words: "approved" or the list. Time box: 25 minutes.
+
+## 362 | 2026-12-26T03:12:14Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-06 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-06 | Reply to: Q14-architect-14
+
+Question: Q14 Final review of design, documents and evidence
+
+- README.md:188–189. Verify source processes have ended before resuming elsewhere. Saving overlaps cleanup. During its first second `blocked` can remain null despite surviving children.
+- Q04:29,78. Q08 can delay recovery. The promised wait timestamp after lock timeout is missing. `refusedDecision.since` excludes timeouts (engine.ts:379). Reconcile with the approved requirement.
+- README:122,138 and Q08 crash loops:23–33. Two strikes establish suspicion without proving launch. Recorded stops add interrupted history without incrementing `interruptions`. Protection deadlines use max(25 s,T+15 s) as ceiling regardless of culprit count. Configured retries can follow saved failures.
+- README:132,148. Pause also skips previously unaccepted overdue work. Gap counts can be wrong after timezone updates.
+- README:207 and Q08-2:102. Recovery depends on missing results after shutdown, regardless of runtime. Pause defers it, deletion ends it.
+- DESIGN.md:39,69,89 and ADRs 0004:3,15, 0007:3. Lock ownership before schedule state. The advisory lock persists. Cleanup may need repeated kills. 24.28 s measured command end. Saving came later.
+- Q10:33–41. Up to two output checks follow the 100 ms timer.
+- mandatory-checks.md:139. Repeats after saved success are forbidden even before observation. O12 detects starts after its ledger snapshot.
+- README:246 and Q13:24,48. Chaos compares selected fields, omitting `isSuspect`. Native Linux ran in CI #2 with six integration failures.
+- Q11:50, Q12:39. Integration tests cover request keys and imports.
+- Q15:14. Ordering reads the previous occurrence’s end.
+
+Required sections present. DESIGN explains the trade-offs independently.

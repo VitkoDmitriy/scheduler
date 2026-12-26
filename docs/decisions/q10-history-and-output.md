@@ -30,7 +30,7 @@
 
 A command can end before the service has read its last lines. After `exit` the service therefore waits for the end of both streams:
 
-- **At most 100 ms for both together,** measured from `exit` with a clock that can't jump. If both have ended, it goes on immediately. There is no fixed delay.
+- **At most 100 ms for both together,** measured from `exit` with a clock that can't jump. If both have ended, it goes on immediately. There is no fixed delay. After the limit, the service looks at most twice whether something has already arrived, without waiting for it: it may itself have been held up.
 - **The clean-up starts at `exit` and doesn't wait,** except for up to 100 ms after a `SIGKILL` at the time limit ([Q07](q07-running-commands.md)). It also ends the processes that still hold a stream open.
 - **No transaction and no lock is open** during the wait.
 - **At the limit** the service closes its side of the streams and saves what it has, marked as incomplete.

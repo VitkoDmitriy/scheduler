@@ -11,7 +11,7 @@ One loop asks PostgreSQL which schedules are due and which occurrences may start
 
 - **There is one loop, and it does one pass at a time.** Any number of wake-ups during a pass lead to one more pass. A change during a pass is never lost.
 - **Work that is due but can't start causes no extra passes.** It waits for a change or for the next 200 ms.
-- **Finished runs are not read.** Unfinished work has its own small index.
+- **The loop doesn't search finished runs.** Unfinished work has its own small index. Only the end of the run before is looked up, because the order depends on it.
 - While the database is away or ownership is uncertain, nothing is accepted or started. Once the service begins to stop, the loop ends (Q08-2).
 - **200 ms is how often the service asks. It is no promise about when a command starts.**
 

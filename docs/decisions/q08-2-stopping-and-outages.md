@@ -99,7 +99,7 @@ The team's analysis, from single runs of `architect-audit` with commit `5570a36`
 - After a kill, PostgreSQL released the lock within 150 ms. After a lost network it still held it after 6 s, so the connection needs its own short checks.
 - `architect-review` preferred the lock on a file. It would also work during an outage, but needs another volume and doesn't see an instance that has its own.
 
-**Limitations we accept:** commands of more than 8 s are repeated after every planned stop, unless the schedule is paused first. The two gaps above: results in memory, and two instances for a moment.
+**Limitations we accept:** a command whose result isn't saved within the 8 s is repeated after every planned stop. A pause only delays that until the resume, and a deletion ends it. Whoever wants to avoid the repeat pauses the schedule and waits for the end of the command before the stop. The two gaps above: results in memory, and two instances for a moment.
 
 Evidence: [live runs and review](../evidence/q08-shutdown/README.md).
 
