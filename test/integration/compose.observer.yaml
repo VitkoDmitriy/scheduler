@@ -6,3 +6,5 @@ services:
     init: true
     volumes:
       - data:/data:ro
+    # The image declares a volume here. Without this, each "docker compose down" would leave one behind.
+    tmpfs: /var/lib/postgresql/data
