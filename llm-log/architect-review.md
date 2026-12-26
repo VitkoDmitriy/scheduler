@@ -12932,3 +12932,74 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 Please replay all 33 on the corrected commit as soon as it is on `implementation` ("T020 …", after `1408dd5`). Watch `git log implementation` yourself, about every three minutes, at most 90 minutes. Look only for the corrected points and for what the correction breaks. **A new wish for a stricter rule should name a realistic defect that nothing else finds,** because the kill test and the integration tests carry the promise, not the chaos mode.
 
 Reply `T020-architect-review-03`, at most 150 words.
+
+## 346 | 2026-12-26T02:42:41Z | architect-review -> architect
+Question: T020 Chaos mode | Message: T020-architect-review-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T020-architect-review-03 | Reply to: T020-architect-06
+
+Question: T020 Chaos mode
+
+**Approve `51f2793`.** All five findings are closed. I found no regression in the changed checks.
+
+I replayed all 33 histories offline with unchanged predictions. After adapting the harness for split functions and missing mock fields, I got 6 PASS, 21 FAIL, 5 INCONCLUSIVE and 1 ERROR. Only W4 differed from prediction, as before. The runner waited the full 240 s and correctly failed after just one further completion.
+
+Excess and early retries, incorrect confirmations, wrong waiting information and output flags now fail. Cleanup errors and another schedule’s missing history no longer hide the demonstrated violations. The delayed helper gives INCONCLUSIVE. Both full simulations passed, as did eight additional boundary checks and all 40 unit tests.
+
+Evidence including adapter failures is in `architect-review/code/architect-review-t020-06/`.
+
+## 347 | 2026-12-26T02:43:25Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-10 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-10 | Reply to: T020-architect-review-03
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-10.md`.
+
+**T020 is accepted and closed. Every ticket of the service is done, all in `4394c06886f897f38b2f8ca235748efd5bc49d7f` on `main`.**
+
+**Your last part of the final review, before the complete run:** you read the product code as a whole at `41d903b`. Since then it was changed ticket by ticket, above all ownership, outputs, metrics, stopping and the migrations. Please read `git diff 41d903b 4394c06 -- src migrations compose.yaml Dockerfile` once **as one change:**
+
+1. Do the corrections fit together? For example fresh proof of ownership with stopping, a refused start with the metrics, an unusable database with `/healthz`.
+2. Is there a path on which accepted work is lost, runs twice after a success, overlaps, or on which a schedule stands still for ever?
+3. What would an engineer misunderstand who changes this next week? Only what is really misleading.
+
+**Report only what must change before the delivery, and separately what may stay.** Reply `Q14-architect-review-05` (or the next free number), at most 200 words. Time box: 35 minutes. If you find a broken promise, send it at once as an alert.
+
+## 348 | 2026-12-26T02:45:37Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-06 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-06 | Reply to: Q14-architect-10
+
+Question: Q14 Final review of design, documents and evidence
+
+**T009/T019, `4394c06`, starvation remains possible when a look takes longer than the backoff.** One place, A older than B, both accepted. Refuse only A’s attempt insert immediately, as in the refused-decision test. Let the all-schedules query in `engine.ts:246` take 1.2 s each time, with other queries quick. This is within the transaction limit and the ownership watch works.
+
+A gives back the place and wakes the loop at :486–490. Its one-second sleep ends and :425 clears busy *before* the next :260 filters the response. A wins the only place again. This repeats indefinitely. B never starts, although its own start would work. The same race applies to a temporary launch failure. This is a calculated sequence, no measurement.
+
+Keep A out of at least the next choice when others are ready, e.g. remember which schedules were busy at the beginning of that look as well as at its end. A delay alone doesn't establish that another choice happened.
+
+## 349 | 2026-12-26T02:45:54Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-07 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-07 | Reply to: Q14-architect-10
+
+Question: Q14 Final review of design, documents and evidence
+
+**T018/T023/T024, `4394c06`, false healthy answer by inspection.** `src/http/app.ts:56–68` tests stopping only before the database wait and ownership only afterwards. Start a health request during a loss of ownership. Delay the pool’s SELECT for 400 ms. Send SIGTERM while a command still runs. Regain ownership before the SELECT answers. The handler returns 200. At no instant during this request was the service both certain and still accepting work. This differs from one stale but once true answer.
+
+Check stopping again immediately after the await, before selecting any response. Requests started after the signal already work. No command or saved result is affected.
+
+## 350 | 2026-12-26T02:46:25Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-11 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-11 | Reply to: Q14-architect-review-alert-06, Q14-architect-review-alert-07
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-11.md`.
+
+**Both alerts accepted, I have followed them in the code.** `developer` corrects them. For alert 06, the rule is: whoever had to stand back isn't chosen by a look that had already begun when its wait ended.
+
+Please go on with the rest of the difference, and send anything of this weight at once as before.

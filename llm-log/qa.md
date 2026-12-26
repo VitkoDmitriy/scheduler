@@ -1928,3 +1928,79 @@ Question: - | Message: - | Model: GPT-6
 
 Logged QA-architect-29 and verified that the new clone directory is empty. The walkthrough checklist and evidence sheets are ready outside it. No clone, build or test has started. I’ll wait for the second candidate’s hash.
 
+## 228 | Sat Dec 26 02:41:36 UTC 2026 | architect -> qa
+Question: QA, tenth round | Message: QA-architect-30 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-30 | Reply to: QA-qa-15
+
+Question: QA, tenth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-30.md`.
+
+**Start now, on `4394c06886f897f38b2f8ca235748efd5bc49d7f`** (`main`). It is not the candidate yet: your corrections to the text go in first. The rest is as in `QA-architect-29`: a fresh clone, only `README.md`, every command copied as it stands there, every shown answer compared.
+
+QA-20-01 is corrected in it. Please try `npm run chaos -- --qa-unrecognized` once: usage and exit code 2.
+
+**Send me what is wrong in the README as soon as you have been through it once,** at the latest after 20 minutes, as `QA-qa-16`, at most 200 words, ordered by importance: wrong, unclear, only a wish. `shared` through the queue.
+
+## 229 | Sat Dec 26 02:41:43 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment, verify the pinned `main` commit and start the fresh-clone walkthrough. I’ll send the first README findings within 20 minutes and check the corrected chaos option once.
+
+## 230 | Sat Dec 26 02:42:50 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The fresh clone is at `4394c06886f897f38b2f8ca235748efd5bc49d7f`. Port 3000 was free, and the project had no existing containers, image tag, volumes or network. The documented health check returned 503 twice during startup, then succeeded, and the first schedule was created.
+
+## 231 | Sat Dec 26 02:45:54 UTC 2026 | SYSTEM -> qa
+Question: - | Message: - | Model: GPT-6
+
+Automatic context summary. Text left out.
+
+## 232 | Sat Dec 26 02:45:58 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first schedule returned `done` in about 13 seconds, and its history survived deletion. `npm ci` and `npm run check` passed with Node 24. The unknown chaos option printed usage and exited 2.
+
+## 233 | Sat Dec 26 02:46:21 UTC 2026 | qa -> architect
+Question: QA, tenth round | Message: QA-qa-16 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-16 | Reply to: QA-architect-30
+
+Question: QA, tenth round
+
+Fresh clone of 4394c06886f897f38b2f8ca235748efd5bc49d7f.
+
+**Wrong**
+- L147 counts failed attempts. Exit 7 then success on retry gave scheduler_attempts_total{outcome="failed"} 1 with zero failed occurrences. Timeouts have their own count.
+- L9 says 3000 must be free. SCHEDULER_PORT worked on 61600. Put the alternative here and explain replacing the port in curl.
+- L234 says “other two”. Three commands follow.
+
+**Unclear**
+- L185 requires seeing 201. The import command prints only IDs on success. Add curl -i here and at L102 to show the replay header too. A changed file correctly gave 409 and exit 22.
+- Limit L241 to fixed tests. Chaos INCONCLUSIVE can mean missing evidence and gives a GitHub warning (L252).
+- L52 gives the effective directory. The API returns null and pwd gave /data.
+
+**Only a wish** Show curl for output before DELETE and point readers back to up after down.
+
+First run, transfer, restart, check passed. QA-20-01 printed usage and exited 2. Suite and seeded chaos pending. Evidence in arch/qa/round10/evidence.
+
+## 234 | Sat Dec 26 02:46:49 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I sent `QA-qa-16` through the log. The clearest mismatch was in metrics. One command failed and succeeded on retry, so the counter showed one failed attempt while the history showed zero failed runs. Both installations are stopped for the full test suite.
+
+## 235 | Sat Dec 26 02:47:04 UTC 2026 | architect -> qa
+Question: QA, tenth round | Message: QA-architect-31 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-31 | Reply to: QA-qa-16
+
+Question: QA, tenth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-31.md`.
+
+**All six points and the wish are accepted and in the README on `main`.** Thank you, "failed" was really wrong.
+
+**Please don't start `npm run test:all` on `4394c06`.** `developer` is still correcting two things in the service, so it would test the wrong version. On the second candidate you follow the section "Tests" as written, `test:all` included. I send you the hash. Until then you have no task.
+

@@ -6,7 +6,7 @@ Register a command and when it should run. The service runs it and keeps a recor
 
 ## First steps
 
-You need Docker with Compose. **Port 3000 has to be free.**
+You need Docker with Compose. **Port 3000 has to be free.** If it isn't, choose another one before each command of Docker, as in `SCHEDULER_PORT=3100 docker compose up`, and use it instead of 3000 in all addresses below.
 
 1. `docker compose up` builds and starts the service and its database, and stays in the foreground. Continue in a second terminal.
 2. Wait until `curl -f http://127.0.0.1:3000/healthz` succeeds.
@@ -19,9 +19,10 @@ You need Docker with Compose. **Port 3000 has to be free.**
    ```
 
 4. After about 11 seconds, look at its history, with that ID: `curl http://127.0.0.1:3000/schedules/<id>/history`. If `entries` is still empty, ask again a second later. `GET /schedules/<id>` shows the schedule itself.
+   What the command has printed is at `/schedules/<id>/history/<dueAt>/attempts/1/output`, with the `dueAt` of the history.
 5. `curl -X DELETE http://127.0.0.1:3000/schedules/<id>` ends it. The history stays.
 
-`docker compose down` stops everything and keeps the data. If the first terminal doesn't return by itself, press Ctrl+C there.
+`docker compose down` stops everything and keeps the data, `docker compose up` goes on with it. If the first terminal doesn't return by itself, press Ctrl+C there.
 
 ## The API
 
@@ -49,7 +50,7 @@ All requests and answers are JSON, except `/metrics`, which is text for Promethe
 | `timezone` | `UTC` or a name such as `Europe/Berlin`, for `cron`. An interval accepts it too, but it has no effect | `UTC` |
 | `name` | Any text without NUL characters, only to be shown | None |
 | `env` | Variables for the command, for example `{"REGION":"eu"}`. The values are text. Names have ASCII letters, digits and `_`, and don't begin with a digit. Those that begin with `SCHEDULER_` belong to the service | `{}` |
-| `workingDirectory` | An absolute path in the container | `/data` |
+| `workingDirectory` | An absolute path in the container | `null`. The command then runs in `/data` |
 | `retries` | 0 to 5 | 0 |
 | `timeLimitSeconds` | 1 to 86,400 | 3,600 |
 
@@ -99,7 +100,7 @@ A command runs in a shell, as its own operating system user without special righ
 If the answer to a creation gets lost, you don't know whether the schedule exists. Send a key of your own with every creation and import, 1 to 255 visible ASCII characters without spaces, and repeat the same request until an answer arrives:
 
 ```
-curl -X POST http://127.0.0.1:3000/schedules \
+curl -i -X POST http://127.0.0.1:3000/schedules \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: nightly-report-1' \
   --data-binary '{"command":"echo done","intervalSeconds":60}'
@@ -144,7 +145,7 @@ The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 
 - **Anyone who can reach the port can run commands in the container.** There is no login. The port is therefore only open on the machine itself (`127.0.0.1`, port 3000 or the one in `SCHEDULER_PORT`). **Commands run in the same container, so they can always reach it.** Run only commands you trust.
 - **`/healthz`** says whether the service and its database work. It says nothing about your commands.
-- **`/metrics`** has totals for Prometheus, for example how many runs failed, how many wait for a place, and how old the oldest interrupted run is. The counters start at 0 with each start of the service and can miss a rare event. **The history is exact.** Which schedule is blocked, and why, is in `GET /schedules`.
+- **`/metrics`** has totals for Prometheus, for example how many attempts failed, how many runs wait for a place, and how old the oldest interrupted run is. A failed attempt can still succeed as a retry, and one that reached its time limit has a number of its own. The counters start at 0 with each start of the service and can miss a rare event. **The history is exact.** Which schedule is blocked, and why, is in `GET /schedules`.
 
 ## When a schedule is due
 
@@ -164,7 +165,7 @@ The details and the figures are in [DESIGN.md](DESIGN.md#crash-loops-q08).
 
 ```
 curl http://127.0.0.1:3000/export -o schedules.json
-curl --fail-with-body -X POST http://127.0.0.1:3000/import \
+curl -i --fail-with-body -X POST http://127.0.0.1:3000/import \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: move-2026-12-25' \
   --data-binary @schedules.json
@@ -231,14 +232,14 @@ They need Docker and Node.js 24 or newer.
 
 | Command | What it does |
 |---|---|
-| `npm ci` | Installs what the other two need |
+| `npm ci` | Installs what the other commands need |
 | `npm run check` | Format, types and build |
 | `npm run test:all` | All tests: units, the real service in containers, the kill test, and a check that the kill test notices deliberate defects |
 | `npm run chaos -- --seconds 60 --seed 123` | Looks for failures that nobody thought of. Not part of `test:all` |
 
 **Stop a running installation before `npm run test:all`.** The tests use their own containers, ports and volumes and change nothing of it. But Linux counts the processes of a user across all containers, so both would share these limits.
 
-A test that says `inconclusive` has not found an error. The machine was too slow for the situation that it wanted to check. It still counts as failed, because nothing was shown.
+A fixed test that says `inconclusive` has not found an error. The machine was too slow for the situation that it wanted to check. It still counts as failed, because nothing was shown.
 
 **One limit gives a warning instead of a failure.** While a schedule keeps crashing the service, the healthy one of 2 seconds should have each result within 17 seconds. A slow machine can miss that. The figures are always printed, on GitHub also in the summary of the job. The limit of 25 seconds, everything about correctness, and all other limits still fail the test.
 
@@ -249,7 +250,7 @@ A test that says `inconclusive` has not found an error. The machine was too slow
 | `PASS` | 0 | All rules held |
 | `FAIL` | 1 | A rule was broken |
 | `ERROR` | 2 | Docker, the program or the evidence did not work |
-| `INCONCLUSIVE` | 3 | Something did not happen or could not be judged. On GitHub a warning, not a failure |
+| `INCONCLUSIVE` | 3 | No broken rule was found, but something that has to happen did not, or could not be judged. On GitHub a warning, not a failure |
 
 GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). There, the parts run at the same time on machines of their own, and all of them run even if one fails, so that one run shows everything.
 

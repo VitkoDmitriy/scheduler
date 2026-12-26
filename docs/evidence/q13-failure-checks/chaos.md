@@ -12,6 +12,7 @@ Run by `developer` and `architect` on one Mac with Docker Desktop, other tests o
 | First version, `1408dd5` | 60 s, seeds 1 and 101 to 110 | PASS |
 | First version, `1408dd5` | 300 s, seeds 201, 202, 203: 108 schedules, 1,452 starts | PASS |
 | Corrected version, `51f2793` | 60 s, seeds 1, 101, 102, 103, 105, 110 | PASS |
+| Corrected version, `51f2793` | 300 s, seed 301: 31 schedules, 495 starts | PASS |
 <!-- long runs -->
 
 `qa` ran seed 42719 twice on `1408dd5`: both PASS. The choices were the same as far as both runs got.
@@ -26,7 +27,7 @@ Run by `developer` and `architect` on one Mac with Docker Desktop, other tests o
 | A retry after a signal is forgotten | Yes, seed 3 |
 | Five of `qa`, made before it saw the program: wrong key, success without a start, repeat after a visible success, missing history, more starts than attempts | All five, each also shown by evidence of its own |
 
-`architect-review` prepared 33 false histories from the ticket, before reading the program. **The first version accepted some of them,** for example a start after the last allowed retry. It could also turn a proven violation into an error, and accuse a correct service on a slow machine. All of that is corrected in `51f2793`, and each new rule has a test that fails without it.
+`architect-review` prepared 33 histories from the ticket, 6 correct ones and 27 that are wrong or cannot be judged, before reading the program. **The first version misjudged some of them.** It accepted, for example, a start after the last allowed retry. It could also turn a proven violation into an error, and accuse a correct service on a slow machine. All of that is corrected in `51f2793`, and a unit test fails for each new rule that is taken out. One case has only a replay: a history that can't be read no longer hides a violation of another schedule.
 
 **Known gap:** if the service said that due times in the future are already waiting, the chaos mode would not notice.
 
@@ -36,7 +37,7 @@ The most important ones that were found and corrected after the parts had been f
 
 | What could happen | Found by | Correction |
 |---|---|---|
-| **A service that was held up could go on although another one had taken over.** It read an old answer as proof of its ownership | `architect-review`, reading the code | `ac2f675`, `52e2159` |
+| **A service that was held up could go on although another one had taken over.** It read an old answer as proof of its ownership | `architect-audit`, who also showed it on the running service. `architect-review` found a second way to the same result by reading the code | `ac2f675`, `52e2159` |
 | A command could still start, and a due time be accepted, just after the signal to stop | Reviews of the code | `ac2f675` |
 | **A healthy schedule could stand still.** If the database kept refusing the start of another one, that one got the free place again and again | `architect-review`, reading the code. `developer` then showed it on the service: 60 s without a run | `e722cf7` |
 | Each failed preparation of a command left files open, until the service would have run out of them | `architect-review`, reading the code | `81fe71b` |

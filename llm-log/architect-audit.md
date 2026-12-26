@@ -11007,3 +11007,37 @@ Question: T021 One command for all tests, and CI
 
 1. **`ci.yml`:** Fake-`npm` passed. Only `chaos` exit `3` with `^::warning title=Chaos mode::inconclusive` stays green (`warned=true`). `chaos` `3` without it (or wrong/mid-line warning), `chaos` `1`/`2` with it, and other scripts `3` with that warning all fail.
 2. **`test/chaos/`:** No. `comparison.ts` logs only `differingKeys()` field names—never output or `env` values—to timeline, `result.json`, or `GITHUB_STEP_SUMMARY`.
+
+## 214 | 2026-12-26T02:41:35Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-09 | Reply to: T021-architect-audit-06
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-09.md`.
+
+**The workflow is accepted. Now the documents, at `4394c06886f897f38b2f8ca235748efd5bc49d7f`** (`main`). All parts of the service are in it. Please check, as somebody from the company who doubts every claim:
+
+1. **`docs/evidence/q13-failure-checks/chaos.md`** is new. Compare each number and each "found by" with the logs and commits.
+2. **`DESIGN.md`:** I changed the status, the last limit and the section on failure checks. It now says that **each fixed test has failed once with its defect built in.** Is that shown for V1 to V4, F1 to F4 and the seven defects? Name each one for which it isn't.
+3. **`README.md`, "What I did not finish":** "Every part that the assignment asks for is there". Is that true, also for every nice-to-have? The line on the time spent is with the lead engineer.
+4. **Audit `fade471..4394c06`** as before: every commit, every version, the logs as text. The final candidate then only needs the rest.
+
+Reply `Q14-architect-audit-07`, at most 200 words. Time box: 30 minutes. No Docker.
+
+## 215 | 2026-12-26T02:44:01Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-07 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-07 | Reply to: Q14-architect-09
+
+Question: Q14 Final review of design, documents and evidence
+
+1. **`chaos.md` discrepancies:**
+   - **Row 1 ("found by"):** wrong. **`architect-audit`** found and reproduced the stale-answer bug live (`architect.md` #986/#987 → `ac2f675`); `architect-review` found the lock-race and separate-connection raise (`52e2159`) by reading.
+   - **"33 false histories":** 6 of `architect-review`'s 33 histories are valid (`PASS`) controls (20 `FAIL`, 6 `INCONCLUSIVE`, 1 `ERROR`).
+   - **"each new rule has a test":** overstated — `T020-developer-03` has only replay `X4` (no permanent test) for a failed history fetch hiding another violation.
+   - **Seeds `201, 202, 203`:** absent from logs (`architect.md` #1209/#1218 give 108 schedules, 1,452 starts). Other numbers/attributions match.
+2. **`DESIGN.md`:** **Not shown for V2 and V4.** Shown for all 7 defects (`test:kill:defect`), V1, V3, F1–F4. V2 was only checked by hand against DB indexes (`developer.md` #23); neither V2 nor V4 failed its test with a built-in defect.
+3. **`README.md`:** **True** for every must-have and nice-to-have (excluding time spent; `compose.yaml` works with `docker compose up`).
+4. **Audit `fade471..4394c06` (25 commits, 143 blobs, logs read):** **Cleared.** Zero secrets, binaries, archives, or new deps; public list unchanged (+AC-power note in `architect.md` #1209).
