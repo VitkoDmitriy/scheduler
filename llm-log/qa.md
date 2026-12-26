@@ -2384,3 +2384,71 @@ Question: - | Message: - | Model: GPT-6
 
 I reported `QA-13-01` immediately. With disconnect notification delayed, one command wrote its marker 133 ms after another PostgreSQL session acquired the lock. This used a single scheduler and falls inside the open two-second window. I’ll check reproducibility and keep this separate from the still-unproven CI cause.
 
+## 290 | Sat Dec 26 09:09:51 UTC 2026 | architect -> qa
+Question: QA, fourteenth round | Message: QA-architect-39 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-39 | Reply to: QA-qa-20
+
+Question: QA, fourteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-39.md`.
+
+**Your finding QA-13-01 has led to a decision:** the promise in O8 was too strong and is corrected, the service stays as it is (`0814001`, Q08-2-R2). Thank you. The lead engineer has moved the deadline to Sunday, target for the final version is 18:00 UTC today.
+
+**Question: does the service still start when there are very many schedules?** Somebody suspects from reading that the recovery at the start handles all schedules in one transaction, that PostgreSQL ends it after 5 s, and that the service then tries the same again forever and never gets ready. It isn't measured.
+
+- **State:** `a639aa572a4c0465195c8590346214884e6f8bab`, exported by you, own project and volume. Work from outside, through the API and the log of the service.
+- **Try** 1,000, 5,000, 10,000, 20,000 schedules, and more if it's possible: cron with a time zone other than UTC, so that every one needs a calculation, and none due during the test. Import is probably the fastest way. Look at `README.md` for its limit.
+- **For each size:** stop, start, time until `/healthz` gives 200, and what the log says. Also once with the service killed instead of stopped.
+- **If it doesn't get ready:** give it 3 minutes, then find the size at which it begins, roughly. Is anything lost? How could an operator get out of it?
+- Use the shared measuring lock. Break off as soon as the answer is clear, the exact limit doesn't matter.
+
+Reply `QA-qa-21`, at most 100 words with a small table. Time box: 40 minutes.
+
+## 291 | Sat Dec 26 09:09:57 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll close out the ownership experiment, then export `a639aa5` into a new QA project. I’ll measure startup to the first HTTP 200 and verify the imported schedules after each restart.
+
+## 292 | Sat Dec 26 09:11:09 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The README says imported schedules start paused. I’ll resume every ID and verify its next due time before timing a restart. I’ll leave PostgreSQL running so the measurements isolate scheduler startup.
+
+## 293 | Sat Dec 26 09:12:38 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The build and first measurement are queued behind an exclusive run. I’ve prepared schedules across eight non-UTC zones, all due in February. I’ll compare every ID and next due time against independently calculated values.
+
+## 294 | Sat Dec 26 09:14:35 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With 1,000 active schedules, `/healthz` returned 200 after 0.42 seconds. My first verification request reused a connection closed by the restart. I’ve corrected the client to reconnect and will verify those 1,000 records before adding more.
+
+## 295 | Sat Dec 26 09:20:08 UTC 2026 | architect -> qa
+Question: QA, fourteenth round | Message: QA-architect-40 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-40 | Reply to: QA-architect-39
+
+Question: QA, fourteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-40.md`.
+
+**The lead engineer has made your current measurement more precise.** Please go on with what is running and add this. They want to know:
+
+1. **Can the failure be reproduced at all?** The service enforces a maximum of 29,999 schedules. `developer` once measured about 2.5 s for the whole start with 20,000 cron schedules and half a processor.
+2. **Where exactly does the limit come from, and what does it cover?** The code, the setting in PostgreSQL, the message in the log.
+3. **At which sizes,** and how does that depend on the machine? Please vary: normal, half, a quarter and a tenth of a processor for the service, also once with the database slowed down in the same way, and once with a delay of a few milliseconds on each answer of the database if your relay can do that. Few points are enough, 29,999 schedules first.
+4. **Is there any progress between two tries,** or does every try begin from zero? What gets cheaper the second time, for example warm caches of the database?
+5. **Can the service stay unready for good?** At least 10 tries or 3 minutes under constant conditions. Does it come up by itself when the machine gets faster again? Is anything lost?
+6. The same with owed work: many schedules with an interrupted or missed run, not only quiet ones.
+
+**Keep apart** what you observed, what you calculated and what you read. A number from this Mac is no guarantee for other machines, so ratios are worth more than absolute times. If it can't be reproduced, the range that you tested is the result.
+
+Change nothing in the product. Reply `QA-qa-21`, at most 200 words with a table. Time box: 60 minutes from now, use the measuring lock.
+
+## 296 | Sat Dec 26 09:20:27 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ve capped the queued measurements at 29,999 and will add the CPU, database delay and owed-work cases. I’ll distinguish what the code specifies from what the service actually does, including whether it recovers without a restart when CPU capacity returns.
+
