@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, before, describe, test } from 'node:test';
+import { after, afterEach, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
 
@@ -27,6 +27,8 @@ const readLines = async (project: ComposeProject, ledger: string): Promise<Line[
   }));
 const countStarts = async (project: ComposeProject, ledger: string): Promise<number> =>
   (await readLines(project, ledger)).filter(({ event }) => event === 'start').length;
+/** Works until the test gives the sign with this name. */
+const untilSign = (name: string) => `until [ -e /data/${name} ]; do sleep 0.05; done`;
 const waitForLines = (project: ComposeProject, ledger: string, count: number) =>
   waitUntil(`${count} lines in ${ledger}`, async () => {
     return (await project.readLedger(ledger).catch(() => [])).length >= count;
@@ -54,20 +56,37 @@ const cutOwner = (project: ComposeProject) =>
      where locktype = 'advisory' and objsubid = 1 and granted`,
   );
 
+const count = (project: ComposeProject, condition: string) =>
+  project.sql(`select count(*) from pg_locks where locktype = 'advisory' and ${condition}`);
 /**
- * Cuts the connection that holds the lock, and only that one. Somebody else has waited for the lock
- * and keeps it for some seconds. The result settles when that is over.
+ * Somebody else waits for the lock and will keep it for some seconds. From the loss on, the service
+ * only waits for 10 s, so everything slow comes before: a single command then takes the lock away.
  */
-const takeLockAway = async (project: ComposeProject, seconds: number, meanwhile = '') => {
-  const other = project.sql(
-    `select pg_advisory_lock(${LOCK}); ${meanwhile} select pg_sleep(${seconds})`,
+const prepareLoss = async (project: ComposeProject, seconds: number, meanwhile = '') => {
+  const isOver = project.sql(
+    `select pg_advisory_lock(${LOCK}); ${meanwhile} select pg_sleep(${seconds}) as other`,
   );
-  const count = (condition: string) =>
-    project.sql(`select count(*) from pg_locks where locktype = 'advisory' and ${condition}`);
-  await waitUntil('the other one waits', async () => (await count('not granted')) === '1');
+  // If the test fails before it looks at this, that failure counts.
+  isOver.catch(() => undefined);
+  await waitUntil('the other one waits', async () => (await count(project, 'not granted')) === '1');
+  return { isOver };
+};
+/** `isOver` settles when the other one has had the lock for its seconds. */
+const takeLockAway = async (project: ComposeProject, seconds: number) => {
+  const other = await prepareLoss(project, seconds);
   await cutOwner(project);
-  await waitUntil('the other one has it', async () => (await count('not granted')) === '0');
-  return { isOver: other };
+  await waitUntil('the other one has it', async () => {
+    return (await count(project, 'not granted')) === '0';
+  });
+  return other;
+};
+/** A test that fails must not leave the lock with somebody else, or the next ones fail as well. */
+const endOthers = async (project: ComposeProject) => {
+  await project.sql(
+    `select pg_terminate_backend(pid) from pg_stat_activity
+     where query like '%as other' and pid <> pg_backend_pid()`,
+  );
+  await project.waitForHealth(200);
 };
 
 // One after the other: every test takes the lock or the database away from the whole service.
@@ -159,15 +178,23 @@ describe('one owner of the database', { concurrency: true }, () => {
       await project.waitForHealth(200);
     });
     after(() => project.remove());
+    afterEach(() => endOthers(project));
 
     test('nothing starts and nothing is saved, and a running command is not repeated', async () => {
       const started = await project.serviceStart();
       const [long, short] = await Promise.all([
-        project.createSchedule({ command: command('lost-long', 3), intervalSeconds: 20 }),
+        project.createSchedule({
+          command: command('lost-long', untilSign('lost-end')),
+          intervalSeconds: 20,
+        }),
         project.createSchedule({ command: command('lost-short', 0), intervalSeconds: 1 }),
       ]);
-      await waitForLines(project, 'lost-long', 1);
-      const other = await takeLockAway(project, 60);
+      const [other, giveSign] = await Promise.all([
+        prepareLoss(project, 60),
+        project.prepareSign('lost-end'),
+        waitForLines(project, 'lost-long', 1),
+      ]);
+      await cutOwner(project);
       await waitUntil('it is noticed', async () => {
         return (await readCode(project, 'GET', '/healthz'))[1] === 'ownership_uncertain';
       });
@@ -185,12 +212,13 @@ describe('one owner of the database', { concurrency: true }, () => {
           .flatMap((entry) => entry.attempts ?? [])
           .filter(({ startedAt }) => startedAt !== null);
       await sleep(500); // What was sent before can still arrive.
+      let startsBefore = NaN;
       await waitUntil('whatever was launched has noted its start and has ended', async () => {
         const launched = await readLaunched();
         if (launched.some(({ state }) => state === 'running')) return false;
-        return (await countStarts(project, 'lost-short')) === launched.length;
+        startsBefore = await countStarts(project, 'lost-short');
+        return startsBefore === launched.length;
       });
-      const startsBefore = await countStarts(project, 'lost-short');
       const historyBefore = await project.history(short.id);
 
       const changes = [
@@ -202,8 +230,7 @@ describe('one owner of the database', { concurrency: true }, () => {
         const answer = await readCode(project, method, path, body);
         assert.deepEqual(answer, [503, 'ownership_uncertain'], `${method} ${path}`);
       }
-      await waitForLines(project, 'lost-long', 2);
-      // The shell writes its last line before it ends.
+      giveSign();
       let during: Json;
       await waitUntil('its end is noticed', async () => {
         during = await readOldest(project, long.id);
@@ -219,8 +246,9 @@ describe('one owner of the database', { concurrency: true }, () => {
       assert.equal(
         (await readCode(project, 'GET', '/healthz'))[1],
         'ownership_uncertain',
-        'inconclusive: the lock is back already',
+        'inconclusive: too late, the service has not waited so long for its lock',
       );
+      assert.equal((await readLines(project, 'lost-long')).at(-1)?.event, 'end');
 
       await Promise.all([assert.rejects(other.isOver), cutOwner(project)]);
       await project.waitForHealth(200);
@@ -236,6 +264,7 @@ describe('one owner of the database', { concurrency: true }, () => {
     });
 
     test('lost during a decision: the due time is not accepted', async () => {
+      const other = await prepareLoss(project, 60);
       const { id } = await project.createSchedule({
         command: command('decision', 0),
         intervalSeconds: 5,
@@ -259,16 +288,23 @@ describe('one owner of the database', { concurrency: true }, () => {
         );
       await waitUntil('the decision is in progress', async () => (await countHeld()) === '1');
       const heldSince = Date.now();
-      const other = await takeLockAway(project, 60);
+      await cutOwner(project);
       const isUncertain = async () =>
         (await readCode(project, 'GET', '/healthz'))[1] === 'ownership_uncertain';
       await waitUntil('it is noticed', isUncertain);
-      assert.equal(await countHeld(), '1', 'inconclusive: the decision has ended before');
-      await project.sql('insert into go_on default values');
-      await waitUntil('the decision has ended', async () => (await countHeld()) === '0');
+      // All with one command, because the time is short: whether it is still held, and its end.
+      const held = await project.sql(
+        `select count(*) from pg_locks where locktype = 'advisory' and classid = 7 and granted;
+         begin; insert into go_on default values; commit;
+         do $$ begin
+           while exists (select from pg_locks where locktype = 'advisory' and classid = 7) loop
+             perform pg_sleep(0.02);
+           end loop; end $$`,
+      );
       // After 10 s, the service gives up the decision, and then nothing is accepted anyway.
       const heldMs = Date.now() - heldSince;
-      assert.ok(heldMs < 8_000, `inconclusive: the decision was held for ${heldMs} ms`);
+      assert.ok(heldMs < 8_000, `inconclusive: too late, the decision was held for ${heldMs} ms`);
+      assert.equal(held, '1', 'inconclusive: too late, the decision has ended before');
       assert.deepEqual(await project.history(id), [], 'nothing was accepted');
       // It can have ended for another reason, for example because its connection broke.
       const readReason = async (): Promise<string | undefined> => {
@@ -276,14 +312,17 @@ describe('one owner of the database', { concurrency: true }, () => {
         const first = lines.find((line) => line.includes(id) && line.includes('not be accepted'));
         return first && JSON.parse(first).err.message;
       };
-      await waitUntil('the reason is known', async () => (await readReason()) !== undefined);
-      const reason = await readReason();
+      let reason: string | undefined;
+      await waitUntil('the reason is known', async () => {
+        reason = await readReason();
+        return reason !== undefined;
+      });
       assert.match(
         reason ?? '',
         /uncertain whether this service is the owner/,
         `inconclusive: it ended because of "${reason}"`,
       );
-      assert.ok(await isUncertain(), 'inconclusive: the lock is back already');
+      assert.ok(await isUncertain(), 'inconclusive: too late, the service has ended meanwhile');
 
       const backAt = Date.now();
       await Promise.all([assert.rejects(other.isOver), cutOwner(project)]);
@@ -303,12 +342,20 @@ describe('one owner of the database', { concurrency: true }, () => {
     test('somebody else was the owner meanwhile: it ends and saves nothing', async () => {
       const started = await project.serviceStart();
       const { id } = await project.createSchedule({
-        command: command('taken', 3),
+        command: command('taken', untilSign('taken-end')),
         intervalSeconds: 20,
       });
-      await waitForLines(project, 'taken', 1);
       const raise = 'update ownership set number = number + 1;';
-      const other = await takeLockAway(project, 5, raise);
+      const [other, giveSign] = await Promise.all([
+        prepareLoss(project, 5, raise),
+        project.prepareSign('taken-end'),
+        waitForLines(project, 'taken', 1),
+      ]);
+      await cutOwner(project);
+      await waitUntil('it is noticed', async () => {
+        return (await readCode(project, 'GET', '/healthz'))[1] === 'ownership_uncertain';
+      });
+      giveSign();
       await waitForLines(project, 'taken', 2);
       await other.isOver;
       await waitUntil('it has ended', async () => (await project.serviceStart()) !== started);
@@ -367,6 +414,7 @@ describe('one owner of the database', { concurrency: true }, () => {
       await project.waitForHealth(200);
     });
     after(() => project.remove());
+    afterEach(() => endOthers(project));
 
     /** Returns while the output of its first command is being prepared. */
     const createWaiting = async (ledger: string): Promise<string> => {
