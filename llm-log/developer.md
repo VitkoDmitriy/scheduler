@@ -8117,3 +8117,20 @@ Commit: 81fe71b790ef73a41c31f1a47998c4a7f7ae3cf7
 4. **Comments:** "provisional" is gone, and `parse` promises only the first wrong fields. One comment in `database.ts` was 140 characters wide and is wrapped now.
 
 **Tests:** output, slow-database and launch 19 of 19; crash-loop, start and cron 16 of 16. After that run, only the wrapped comment was added. Format, types and 98 unit tests on this commit: passed.
+
+## 700 | 2026-12-26T01:13:07Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-03 | Reply to: -
+
+Reply to: T018-architect-24
+
+**A test for SIGINT: DONE**
+Commit: 1579992f462b7b63193337543d88ce098487802b
+
+`stop.test.ts` sends SIGINT while a short command runs. The command may end, its result is saved, and it isn't repeated.
+
+| Service | Result |
+|---|---|
+| Correct | 9 of 9 tests of the file passed |
+| Listens only to SIGTERM | Fails: the stop is never noticed |
