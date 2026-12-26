@@ -594,6 +594,20 @@ How long a proof of ownership counts, and what a single service does until it no
 | Wording checked by `architect-review` in two rounds | `architect.md`, entries 1484 and 1487 |
 | Text | [Q08-2](../docs/decisions/q08-2-stopping-and-outages.md#how-long-a-proof-of-ownership-counts), [O8](../docs/tasks/mandatory-checks.md#stopping-outage-and-ownership), DESIGN.md, README.md |
 
+## Q08-2-R3
+
+The start with very many schedules. This changes how [Q08-2](#q08-2) recovers, not what it guarantees.
+
+| What | Where |
+|---|---|
+| Suspected by `reviewer-engineering` as ENG-10, confirmed by `qa` as QA-14-01 | `reviewer-engineering.md`, `qa.md`, [evidence](../docs/evidence/q14-many-schedules/README.md) |
+| Comparison of the options, with the design by `architect-review` | `architect.md`, entry 1532 |
+| Decision: "Approved. Proceed with approach B for ENG-10." The shared transaction has to be measured first | `architect.md`, entry 1554 |
+| Measurement: the shared transaction reaches 5 s with 29,999 interrupted attempts. Stop, and a new question | `architect.md`, entries 1562 to 1569 |
+| Decision: "Approved. Proceed with approach B including the bulk save" | `architect.md`, entry 1570 |
+| Ticket | [T028](../docs/tasks/T028-start-with-many-schedules.md) |
+| Text | [Q08-2](../docs/decisions/q08-2-stopping-and-outages.md#the-start-with-many-schedules) |
+
 ## Q09
 
 **Cron, intervals, time zones and daylight saving.** Decision ID: Q09. Approved version: v2, with the conditions of entry 538. Status: approved.

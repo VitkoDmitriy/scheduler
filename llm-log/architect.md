@@ -53586,3 +53586,53 @@ Question: Q14 Final review of design, documents and evidence | Message: - | Mode
 
 Automatic context summary of the `architect` session. It was written at 2026-12-26T10:06:42Z, covers everything up to entry 1549, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
 
+
+## 1573 | 2026-12-26T13:20:18Z | architect -> developer
+Question: T028 The start copes with every possible number of schedules | Message: T028-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T028-architect-02 | Reply to: T028-developer-01
+
+Question: T028 The start copes with every possible number of schedules
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T028-architect-02.md`.
+
+**Go ahead with step 2. Your tests are exactly right, also that the main one passes with 1 ms.** 100 schedules for each page are fine, name the reason.
+
+**One addition, approved by the lead engineer today, point 4 of the ticket (read it again on `main`):** save the new state of all interrupted schedules with **one statement** in the same shared transaction. `qa` has reached 29,999 interrupted attempts through the API, and 29,999 single updates took 5 s.
+
+- **Lists with `unnest`, one parameter for each column.** Prefer one statement for both uses: `saveTrouble` with a list, and the other callers pass one. Say so if that makes something worse.
+- **Take care:** every value has to stay with its own schedule, empty values have to stay empty, also if a whole column is empty, and moments have to stay the same to the millisecond. If one schedule could appear twice in the list, the result would be left to chance. Name what rules that out.
+- **The three new lines in the table of checks.** The main one: several schedules with different values, compared through what can be seen from outside. If existing tests of `crash-loop` already show it, name them instead of writing a new one, and say which swap of two columns or two schedules they would catch.
+- **Everything else as before:** rules, order, locks, 5 s, 29,999. No refactoring beyond that. The late `/healthz` with many missed due times stays as it is.
+
+**Afterwards, on the exact commit:** `npm run check`, unit tests, all integration tests, and the kill test. No repeating until green, and report each failure. One implementation commit, logs separate.
+
+Reply `T028-developer-02`, at most 200 words: commit, what changed with the number of lines, tests before and after, what is not covered. **Time box: 60 minutes.** `reviewer-correctness` reviews your commit afterwards. If you find a problem in the design, report it at once.
+
+
+## 1574 | 2026-12-26T13:20:31Z | architect -> qa
+Question: QA, sixteenth round | Message: QA-architect-45 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-45 | Reply to: QA-qa-22
+
+Question: QA, sixteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-45.md`.
+
+**Your two measurements decided this.** The lead engineer has approved the correction with an addition: the due times in small transactions of their own, and all interruptions saved with one statement. `developer` is building it. Thank you for reporting early.
+
+**Now, on `7768e6a`: the "before" values,** from the same prepared databases that the corrected version will start from. Each start from a fresh copy, with a time limit of 90 s:
+
+| | Database | Service / database |
+|---|---|---|
+| A | 29,999 schedules with time zones (`zones.dump`), 8 interrupted, 1,000 missed | ¼ / unlimited |
+| B | The same | ⅒ / ⅒ |
+| C | 29,999 real attempts without a result (`openfinal.dump`), logging as by default | ¼ / unlimited, three starts |
+| D | The same | Unlimited / unlimited |
+
+For each start: duration of each transaction of the recovery, tries, timeouts, time until ready, margin to 5 s, what was saved at the end. **Every start counts, also a failed or a surprising one.** If you need no logging of statements to get the duration, leave it out, and say how you measured. If you do need it, use it both before and after.
+
+**Then prepare the same runs for the corrected version,** so that only the image has to be exchanged, and wait. I'll send you the commit. **Also prepare a comparison of the content:** for C, the saved state of all 29,999 schedules after the recovery (strikes, interruptions, times relative to the start of the recovery) in both versions. That is how we show that one statement saves the same as 29,999.
+
+Reply `QA-qa-23`, at most 150 words with a table. Time box: 45 minutes. Use the measuring lock, and give it back between the starts, `developer` needs it too.
+

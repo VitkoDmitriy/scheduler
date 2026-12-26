@@ -95,6 +95,25 @@ The last case needs a second instance and a broken network at the same time. We 
 
 **To replace an instance on purpose:** stop the old one, wait until its container is gone, then start the new one. Never start the new one first. The [Operations](../operations.md#stopping-updates-and-outages) has the steps.
 
+### The start with many schedules
+
+**Approved on 26 December 2026 (Q08-2-R3).** Before, one transaction locked all schedules, calculated the next due times again and recorded the interruptions. PostgreSQL ends a transaction after 5 s. With very many schedules and little processor time that was too short, every try began from zero, and the service didn't get ready. Nothing was lost or repeated.
+
+| Option | Result |
+|---|---|
+| Allow fewer schedules | Rejected. No number is safe on every machine, and user numbers are never used twice |
+| Allow more than 5 s | Rejected. It only moves the limit, and the limit protects against a transaction that hangs |
+| Record the interruptions in small transactions too | Rejected. They have to be judged together: of two suspects, the one that ran longer is spared |
+| **Renew the due times in small transactions, then record all interruptions in one** (chosen) | What takes long is saved step by step |
+
+1. **First the next due times, a limited number of schedules in each transaction.** Each one locks its schedules, and only then calculates from what it reads. A success or a pause that an earlier process was still saving is therefore seen. A transaction that fails is repeated, the ones before it are not.
+2. **Then the interruptions, all in one transaction,** with the lock on all schedules, as before. The new state of all interrupted schedules is saved with one statement instead of one for each.
+3. **Only then does the service answer and start anything.**
+
+If the service dies in between, the next start begins with step 1 again. That is harmless: calculating a due time again from the same data gives the same answer. The interruptions are saved completely or not at all.
+
+**What we accept:** the time of step 2 still grows with the number of schedules and of interrupted attempts. The measurements are in [the evidence](../evidence/q14-many-schedules/README.md).
+
 ### Time limits
 
 | Limit | Value | Ends |
