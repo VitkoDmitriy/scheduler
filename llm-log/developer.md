@@ -12214,3 +12214,178 @@ Only `metrics.test.ts`, "work that waits for something else than a place is not 
 | without the delay | 10 of 10 |
 | every command of Docker 3 s late | 10 of 10 |
 | defect: failed save not tried again | noticed: "gave up after 60000 ms: it is saved". The four tests after it fail as well, because this one then stops before it frees its places; five of 10 pass |
+
+## 1036 | 2026-12-26T08:45:53Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The defect is noticed at the intended place. The four failures after it are consequences: the test stops before it frees its places. I'm committing.
+
+## 1037 | 2026-12-26T08:46:03Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The addition for the failed save is committed:** `38d2cc391709e83eac1e38c81860ee2bc46896bd` (report T021-developer-32). It now also requires exactly one attempt with exit code 0, and one start in the file for this due time.
+
+| `metrics`, whole file | Result |
+|---|---|
+| without the delay | 10 of 10 |
+| every Docker command 3 s late | 10 of 10 |
+| failed save not tried again | noticed: "gave up after 60000 ms: it is saved" |
+
+**The five points from `architect-review` hold, and all are corrected.** Format, types and unit tests pass, and the container runs are in progress. They come as one commit:
+
+- **`late-commit` (point 5):** I checked it myself first and agree. My estimate of "at most two commands" was wrong. Preparing alone would not be enough either, because the first restart uses up part of the 10 s itself. The second kill now comes as soon as the log of the proxy shows the held COMMIT. The proxy also notes how long it was held, so the test says "inconclusive" if the service gave up first.
+- **The same loss as in points 2 and 3:** I found one more place, in `ownership`. A start of the long command for its next due time while the lock is lost would have passed. This is corrected too.
+- **Newest entry instead of a certain one:** `output` did the same as `pause` in two places. Both now look for the due time.
+
+**For the freeze at 12:30 UTC:** after this second commit I'll change nothing more unless you send me something. The complete suite has not run on either of the two commits.
+
+## 1038 | 2026-12-26T08:48:52Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-51 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-51 | Reply to: T021-developer-32
+
+Question: T021 One command for all tests, and CI
+
+**`38d2cc3` is accepted, thank you.** The review of the other two commits is finished. This is the last part of the list for your correcting commit, besides the five points that you already have. Details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-46/review.md`.
+
+**Independent evidence that has gone and should come back.** The times are in the lines of the commands, or can easily be added there:
+
+1. **`compose-restart`, 79–80 and 125–127:** that the retry of the failed one came only after the start is known only from the history now. Compare the time that its command writes.
+2. **`ownership`, 263–276:** the end of the long command was read before the lock was given back. Now compare the time of its line with the moment at which the lock was given back.
+3. **`pause`, 288–302:** compare the two due times in the file with the two occurrences, and the time of the second start with the request.
+
+**Still too tight:** `ownership`, 167–178: four commands and a second of waiting within the 10 s. Please prepare or join them.
+
+**Leave the rest as it is:** `isolation`, `time-limit`, `gaps`, `runs`, `output`, `retries`, `stop`, `request-keys`, `crash-loop`. I accept no further points after this unless a test is wrong or misses a fault.
+
+**Then, on the finished state:** the complete integration suite once without the delay, and the changed files once with it. I'd like to have the commit by about 09:45 UTC. If something takes longer, tell me which point, rather than hurrying.
+
+## 1039 | 2026-12-26T08:50:20Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both defects were noticed, including a time limit that counts although the user's command never ran. Meanwhile I'm bringing the report up to date.
+
+## 1040 | 2026-12-26T08:50:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Before I state that about `output`, I'm checking it: `gaps` has a test that due times waiting behind a run are *shown*.
+
+## 1041 | 2026-12-26T08:50:39Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Confirmed: waiting due times stand in `awaiting`, not in `entries`, so `output` really does see the right occurrence. The final runs are in progress: first the complete suite, then the changed files with slow Docker commands, then the proofs.
+
+## 1042 | 2026-12-26T08:53:37Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The state before the last points has now passed with slow Docker commands too. The complete suite on the final state starts next, and I'll report when it's through.
+
+## 1043 | 2026-12-26T08:59:25Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-52 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-52 | Reply to: T021-developer-32
+
+Question: T021 One command for all tests, and CI
+
+**Two pieces of news from the lead engineer:**
+1. **The deadline is Sunday, 27 December.** The code freeze at 12:30 UTC today is cancelled, and so is my 09:45. Please finish the list from `T021-architect-51` thoroughly. The target is a fully verified version this evening, 18:00 UTC.
+2. **Every job on GitHub passed for `a639aa5`,** with your four corrections and the two halves. That state is our verified baseline.
+
+The list itself stays closed. Two new independent reviewers are looking at the baseline now. If they find something, you get it from me only after it is confirmed, so please don't act on anything else.
+
+## 1044 | 2026-12-26T08:59:29Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Good news on both points: `a639aa5` is a verified baseline, and there's time to do this properly. The plan stays the same and the list stays closed: I'll finish the points from `T021-architect-51` and act only on findings that you send me.
+
+**State:** all the points are corrected in one version, and format, types and unit tests pass. These runs are in progress on exactly that version:
+1. the complete suite without the delay
+2. the six changed files with every Docker command 3 s late
+3. the proofs:
+   - the old `pause` and `late-commit` tests under the conditions that the reviewer described
+   - the new tests under the same or harder conditions
+   - a deliberate defect in the lock
+
+With the extra time I'll also run both halves with two files at once, as GitHub does, before I report the commit as finished.
+
+## 1045 | 2026-12-26T09:08:43Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The migration defect is now properly shown: "the schema was not changed" fails with the defect, and the same two tests pass without it. The two halves are still running, one after the other. After that I'll commit.
+
+## 1046 | 2026-12-26T09:20:56Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything has passed, and the seven files are exactly the changes intended. I'm committing.
+
+## 1047 | 2026-12-26T09:21:01Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-33 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-33 | Reply to: -
+
+T021 Answer to T021-architect-48 to -51: lost checks, windows that were still too tight, and the newest entry
+Commit: 1441a5a8bdc477170e1a93205e8b47b76e9989f4
+Only tests: `ownership`, `metrics`, `cron`, `pause`, `late-commit` with its proxy, `compose-restart`. No bound changed.
+
+| Place | Now |
+|---|---|
+| `ownership`, lost during a decision (-48, 1) | cut and release are prepared before the schedule is created. Between loss and release, one command of Docker is left, which lets the decision go on; the log is read afterwards. At the end it still has to be the same service. First due time after 8 s instead of 5 s, because the trigger has to be there before it |
+| `ownership`, migration (-51) | no command of Docker is left in the window. The other session takes the lock away, looks at the schema itself and ends, which gives the lock back about 2 s later. The service has to note itself that it lost the lock and is still the owner |
+| `ownership`, nothing starts (-51, 2) | the end that the command has noted has to be before the lock was given back |
+| `metrics`, hanging command (-48, 2) | writes its line again; exactly one line when nothing runs any more |
+| `cron`, later starts (-48, 3) | each due time after the one before, a full minute, not later than the time of its line |
+| `pause` 193–225 (-49) | the occurrence is found by the key of the first start, and the retry must have this key too |
+| `pause` 288–302 (-51, 3) | the due times in the file are exactly those of the two occurrences; the second start comes only after the pause was sent |
+| `late-commit` 33–43 (-50) | see below |
+| `compose-restart` (-51, 1) | the command notes its time: first start before `down`, second one after the new start of the service |
+
+**`late-commit`:** I have checked it, and `architect-review` is right; my "at most two commands" was wrong. Preparing the second kill isn't enough: the first kill ends with `start` and `inspect`, while the service is already back. So the second kill now comes as soon as the followed log of the proxy says "commit held", beside the end of the first one. The proxy says after how many ms the sender has gone, at its first sign of that. From 9.5 s on the test says "inconclusive" and fails.
+
+**The same loss elsewhere: one more place, corrected.** `ownership`, "nothing starts and nothing is saved": the long command starting for its **next** due time while the lock is lost would have passed since `1ecf094`. Every later start now has to come after the lock is back, by the log of the service.
+
+What notices a wrong launch in the other changed places:
+
+| Place | Noticed by |
+|---|---|
+| `ownership`, outage | unchanged: last line of the file is `end`, count of starts before and after |
+| `ownership`, second service | unchanged: two starts with the same key, one key in all lines |
+| `runs`, outage | exactly `start`, `end` in the file for this due time |
+| `gaps`, both | unchanged: exact due times from the file |
+| `delete`, answer held back | unchanged at the end: one start |
+| `delete`, `launch`, processes short | unchanged: no start, and one start |
+| `isolation`, blocked | unchanged: no line more while it is blocked |
+| `isolation`, hanging clean-up | the first command shell comes only after a second clean-up, the start at least 5 s later |
+| `metrics`, long commands | recoveries equal the lines in the file less two |
+| `time-limit` | helper cases: nothing about launches was required before either. Full limit: one line at the kill, two attempts |
+| `retries` | unchanged: four starts, three ends |
+| `stop` | unchanged: one start for this due time, none after the signal |
+
+**Newest entry instead of a certain one, among the places left as they are:** `output` 231 and 263 take it, but the next due time isn't accepted there while the first occurrence is unfinished. So it isn't wrong, and I left it, as you said. `retries`, `crash-loop` and `late-commit` look for the due time, `stop` takes the oldest one, `request-keys` has no history.
+
+**Results on exactly this state** (tree `b683d2b`)
+
+| Run | Result |
+|---|---|
+| complete suite, four files at once, without the delay | 160 of 160, none skipped, 386 s |
+| the six changed files, every command of Docker 3 s late | 44 of 44, 311 s |
+| both halves, two files at once each, as on GitHub | 89 of 89 in 294 s, 71 of 71 in 423 s, one half after the other |
+| format, types, unit tests | 140 of 140 |
+
+**Proofs**
+
+| Case | Old | New |
+|---|---|---|
+| `pause`, looked at only after the next due time | fails without a reason: "NaN ms" | passes |
+| `late-commit`, commands 3.5 s late (new: 3 s) | **passes, although the situation wasn't there:** COMMIT given up at 09:06:24.9 after 10 s, service back from the second kill only at 09:06:33.0 | passes; service back 3.5 s after the interruption was noted, no COMMIT given up |
+| `late-commit`, second kill 11 s late | not run | "inconclusive: the service had given up after 10001 ms" |
+
+| Deliberate defect | Noticed |
+|---|---|
+| a time limit counts, but another command than the user's was launched | `metrics`: no line in the file |
+| changes are saved without the lock | `ownership`, decision: "nothing was accepted" |
+| the same | `ownership`, migration: "the schema was not changed" |
+| `cron`, wrong later starts | only the rule itself, with made-up files: the same, an earlier, a skipped, a not full and a future minute fail; the next one, two more and one left out pass |
+
+The defects of `metrics` and the decision ran on the state before `T021-architect-51`; the decision ran again on this one. Not shown with a defect of their own: the times in `compose-restart`, the end before the lock was given back, the start of the long command for its next due time, and the due times and the second start in `pause` 288–302.
+
+With this commit the list from `T021-architect-51` is finished. I change nothing more until you send me something.
