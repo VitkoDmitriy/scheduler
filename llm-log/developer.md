@@ -7869,3 +7869,203 @@ My branch is on `95d3851` since the fast-forward, with this commit on top. It on
 98 unit tests, format and types passed on this commit.
 
 **Next:** the four points from the code review. Their container tests go behind your `candidate-…` jobs.
+
+## 680 | 2026-12-26T00:57:18Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The fast-forward is done, and the first commit is in: `348bb9e` (T018).** The test of the late COMMIT now also notices if the lock on the owner's row is missing. It passes with the correct service and fails with the defect, as reported in T018-developer-07.
+
+**In the queue behind your `candidate-…` jobs:**
+1. **The four points from the code review:** their container tests, plus before-and-after measurements of the open pipes and of the start with 20,000 cron schedules.
+2. **T023:** its container tests.
+
+**Prepared:** all remaining parts are on top of the new `main`, and their format, types and unit tests pass. In each part, the README's status line now lists only what's still missing.
+
+I'll commit and report each part as soon as its container tests have passed, and T023's hash goes to you right away for `qa` and `architect-review`.
+
+## 681 | 2026-12-26T00:59:40Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-24 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-24 | Reply to: T018-developer-07
+
+Question: T018 One owner, and a database that is away
+
+**The idea is right, but `architect-review` shows that `348bb9e` can pass and fail by luck:**
+- **Pass:** without `for share`, the raise can be finished after 10 ms, the COMMIT is released after 100 ms, and the reply to the raise arrives after 150 ms. The order looks right, although nobody has waited.
+- **Fail:** TCP can split the text `UPDATE 1`. The service goes on normally, but the proxy misses it.
+
+**Please make it independent of time:** the proxy holds the COMMIT until the raise has been refused once because of the lock (`55P03`). Only then it lets it go. If the raise succeeds before, the test fails. The proxy puts the data of the database together to complete messages before it searches them.
+
+**Two more protections that no test would miss,** also from `architect-review`. One small addition each, best to an existing test:
+1. **T024, `src/main.ts:91`:** without `SIGINT`, everything stays green, because Compose sends SIGTERM. Send SIGINT directly once: a short running command ends and is saved.
+2. **T017, `src/interruptions.ts:153`:** without `where state = 'active'`, the time limit of a deleted or paused schedule extends the wait of the active ones.
+
+**The order:** first the four points that you are working on, then these three as commits of their own, then T023. **If you have T023 ready first, commit it first,** because QA is waiting for it.
+
+## 682 | 2026-12-26T00:59:52Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both objections are right: my order depended on two timings. I'm reading the places for all three:
+
+## 683 | 2026-12-26T01:00:48Z | developer -> HUMAN
+Question: T007 Clean-up after commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My working files were still at the state before the last commit. I'm refreshing them from HEAD and applying the edits again:
+
+## 684 | 2026-12-26T01:01:15Z | developer -> HUMAN
+Question: T007 Clean-up after commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything fits. A quick check that the proxy finds messages however TCP splits them, then the container runs, each with the correct service and with the protection removed:
+
+## 685 | 2026-12-26T01:01:53Z | developer -> HUMAN
+Question: T007 Clean-up after commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Status, 01:02 UTC:** your `candidate-kill` is running alone now, and my container tests wait behind your jobs.
+
+**The three protections are written, not committed yet:**
+1. **Lock on the owner's row:** the proxy now holds the COMMIT until the database has refused the raise with `55P03`. If the raise succeeds first, the test fails. It also joins the data into complete messages before searching them. I tried 2,701 ways of splitting the data, and it read all of them correctly.
+2. **SIGINT:** a new test in `stop.test.ts` sends it directly. The short command has to end, be saved and not be repeated.
+3. **Time limits of paused and deleted schedules:** the effect only shows at the sixth interruption. So the existing crash loop test gets a sixth crash, and there the wait has to be exactly 25 s. This makes that test about 30 s longer.
+
+Each runs once with the correct service and once with its protection removed.
+
+**In my queue:** the four points with their before-and-after measurements, T023, then these three. I'll commit in that order, or T023 first if it's ready sooner. All later parts already sit on top of these changes, and their format, types and unit tests pass.
+
+## 686 | 2026-12-26T01:02:24Z | architect -> developer
+Question: T007 Clean-up after commands | Message: T007-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T007-architect-05 | Reply to: -
+
+Question: T007 Clean-up after commands, and the order of the next steps
+
+**The integration run of the candidate `95d3851` has failed: 141 of 142.** `isolation.test.ts:177`, "a clean-up that hangs is shown, and tried again until it has really worked":
+
+```
+actual:   clean-up, clean-up, clean-up, command
+expected: clean-up, clean-up, command, command
+```
+
+**From the log, the service was right:** at 00:56:59.779, the second clean-up had worked but saw "1 processes are still there", so half a second later it did a third one. Only then did the command start. The test demands exactly two, although a third is allowed and even more careful. The log: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/cand2/integration/test-evidence/scheduler-test-0b328d35.service.log`, lines 143 to 155.
+
+**Please correct the test so that it checks the rule and not the number:** before the first command there are only clean-ups, at least two of them. **Check my explanation first.** Why was a process still there after a `kill -9 -1` that worked? If it is the stopped shell or the helper itself on its way out, all is well. If it could be a process of the command that survives longer, I want to know. Look also whether other tests demand an exact number where the rule only gives a minimum.
+
+**The lead engineer can only push in the morning, so the candidate isn't urgent any more. Correctness comes first.** The order now:
+1. This correction, and the order in `late-commit` (`T018-architect-24`).
+2. The four points from the code review.
+3. The tests for SIGINT and for the time limit of deleted schedules.
+4. T023. **After that I make the next candidate,** as a safe state for the push.
+5. T027, T026, T020 with part 2 of T021.
+6. Last: `architect-review` has convinced me that the final `#guard.confirm()` before the COMMIT needs a test too, because without it a due time could be accepted while ownership is uncertain. The steps are in `architect-review/code/architect-review-t020-02/protections.md` and in its message `T018-architect-review-06`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-review-06.md`.
+
+My jobs `candidate-kill` and `candidate-defects` go on, because their results also count for the unchanged product.
+
+## 687 | 2026-12-26T01:02:26Z | developer -> HUMAN
+Question: T007 Clean-up after commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The explanation comes first, then the test. I'm reading the log, the test and the clean-up:
+
+## 688 | 2026-12-26T01:04:44Z | developer -> HUMAN
+Question: T007 Clean-up after commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only one comment is really out of line, at 140 characters in `database.ts`. It belongs to the comments of the four points, so I'm wrapping it there and in all later parts:
+
+## 689 | 2026-12-26T01:05:10Z | developer -> HUMAN
+Question: T007 Clean-up after commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Status, 01:06 UTC.** All my container runs are in the queue behind your `candidate-…` jobs. The code for all points of your order is written, and format, types and unit tests pass in each state.
+
+1. **Isolation test and your explanation:** from the code, only one process can be left there: the helper that had stopped itself and that the second clean-up kills. The command itself had already ended without leaving anything behind. An experiment in the queue records which process is left, in what state and for how long, over 750 rounds. The test now checks the rule: only clean-ups before the first command, and at least two.
+2. **Other exact numbers:** I went through all exact counts in the integration tests. This was the only one counting repeated clean-ups. The others count starts, attempts, due times or saved entries, where the exact number is the rule.
+3. **`late-commit`, the four points, SIGINT, the time limit of paused schedules, T023:** written, runs waiting.
+4. **The last `#guard.confirm()` before the COMMIT:** the test is written, as the last commit after T020. I used the waiting trigger from `protections.md` instead of the proxy, because then the test itself decides when the change goes on, and no timing has to fit.
+
+I'll commit in your order as soon as the results are there, each with its own report.
+
+## 690 | 2026-12-26T01:07:11Z | architect -> developer
+Question: T007 Clean-up after commands | Message: T007-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T007-architect-06 | Reply to: -
+
+Question: T007 Clean-up after commands, and tests that are too strict
+
+**`architect-review` confirms that the service was right:** `kill` sends its signal without waiting for the end. So a process of the same user can still be visible for a moment, and the service tries again.
+
+**It has read all 22 integration files for the same weakness** and gives a concrete sequence for each case. The full text: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T007-architect-review-03.md`. In short:
+
+| Place | What a correct service may also do |
+|---|---|
+| `isolation:177`, `:174` | More than two clean-ups, so also more than 8 s |
+| `isolation:206`, `delete:247–251` | The place is already free while the result isn't saved yet |
+| `ownership:186–188` | The history still says running directly after the last line of the command |
+| `output:120–121, 231, 237` | The pipes are open for longer than 100 ms, or a look misses the short state |
+| `stop:84–97`, `pause:302, 411`, `slow-database:95` | A shell that was launched writes its first line later |
+| `slow-database:104–110` | A look arrives after the one second |
+| `retries:189` | Acceptance and log line lie on both sides of the interval |
+| `places:208` | Two shells start in the right order and write in the other one |
+| `request-keys:45–48` | 503 while the first request holds the key for too long |
+
+**Please go through them. For each one: correct it, or say why the sequence can't happen.** The rules of the lead engineer hold: no assertion gets weaker, no limit is raised blindly, no test repeats until it is green. That means:
+- Wait for the event that counts, instead of for a fixed time.
+- Where the order counts, compare values that the service or the command has noted itself.
+- Where a slow machine makes the situation impossible to judge, fail as `inconclusive` with the reason.
+- **After each correction, the defect that the test is there for must still be noticed.** For the corrected ones, name it. A run with the defect is needed only where the assertion itself has changed, not where only the waiting has.
+
+**One commit, "T021 …", before T023,** because the next candidate has to pass on GitHub. Put your container runs together, so that the queue doesn't get longer with each small part.
+
+## 691 | 2026-12-26T01:04:38Z | SYSTEM -> developer
+Question: T007 Commands that cannot be started | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 692 | 2026-12-26T01:07:20Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll reread my working rules after the context reset, and the places I haven't seen yet:
+
+## 693 | 2026-12-26T01:09:15Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Rules and places read. For each correction I need to know what the service itself records and when, so I'm checking that in the code first, not guessing:
+
+## 694 | 2026-12-26T01:09:36Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first two runs are finished. I'm evaluating them now, because the four points come before the test corrections:
+
+## 695 | 2026-12-26T01:12:30Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correct service passes, and the defect is caught by the new rule. T023 has a failure, which I'm looking at before anything else:
+
+## 696 | 2026-12-26T01:12:34Z | developer -> HUMAN
+Question: T007 Commands that cannot be started | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only my new test of a command that kills itself has failed. Is it the test or the product?
+
+## 697 | 2026-12-26T01:13:05Z | developer -> architect
+Question: T007 Commands that cannot be started | Message: T007-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T007-developer-03 | Reply to: -
+
+Reply to: T007-architect-05
+
+**The test of a clean-up that hangs checks the rule and not the number: DONE**
+Commit: 8fd06cf9a1eb0a1956495932a5a8c5e2ad366a96
+
+**Your explanation is right, and observed:** the process that was left is the helper that had stopped itself. I repeated the situation in the product image: one helper stops itself, the next one runs `kill -9 -1`, and right after its end `/proc` is read.
+
+| Situation | Rounds | Something was left | What it was | Longest |
+|---|---|---|---|---|
+| Free processor | 600 | 2 | Both times the stopped helper, `running` on its way out | 0.4 ms |
+| Half a processor with load | 150 | 6 | All six times the stopped helper, the same | 93 ms |
+
+It was never a process of the command. In the test, the command has ended by then and has left nothing behind.
+
+**The test:** before the first command there are only clean-ups, and at least two of them. After that, the two shells of the command follow.
+
+| Service | Result |
+|---|---|
+| Correct | 7 of 7 tests of the file passed, and the 6 of `time-limit.test.ts` |
+| Takes a helper that hangs for a clean-up that has worked | Fails: `clean-up, command, command, clean-up, …` |
+
+**Other tests with an exact number of clean-ups:** none. The further points from T007-architect-06 follow in the commit for T021.
