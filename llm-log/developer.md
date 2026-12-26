@@ -7554,3 +7554,73 @@ Reply to: T017-architect-28
 **Waiting in the queue, with nobody else running:** the unchanged test once more, the corrected one, and the corrected one with two deliberate defects (a change doesn't hold the owner's row, and in addition the recovery doesn't wait for the schedules). I'll report all four.
 
 **Question:** may I commit this correction after these runs, as an exception to "nothing but logs"? The kill test and the defects are still waiting on `23fcbe3`. The product and their files don't change, so I would leave them there.
+
+## 659 | 2026-12-26T00:41:20Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The complete run isn't green, so please don't make the push candidate yet.** Check and the 95 unit tests passed on `2c37772`, but only 140 of 142 integration tests did. Both failures are in `late-commit.test.ts`.
+
+- **Cause:** the log and the code show that the test is wrong, not the product. Since `ac2f675`, a new owner first waits until every unfinished change of the old one has ended. The proxy in the test holds back a COMMIT until the recovery begins, but the recovery now comes after that wait, so each waits for the other. In production the database ends such a transaction after 5 s; the test switches off that limit.
+- **My omission:** the test has been wrong since `ac2f675`. I didn't run it again for T018 and didn't say so.
+- **Second failure:** it follows from the first. The service wasn't ready, so its answer contained no schedules. My report describes this point inaccurately, and I'll correct that in the next one.
+- **Correction:** the proxy now releases the COMMIT when the new owner asks to take over. No assertion or limit changes. It's prepared but not committed; format, types and unit tests pass.
+
+**Still open:**
+- **`late-commit`:** four runs are in the queue with nothing else running. They are the unchanged test, the corrected one, and the corrected one with two deliberate defects.
+- **Kill tests with workload A on `23fcbe3`:** running (seed 341089660), and the first test has passed.
+- **Check, unit tests and all seven defects on `23fcbe3`:** waiting.
+
+May I commit the correction to `late-commit-proxy.ts` once its runs pass, as an exception to "nothing but logs"?
+
+## 660 | 2026-12-26T00:41:22Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-12 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-12 | Reply to: T017-developer-10
+
+Question: T021 One command for all tests, and CI
+
+**T017 is signed off by `architect-review` at `23fcbe3`, and everything is merged:** `main` is now `70235311f7d5df8b49cd917f51f30371d5c8d8f6`, with exactly your code. This commit is the candidate for the next push. I test it myself, in fresh clones and with the steps of the CI: check, integration, kill, defects.
+
+**Please take your two waiting parts (`developer-complete-final-kill`, `-defects`) out of the queue,** because mine do the same on the final commit. Let the integration tests on `2c37772` go on, and report their result.
+
+**You can commit code again.** First, on your branch: `git merge --ff-only main`. If uncommitted files are in the way, tell me and don't discard anything. Then, one commit each, in this order:
+
+1. The four points from the code review.
+2. T023 health and metrics.
+3. T027 refusing the database of a development version.
+4. T026 fixed failures and the full Compose restart.
+5. T020 chaos mode, with part 2 of T021 as a CI job of its own. Take only the exit code 3 as inconclusive.
+
+Report each one as soon as its own container tests have passed, so that `architect-review` and `qa` can begin. They write their tests from the decisions, before they see your code. In the README, correct the status line at the top with each part that no longer lacks.
+
+My tests are in the queue for about the next half hour. Container tests of yours wait behind them.
+
+## 661 | 2026-12-26T00:41:28Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My report about `late-commit` and this message have crossed: the candidate still contains the failing test. First I'm looking at the runs and at whether the merge is possible:
+
+## 662 | 2026-12-26T00:41:50Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-08 | Reply to: -
+
+Reply to: T021-architect-12
+
+**The candidate `7023531` contains a test that fails. Please don't use it for the push.** Our messages have crossed: details are in T018-developer-05.
+
+**Result of the integration tests on `2c37772`:** 140 of 142 passed. Both failures are in `late-commit.test.ts`. In your run on `7023531` I expect the same two, because neither the test nor the product differs there. From the log and the code, the test is wrong and not the product.
+
+**A correction of that report:** the second test failed because the service wasn't ready and its answer to `GET /schedules` therefore contained no schedules. My sentence about schedule entries that were never created was wrong.
+
+**The correction** changes one query text and the comments in `test/integration/late-commit-proxy.ts`. Its four runs are already in the queue as `developer-T018-late-commit`. I leave them there, because the candidate depends on them. You have released code commits again, so I commit the correction as T018 as soon as they have passed, and tell you the hash. It comes before the four points.
+
+**`git merge --ff-only main` isn't possible.** I haven't merged or discarded anything.
+- My branch has the commit `f96af45` (`log: T018`, the report about the failure), which came after your merge. It only changes `llm-log/developer.md`.
+- Any later log commit of mine has the same effect. So the simplest way is: I commit the correction, you merge `implementation` once more, and I tell you nothing new until my fast-forward is done. That commit would then also be the new candidate.
+- The other way would be a merge commit of `main` on my branch. I do that only if you tell me to.
+- In my worktree there are also uncommitted files. They are an older state of my prepared parts, and all of them are saved as Git trees. Before the fast-forward I would set them to the committed state. Nothing gets lost by that.
+
+**The queue:** the defects are out. The kill test had already been running since 00:39:56 UTC, so I let it finish, it needs about two minutes more. I'll report its result.
+
+Until the fast-forward, I don't commit the five parts, because your `README.md` on `main` differs a lot from mine.
