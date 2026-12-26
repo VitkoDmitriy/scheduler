@@ -6,7 +6,10 @@ import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 const PLACES = 2;
 /** The shell needs a moment until it writes its first line, and the clean-up one after the last. */
 const TOLERANCE_MS = 400;
-/** Half of the time between two regular looks, as compose.rare-looks.yaml sets it. */
+/**
+ * Half of the time between two regular looks, as compose.rare-looks.yaml sets it. A clean-up and a
+ * start usually take far less, but a machine on which they need this long fails as well.
+ */
 const LONGEST_DELAY_MS = 5_000;
 const note = (event: string, ledger: string) =>
   `echo "${event} $NAME $(date +%s%3N) $SCHEDULER_DUE_TIME" >> /data/${ledger}`;
@@ -257,7 +260,7 @@ describe('places', { concurrency: true }, () => {
     });
   });
 
-  // Nothing here depends on how fast the machine is.
+  // Far less sensitive to a slow machine than a limit in milliseconds, but not independent of it.
   describe('are taken as soon as they are free', () => {
     let project: ComposeProject;
     before(async () => {

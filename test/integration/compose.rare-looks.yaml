@@ -1,5 +1,5 @@
 # The service only looks for due work every 10 s instead of every 200 ms, unless something wakes it.
-# So a wake-up that is missing costs seconds, however fast the machine is. Only for the tests.
+# So a wake-up that is missing costs seconds and not milliseconds. Only for the tests.
 services:
   scheduler:
     command:
