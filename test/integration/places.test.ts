@@ -6,14 +6,20 @@ import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 const PLACES = 2;
 /** The shell needs a moment until it writes its first line, and the clean-up one after the last. */
 const TOLERANCE_MS = 400;
+/**
+ * Half of the time between two regular looks, as compose.rare-looks.yaml sets it. A clean-up and a
+ * start usually take far less, but a machine on which they need this long fails as well.
+ */
+const LONGEST_DELAY_MS = 5_000;
 const note = (event: string, ledger: string) =>
   `echo "${event} $NAME $(date +%s%3N) $SCHEDULER_DUE_TIME" >> /data/${ledger}`;
 
-/** Each of the two needs the places for itself. */
-const createProject = async (): Promise<ComposeProject> => {
+/** Each part needs the places for itself. */
+const createProject = async (...extraFiles: string[]): Promise<ComposeProject> => {
   const project = await ComposeProject.create(
     'test/integration/compose.observer.yaml',
     'test/integration/compose.two-places.yaml',
+    ...extraFiles,
   );
   await project.compose('up', '--detach', '--build');
   await project.waitForHealth(200);
@@ -49,7 +55,9 @@ describe('places', { concurrency: true }, () => {
       const schedules = await Promise.all(
         Array.from({ length: 6 }, (_, index) =>
           project.createSchedule({
-            command: `${note('start', 'crowd')}; sleep 1; ${note('end', 'crowd')}`,
+            command: `${note('start', 'crowd')}; sleep 1
+              [ -e /data/crowd-hold ] && echo "$NAME" >> /data/crowd-held
+              while [ -e /data/crowd-hold ]; do sleep 0.05; done; ${note('end', 'crowd')}`,
             intervalSeconds: 2,
             env: { NAME: `s${index}` },
           }),
@@ -76,11 +84,16 @@ describe('places', { concurrency: true }, () => {
         const lines = await project.readLedger('crowd').catch(() => []);
         return lines.filter(([event]) => event === 'start').length >= 3;
       });
-      await sleep(300);
+      // Both places are taken by commands that run at the kill, so no other start is on its way.
+      await project.giveSign('crowd-hold');
+      await waitUntil('both places are held', async () => {
+        return (await project.readLedger('crowd-held').catch(() => [])).length === PLACES;
+      });
       await project.kill();
       const killedAt = Date.now();
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
+      await project.compose('exec', '-T', 'scheduler', 'rm', '/data/crowd-hold');
       const succeeded = async (id: string) =>
         (await project.history(id)).filter(({ state }) => state === 'succeeded').length;
       await waitUntil('two results of every schedule', async () => {
@@ -126,33 +139,34 @@ describe('places', { concurrency: true }, () => {
         project.createSchedule({ command, intervalSeconds, retries });
       const newest = async (id: string) =>
         (await project.history(id)).find(({ state }) => state === 'waiting')?.waiting.reason;
-      const failed = await create('exit 1', 1, 1);
       await create('sleep 600', 2);
-      await create('while ! [ -e /data/leave ]; do sleep 0.05; done', 2);
+      const leaving = await create('while ! [ -e /data/leave ]; do sleep 0.05; done; exit 1', 2, 1);
       const [next, waiting] = await Promise.all([create('sleep 600', 3), create('true', 4)]);
       const readBoth = () => Promise.all([newest(next.id), newest(waiting.id)]);
       await waitUntil('both wait for a place', async () => {
         return (await readBoth()).every((reason) => reason === 'no_place');
       });
 
-      // The next one gets the free place, but its start cannot be saved for a while.
-      const heldMs = 4_000;
-      const held = project.sql(
-        `begin; select from schedules where id = '${next.id}' for update;
-         select pg_sleep(${heldMs / 1_000}); commit`,
+      // The next one gets the free place, but its start cannot be saved until the test allows it.
+      await project.sql(
+        `create function wait_for_test() returns trigger language plpgsql as $$ begin
+           while not pg_try_advisory_xact_lock(77) loop perform pg_sleep(0.05); end loop;
+           return new; end $$;
+         create trigger held before insert on attempts for each row
+           when (new.schedule_id = '${next.id}') execute function wait_for_test()`,
       );
-      const heldUntil = Date.now() + heldMs;
-      await sleep(300);
-      await project.compose('exec', '-T', 'scheduler', 'touch', '/data/leave');
-      await sleep(500);
+      const release = await project.holdTransaction('select pg_advisory_xact_lock(77)');
+      await project.giveSign('leave');
+      await waitUntil('its place is free', async () => {
+        return (await newest(leaving.id)) === 'planned_time_not_reached';
+      });
       const reasons: string[] = [];
-      while (Date.now() < heldUntil - 500) {
+      for (let answer = 0; answer < 20; answer += 1) {
         reasons.push(await newest(waiting.id));
-        assert.equal(await newest(failed.id), 'planned_time_not_reached');
+        assert.equal(await newest(leaving.id), 'planned_time_not_reached');
         await sleep(50);
       }
-      await held;
-      assert.ok(reasons.length >= 10, `only ${reasons.length} answers`);
+      await release();
       assert.deepEqual([...new Set(reasons)], ['unknown'], 'only one command was running');
       await waitUntil('both places are taken again', async () => {
         return (await newest(waiting.id)) === 'no_place';
@@ -192,6 +206,126 @@ describe('places', { concurrency: true }, () => {
       assert.deepEqual(names.slice(0, 2).sort(), ['long1', 'long2']);
       assert.deepEqual(names.slice(2, 4).sort(), ['long1', 'long2'], 'the recoveries first');
       assert.deepEqual(names.slice(4), ['a', 'b', 'c'], 'then by due time');
+    });
+  });
+
+  describe('are watched', () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    /** PostgreSQL counts them itself, up to a second late. */
+    const countTransactions = async (): Promise<number> => {
+      const count = async () =>
+        Number(
+          await project.sql(
+            `select xact_commit + xact_rollback from pg_stat_database
+             where datname = current_database()`,
+          ),
+        );
+      const first = await count();
+      await sleep(5_000);
+      return (await count()) - first;
+    };
+
+    test('waiting work is not asked for more often', async (context) => {
+      const waiting = await Promise.all(
+        Array.from({ length: 22 }, () =>
+          project.createSchedule({ command: 'true', intervalSeconds: 15 }),
+        ),
+      );
+      const dueTimes = waiting.map(({ createdAt }) => Date.parse(createdAt) + 15_000);
+      const whenIdle = await countTransactions();
+      assert.ok(Date.now() < Math.min(...dueTimes) - 4_000, 'nothing was due yet');
+
+      await sleep(Math.min(...dueTimes) - 4_000 - Date.now());
+      const [failed] = await Promise.all([
+        project.createSchedule({ command: 'exit 1', intervalSeconds: 1, retries: 1 }),
+        project.createSchedule({ command: 'sleep 600', intervalSeconds: 3 }),
+        project.createSchedule({ command: 'sleep 600', intervalSeconds: 3 }),
+      ]);
+      await sleep(Math.max(...dueTimes) + 500 - Date.now());
+      const whenFull = await countTransactions();
+      const reasons = await Promise.all(
+        [failed, ...waiting].map(async ({ id }) => {
+          return (await project.history(id)).find(({ state }) => state === 'waiting')?.waiting
+            .reason;
+        }),
+      );
+      assert.deepEqual(reasons, ['planned_time_not_reached', ...waiting.map(() => 'no_place')]);
+      context.diagnostic(`transactions in 5 s: ${whenIdle} when idle, ${whenFull} when full`);
+      assert.ok(whenIdle > 0 && whenFull <= 2 * whenIdle, `${whenFull} instead of ${whenIdle}`);
+    });
+  });
+
+  // Far less sensitive to a slow machine than a limit in milliseconds, but not independent of it.
+  describe('are taken as soon as they are free', () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject('test/integration/compose.rare-looks.yaml');
+    });
+    after(() => project.remove());
+
+    test('the next command does not wait for the next regular look', async (context) => {
+      // Resuming a schedule that is active changes nothing, but makes the service look at once.
+      const lookNow = (id: string) => project.post(`/schedules/${id}/resume`, undefined);
+      const blockers = await Promise.all(
+        ['sleep 600', 'while ! [ -e /data/release ]; do sleep 0.05; done'].map((command) =>
+          project.createSchedule({ command, intervalSeconds: 1 }),
+        ),
+      );
+      await waitUntil('both places are taken', async () => {
+        await lookNow(blockers[0]?.id ?? '');
+        const histories = await Promise.all(blockers.map(({ id }) => project.history(id)));
+        return histories.every(([newest]) => newest?.state === 'running');
+      });
+      const waiting = await Promise.all(
+        Array.from({ length: 20 }, (_, index) =>
+          project.createSchedule({
+            // Saving the result also wakes the service. So that this comes too early, the clean-up
+            // has to take longer: it finds many processes. They do not hold the output open, because
+            // the result would then wait for the clean-up.
+            command: `${note('start', 'queue')}; for i in $(seq 200); do sleep 60 > /dev/null 2>&1 & done
+              ${note('end', 'queue')}`,
+            intervalSeconds: 5,
+            env: { NAME: `w${index}` },
+          }),
+        ),
+      );
+      await waitUntil('all of them wait for a place', async () => {
+        await lookNow(blockers[0]?.id ?? '');
+        const histories = await Promise.all(waiting.map(({ id }) => project.history(id)));
+        return histories.every(([newest]) => newest?.waiting?.reason === 'no_place');
+      });
+
+      // One place becomes free. From now on, each command starts when the one before it has ended.
+      await project.compose('exec', '-T', 'scheduler', 'touch', '/data/release');
+      await waitUntil(
+        'all have ended',
+        async () => {
+          const lines = await project.readLedger('queue').catch(() => []);
+          return lines.filter(([event]) => event === 'end').length >= waiting.length;
+        },
+        150_000,
+      );
+      const lines = (await project.readLedger('queue')).slice(0, 2 * waiting.length);
+      const delays: number[] = [];
+      for (const [index, [event, name, time]] of lines.entries()) {
+        assert.equal(
+          event,
+          index % 2 === 0 ? 'start' : 'end',
+          `one after the other: ${lines.join(' ')}`,
+        );
+        const [, nameBefore, timeBefore] = lines[index - 1] ?? [];
+        if (event === 'end') assert.equal(name, nameBefore);
+        else if (timeBefore) delays.push(Number(time) - Number(timeBefore));
+      }
+      context.diagnostic(`from an end to the next start: ${delays.join(', ')} ms`);
+      assert.equal(delays.length, waiting.length - 1);
+      const longest = Math.max(...delays);
+      assert.ok(longest < LONGEST_DELAY_MS, `${longest} ms from an end to the next start`);
     });
   });
 });

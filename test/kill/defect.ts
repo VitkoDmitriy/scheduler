@@ -17,6 +17,7 @@ interface Defect {
   readonly name: string;
   /** The one test that has to catch it. */
   readonly test: string;
+  readonly suite?: string;
   readonly file: string;
   /** Correct code and what replaces it. */
   readonly changes: readonly (readonly [correct: string, defect: string])[];
@@ -37,10 +38,13 @@ const DEFECTS: readonly Defect[] = [
     file: 'src/runs.ts',
     changes: [
       [
-        `set result = 'interrupted' where result is null`,
-        `set result = 'succeeded', ended_at = now(), duration_ms = 0, exit_code = 0,
+        `const interrupted = await recordInterrupted(queries);`,
+        `await queries.query(
+        \`update attempts set result = 'succeeded', ended_at = now(), duration_ms = 0, exit_code = 0,
            limit_reached = false, kill_worked = false
-         where result is null`,
+         where result is null\`,
+      );
+      const interrupted = await recordInterrupted(queries);`,
       ],
       [
         `// Every other one of them is still owed.`,
@@ -67,15 +71,19 @@ const DEFECTS: readonly Defect[] = [
       ],
       [`export class Engine {`, `export class Engine {\n  isPretending = false;`],
       [
-        `await startCommand(launch, this.#processLimit);`,
+        `await startCommand(launch, this.#processLimit, mayStart);`,
         `this.isPretending
       ? {
           processId: undefined, startedAt: new Date(),
           end: sleep(3_000).then(() => {
             return { endedAt: new Date(), durationMs: 3_000, exitCode: 0, signal: null };
           }),
+          output: Promise.resolve({
+            stdout: { bytes: Buffer.alloc(0), truncated: false, incomplete: false },
+            stderr: { bytes: Buffer.alloc(0), truncated: false, incomplete: false },
+          }),
         }
-      : await startCommand(launch, this.#processLimit);
+      : await startCommand(launch, this.#processLimit, mayStart);
     this.isPretending = false;`,
       ],
     ],
@@ -139,16 +147,52 @@ const DEFECTS: readonly Defect[] = [
     ],
     expected: /a run whose success was visible has started again/,
   },
+  {
+    // Its attempts are shown truthfully as interrupted, so only the occurrence is wrong.
+    name: 'the recovery closes an interrupted occurrence of an overdue schedule as succeeded',
+    test: RANDOM_KILLS,
+    file: 'src/runs.ts',
+    changes: [
+      [
+        `// Every other one of them is still owed.`,
+        `await queries.query(
+        \`update occurrences o set outcome = 'succeeded', unfinished_until = now()
+         from schedules s
+         where o.schedule_id = s.id and o.outcome is null and s.next_due_at <= now() and exists (
+           select from attempts a where a.schedule_id = o.schedule_id and a.due_at = o.due_at)\`,
+      );`,
+      ],
+    ],
+    expected: /a success without a complete run in the file/,
+  },
+  {
+    name: 'nobody waits after interruptions, and suspects start together',
+    test: 'they get their results in time',
+    suite: 'test/kill/workload.test.ts',
+    file: 'src/crash-loops.ts',
+    changes: [
+      [`if (strikes <= 2) return 0;`, `if (strikes <= 1_000) return 0;`],
+      [
+        `return isSuspect(trouble) && now < (trouble.deadline ?? Infinity) && !isRetry;`,
+        `return isSuspect(trouble) && now < 0 && !isRetry;`,
+      ],
+    ],
+    // Too many. Too few would say nothing about the protection.
+    expected: /\b(1[1-9]|[2-9]\d|\d{3,}) crashes, not 5 to 10/,
+  },
 ];
 
 /** The test runs in the copy, which is removed. What it keeps as evidence must not go with it. */
 function withLastingEvidence(): NodeJS.ProcessEnv {
   const folder = process.env['TEST_EVIDENCE'];
-  return folder ? { ...process.env, TEST_EVIDENCE: resolve(folder) } : process.env;
+  // What a defect does to the figures does not belong into the summary of the build.
+  const { GITHUB_STEP_SUMMARY: _, ...env } = process.env;
+  return folder ? { ...env, TEST_EVIDENCE: resolve(folder) } : env;
 }
 
 /** Returns what the kill test said, and whether it failed for the right reason. */
-async function runKillTest({ test, file, changes, expected }: Defect) {
+async function runKillTest(defect: Defect) {
+  const { test, suite = 'test/kill/kill.test.ts', file, changes, expected } = defect;
   const copy = mkdtempSync(join(tmpdir(), 'scheduler-defect-'));
   try {
     for (const name of NEEDED) cpSync(name, join(copy, name), { recursive: true });
@@ -161,12 +205,13 @@ async function runKillTest({ test, file, changes, expected }: Defect) {
     }
     writeFileSync(path, source);
 
-    const child = spawn(
-      process.execPath,
-      ['--test', `--test-name-pattern=${test}`, 'test/kill/kill.test.ts'],
-      { cwd: copy, stdio: ['ignore', 'pipe', 'inherit'], env: withLastingEvidence() },
-    );
-    const output = await text(child.stdout);
+    const child = spawn(process.execPath, ['--test', `--test-name-pattern=${test}`, suite], {
+      cwd: copy,
+      stdio: ['ignore', 'pipe', 'inherit'],
+      env: withLastingEvidence(),
+    });
+    // GitHub would show a warning for each line that starts like this.
+    const output = (await text(child.stdout)).replaceAll('::warning', 'warning');
     const isCaught = output.includes(`code: 'ERR_ASSERTION'`) && expected.test(output);
     return { output, isCaught };
   } finally {

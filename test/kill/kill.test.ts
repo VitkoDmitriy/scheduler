@@ -205,6 +205,9 @@ describe('kill', () => {
     // Meanwhile, no answer may ever show two running attempts of a schedule. Every success that was
     // seen is remembered: a kill must not change it or start its command again.
     const seenSuccesses = new Map<string, { entry: Json; linesAtSuccess: number }>();
+    // The same for every acceptance: the work is owed from then on. One that is lost before any
+    // answer has shown it stays invisible to this test.
+    const seenAcceptances = new Map<string, string>();
     let isWatching = true;
     let answers = 0;
     const watching = (async () => {
@@ -219,6 +222,9 @@ describe('kill', () => {
           assert.ok(running.length <= 1, 'two running attempts');
           for (const entry of body.entries) {
             const key = `${id}/${entry.dueAt}`;
+            if (entry.type === 'occurrence' && !seenAcceptances.has(key)) {
+              seenAcceptances.set(key, entry.acceptedAt);
+            }
             if (entry.state !== 'succeeded' || seenSuccesses.has(key)) continue;
             const linesAtSuccess = (await project.readLedger(ledger)).length;
             seenSuccesses.set(key, { entry, linesAtSuccess });
@@ -256,8 +262,20 @@ describe('kill', () => {
       const before = await completed();
       await waitUntil('the schedule carries on', async () => (await completed()) >= before + 2);
 
-      const history = await project.history(id);
-      const { starts, ended } = await readLedger(ledger);
+      let history: Json[] = [];
+      let { starts, ended } = await readLedger(ledger);
+      // The history shows an attempt before its command can have noted the start. So the newest one
+      // needs a moment, but it has to follow. Whatever has ended is judged as it is.
+      await waitUntil('the newest attempt has ended or noted its start', async () => {
+        history = await project.history(id);
+        ({ starts, ended } = await readLedger(ledger));
+        const newest = history.find(({ type }) => type === 'occurrence');
+        const from = Date.parse(newest.attempts.at(-1)?.startedAt);
+        return (
+          hasEnded(newest) ||
+          starts.some(({ dueTime, time }) => dueTime === newest.dueAt && time >= from)
+        );
+      });
       const unmatched = new Set(starts);
       const successes = [...seenSuccesses].filter(([key]) => key.startsWith(`${id}/`));
       const lines = await project.readLedger(ledger);
@@ -266,23 +284,39 @@ describe('kill', () => {
         const now = history.find(({ dueAt }) => dueAt === entry.dueAt);
         assert.deepEqual(now, entry, 'a visible success never changes');
       }
+      for (const [key, acceptedAt] of seenAcceptances) {
+        if (!key.startsWith(`${id}/`)) continue;
+        const now = history.find(({ dueAt }) => `${id}/${dueAt}` === key);
+        const what = `accepted once, and in the history for ever: ${key}`;
+        assert.deepEqual([now?.type, now?.acceptedAt], ['occurrence', acceptedAt], what);
+      }
       let interruptions = 0;
       const occurrences = history.filter(({ type }) => type === 'occurrence');
       for (const [age, { dueAt, state, attempts }] of occurrences.entries()) {
-        // These commands never fail, and a later one was accepted, so this one has to be done.
-        if (age > 0) assert.equal(state, 'succeeded', `given up: ${ledger}, due ${dueAt}`);
+        // These commands never fail. Once a later one was accepted, this one has to be done.
+        if (age > 0 || hasEnded({ state })) {
+          assert.equal(state, 'succeeded', `given up: ${ledger}, due ${dueAt}`);
+          // Whatever the history says about its attempts, the command has to have run to its end.
+          const runs = starts.filter(({ key }) => key === `${id}/${dueAt}`);
+          assert.ok(
+            runs.some((run) => ended.has(run.id)),
+            `a success without a complete run in the file: ${ledger}, due ${dueAt}, ${JSON.stringify({ attempts, runs })}`,
+          );
+          assert.equal(attempts.at(-1)?.state, 'succeeded', `${ledger}, due ${dueAt}: no success`);
+        }
         for (const [index, attempt] of attempts.entries()) {
           const from = Date.parse(attempt.startedAt);
           const until = Date.parse(attempts[index + 1]?.startedAt ?? '9999-01-01');
           const own = [...unmatched].filter(
             ({ dueTime, time }) => dueTime === dueAt && time >= from && time < until,
           );
-          const what = `${ledger}, due ${dueAt}, attempt ${attempt.number}: ${JSON.stringify(own)}`;
+          const what = `${ledger}, due ${dueAt}, attempt ${attempt.number}, ${attempt.state}: ${JSON.stringify(own)}`;
           if (attempt.state === 'interrupted') {
             // The kill can have come between the saving of the attempt and the start.
             assert.ok(own.length <= 1, what);
             interruptions += 1;
           } else {
+            if (hasEnded(attempt)) assert.equal(attempt.state, 'succeeded', what);
             assert.equal(own.length, 1, what);
           }
           for (const start of own) {

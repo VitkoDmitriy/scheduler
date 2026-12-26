@@ -45,7 +45,10 @@ describe('retries', { concurrency: true }, () => {
     test('killed while it waits and while it is retried: two retries, no more and no less', async () => {
       const INTERVAL_MS = 60_000;
       const { id, createdAt } = await project.createSchedule({
-        command: `${NOTE} note start; sleep 2.5; note end; exit 1`,
+        // The first retry goes on until the kill, however long that takes.
+        command: `${NOTE} note start; sleep 2.5
+          [ "$(grep -c "^start .* $SCHEDULER_DUE_TIME " /data/always)" = 2 ] && sleep 600
+          note end; exit 1`,
         intervalSeconds: INTERVAL_MS / 1_000,
         retries: 2,
         env: { LEDGER: 'always' },
@@ -69,7 +72,8 @@ describe('retries', { concurrency: true }, () => {
         for: 'retry',
         retry: { number: 1, plannedAt: new Date(planned).toISOString() },
         reason: 'planned_time_not_reached',
-        detail: null,
+        detail: 'the planned time of the retry has not come yet',
+        until: null,
       };
       assert.deepEqual(occurrence.waiting, expected);
       assert.equal(occurrence.state, 'waiting');
@@ -95,6 +99,11 @@ describe('retries', { concurrency: true }, () => {
       assert.deepEqual(
         occurrence.attempts.map(({ state }: Json) => state),
         ['failed', 'interrupted', 'failed', 'failed'],
+      );
+      assert.deepEqual(
+        occurrence.attempts.map(({ kind }: Json) => kind),
+        ['first', 'retry', 'recovery', 'retry'],
+        'why each of them exists',
       );
 
       const starts = await events('start');

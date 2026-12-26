@@ -13,9 +13,19 @@ const CHECK_HANGS_AFTER_MS = 250;
  */
 const KILL_EVERYTHING = 'kill -9 -1 || { sleep 1 & kill -9 -1; }';
 
+interface Obstacle {
+  readonly reason:
+    | 'processes_cannot_be_ended'
+    | 'clean_up_cannot_start'
+    | 'clean_up_not_ended'
+    | 'processes_left'
+    | 'processes_cannot_be_checked';
+  /** The same in words. */
+  readonly detail: string;
+}
+
 /** Why the clean-up of a schedule cannot be confirmed, and since when it has been trying. */
-export interface Blocked {
-  readonly reason: string;
+export interface Blocked extends Obstacle {
   readonly since: Date;
 }
 
@@ -29,19 +39,22 @@ export async function cleanUp(
   onBlocked: (blocked: Blocked) => void,
 ): Promise<void> {
   const since = new Date();
-  let reason = 'the clean-up has not ended yet';
+  let obstacle: Obstacle = {
+    reason: 'clean_up_not_ended',
+    detail: 'the clean-up has not ended yet',
+  };
   let isBlocked = false;
   const killer = new Killer(userNumber, KILL_EVERYTHING);
   const timer = setTimeout(() => {
     isBlocked = true;
-    onBlocked({ reason, since });
+    onBlocked({ ...obstacle, since });
   }, BLOCKED_AFTER_MS);
   try {
     for (;;) {
-      const obstacle = await findObstacle(userNumber, killer);
-      if (obstacle === undefined) return;
-      reason = obstacle;
-      if (isBlocked) onBlocked({ reason, since });
+      const found = await findObstacle(userNumber, killer);
+      if (found === undefined) return;
+      obstacle = found;
+      if (isBlocked) onBlocked({ ...obstacle, since });
       await sleep(isBlocked ? TRY_AGAIN_WHEN_BLOCKED_MS : TRY_AGAIN_AFTER_MS);
     }
   } finally {
@@ -49,19 +62,36 @@ export async function cleanUp(
   }
 }
 
-async function findObstacle(userNumber: number, killer: Killer): Promise<string | undefined> {
+async function findObstacle(userNumber: number, killer: Killer): Promise<Obstacle | undefined> {
   try {
     const result = await killer.kill();
-    if (result === 'hangs') return 'the process that has to end the others hangs';
-    if (result === 'failed') return 'the processes could not be ended';
+    if (result === 'hangs') {
+      return {
+        reason: 'clean_up_not_ended',
+        detail: 'the process that has to end the others hangs',
+      };
+    }
+    if (result === 'failed') {
+      return {
+        reason: 'processes_cannot_be_ended',
+        detail: 'the processes could not be ended',
+      };
+    }
   } catch (error) {
-    return `the clean-up could not be started: ${String(error)}`;
+    return {
+      reason: 'clean_up_cannot_start',
+      detail: `the clean-up could not be started: ${String(error)}`,
+    };
   }
   try {
     const left = countProcesses(userNumber);
-    return left === 0 ? undefined : `${left} processes are still there`;
+    if (left === 0) return undefined;
+    return { reason: 'processes_left', detail: `${left} processes are still there` };
   } catch (error) {
-    return `it could not be checked whether processes are left: ${String(error)}`;
+    return {
+      reason: 'processes_cannot_be_checked',
+      detail: `it could not be checked whether processes are left: ${String(error)}`,
+    };
   }
 }
 

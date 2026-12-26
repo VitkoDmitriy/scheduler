@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess, type StdioOptions } from 'node:child_process';
 import { once } from 'node:events';
+import { openOutput, type Output } from './output.ts';
 import type { ProcessEnd, Launch } from './runs.ts';
 
 const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
@@ -56,13 +57,24 @@ export interface RunningCommand {
   readonly processId: number | undefined;
   readonly startedAt: Date;
   readonly end: Promise<ProcessEnd>;
+  /** Follows the end after a short wait. Never fails. */
+  readonly output: Promise<Output>;
 }
 
+/** Undefined if `mayStart` says no directly before the process would be created. */
 export async function startCommand(
   { schedule, dueAt }: Launch,
   processLimit: number,
-): Promise<RunningCommand> {
+  mayStart: () => boolean,
+): Promise<RunningCommand | undefined> {
   const dueTime = dueAt.toISOString();
+  const output = await openOutput();
+  // From here to the launch, nothing may be waited for.
+  if (!mayStart()) {
+    output.closeWriteEnds();
+    await output.finish();
+    return undefined;
+  }
   // Before the launch, so that a command never seems to have started later or taken less than it did.
   const startedAt = new Date();
   const start = performance.now();
@@ -75,16 +87,18 @@ export async function startCommand(
       SCHEDULER_IDEMPOTENCY_KEY: `${schedule.id}/${dueTime}`,
       SCHEDULER_DUE_TIME: dueTime,
     },
-    // Provisional, until Q10: the output is thrown away.
-    stdio: 'ignore',
-  });
+    stdio: ['ignore', ...output.writeEnds],
+  }).finally(() => output.closeWriteEnds());
+  // From here on nothing may fail: the command runs.
+  const exit = waitForExit(child);
   return {
     processId: child.pid,
     startedAt,
-    end: waitForExit(child).then(({ exitCode, signal }) => {
+    end: exit.then(({ exitCode, signal }) => {
       const durationMs = Math.round(performance.now() - start);
       return { endedAt: new Date(), durationMs, exitCode, signal };
     }),
+    output: exit.then(() => output.finish()),
   };
 }
 

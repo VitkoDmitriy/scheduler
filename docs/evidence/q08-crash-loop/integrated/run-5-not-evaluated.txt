@@ -1,0 +1,33 @@
+[turn] developer-T017-kill alone from 23:09:35Z, asked 23:01:23Z
+exit 1
+== it.UdkZ.1.log
+> scheduler@0.1.0 test:kill
+> node --test --test-concurrency=1 --test-timeout=300000 test/kill/*.test.ts
+seed of the random kills: 741787294 (repeat with KILL_SEED=741787294)
+▶ kill
+  ✔ a run that was killed is completed, and the schedule carries on (57490.48425ms)
+random-0: 40 starts, 3 interrupted attempts
+random-1: 38 starts, 11 interrupted attempts
+random-2: 9 starts, 5 interrupted attempts
+  ✔ after 20 kills at random moments, starts and attempts match one to one (70634.291042ms)
+✔ kill (130401.038791ms)
+5 crashes at 1.2 s, 2.6 s, 18.1 s, 24.6 s, 41.2 s
+▶ healthy schedules next to one that comes with a crash each time
+  ✖ they get their results in time, and so does the other one after the last crash (72872.944833ms)
+✖ healthy schedules next to one that comes with a crash each time (75810.347458ms)
+ℹ pass 2
+ℹ fail 1
+ℹ duration_ms 206392.771166
+✖ failing tests:
+test at test/kill/workload.test.ts:70:3
+✖ they get their results in time, and so does the other one after the last crash (72872.944833ms)
+  RangeError [ERR_CHILD_PROCESS_STDIO_MAXBUFFER]: stdout maxBuffer length exceeded
+    code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
+    cmd: 'docker compose --project-name scheduler-test-8121e8f4 --file compose.yaml --file test/integration/compose.observer.yaml logs --no-color --no-log-prefix scheduler',
+    stdout: '{"level":30,"time":1798240307056,"pid":7,"hostname":"9c64f6a5f476","msg":"Server listening at http://127.0.0.1:3000"}\n{"level":30,"time":1798240307056,"pid":7,"hostname":"9c64f6a5f476","msg":"Server listening at http://172.18.0.4:3000"}\n{"level":40,"time":1798240307062,"pid":7,"hostname":"9c64f6a5f476","reason":"connect ECONNREFUSED 172.18.0.2:5432","msg":"waiting for the database"}\n{"level":30,"time":1798240307133,"pid":7,"hostname":"9c64f6a5f476","reqId":"req-1","req":{"method":"GET","url":"/healthz","host":"127.0.0.1:54095","remoteAddress":"172.18.0.1","remotePort":55682},"m
+    stderr: ''
+  }
+SUMMARY
+cat: summary.md: No such file or directory
+
+[exited with code 0]

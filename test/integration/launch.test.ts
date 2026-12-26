@@ -91,13 +91,13 @@ describe('commands that cannot be started', () => {
             assert.match(shownDetail, detail);
             assert.deepEqual(attempt, {
               number: 1,
+              kind: 'first',
               state: 'not_started',
               startedAt: null,
               endedAt: null,
               durationMs: null,
               exitCode: null,
               signal: null,
-              endedBy: null,
               timeLimit: { seconds: 3_600, reached: null, killed: null },
               reason,
             });
@@ -189,9 +189,12 @@ describe('commands that cannot be started', () => {
   });
 
   test('nothing that started is ever shown as not started, also after kills', async () => {
+    // Says that it waits, and does so as long as the file is there.
+    const workWhileHeld =
+      '[ -e /data/hold ] && echo "$SCHEDULER_DUE_TIME" >> /data/held && while [ -e /data/hold ]; do sleep 0.1; done;';
     // The directory of the first one comes and goes: each run removes it, the other one makes it.
     const flipping = await project.createSchedule({
-      command: `${NOTE}flipping; sleep 1; mv /data/flip "/data/flip-$(date +%s%N)"`,
+      command: `touch /data/flipping-ends; ${NOTE}flipping; sleep 1; ${workWhileHeld} mv /data/flip "/data/flip-$(date +%s%N)"; echo "end $SCHEDULER_DUE_TIME" >> /data/flipping-ends`,
       workingDirectory: '/data/flip',
       intervalSeconds: 1,
     });
@@ -204,15 +207,40 @@ describe('commands that cannot be started', () => {
     const lives: string[][] = [];
     const readNewStarts = async () =>
       (await project.readLedger('flipping')).slice(lives.flat().length).map(([, due = '']) => due);
+    const readEnds = async () =>
+      (await project.readLedger('flipping-ends')).map(([, due = '']) => due);
+    let earlierEnds = 0;
     // In which lives an attempt was interrupted. The first answer after each restart tells it.
     const interruptedIn = new Map<string, number[]>();
+    let heldDue = '';
     for (let life = 0; life < 3; life += 1) {
       await waitUntil('a start in this life', async () => {
         return (await readNewStarts().catch(() => [])).length > 0;
       });
+      // The first kills come at any moment. The last one certainly cuts off a command.
+      const isLast = life === 2;
+      if (isLast) {
+        await project.giveSign('hold');
+        await waitUntil('a command that waits', async () => {
+          [[heldDue = ''] = []] = await project.readLedger('held').catch(() => []);
+          return heldDue !== '';
+        });
+      }
       // Nothing can write to the file while the service is down.
-      await project.killService(async () => void lives.push(await readNewStarts()));
+      let ends: string[] = [];
+      await project.killService(async () => {
+        lives.push(await readNewStarts());
+        // Only of this life: an earlier attempt can have ended before its result was lost.
+        const all = await readEnds();
+        ends = all.slice(earlierEnds);
+        earlierEnds = all.length;
+      });
       await project.waitForHealth(200);
+      if (isLast) {
+        assert.ok(lives[life]?.includes(heldDue), 'it had started in this life');
+        assert.ok(!ends.includes(heldDue), 'and had not ended in it');
+        await project.compose('exec', '-T', 'scheduler', 'rm', '/data/hold');
+      }
       for (const { dueAt, attempts = [] } of await project.history(flipping.id)) {
         const known = interruptedIn.get(dueAt) ?? [];
         const interrupted = attempts.filter(({ state }: Json) => state === 'interrupted').length;
@@ -220,7 +248,10 @@ describe('commands that cannot be started', () => {
         if (interrupted > known.length) interruptedIn.set(dueAt, [...known, life]);
       }
     }
+    assert.ok(interruptedIn.get(heldDue)?.includes(2), 'the kill has interrupted what was running');
+    // Also the one that was cut off has to be over, or nobody would judge it below.
     const isMixed = (entries: Json[]) =>
+      ended(entries).some(({ dueAt }) => dueAt === heldDue) &&
       entries.filter(({ state }) => state === 'succeeded').length >= 3 &&
       entries.filter(({ state }) => state === 'not_started').length >= 3;
     const history = await historyOnce(flipping.id, 'both kinds of ends', isMixed);

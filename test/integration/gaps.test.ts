@@ -13,6 +13,11 @@ const CLOCK_DIFFERENCE_MS = 50;
 const note = (event: string, ledger: string) =>
   `echo "${event} $(date +%s%3N) $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/${ledger}`;
 
+const NEWER = {
+  reason: 'newer_due_time_accepted',
+  detail: 'a newer due time had passed too and was accepted instead',
+};
+
 /** Every COMMIT with such a change of an occurrence takes longer. */
 const slowCommit = (change: string, condition: string, seconds: number) => `
   create function wait_at_commit() returns trigger language plpgsql
@@ -115,7 +120,7 @@ describe('due times that do not run', () => {
       lastDueAt: iso(late.due - interval),
       dueTimes: (late.due - due(1)) / interval,
       decidedAt: accepted.acceptedAt,
-      rule: { reason: 'newer_due_time_accepted', acceptedDueAt: iso(late.due) },
+      rule: { ...NEWER, acceptedDueAt: iso(late.due) },
       circumstances: { previousOccurrence: null },
     });
   });
@@ -158,7 +163,7 @@ describe('due times that do not run', () => {
       lastDueAt: iso(next.due - interval),
       dueTimes: (next.due - due(2)) / interval,
       decidedAt: accepted.acceptedAt,
-      rule: { reason: 'newer_due_time_accepted', acceptedDueAt: iso(next.due) },
+      rule: { ...NEWER, acceptedDueAt: iso(next.due) },
       circumstances: {
         previousOccurrence: { dueAt: iso(due(1)), unfinishedUntilAtLeast, plannedRetries: [] },
       },

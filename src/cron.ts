@@ -19,7 +19,10 @@ export function readCron({ cron, timezone }: CronRule): Cron {
 /** Why the expression is refused. The library reads it, we only refuse what we don't support. */
 export function findCronProblem(cron: string): string | undefined {
   if (!/^[\d*,/ -]*$/.test(cron)) return ALLOWED;
-  const [, , dayOfMonth, , dayOfWeek] = cron.trim().split(/ +/);
+  const fields = cron.trim().split(/ +/);
+  // The library also knows six and seven fields and would say so.
+  if (fields.length !== 5) return ALLOWED;
+  const [, , dayOfMonth, , dayOfWeek] = fields;
   let next: Date | null;
   try {
     next = readCron({ cron, timezone: 'UTC' }).nextRun();

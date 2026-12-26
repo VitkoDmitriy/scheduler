@@ -43,6 +43,9 @@ describe('schedules', () => {
       deletedAt: null,
       blocked: null,
       refusedDecision: null,
+      interruptions: 0,
+      isSuspect: false,
+      waitsAfterInterruptions: null,
     });
   });
 
@@ -139,6 +142,9 @@ describe('schedules', () => {
       assert.equal(answer.status, 400, what);
       assert.equal(answer.body.error.code, 'invalid_request', what);
       assert.ok(answer.body.error.message.includes(field), what);
+      if (field !== 'intervalSeconds' || value !== undefined) {
+        assert.equal(answer.body.error.field, field, what);
+      }
     }
     for (const body of [[], 'text', null, 5]) {
       assert.equal((await project.post('/schedules', body)).status, 400);
@@ -218,6 +224,7 @@ describe('schedules', () => {
     for (let i = 0; i < 2; i += 1) {
       const refused = await project.post('/schedules', body);
       assert.equal(refused.status, 409);
+      assert.equal(refused.body.error.code, 'no_user_number_left');
       assert.match(refused.body.error.message, /no user number is left/i);
     }
 
@@ -228,7 +235,7 @@ describe('schedules', () => {
     await project.compose('stop', '--timeout', '5', 'db');
     const answer = await project.get('/schedules');
     assert.equal(answer.status, 503);
-    assert.equal(answer.body.error.code, 'unavailable');
+    assert.equal(answer.body.error.code, 'database_unavailable');
 
     await project.compose('start', 'db');
     await project.waitForHealth(200);

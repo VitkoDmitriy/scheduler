@@ -1,16 +1,19 @@
-import { execFile, execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdir, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { json } from 'node:stream/consumers';
+import { text } from 'node:stream/consumers';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const SIGNALS = ['SIGINT', 'SIGTERM'] as const;
+/** The service logs every request, and some tests send thousands. Node.js would stop at 1 MB. */
+const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
 const REMOVE = ['down', '--volumes', '--remove-orphans', '--rmi', 'local', '--timeout', '1'];
 
 // The tests assert the content of an answer, so the compiler does not have to know its shape.
@@ -49,8 +52,26 @@ export class ComposeProject {
   }
 
   async compose(...args: string[]): Promise<string> {
-    const { stdout } = await run('docker', this.#arguments(args), { env: this.#env() });
+    const options = { env: this.#env(), maxBuffer: MAX_OUTPUT_BYTES };
+    const { stdout } = await run('docker', this.#arguments(args), options);
     return stdout;
+  }
+
+  /**
+   * Starts a second container of the service on the same database and volume. Returns when it
+   * listens: before, it refuses to start if it finds another process, such as a `docker exec`.
+   */
+  async startSecondService(): Promise<string> {
+    const name = `${this.name}-second`;
+    await this.compose('run', '--detach', '--no-deps', '--name', name, 'scheduler');
+    await waitUntil('the second service listens', async () => {
+      return (await this.docker('logs', name)).stdout.includes('Server listening');
+    });
+    return name;
+  }
+
+  async docker(...args: string[]): Promise<{ stdout: string; stderr: string }> {
+    return run('docker', args);
   }
 
   /** `ledgers`: those to keep if evidence is wanted. What commands print is never kept. */
@@ -65,10 +86,8 @@ export class ComposeProject {
     const folder = process.env['TEST_EVIDENCE'];
     if (!folder) return;
     const keep = async (name: string, args: string[]) => {
-      const options = { env: this.#env(), maxBuffer: 100 * 1024 * 1024 };
       try {
-        const { stdout } = await run('docker', this.#arguments(args), options);
-        await writeFile(join(folder, `${this.name}.${name}.log`), stdout);
+        await writeFile(join(folder, `${this.name}.${name}.log`), await this.compose(...args));
       } catch (error) {
         console.error(`no evidence "${name}" of ${this.name}: ${error}`);
       }
@@ -90,24 +109,41 @@ export class ComposeProject {
 
   /** Status 0 stands for no usable answer, for example because the service was killed meanwhile. */
   async request(method: string, path: string, body?: unknown): Promise<Answer> {
+    const content = body === undefined ? undefined : JSON.stringify(body);
+    const { status, text } = await this.send(method, path, content);
+    return { status, body: status === 0 ? undefined : JSON.parse(text) };
+  }
+
+  /** With exactly these bytes and headers. A header with several values is sent several times. */
+  async send(
+    method: string,
+    path: string,
+    content?: string,
+    headers: http.OutgoingHttpHeaders = {},
+    port = this.port,
+  ): Promise<{ status: number; headers: http.IncomingHttpHeaders; text: string }> {
     try {
       // Not fetch: on macOS it ends the whole test if a new connection is reset at once.
       const request = http.request({
         host: '127.0.0.1',
-        port: this.port,
+        port,
         method,
         path,
         agent: false,
         signal: AbortSignal.timeout(15_000),
-        ...(body !== undefined && { headers: { 'content-type': 'application/json' } }),
+        headers: {
+          ...(content !== undefined && { 'content-type': 'application/json' }),
+          ...headers,
+        },
       });
       // Without a listener, an error after the answer would end the test.
       request.on('error', () => undefined);
-      request.end(body === undefined ? undefined : JSON.stringify(body));
+      request.end(content);
       const [response] = (await once(request, 'response')) as [http.IncomingMessage];
-      return { status: response.statusCode ?? 0, body: (await json(response)) as Json };
+      const answer = { headers: response.headers, text: await text(response) };
+      return { status: response.statusCode ?? 0, ...answer };
     } catch {
-      return { status: 0, body: undefined };
+      return { status: 0, headers: {}, text: '' };
     }
   }
 
@@ -147,6 +183,15 @@ export class ComposeProject {
       .map((line) => line.split(' '));
   }
 
+  /**
+   * Creates an empty file in /data. A command that waits for it is certainly still running until
+   * then, however slow the machine is. The service has to be healthy: it refuses to start next to
+   * another process.
+   */
+  async giveSign(file: string): Promise<void> {
+    await this.compose('exec', '-T', 'scheduler', 'touch', `/data/${file}`);
+  }
+
   async waitForHealth(expected: number): Promise<void> {
     await waitUntil(`GET /healthz answers ${expected}`, async () => {
       return (await this.get('/healthz')).status === expected;
@@ -156,6 +201,20 @@ export class ComposeProject {
   async sql(statement: string): Promise<string> {
     const psql = ['psql', '--username=scheduler', '--no-align', '--tuples-only', '--quiet'];
     return (await this.compose('exec', '-T', 'db', ...psql, `--command=${statement}`)).trim();
+  }
+
+  /** Runs the statements in a transaction that stays open until the returned function ends it. */
+  async holdTransaction(statements: string): Promise<() => Promise<void>> {
+    const ended = assert.rejects(this.sql(`begin; ${statements}; select pg_sleep(60)`));
+    const isHeld = `from pg_stat_activity where state = 'active' and wait_event = 'PgSleep'
+      and query like '%pg_sleep(60)'`;
+    await waitUntil('the transaction is held', async () => {
+      return (await this.sql(`select count(*) ${isHeld}`)) === '1';
+    });
+    return async () => {
+      await this.sql(`select pg_terminate_backend(pid) ${isHeld}`);
+      await ended;
+    };
   }
 
   /** Kills the process of the service from the inside, so that Docker takes it for a crash. */
@@ -174,6 +233,19 @@ export class ComposeProject {
     await whileItIsDown?.();
     await this.compose('start', 'scheduler');
     await this.#waitForNewStart(before);
+  }
+
+  /** Returns a function that kills the container at once and starts it as quickly as possible. */
+  async prepareQuickKill(): Promise<() => Promise<void>> {
+    const [before, containers] = await Promise.all([
+      this.serviceStart(),
+      this.compose('ps', '--quiet', 'scheduler'),
+    ]);
+    const id = containers.trim();
+    return async () => {
+      await run('docker', ['restart', '--signal', 'SIGKILL', id]);
+      assert.notEqual(await this.serviceStart(), before, 'the service was not killed');
+    };
   }
 
   /** A kill that did not happen must never look like a service that has survived one. */
@@ -230,9 +302,30 @@ export class ComposeProject {
     await run('docker', ['update', '--pids-limit', String(limit), id]);
   }
 
+  /**
+   * Starts a helper that sees the processes of the service, but is outside of its container. Returns
+   * as soon as the helper has written its first line. It is removed when it ends.
+   */
+  async startBeside(options: string[], command: string[]): Promise<{ stop: () => void }> {
+    const service = (await this.compose('ps', '--quiet', 'scheduler')).trim();
+    const beside = [`--pid=container:${service}`, '--network=none', ...options];
+    const image = `${this.name}-scheduler`;
+    const helper = spawn('docker', ['run', '--rm', '--init', ...beside, image, ...command], {
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    const ended = once(helper, 'exit').then(() => {
+      throw new Error('the helper has ended before it was ready');
+    });
+    await Promise.race([once(helper.stdout, 'data'), ended]);
+    ended.catch(() => undefined);
+    helper.stdout.resume();
+    return { stop: () => helper.kill() };
+  }
+
   async #inspectService(format: string): Promise<string> {
-    const id = (await this.compose('ps', '--all', '--quiet', 'scheduler')).trim();
-    return (await run('docker', ['inspect', '--format', format, id])).stdout.trim();
+    // By its name, because a second service belongs to the same Compose service.
+    const { stdout } = await this.docker('inspect', '--format', format, `${this.name}-scheduler-1`);
+    return stdout.trim();
   }
 
   #arguments(args: string[]): string[] {

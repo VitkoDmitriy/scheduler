@@ -5,6 +5,8 @@ import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-projec
 
 const MINUTE_MS = 60_000;
 const TOLERANCE_MS = 1_500;
+/** Long enough that a fast machine still counts after 40 requests, and a slow one gets to the end. */
+const GAP_DAYS = 150;
 const NOTE =
   'echo "$(date +%s%3N) $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> "/data/$LEDGER";';
 const iso = (time: number) => new Date(time).toISOString();
@@ -34,7 +36,7 @@ describe('cron', { concurrency: true }, () => {
     test('it runs on time with the right key, also after a kill', async () => {
       const cron = '*/1 * * * *';
       const { status, body } = await project.post('/schedules', {
-        command: `${NOTE} sleep 3`,
+        command: `${NOTE} until [ -e /data/killed ]; do sleep 0.1; done`,
         cron,
         timezone: 'Europe/Berlin',
         env: { LEDGER: 'cron' },
@@ -50,8 +52,10 @@ describe('cron', { concurrency: true }, () => {
         async () => (await readStarts(project, 'cron')).length === 1,
         70_000,
       );
-      await sleep(500);
+      // The command cannot have ended before, so the kill interrupts it.
       await project.killService();
+      await project.waitForHealth(200);
+      await project.giveSign('killed');
       const second = first + MINUTE_MS;
       let newest: Json;
       await waitUntil(
@@ -78,10 +82,14 @@ describe('cron', { concurrency: true }, () => {
         history.map(({ state }) => state),
         ['succeeded', 'succeeded'],
       );
+      assert.deepEqual(
+        history.map(({ attempts }) => attempts.map(({ state }: Json) => state)),
+        [['succeeded'], ['interrupted', 'succeeded']],
+      );
     });
   });
 
-  describe('with a gap of a year', () => {
+  describe('with a long gap', () => {
     let project: ComposeProject;
     before(async () => {
       project = await createProject();
@@ -96,12 +104,12 @@ describe('cron', { concurrency: true }, () => {
       if (sinceMinute > MINUTE_MS / 3) await sleep(MINUTE_MS - sinceMinute + 100);
       const long = await create({ cron: '* * * * *', env: { LEDGER: 'long' } });
       await project.compose('stop', '--timeout', '5', 'scheduler');
-      const nextMinute = Math.ceil(Date.parse(long.createdAt) / MINUTE_MS) * MINUTE_MS;
+      const nextMinute = (Math.floor(Date.parse(long.createdAt) / MINUTE_MS) + 1) * MINUTE_MS;
       assert.ok(Date.now() < nextMinute, 'inconclusive: the stop took too long');
       // Only a preparation: the service has no setting for a long outage.
       await project.sql(
-        `update schedules set created_at = created_at - interval '365 days',
-           next_due_at = next_due_at - interval '365 days' where id = '${long.id}'`,
+        `update schedules set created_at = created_at - interval '${GAP_DAYS} days',
+           next_due_at = next_due_at - interval '${GAP_DAYS} days' where id = '${long.id}'`,
       );
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
@@ -119,6 +127,8 @@ describe('cron', { concurrency: true }, () => {
       assert.equal(gap.dueTimes, null, 'inconclusive: it is already counted');
 
       const other = await create({ intervalSeconds: 1, env: { LEDGER: 'other' } });
+      // At the same time, because the count goes on meanwhile.
+      const preparing = project.prepareQuickKill();
       let slowest = 0;
       for (let request = 0; request < 40; request += 1) {
         const sentAt = performance.now();
@@ -127,16 +137,22 @@ describe('cron', { concurrency: true }, () => {
         assert.equal(dueTimes, null, 'inconclusive: counted too fast to disturb anything');
         await sleep(100);
       }
+      const kill = await preparing;
+      assert.equal((await readGap()).dueTimes, null, 'inconclusive: counted before the kill');
+      const killedAt = Date.now();
+      await kill();
+      await project.waitForHealth(200);
+      // A number that was complete would be saved, and still there.
+      assert.equal((await readGap()).dueTimes, null, 'inconclusive: counted before the kill');
+
       assert.ok(slowest < 1_000, `an answer took ${slowest} ms`);
-      const others = await readStarts(project, 'other');
+      const others = (await readStarts(project, 'other')).filter(({ time }) => time < killedAt);
       assert.ok(others.length >= 3);
       for (const { time, dueTime } of others) {
         const delay = time - Date.parse(dueTime ?? '');
         assert.ok(delay >= 0 && delay < TOLERANCE_MS, `started ${delay} ms after the due time`);
       }
 
-      await project.killService();
-      await project.waitForHealth(200);
       let counted: Json;
       await waitUntil(
         'the number',
@@ -148,7 +164,7 @@ describe('cron', { concurrency: true }, () => {
       );
       const { firstDueAt, lastDueAt, dueTimes } = counted;
       const minutes = (Date.parse(lastDueAt) - Date.parse(firstDueAt)) / MINUTE_MS;
-      assert.ok(minutes > 364 * 24 * 60);
+      assert.ok(minutes > (GAP_DAYS - 1) * 24 * 60);
       assert.equal(dueTimes, minutes + 1);
       assert.deepEqual({ ...counted, dueTimes: null }, gap, 'nothing else has changed');
       assert.ok(other.id);
@@ -163,9 +179,10 @@ describe('cron', { concurrency: true }, () => {
     after(() => project.remove());
 
     test('what is not decided yet follows the new data, also with a pause and a deletion', async () => {
-      const until = () => MINUTE_MS - (Date.now() % MINUTE_MS);
-      if (until() < 40_000) await sleep(until() + 500);
-      const due = Date.now() + until();
+      const nextMinute = () => (Math.floor(Date.now() / MINUTE_MS) + 1) * MINUTE_MS;
+      const soon = nextMinute();
+      if (soon - Date.now() < 40_000) await sleep(soon + 500 - Date.now());
+      const due = nextMinute();
       const create = async (ledger: string): Promise<string> => {
         const settings = { cron: '* * * * *', timezone: 'Europe/Berlin', env: { LEDGER: ledger } };
         return (await project.createSchedule({ command: NOTE, ...settings })).id;

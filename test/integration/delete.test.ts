@@ -3,6 +3,10 @@ import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 
+const DELETED = {
+  reason: 'deleted',
+  detail: 'the schedule was deleted before they were accepted',
+};
 const NOTE = 'echo "$SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> "/data/$LEDGER";';
 
 // Those that restart the service or limit it have one of their own.
@@ -53,7 +57,8 @@ describe('delete', { concurrency: true }, () => {
       assert.equal(first.reason, 'deleted');
 
       // The second request changes nothing, and neither do two due times more.
-      assert.deepEqual(await requestDeletion(project, id), deleted);
+      const interrupted = { ...deleted, interruptions: 1 };
+      assert.deepEqual(await requestDeletion(project, id), interrupted);
       const before = await project.history(id);
       await sleep(4_500);
       assert.equal(await countStarts(project, 'killed'), 1);
@@ -63,13 +68,13 @@ describe('delete', { concurrency: true }, () => {
       const due = (number: number) => Date.parse(createdAt) + number * 2_000;
       for (const { type, rule, decidedAt, lastDueAt } of before.slice(0, -1)) {
         assert.equal(type, 'skipped');
-        assert.deepEqual(rule, { reason: 'deleted' });
+        assert.deepEqual(rule, DELETED);
         assert.equal(decidedAt, deleted.deletedAt);
         assert.ok(Date.parse(lastDueAt) <= Date.parse(decidedAt));
       }
       assert.equal(first.dueAt, new Date(due(1)).toISOString());
 
-      assert.deepEqual((await project.get(`/schedules/${id}`)).body, deleted);
+      assert.deepEqual((await project.get(`/schedules/${id}`)).body, interrupted);
       const list = (await project.get('/schedules')).body.schedules;
       assert.ok(!list.some((schedule: Json) => schedule.id === id), 'gone from the list');
       for (const request of ['pause', 'resume']) {
@@ -91,7 +96,7 @@ describe('delete', { concurrency: true }, () => {
 
     test('a command that fails after the deletion is recorded and not retried', async () => {
       const { id } = await project.createSchedule({
-        command: `${NOTE} sleep 3; exit 7`,
+        command: `${NOTE} until [ -e /data/deleted ]; do sleep 0.1; done; exit 7`,
         intervalSeconds: 2,
         retries: 2,
         env: { LEDGER: 'fails' },
@@ -100,6 +105,8 @@ describe('delete', { concurrency: true }, () => {
       // Two due times pass meanwhile. The skipped ones must not claim that a retry was planned.
       await sleep(2_300);
       await requestDeletion(project, id);
+      assert.equal((await findOldest(project, id)).state, 'running');
+      await project.giveSign('deleted');
       await waitUntil('the end', async () => {
         return (await findOldest(project, id)).state !== 'running';
       });
@@ -109,7 +116,7 @@ describe('delete', { concurrency: true }, () => {
       assert.equal(occurrence.attempts[0].exitCode, 7);
       assert.equal(occurrence.state, 'failed');
       assert.equal(occurrence.reason, 'deleted');
-      assert.deepEqual(skipped.rule, { reason: 'deleted' });
+      assert.deepEqual(skipped.rule, DELETED);
       assert.deepEqual(skipped.circumstances.previousOccurrence.plannedRetries, []);
       // The same if deletion and failure had happened in the same millisecond, which is made so here.
       await project.sql(
@@ -152,7 +159,7 @@ describe('delete', { concurrency: true }, () => {
 
     test('an ID in capital letters is the same schedule, also for a command that runs', async () => {
       const { id } = await project.createSchedule({
-        command: `${NOTE} sleep 3`,
+        command: `${NOTE} until [ -e /data/capitals-end ]; do sleep 0.1; done`,
         intervalSeconds: 1,
         env: { LEDGER: 'capitals' },
       });
@@ -165,6 +172,7 @@ describe('delete', { concurrency: true }, () => {
       assert.equal((await requestDeletion(project, capitals)).id, id);
       assert.equal((await findOldest(project, id)).state, 'running', 'its command has started');
       assert.equal((await findOldest(project, capitals)).state, 'running');
+      await project.giveSign('capitals-end');
 
       await waitUntil('its end', async () => (await findOldest(project, id)).state !== 'running');
       const entry = await findOldest(project, id);

@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next. It gives the whole picture on a few pages. Each decision has its own file with the options, the reasons, the evidence and all details. **If this page and a decision file differ, the decision file counts.**
 
-**Status:** Q01 to Q13 and Q15 are decided, and the service is being built ([tickets](docs/tasks/README.md)). Open: Q14, the final review. The [decision index](llm-log/commits.md) links every decision to its discussion and commit. Words with a fixed meaning are in the [glossary](GLOSSARY.md).
+**Status:** Q01 to Q13 and Q15 are decided. The service exists except for the parts that the [tickets](docs/tasks/README.md) still show as open. Open: Q14, the final review. The [decision index](llm-log/commits.md) links every decision to its discussion and commit. Words with a fixed meaning are in the [glossary](GLOSSARY.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3: agent time doesn't count as working time, an existing engine is allowed if this document gives the reasons, and killing and restarting the application process is enough.
 

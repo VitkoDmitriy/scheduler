@@ -1394,3 +1394,8 @@ Question: - | Message: - | Model: GPT-6
 
 I’ll log the assignment, read the decisions and prepare the four probes. I’ll leave them unrun until you name the commits.
 
+## 157 | Sat Dec 26 00:36:33 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ve recorded the expected outcomes from the decisions. The metrics checks will distinguish counters that reset on scheduler restart from lost counts within a process. The Compose probe will require evidence that all requested work states coexist before shutdown.
+

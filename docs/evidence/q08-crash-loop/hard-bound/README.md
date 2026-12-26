@@ -30,10 +30,13 @@ Simulated with the rules of the product, 700 runs for each row [C]:
 |---|---|---|---|
 | `architect-review` | `cfd772e` | 5 | 12.66 s |
 | `developer` | corrections of `f0c829a` on `ff8e373` | 6 | 16.64 s |
+| `developer` | `2c37772` | 6 | **18.07 to 18.13 s: target missed, a warning.** The test itself failed, by a false alarm described below |
 | **Without protection,** `architect-review` | `cfd772e`, changed copy | 40 | 62.34 s, test failed as it should |
 | **Without protection,** `developer` | as above, changed copy | 39 | 61.28 s, test failed as it should |
 
-**Checked by `architect-review` on `f0c829a`,** with recorded and invented histories instead of new runs: 17.001 s gives only the warning. 25.001 s, missing evidence and a missed quota fail. The defect counts as caught only with more than ten crashes. **So both bounds and the deliberate defect are verified.** Its verdict on the test as a whole is still no: some invented histories that break other promises, for example an overlap of two due times, were not noticed yet. These corrections are part of [T017](../../../tasks/T017-crash-loop.md).
+**Checked by `architect-review` on `f0c829a`,** with recorded and invented histories instead of new runs: 17.001 s gives only the warning. 25.001 s, missing evidence and a missed quota fail. The defect counts as caught only with more than ten crashes. **So both bounds and the deliberate defect are verified.** At that time, its verdict on the test as a whole was still no, because some invented histories that break other promises were not noticed.
+
+**The whole test was accepted at `23fcbe3`,** after 67 recorded and invented histories. Before that, it could take one correct start near the end of the test for a repeated one. This made the run on `2c37772` fail: its ledger has exactly one start for that due time. `3a9492f` corrects it.
 
 **Restarts on GitHub:** most take 0.7 to 1.3 s, some 2 s and more, read from the logs of the kill tests in run 2. That is the time between the last line of a life and the next "Server listening", so it also contains time in which the service was silent before the kill.
 

@@ -1,6 +1,8 @@
 import type { Database, Queries } from './db/database.ts';
 import { latestDueTime } from './due-times.ts';
 import { planRetry } from './retries.ts';
+import type { Output } from './output.ts';
+import { saveOutput } from './outputs.ts';
 import type { LaunchFailure, LaunchFailureReason } from './launch-failures.ts';
 import {
   dueRule,
@@ -10,6 +12,17 @@ import {
   saveState,
   type Schedule,
 } from './schedules.ts';
+import { isHeld, type Candidate, type Trouble } from './crash-loops.ts';
+import {
+  noteAcceptance,
+  noteResume,
+  noteSuccess,
+  recordInterrupted,
+  type Interrupted,
+  saveSignOfLife,
+  saveStop,
+  TROUBLE,
+} from './interruptions.ts';
 import { findOpenOccurrence, findPrevious, saveSkipped, type SkipRule } from './skipped.ts';
 import { waitsSince, type OpenOccurrence } from './waiting-order.ts';
 
@@ -65,6 +78,9 @@ export type Outcome = 'succeeded' | 'failed' | 'not_started' | 'unknown';
  */
 export type Result = 'succeeded' | 'failed' | 'interrupted' | 'not_started';
 
+/** A schedule whose due times from this one on are neither accepted nor skipped. */
+export type UndecidedWork = Pick<Schedule, 'id' | 'undecidedFrom'>;
+
 /** Every decision about due times and attempts, each in one short transaction (ADR 0004). */
 export class RunStore {
   readonly #database: Database;
@@ -74,33 +90,40 @@ export class RunStore {
   }
 
   /** Active schedules with a due time to accept, because they have no accepted one that is open. */
-  async findDue(now: Date): Promise<string[]> {
-    const due = await this.#database.query<{ id: string }>(
-      `select id from schedules
+  async findDue(now: Date): Promise<UndecidedWork[]> {
+    return this.#database.query<UndecidedWork>(
+      `select id, next_due_at as "undecidedFrom" from schedules
        where state = 'active' and next_due_at <= $1 and not exists (
          select from occurrences where schedule_id = schedules.id and outcome is null)`,
       [now],
     );
-    return due.map(({ id }) => id);
   }
 
   /** Active schedules that owe a start now, whoever has waited longest first. */
-  async findOwed(now: Date): Promise<string[]> {
+  async findOwed(now: Date): Promise<Owed[]> {
     const owed = await readOwed(this.#database, null);
     return owed
       .filter(({ retryAt }) => !retryAt || retryAt <= now)
-      .map((work) => ({ id: work.scheduleId, since: waitsSince(work).getTime() }))
-      .sort((one, other) => one.since - other.since)
-      .map(({ id }) => id);
+      .sort((one, other) => waitsSince(one).getTime() - waitsSince(other).getTime())
+      .map(({ scheduleId, trouble, retryAt }) => ({
+        id: scheduleId,
+        trouble,
+        isRetry: retryAt !== null,
+      }));
   }
 
-  /** Accepts the latest due time if the schedule is free. Nothing is started, so no place is needed. */
-  accept(scheduleId: string): Promise<void> {
+  /**
+   * Accepts the latest due time if the schedule is free. Nothing is started, so no place is needed.
+   * `mayAccept` is asked at the moment of the decision.
+   */
+  accept(scheduleId: string, mayAccept: () => boolean): Promise<boolean> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
-      if (schedule?.state !== 'active' || (await findOpenOccurrence(queries, scheduleId))) return;
+      if (schedule?.state !== 'active') return false;
+      if (await findOpenOccurrence(queries, scheduleId)) return false;
       // Waiting for the lock can take long, and what counts is the moment of the decision.
-      await acceptLatest(queries, schedule, new Date());
+      if (!mayAccept()) return false;
+      return acceptLatest(queries, schedule, new Date());
     });
   }
 
@@ -116,6 +139,8 @@ export class RunStore {
       const [owed] = await readOwed(queries, scheduleId);
       const now = new Date();
       if (!owed || (owed.retryAt && owed.retryAt > now)) return undefined;
+      const { trouble, retryAt } = owed;
+      if (isHeld({ trouble, isRetry: retryAt !== null }, now.getTime())) return undefined;
       const { dueAt } = owed;
       const isSaved = await saveStart(queries, { scheduleId, dueAt, attemptId, now });
       return isSaved ? { schedule, dueAt } : undefined;
@@ -164,6 +189,7 @@ export class RunStore {
       const now = new Date();
       const { pausedAt } = schedule;
       await skipPassed(queries, schedule, now, { reason: 'paused', pausedAt, resumedAt: now });
+      await noteResume(queries, schedule, now);
       return saveState(queries, scheduleId, { state: 'active', pausedAt: null, deletedAt: null });
     });
   }
@@ -172,15 +198,13 @@ export class RunStore {
    * Attempts without a result of an earlier process were interrupted. Only right after the start,
    * before anything is launched or answered. Their occurrences get new attempts like all owed work.
    */
-  recordInterruptions(): Promise<number> {
+  recordInterruptions(): Promise<Interrupted> {
     return this.#database.transaction(async (queries) => {
       // A transaction that the earlier process left behind holds the lock of its schedule. Once all
       // locks are ours, whatever it saved is visible, and nothing of it can follow any more.
       await queries.query('select from schedules order by id for update');
       await renewNextDueTimes(queries);
-      const interrupted = await queries.query(
-        `update attempts set result = 'interrupted' where result is null returning id`,
-      );
+      const interrupted = await recordInterrupted(queries);
       const now = new Date();
       const dropped = await queries.query<{ scheduleId: string; dueAt: Date }>(
         `select schedule_id as "scheduleId", due_at as "dueAt" from occurrences
@@ -191,16 +215,25 @@ export class RunStore {
         await endWithoutFurtherAttempt(queries, { scheduleId, dueAt, reason: 'deleted', now });
       }
       // Every other one of them is still owed.
-      return interrupted.length;
+      return interrupted;
     });
+  }
+
+  /** To be repeated as long as the service is there. */
+  noteAlive(): Promise<void> {
+    return this.#database.transaction(saveSignOfLife);
+  }
+
+  /** From now on, the end of the service is no crash. */
+  noteStop(): Promise<void> {
+    return this.#database.transaction(saveStop);
   }
 
   /** Changes nothing if the attempt already has a result, so it can be repeated until it works. */
   saveResult(
     scheduleId: string,
     attemptId: string,
-    startedAt: Date,
-    end: CommandEnd,
+    { startedAt, end, output }: { startedAt: Date; end: CommandEnd; output: Output },
   ): Promise<void> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
@@ -225,6 +258,7 @@ export class RunStore {
         ],
       );
       if (!saved || !schedule) return;
+      await saveOutput(queries, { scheduleId, attemptId, output });
       let reason: 'deleted' | null = null;
       if (result === 'failed') {
         // Counted from what is saved, so an interruption in between changes nothing.
@@ -245,6 +279,9 @@ export class RunStore {
          where schedule_id = $1 and due_at = $2`,
         [scheduleId, saved.dueAt, result, now, reason],
       );
+      if (result === 'succeeded') {
+        await noteSuccess(queries, schedule, { dueAt: saved.dueAt, endedAt: end.endedAt });
+      }
     });
   }
 
@@ -274,8 +311,14 @@ export class RunStore {
   }
 }
 
+/** A schedule that owes a start now. */
+export interface Owed extends Candidate {
+  readonly id: string;
+}
+
 interface OwedOccurrence extends OpenOccurrence {
   readonly scheduleId: string;
+  readonly trouble: Trouble;
 }
 
 /** What one active schedule owes, or all of them. A failure that is not the last one has a retry. */
@@ -288,8 +331,9 @@ async function readOwed(queries: Queries, scheduleId: string | null): Promise<Ow
     lastStartedAt: Date;
     lastEndedAt: Date;
     failures: number;
+    trouble: Trouble;
   }>(
-    `select open.schedule_id as "scheduleId", open.due_at as "dueAt",
+    `select open.schedule_id as "scheduleId", open.due_at as "dueAt", ${TROUBLE} as trouble,
        previous.unfinished_until as "previousEndedAt", last.result as "lastResult",
        last.started_at as "lastStartedAt", last.ended_at as "lastEndedAt", last.failures
      from occurrences open
@@ -326,9 +370,9 @@ async function countFailures(queries: Queries, scheduleId: string, dueAt: Date):
 }
 
 /** The latest due time that has passed is accepted, and everything before it is skipped. */
-async function acceptLatest(queries: Queries, schedule: Schedule, now: Date): Promise<void> {
+async function acceptLatest(queries: Queries, schedule: Schedule, now: Date): Promise<boolean> {
   const dueAt = latestDueTime(dueRule(schedule), now);
-  if (!dueAt || dueAt < schedule.undecidedFrom) return;
+  if (!dueAt || dueAt < schedule.undecidedFrom) return false;
   const previous = await findPrevious(queries, schedule.id);
   const rule = { reason: 'newer_due_time_accepted', acceptedDueAt: dueAt } as const;
   await saveSkipped(queries, schedule, { before: dueAt, decidedAt: now, rule, previous });
@@ -338,6 +382,8 @@ async function acceptLatest(queries: Queries, schedule: Schedule, now: Date): Pr
     [schedule.id, dueAt, now, previous],
   );
   await saveDecidedUpTo(queries, schedule, dueAt);
+  await noteAcceptance(queries, schedule, { dueAt, now });
+  return true;
 }
 
 /** For a pause or a resume: everything that has passed is skipped, also at this very moment. */

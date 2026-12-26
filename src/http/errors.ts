@@ -1,24 +1,50 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { DatabaseUnavailable } from '../db/database.ts';
+import { NotOwner } from '../db/ownership.ts';
+
+/** Every code that an error answer can have. */
+export type ErrorCode =
+  | 'invalid_request'
+  | 'not_found'
+  | 'schedule_deleted'
+  | 'request_key_reused'
+  | 'no_user_number_left'
+  /** Nothing was done yet. */
+  | 'starting'
+  /** Nothing was done: another service holds the database, or it is uncertain whether one does. */
+  | 'another_owner'
+  | 'ownership_uncertain'
+  /** Nothing was done: the service is about to end. */
+  | 'stopping'
+  /** It is unknown whether a change was saved. */
+  | 'database_unavailable'
+  | 'internal_error';
 
 /** The format of every error answer. */
 export interface ErrorBody {
-  error: { code: string; message: string };
+  /** The field is only there if exactly one is wrong. */
+  error: { code: ErrorCode; message: string; field?: string };
 }
 
-export function errorBody(code: string, message: string): ErrorBody {
-  return { error: { code, message } };
+export function errorBody(code: ErrorCode, message: string, field?: string): ErrorBody {
+  return { error: { code, message, ...(field !== undefined && { field }) } };
 }
+
+export const OWNERSHIP_UNCERTAIN =
+  'The service lost its lock in the database and does not know yet whether it is still the only ' +
+  'one. Until then nothing is started or changed';
 
 /** An error that the caller is told about. */
 export class RequestError extends Error {
   readonly statusCode: number;
-  readonly code: string;
+  readonly code: ErrorCode;
+  readonly field: string | undefined;
 
-  constructor(statusCode: number, code: string, message: string) {
+  constructor(statusCode: number, code: ErrorCode, message: string, field?: string) {
     super(message);
     this.statusCode = statusCode;
     this.code = code;
+    this.field = field;
   }
 }
 
@@ -37,13 +63,16 @@ export function answerError(
   reply: FastifyReply,
 ): FastifyReply {
   if (error instanceof RequestError) {
-    return reply.code(error.statusCode).send(errorBody(error.code, error.message));
+    return reply.code(error.statusCode).send(errorBody(error.code, error.message, error.field));
+  }
+  if (error instanceof NotOwner) {
+    return reply.code(503).send(errorBody('ownership_uncertain', OWNERSHIP_UNCERTAIN));
   }
   if (error instanceof DatabaseUnavailable) {
     request.log.warn({ err: error }, 'the database did not answer');
     const message =
       'The database did not answer. If this request was a change, it is unknown whether it was saved';
-    return reply.code(503).send(errorBody('unavailable', message));
+    return reply.code(503).send(errorBody('database_unavailable', message));
   }
   const status = error.statusCode ?? 500;
   if (status >= 400 && status < 500) {

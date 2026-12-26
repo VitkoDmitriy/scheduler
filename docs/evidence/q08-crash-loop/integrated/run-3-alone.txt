@@ -1,0 +1,16 @@
+[turn] developer-T017-workload alone from 21:19:58Z, asked 21:18:35Z
+exit 0
+== /private/tmp/claude-501/s/193828300745/scratchpad/it.FhBA.1.log
+6 crashes at 1.1 s, 2.6 s, 4.1 s, 17.6 s, 29.3 s, 51.0 s
+restarts: 0.50, 0.47, 0.47, 0.55, 0.55, 0.46 s
+fast: 30 results, the latest after 0.78 s
+medium: 9 results, the latest after 14.20 s
+long: 2 results, the latest after 16.63 s
+▶ healthy schedules next to one that comes with a crash each time
+  ✔ they get their results in time, and so does the other one after the last crash (102028.343625ms)
+✔ healthy schedules next to one that comes with a crash each time (104626.505458ms)
+ℹ pass 1
+ℹ fail 0
+ℹ duration_ms 104717.06825
+
+[exited with code 0]

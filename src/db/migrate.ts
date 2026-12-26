@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { Client } from 'pg';
 import { BEGIN, withLimits } from './connection.ts';
-import { describeError, isAnswer } from './database.ts';
+import { describeError, isAnswer, type ChangeGuard } from './database.ts';
 
 const MIGRATIONS = new URL('../../migrations/', import.meta.url);
 const RETRY_PAUSE_MS = 500;
@@ -30,13 +30,14 @@ export class MigrationError extends Error {}
 /** Waits until the database can be reached, however long that takes, and applies what is missing. */
 export async function migrateWhenReachable(
   databaseUrl: string,
+  guard: ChangeGuard,
   log: FastifyBaseLogger,
 ): Promise<void> {
   const migrations = await readMigrations();
   let lastReason = '';
   for (;;) {
     try {
-      return await migrate(databaseUrl, migrations, log);
+      return await migrate(databaseUrl, migrations, guard, log);
     } catch (error) {
       if (error instanceof MigrationError) throw error;
       const reason = describeError(error);
@@ -57,6 +58,7 @@ async function readMigrations(): Promise<Migration[]> {
 async function migrate(
   databaseUrl: string,
   migrations: Migration[],
+  guard: ChangeGuard,
   log: FastifyBaseLogger,
 ): Promise<void> {
   const client = new Client({
@@ -70,7 +72,9 @@ async function migrate(
   try {
     await client.connect();
     let applied = 0;
-    for (const migration of migrations) if (await applyOnce(client, migration)) applied += 1;
+    for (const migration of migrations) {
+      if (await applyOnce(client, migration, guard)) applied += 1;
+    }
     log.info({ applied, total: migrations.length }, 'the database schema is up to date');
   } finally {
     // Nothing depends on the end of the connection, and waiting for it could take forever.
@@ -79,11 +83,17 @@ async function migrate(
 }
 
 /** Migration and its record are one transaction, so a crash leaves both or neither. */
-async function applyOnce(client: Client, { name, sql }: Migration): Promise<boolean> {
+async function applyOnce(
+  client: Client,
+  { name, sql }: Migration,
+  guard: ChangeGuard,
+): Promise<boolean> {
   try {
     await client.query(BEGIN);
     // Waits for a transaction that a killed process may have left running in the database.
     await client.query(`select pg_advisory_xact_lock(hashtext('schema_migrations'))`);
+    // The wait can take long. If it is uncertain now, all of this is discarded and tried again.
+    await guard.confirm();
     await client.query(
       `create table if not exists schema_migrations (
          name text primary key,
@@ -102,6 +112,7 @@ async function applyOnce(client: Client, { name, sql }: Migration): Promise<bool
       }
       await client.query('insert into schema_migrations (name) values ($1)', [name]);
     }
+    await guard.confirm();
     await client.query('commit');
     return rowCount === 0;
   } catch (error) {

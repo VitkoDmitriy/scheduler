@@ -1,33 +1,77 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
-import { answerError, errorBody, registerErrorAnswers, RequestError } from './errors.ts';
+import {
+  answerError,
+  errorBody,
+  OWNERSHIP_UNCERTAIN,
+  registerErrorAnswers,
+  RequestError,
+  type ErrorCode,
+} from './errors.ts';
+import { keepRawBodies } from './raw-body.ts';
 import { registerScheduleRoutes, type ScheduleServices } from './schedule-routes.ts';
 
 export interface AppOptions extends ScheduleServices {
-  /** False until the service has prepared its database. Nothing is answered from it before. */
-  isReady: () => boolean;
+  /** What the service waits for before it is ready. Until then nothing else is answered. */
+  findStartObstacle: () => { code: ErrorCode; message: string } | undefined;
+  isOwnershipCertain: () => boolean;
+  /** Then changes are refused, and everything else is still answered. */
+  isStopping: () => boolean;
   isDatabaseReachable: () => Promise<boolean>;
   logger?: FastifyBaseLogger;
 }
 
 export function createApp(options: AppOptions): FastifyInstance {
-  const { isReady, isDatabaseReachable, logger } = options;
+  const { findStartObstacle, isOwnershipCertain, isStopping, isDatabaseReachable, logger } =
+    options;
   const app: FastifyInstance = Fastify({
     ...(logger && { loggerInstance: logger }),
-    frameworkErrors: (error, request, reply) => void answerError(error, request, reply),
+    // What is refused during a stop is decided here, and answered like every other error.
+    return503OnClosing: false,
+    // An address that cannot be read never reaches a hook.
+    frameworkErrors: (error, request, reply) =>
+      void answerError(findStartRefusal() ?? error, request, reply),
   });
   registerErrorAnswers(app);
 
+  const findStartRefusal = () => {
+    const obstacle = findStartObstacle();
+    return obstacle && new RequestError(503, obstacle.code, obstacle.message);
+  };
+  const refuseBeforeStart = () => {
+    const refusal = findStartRefusal();
+    if (refusal) throw refusal;
+  };
+  app.addHook('onRequest', async ({ is404 }) => {
+    if (is404) refuseBeforeStart();
+  });
+
+  // Otherwise a client that keeps its connection open would hold up the stop.
+  app.addHook('onSend', async (_request, reply) => {
+    if (isStopping()) reply.header('connection', 'close');
+  });
+
   app.get('/healthz', async (_request, reply) => {
+    if (isStopping()) return reply.code(503).send(errorBody('stopping', STOPPING));
+    const obstacle = findStartObstacle();
+    if (obstacle) return reply.code(503).send(errorBody(obstacle.code, obstacle.message));
     if (!(await isDatabaseReachable())) {
-      return reply.code(503).send(errorBody('unavailable', 'The database cannot be reached'));
+      return reply
+        .code(503)
+        .send(errorBody('database_unavailable', 'The database cannot be reached'));
     }
-    if (!isReady()) return reply.code(503).send(errorBody('unavailable', NOT_READY));
+    if (!isOwnershipCertain()) {
+      return reply.code(503).send(errorBody('ownership_uncertain', OWNERSHIP_UNCERTAIN));
+    }
     return { status: 'ok' };
   });
 
   app.register(async (routes) => {
-    routes.addHook('onRequest', async () => {
-      if (!isReady()) throw new RequestError(503, 'unavailable', NOT_READY);
+    keepRawBodies(routes);
+    routes.addHook('onRequest', async ({ method }) => {
+      refuseBeforeStart();
+      if (isStopping() && method !== 'GET' && method !== 'HEAD') {
+        throw new RequestError(503, 'stopping', STOPPING);
+      }
     });
     registerScheduleRoutes(routes, options);
   });
@@ -35,4 +79,4 @@ export function createApp(options: AppOptions): FastifyInstance {
   return app;
 }
 
-const NOT_READY = 'The service is still starting';
+const STOPPING = 'The service is stopping. Nothing is started or changed any more';

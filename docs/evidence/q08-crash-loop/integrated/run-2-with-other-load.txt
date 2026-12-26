@@ -1,0 +1,221 @@
+[turn] developer-T017-full2 shared from 21:13:50Z, asked 21:12:52Z
+exit 1
+== /private/tmp/claude-501/s/193828300745/scratchpad/it.JuVg.1.log
+▶ crash loop
+  ▶ of one schedule
+    ✔ the waits grow as shown, then everything completes by itself (68323.877667ms)
+  ✔ of one schedule (80204.534125ms)
+  ▶ of stops in order
+    ✔ a stop in order counts as no crash (11941.748084ms)
+  ✔ of stops in order (21735.941875ms)
+  ▶ of several schedules
+    ✔ suspects run one at a time, and pausing the likely ones lets the healthy one end (24362.260792ms)
+  ✔ of several schedules (35703.374042ms)
+✔ crash loop (80204.997ms)
+▶ cron
+  ▶ of a schedule that is due every minute
+    ✔ it runs on time with the right key, also after a kill (63351.220334ms)
+  ✔ of a schedule that is due every minute (74693.899583ms)
+  ▶ with a gap of a year
+    ✔ nothing waits for the count, which is right in the end, also after a kill (45730.378583ms)
+  ✔ with a gap of a year (56961.222167ms)
+  ▶ with other time zone data after an update
+    ✔ what is not decided yet follows the new data, also with a pause and a deletion (124665.39625ms)
+  ✔ with other time zone data after an update (134161.946833ms)
+  ▶ with the database of an old version
+    ✔ a due time that an old version saved an hour too late is not lost (13590.672084ms)
+    ✔ a gap that has no due time any more does not hold up the count of others (588.614709ms)
+  ✔ with the database of an old version (24520.570083ms)
+✔ cron (134168.785083ms)
+▶ delete
+  ▶ with a restart
+    ✔ a deleted schedule never starts again, and its history stays readable (9901.724334ms)
+  ✔ with a restart (21804.828333ms)
+  ▶ of a schedule that owes something
+    ✔ a command that fails after the deletion is recorded and not retried (17600.280167ms)
+    ✔ a retry that waits is dropped (16554.256833ms)
+    ✔ an ID in capital letters is the same schedule, also for a command that runs (6937.119542ms)
+    ✔ deletion and resume at the same moment: always deleted (299.81975ms)
+  ✔ of a schedule that owes something (27625.531791ms)
+  ▶ while places or processes are short
+    ✔ nothing is launched, and a deleted schedule keeps its place until its end (17066.934542ms)
+    ✔ a start that could not be launched is never launched (12932.624ms)
+  ✔ while places or processes are short (40997.776833ms)
+  ▶ while an answer of the database is on its way
+    ✔ if the command cannot be launched then, the reason is not lost (9042.281083ms)
+    ✔ a history that arrives late shows no due time that never waited (8058.342834ms)
+  ✔ while an answer of the database is on its way (28664.203667ms)
+✔ delete (41000.234125ms)
+▶ due times that do not run
+  ✔ stopped across due times: one run for the latest, the others skipped, the next on time (16378.657083ms)
+  ✔ killed while a late run was unfinished: first that run, then the latest due time (19829.976083ms)
+  ✔ due times that wait behind a long run are shown, and a short schedule stays on time (10268.412167ms)
+  ✔ an answer that has waited for a connection leaves out no due time (24191.905417ms)
+  ✔ what an unfinished occurrence visibly held up names it later, however long saving takes (10165.081833ms)
+  ✔ the same after a pause during which the command went on (14320.5535ms)
+✔ due times that do not run (105080.318042ms)
+▶ commands are kept apart
+  ✔ every command runs as its own user, without rights or secrets of the service (1574.9275ms)
+  ✔ a hidden process of the last attempt is gone when the next one starts (4392.23875ms)
+  ✔ a clean-up that cannot be confirmed is shown, and goes on by itself later (8129.072167ms)
+  ✔ a clean-up that hangs is shown, and tried again until it has really worked (10013.592333ms)
+  ✔ a command that kills everything it can reach harms nobody else (6612.117208ms)
+  ✔ a command that starts processes without end stays within its limit (6706.41225ms)
+  ✔ the service refuses to start where its promises cannot hold, and says why (1579.9855ms)
+✔ commands are kept apart (41815.489416ms)
+▶ a start that is committed after the death of the service
+  ✔ the recovery sees it, also if the database reads old states by default (8190.155042ms)
+✔ a start that is committed after the death of the service (11663.091792ms)
+▶ commands that cannot be started
+  ▶ side by side
+    ✔ a missing program is a normal failure, because the shell ran (2483.179125ms)
+    ✔ a permanent failure ends the occurrence as not started, with the reason (4539.012083ms)
+  ✔ side by side (4539.768875ms)
+  ✔ interrupted, and then not possible to start again: the outcome is unknown (5320.130042ms)
+  ✔ while processes are short, a start waits, and then the command runs once (7371.123417ms)
+  ✔ a directory that the command itself may not enter can be its working directory (1334.0725ms)
+  ✔ nothing that started is ever shown as not started, also after kills (19118.639458ms)
+✔ commands that cannot be started (39931.624083ms)
+▶ memory runs out
+  ✔ the command that uses it up has failed, and neither the service nor a neighbour ends (16343.592917ms)
+✔ memory runs out (18685.385542ms)
+▶ pause and resume
+  ▶ with a restart while a command runs
+    ✔ the interrupted run is held, and runs again after the resume (V1, V4) (16317.231875ms)
+  ✔ with a restart while a command runs (20167.183458ms)
+  ▶ while no place is free
+    ✔ an accepted run without an attempt is held, also after a restart (12046.731875ms)
+  ✔ while no place is free (15840.065333ms)
+  ▶ while a retry waits
+    ✔ a short pause changes nothing, a long one holds the retry, also after a restart (56441.053375ms)
+  ✔ while a retry waits (60365.680083ms)
+  ▶ while the answer to a saved start is on its way
+    ✔ the pause waits for the launch, also if its ID has capital letters (12687.521125ms)
+  ✔ while the answer to a saved start is on its way (16724.9755ms)
+  ▶ of a busy schedule
+    ✔ due times before the pause and during it have entries of their own (7133.656334ms)
+    ✔ paused while nothing was unfinished: nothing is claimed about the pause (3409.726375ms)
+    ✔ 200 pauses and resumes at random moments: no start after a confirmation (78400.254792ms)
+    ℹ judged: 20157 ms with 22 due times
+    ✔ an unknown schedule, and a request that cannot be confirmed (2299.885833ms)
+  ✔ of a busy schedule (96689.560416ms)
+✔ pause and resume (96692.40025ms)
+▶ places
+  ▶ are shared
+    ✔ more schedules than places, with a kill: all make progress, never too many at once (9518.224959ms)
+    ℹ "no place": 354 certainly right, 1 unclear
+    ✔ a place that is free, or only reserved, is never called taken (8238.77625ms)
+  ✔ are shared (20826.218375ms)
+  ▶ go to whoever has waited longest
+    ✔ whoever has waited longest is next, also after a kill (17493.132333ms)
+  ✔ go to whoever has waited longest (20615.242875ms)
+✔ places (20826.58275ms)
+▶ a decision that the database refuses again and again
+  ✔ the schedule shows it as long as it lasts, and nobody else is affected (12457.156583ms)
+✔ a decision that the database refuses again and again (14833.289208ms)
+▶ retries
+  ▶ of a command that always fails
+    ✔ killed while it waits and while it is retried: two retries, no more and no less (140445.944125ms)
+  ✔ of a command that always fails (143139.112875ms)
+  ▶ planned while the service is down
+    ✔ the retry comes first, then the latest due time, and the gap names the plan (16040.596458ms)
+  ✔ planned while the service is down (21261.941709ms)
+  ▶ of a command that ended by a signal
+    ✔ it has failed like any other, and is retried with the same key (13547.504125ms)
+  ✔ of a command that ended by a signal (17714.464792ms)
+✔ retries (143139.703041ms)
+▶ runs
+  ▶ side by side
+    ✔ a command runs on time, once per due time, with the right key and due time (8367.116334ms)
+    ✔ success, an exit code and a signal are recorded as they happened (3730.794083ms)
+    ✔ a running command is shown as running (1184.27375ms)
+    ✔ a long command never overlaps, runs the latest due time and delays nobody (11958.5735ms)
+    ✔ a command gets its own variables and directory and nothing from the service (1270.342916ms)
+    ✔ pages show every entry once, newest first, also while new ones arrive (10186.876042ms)
+  ✔ side by side (11961.599167ms)
+  ✔ the history of an unknown schedule and wrong page settings are refused (92.659292ms)
+  ✔ a result is saved after an outage of the database, and the command is not repeated (10809.276584ms)
+✔ runs (26990.954416ms)
+▶ schedules
+  ✔ a schedule with the required fields only gets the defaults (6.805084ms)
+  ✔ all values can be read and listed, also after a restart of the service and of Compose (1973.602958ms)
+  ✔ the limits of every field are accepted (5.040708ms)
+  ✔ a wrong value answers 400, names the field and saves nothing (58.927583ms)
+  ✔ cron and its time zone are stored as given, or refused with the reason (34.956083ms)
+  ✔ an unknown ID answers 404 (3.359917ms)
+  ✔ schedules created at the same moment never share a user number (108.906625ms)
+  ✔ when all user numbers are used up, creating is refused and the others carry on (79.979458ms)
+  ✔ while the database is away, a request answers 503 and works again afterwards (515.242333ms)
+✔ schedules (4910.753042ms)
+▶ a slow connection to the database
+  ✔ the latest due time counts when the lock is confirmed, not when it was requested (10415.162291ms)
+  ✔ a start is shown as running only after the launch, with the time of the launch (1452.319875ms)
+  ✔ a command that has ended is not shown as running while its result is not saved (635.619625ms)
+✔ a slow connection to the database (17605.286167ms)
+▶ start with the database
+  ✔ the service starts before its database and waits for it (3821.972375ms)
+  ✔ health follows the database without a restart of the service (1169.29775ms)
+  ✔ the service can also be restarted while the database is away (1295.357792ms)
+  ✔ the service comes back by itself after a crash (780.083584ms)
+  ✔ data survives down and up, and no migration is applied again (1424.978709ms)
+✔ start with the database (9110.7175ms)
+▶ start with a migration that ends its transaction
+  ✔ the service stops with a clear message and does not record the migration (1831.129375ms)
+✔ start with a migration that ends its transaction (2258.179042ms)
+▶ start over a connection that loses answers
+  ✔ the service gives up waiting, tries again and gets ready (7122.876125ms)
+✔ start over a connection that loses answers (7878.2765ms)
+▶ start with a migration that fails
+  ✔ the service stops with a clear message and leaves nothing half done (1820.894541ms)
+✔ start with a migration that fails (2297.827125ms)
+▶ time limit
+  ✔ a command that hangs ends at its limit, with everything it has started, and is retried (15552.220042ms)
+  ✔ other ends are never called a time limit (1494.124ms)
+  ✔ an end before the limit that is noticed after it is no time limit (4792.848208ms)
+  ✔ a kill that hangs is tried again, and never holds up the end of the command (12403.006417ms)
+  ✔ a command that ends while its helper is on the way has not been ended by the service (8385.641125ms)
+  ✔ after a kill of the service, the new attempt has the full time limit again (32238.748541ms)
+✔ time limit (78651.043208ms)
+ℹ pass 87
+ℹ fail 0
+ℹ duration_ms 275059.30125
+== /private/tmp/claude-501/s/193828300745/scratchpad/it.JuVg.2.log
+> scheduler@0.1.0 test:kill
+> node --test --test-concurrency=1 --test-timeout=300000 test/kill/*.test.ts
+seed of the random kills: 441375988 (repeat with KILL_SEED=441375988)
+▶ kill
+  ✔ a run that was killed is completed, and the schedule carries on (57457.253625ms)
+random-0: 44 starts, 1 interrupted attempts
+random-1: 42 starts, 15 interrupted attempts
+random-2: 13 starts, 5 interrupted attempts
+  ✔ after 20 kills at random moments, starts and attempts match one to one (69768.734667ms)
+✔ kill (137483.301208ms)
+5 crashes at 1.2 s, 4.9 s, 8.1 s, 21.6 s, 41.2 s
+restarts: 2.69, 2.23, 2.47, 0.63, 1.17 s
+fast: 30 results, the latest after 2.86 s
+medium: 7 results, the latest after 24.28 s
+long: 2 results, the latest after 20.64 s
+▶ healthy schedules next to one that comes with a crash each time
+  ✖ they get their results in time, and so does the other one after the last crash (72913.2585ms)
+✖ healthy schedules next to one that comes with a crash each time (75189.252792ms)
+ℹ pass 2
+ℹ fail 1
+ℹ duration_ms 213148.504708
+✖ failing tests:
+test at test/kill/workload.test.ts:28:3
+✖ they get their results in time, and so does the other one after the last crash (72913.2585ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  + [
+  +   'medium, due at 0 s: 24.277 s, not 17'
+  + ]
+  - []
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'medium, due at 0 s: 24.277 s, not 17' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+[exited with code 0]

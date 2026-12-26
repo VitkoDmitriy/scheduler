@@ -4,6 +4,8 @@ services:
     # Docker's init is process 1 and starts the service directly. When one of them dies, Linux ends every command.
     init: true
     restart: unless-stopped
+    # The service ends by itself after 8 s at the latest. Only then nothing is saved half-way.
+    stop_grace_period: 15s
     # Only the start order. The service itself waits for the database, also after a restart.
     depends_on:
       - db

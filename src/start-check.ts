@@ -104,7 +104,7 @@ async function checkCleanUp(): Promise<string | undefined> {
   await startShell('sleep 60', { userNumber: TRIAL_USER, processLimit: null });
   return new Promise((resolve, reject) => {
     // A clean-up that is blocked goes on trying. It ends with the process, which stops now.
-    cleanUp(TRIAL_USER, ({ reason }) => resolve(`commands cannot be cleaned up: ${reason}`)).then(
+    cleanUp(TRIAL_USER, ({ detail }) => resolve(`commands cannot be cleaned up: ${detail}`)).then(
       () => resolve(undefined),
       reject,
     );

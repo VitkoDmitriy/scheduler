@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
+
+/** Docker needs some time of its own for the signal and the end of the container. */
+const DOCKER_MS = 1_500;
+const STOP_LIMIT_MS = 8_000;
+const command = (ledger: string) => `
+  note() { echo "$1 $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/${ledger}; }
+  note start; note end`;
+/** Works until the test gives the sign with the name of the ledger. */
+const commandUntilSign = (ledger: string) =>
+  command(ledger).replace(
+    '; note end',
+    `; until [ -e /data/${ledger}-end ]; do sleep 0.05; done; note end`,
+  );
+const states = (entry: Json) => entry.attempts.map(({ state }: Json) => state);
+
+// Every test stops the whole service, so each part has one of its own.
+describe('stopping in order', { concurrency: true }, () => {
+  const createProject = async (): Promise<ComposeProject> => {
+    const project = await ComposeProject.create('test/integration/compose.observer.yaml');
+    await project.compose('up', '--detach', '--build');
+    await project.waitForHealth(200);
+    return project;
+  };
+  const measure = async (work: () => Promise<unknown>): Promise<number> => {
+    const from = performance.now();
+    await work();
+    return performance.now() - from;
+  };
+  const waitForLines = (project: ComposeProject, ledger: string, count: number) =>
+    waitUntil(`${count} lines in ${ledger}`, async () => {
+      return (await project.readLedger(ledger).catch(() => [])).length >= count;
+    });
+  const startAgain = async (project: ComposeProject) => {
+    await project.compose('up', '--detach');
+    await project.waitForHealth(200);
+  };
+  const waitForEnd = async (project: ComposeProject, id: string): Promise<Json> => {
+    let oldest: Json;
+    await waitUntil('the end', async () => {
+      oldest = (await project.history(id)).at(-1);
+      return hasEnded(oldest);
+    });
+    return oldest;
+  };
+  const startsOf = async (project: ComposeProject, ledger: string, { dueAt }: Json) =>
+    (await project.readLedger(ledger)).filter(([event, due]) => event === 'start' && due === dueAt);
+  const waitForStopping = (project: ComposeProject) =>
+    waitUntil('the stop is noticed', async () => {
+      return (await code(project, 'GET', '/healthz'))[1] === 'stopping';
+    });
+  const countStops = async (project: ComposeProject) =>
+    (await project.compose('logs', '--no-color', 'scheduler')).split('"msg":"stopping"').length - 1;
+  const code = async (project: ComposeProject, method: string, path: string, body?: unknown) => {
+    const answer = await project.request(method, path, body);
+    return [answer.status, answer.body?.error?.code];
+  };
+
+  describe('with short work', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    test('without running commands, the service ends within a second', async () => {
+      const tookMs = await measure(() => project.compose('stop', 'scheduler'));
+      assert.ok(tookMs < 1_000 + DOCKER_MS, `it took ${tookMs} ms`);
+      assert.equal(await project.waitForServiceEnd(), 0);
+      await startAgain(project);
+    });
+
+    test('a short command ends, its result is saved, and it is not repeated', async () => {
+      const [{ id }, short] = await Promise.all([
+        project.createSchedule({ command: commandUntilSign('ends'), intervalSeconds: 5 }),
+        project.createSchedule({ command: command('others'), intervalSeconds: 1 }),
+      ]);
+      await waitForLines(project, 'ends', 1);
+      const stopped = project.compose('stop', 'scheduler');
+      await waitForStopping(project);
+      const startsBefore = (await project.readLedger('others')).length;
+      for (const [method, path, body] of [
+        ['POST', '/schedules', { command: 'true', intervalSeconds: 1 }],
+        ['POST', `/schedules/${id}/pause`],
+        ['DELETE', `/schedules/${id}`],
+      ] as const) {
+        assert.deepEqual(await code(project, method, path, body), [503, 'stopping'], path);
+      }
+      assert.equal((await project.get(`/schedules/${id}`)).body.state, 'active', 'still readable');
+      await project.giveSign('ends-end');
+      await stopped;
+      assert.equal(await project.waitForServiceEnd(), 0);
+      const others = (await project.readLedger('others')).length;
+      assert.ok(others <= startsBefore + 1, 'nothing new started, only what ran could end');
+
+      await startAgain(project);
+      const entry = await waitForEnd(project, id);
+      assert.deepEqual(states(entry), ['succeeded']);
+      await sleep(2_000);
+      assert.equal((await startsOf(project, 'ends', entry)).length, 1);
+      assert.equal((await project.get('/schedules')).body.schedules.length, 2);
+      await project.request('DELETE', `/schedules/${short.id}`);
+    });
+
+    test('a pause that was sent just before the signal has a true answer', async (t) => {
+      const { id } = await project.createSchedule({ command: 'true', intervalSeconds: 3_600 });
+      // Only a preparation: the change waits in the database until the test lets it go on.
+      await project.sql(
+        `create function wait_for_test() returns trigger language plpgsql as $$ begin
+           perform set_config('transaction_timeout', '0', true);
+           while not pg_try_advisory_xact_lock(77) loop perform pg_sleep(0.05); end loop;
+           return new; end $$;
+         create trigger held before update on schedules for each row
+           when (new.id = '${id}') execute function wait_for_test()`,
+      );
+      const release = await project.holdTransaction('select pg_advisory_xact_lock(77)');
+      let isAnswered = false;
+      const pausing = project.post(`/schedules/${id}/pause`, undefined).finally(() => {
+        isAnswered = true;
+      });
+      await waitUntil('the change is in progress', async () => {
+        const waiting = `query like 'update schedules%' and state = 'active'`;
+        return (
+          (await project.sql(`select count(*) from pg_stat_activity where ${waiting}`)) === '1'
+        );
+      });
+      const stopsBefore = await countStops(project);
+      const stopped = project.compose('stop', 'scheduler');
+      // Nothing runs, so the service takes no new connection any more and only answers this one.
+      await waitUntil('the stop is in the log', async () => {
+        return (await countStops(project)) > stopsBefore;
+      });
+      assert.ok(!isAnswered, 'inconclusive: answered before the signal');
+      await release();
+      const answer = await pausing;
+      await stopped;
+      await project.sql('drop trigger held on schedules; drop function wait_for_test');
+      t.diagnostic(`the pause was answered ${answer.status} ${JSON.stringify(answer.body)}`);
+      await startAgain(project);
+      const { state } = (await project.get(`/schedules/${id}`)).body;
+      if (answer.status === 200) assert.equal(state, 'paused');
+      else if (answer.body?.error?.code === 'stopping') assert.equal(state, 'active');
+      else assert.equal(answer.body?.error?.code, 'database_unavailable', 'or it says unknown');
+    });
+  });
+
+  describe('with a command that takes too long', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    for (const [index, stop] of [['restart', 'scheduler'], ['down']].entries()) {
+      test(`docker compose ${stop[0]}: interrupted, not failed, and no retry is used up`, async () => {
+        const ledger = `long-${index}`;
+        const { id } = await project.createSchedule({
+          // The first run is cut off, the second one fails, and the third one is its only retry.
+          command: `${command(ledger)}
+            case $(grep -c "^start $SCHEDULER_DUE_TIME" /data/${ledger}) in
+              1) sleep 30;; 2) exit 3;; esac`,
+          retries: 1,
+          intervalSeconds: 5,
+        });
+        await waitForLines(project, ledger, 1);
+        const tookMs = await measure(() => project.compose(...stop));
+        assert.ok(tookMs > STOP_LIMIT_MS - 500, `it only took ${tookMs} ms`);
+        assert.ok(tookMs < STOP_LIMIT_MS + 2 * DOCKER_MS, `it took ${tookMs} ms`);
+        await startAgain(project);
+        const entry = await waitForEnd(project, id);
+        assert.deepEqual(states(entry), ['interrupted', 'failed', 'succeeded']);
+        const starts = await startsOf(project, ledger, entry);
+        assert.equal(starts.length, 3);
+        assert.equal(new Set(starts.map(([, , key]) => key)).size, 1, 'always the same key');
+        await project.request('DELETE', `/schedules/${id}`);
+      });
+    }
+  });
+
+  describe('during a decision', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await ComposeProject.create(
+        'test/integration/compose.observer.yaml',
+        'test/integration/compose.delaying-proxy.yaml',
+      );
+      await project.compose('up', '--detach', '--build');
+      await project.waitForHealth(200);
+    });
+    after(() => project.remove());
+
+    test('a due time is not accepted if the signal came before its lock', async () => {
+      const { id } = await project.createSchedule({ command: 'true', intervalSeconds: 1 });
+      const readProxy = () => project.compose('logs', '--no-color', '--no-log-prefix', 'proxy');
+      // The proxy delays the request for the lock of the first decision by 2.5 s.
+      await waitUntil('the decision waits', async () => {
+        return (await readProxy()).includes('lock held back');
+      });
+      const stopped = project.compose('stop', 'scheduler');
+      await waitForStopping(project);
+      const isStillWaiting = !(await readProxy()).includes('lock requested');
+      assert.ok(isStillWaiting, 'inconclusive: the lock was requested before the signal');
+      await stopped;
+      await startAgain(project);
+      const startedAt = await project.serviceStart();
+      const readAccepted = async () =>
+        (await project.history(id)).filter(({ type }) => type === 'occurrence');
+      await waitUntil('a due time is accepted', async () => (await readAccepted()).length > 0);
+      const { acceptedAt } = (await readAccepted()).at(-1);
+      assert.ok(Date.parse(acceptedAt) > Date.parse(startedAt), `accepted at ${acceptedAt}`);
+    });
+  });
+
+  describe('while a result is being saved', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await createProject();
+    });
+    after(() => project.remove());
+
+    for (const [index, { during, expected }] of [
+      { during: 'a part of the stop', expected: ['succeeded'] },
+      { during: 'the whole stop', expected: ['interrupted', 'succeeded'] },
+    ].entries()) {
+      test(`the schedule is locked during ${during}: ${expected.join(', then ')}`, async () => {
+        const ledger = `saving-${index}`;
+        const { id } = await project.createSchedule({
+          command: commandUntilSign(ledger),
+          intervalSeconds: 5,
+        });
+        await waitForLines(project, ledger, 1);
+        const release = await project.holdTransaction(
+          `select from schedules where id = '${id}' for update`,
+        );
+        await project.giveSign(`${ledger}-end`);
+        await waitForLines(project, ledger, 2);
+        const stopping = measure(() => project.compose('stop', 'scheduler'));
+        await waitForStopping(project);
+        if (during === 'a part of the stop') await release();
+        const tookMs = await stopping;
+        assert.equal(await project.waitForServiceEnd(), 0);
+        assert.ok(tookMs < STOP_LIMIT_MS + 2 * DOCKER_MS, `it took ${tookMs} ms`);
+        if (during === 'the whole stop') await release();
+        await startAgain(project);
+        const entry = await waitForEnd(project, id);
+        assert.deepEqual(states(entry), expected);
+        const starts = await startsOf(project, ledger, entry);
+        assert.equal(starts.length, expected.length, 'saved once, or repeated, but never both');
+        assert.equal(new Set(starts.map(([, , key]) => key)).size, 1);
+      });
+    }
+  });
+});

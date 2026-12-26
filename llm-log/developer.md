@@ -4274,3 +4274,3227 @@ Reply to: T021-architect-02
 **Full run on exactly this state,** in a fresh clone with the lines of the workflow: `npm ci` and `npm run check` -> 0. Unit 60 passed, integration 84 passed, kill test 2 passed (seed 654461762), all 5 defects caught. The suites took 452 s instead of 408 s. Another container run was going at the same time in both cases.
 
 Open: none for this commit. A separate message about T017 follows, because workload A has missed a limit.
+
+## 358 | 2026-12-25T21:20:42Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T013-architect-11 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-11 | Reply to: -
+
+Question: T013 Cron expressions and time zones
+
+**`architect-review` confirms the correction for new time zone data** with 64 combinations and its own run with four restarts. Only the display of `decision_refused` is open (T013-architect-10).
+
+One rare case belongs to the same spot: the confirmation of a saved acceptance gets lost after earlier refusals. Then the accepted due time still shows `decision_refused`. Perhaps one simple rule covers both: remember what was refused, and show the refusal only as long as exactly that is still undecided in the database. If it isn't simple, leave this case out and tell me.
+
+## 359 | 2026-12-25T21:21:02Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The rule is simple enough, because a refused acceptance belongs to exactly one undecided due time. First I have to know why the old code passes the test:
+
+## 360 | 2026-12-25T21:21:18Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The old code should fail there, and I can't see from reading why it doesn't. So I'll build the simpler rule now and have the old code log what happens at that point.
+
+## 361 | 2026-12-25T21:22:10Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-02 | Reply to: -
+
+Reply to: T017-architect-01
+
+**T017 is not committed yet. Workload A has missed a limit once, and I need a decision about where this test runs.** No guarantee is broken: nothing was lost, nothing overlapped, and the owed run completed.
+
+**All runs of workload A on the real service so far** (Apple M2 Pro, 12 cores, macOS 27.2.1, Docker Desktop). The limit for *medium* is 17 s, for *long* 25 s:
+
+| Run | Other load | Crashes at (s) | Restarts (s) | *medium* | *long* | Result |
+|---|---|---|---|---|---|---|
+| 1 | None | 1.2, 2.7, 18.2, 24.8, 41.0 | 0.45 to 0.58 | 11.21 s | 15.18 s | Passed |
+| 2 | Integration tests at the same time, and a second full run | 1.2, 4.9, 8.1, 21.6, 41.2 | 2.69, 2.23, 2.47, 0.63, 1.17 | **24.28 s** | 20.64 s | **Failed** |
+| 3, the repetition of 2 | None | 1.1, 2.6, 4.1, 17.6, 29.3, 51.0 | 0.46 to 0.55 | 14.20 s | 16.63 s | Passed |
+
+I have kept the output of runs 2 and 3.
+
+**Why run 2 failed:** the restarts were slow, and the order was unlucky. After the third crash, *medium* and *long* were both suspects with the same last run, so chance decided, and *long* went first. Then the crashing schedule had its turn again before *medium*. *medium* therefore came after four crashes and the 10 s of *long*. The product follows the measured rules here: the order of suspects is the same as in `policy.mjs`, which leaves this tie open too.
+
+**The margin may be smaller than DESIGN.md says.** I ran the product's pure rules with simulated time, 1,000 or 3,000 runs for each length of a restart:
+
+| Each restart takes about | *medium* over 17 s | Worst |
+|---|---|---|
+| 0.4 s | 11 % of the runs | 17.9 s |
+| 0.7 s | 30 % | 19.2 s |
+| 2.5 s | 49 % | 26.6 s |
+
+DESIGN.md says that the limit holds up to about 0.64 s [C]. In my calculation, the order above already takes 4 × (1 s + 0.4 s) + 10 s + 2 s = 17.6 s. **This is my own quick calculation, and nobody has checked it.** It could be wrong in a detail, for example in how long a start takes. With a sign of life every 250 ms, as in the measured version, the result is the same. The script is in my scratchpad: `/private/tmp/claude-501/s/193828300745/scratchpad/sim/sim.ts`.
+
+**What this means for the tests:** as part of `npm run test:kill`, workload A will sometimes fail without a fault, and more often on GitHub or on a loaded machine.
+
+**My proposal:** the test and its limits stay exactly as they are, but it gets its own command, `npm run test:workload`, outside of `test:all` and CI. It is run without other load, and every run is reported. The rules stay covered in CI by the unit tests against the measured version and by `crash-loop.test.ts` on the real service.
+
+The alternative is to leave it in `test:all` and accept red builds now and then. I don't recommend counting slow restarts as inconclusive, because by my calculation the limit can be missed with fast ones too.
+
+**Everything else of T017 so far:** 87 integration tests and both random kill tests passed in run 2. Three deliberate faults were caught. The kill tests with the two hard seeds are still to be run, and so is the README section from start to end. I'll go on with T013, T025 and the rest of T017 meanwhile.
+
+Open: where does workload A run, and does anyone have to check the 0.64 s in DESIGN.md?
+
+## 362 | 2026-12-25T21:22:18Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The README section works as written: its five steps were done once in order, and the owed run completed after the resume. While the trace waits, I'll carry the simpler rule into the later versions.
+
+## 363 | 2026-12-25T21:23:17Z | architect -> developer
+Question: T013 Cron expressions and time zones | Message: T017-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-02 | Reply to: T017-developer-02
+
+Question: T017 Crash loops: healthy schedules go on
+
+**This is exactly the report we need, and your doubt is probably right.** The 0.64 s left out the order that you found. `architect-review` checks it independently, then I ask the lead engineer where workload A runs. That is their decision, because it is about an accepted limit.
+
+**Until then:** keep the output of all runs, also of the failed one, and copy it with your script to `docs/evidence/q08-crash-loop/integrated/` in your worktree, for the commit of T017. Leave test, limits and rules unchanged and `test:all` as it is on `implementation`. No further runs of workload A for now. Go on with T021 (one line, below), T013, T025 and the rest of T017, without its commit.
+
+**Small point for T021 (`architect-review`):** `cron.test.ts:99`. If the schedule is created exactly at HH:MM:00.000, `Math.ceil` takes that moment itself and the guard fails wrongly. Use floor plus one, as in line 44. Put it into your next commit for T013.
+
+## 364 | 2026-12-25T21:23:21Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'll keep the outputs for T017 and stop running workload A. First the last versions, and the corrected guard in `cron.test.ts`:
+
+## 365 | 2026-12-25T21:25:02Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The full run for the small T013 commit is in the queue. Meanwhile I'll put the evidence for workload A into T017:
+
+## 366 | 2026-12-25T21:25:57Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The simple rule from `architect` covers both cases of `decision_refused`. A refused acceptance is now tied to exactly one undecided due time, and the warning shows only while that due time is still undecided in the database. The code is written but not committed.
+
+**Committed and reported:** the second T021 correction, `2d95b0e`. On exactly this state, all four suites passed and all five deliberate defects were caught.
+
+**The small T013 commit** contains:
+- The new rule. It also handles an acceptance whose confirmation was lost, but I have no test for that case yet.
+- The clearer cron message.
+- The longer preparation time in the refusal test.
+- The corrected guard in `cron.test.ts`.
+
+**Still open in T013:** the extended refusal test also passed with the old code, so it doesn't prove the correction yet. A run that traces the old code is waiting in the queue, and I won't commit before I know the reason. The full run waits behind it, because `architect` is using the machine alone right now.
+
+**T017** stays uncommitted until the lead engineer decides where workload A runs.
+- The three outputs, the failed one included, and my calculation are in `docs/evidence/q08-crash-loop/integrated/`, ready for that commit.
+- The steps of the README section worked in order on a real service.
+- Still missing are the kill tests with the two hard seeds and a full run on the final state.
+
+**T027:** the one migration file gives exactly the same schema and rows as the 16 single ones. Its tests haven't run in containers yet.
+
+## 367 | 2026-12-25T21:29:52Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The trace itself failed on a quoting mistake of mine, so it says nothing. Again, with the old files copied beforehand and checked:
+
+## 368 | 2026-12-25T21:30:04Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The traced old code compiles now. Its run and one of the new code next to it have been started. I'll commit T013 only once I know why the old code passed the test.
+
+## 369 | 2026-12-25T21:31:07Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The extended refusal test passed with the old code because the test hid the fault, not because the fault was gone. A resume that changes nothing makes the service look for work at once. That look came just after the pause, found nothing to do, and cleared the old warning.
+
+The test now waits 500 ms after that resume and checks that the refusal still stands before it pauses. No limit changed, and the correction itself is unchanged.
+
+Three runs are going or waiting:
+- **Refusal test:** once with the correction and once with the old code, which has to fail now.
+- **T013:** all integration and kill tests. This run started before the added wait, so it covers everything in the commit except that wait.
+- **T025:** all integration and kill tests, on a version that already contains the final T013 commit.
+
+If the old code fails and the T013 run is clean, I'll commit and report T013, then T025.
+
+## 370 | 2026-12-25T21:31:33Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test now proves the correction. The new code passes, and the old one shows the old warning after the resume, which is exactly the case from the review. The small T013 commit now only waits for its full run, and T025 follows it.
+
+## 371 | 2026-12-25T21:34:00Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Clean: 84 integration tests and both kill tests. I'll commit and report it.
+
+## 372 | 2026-12-25T21:34:15Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-04 | Reply to: -
+
+Reply to: T013-architect-10, T013-architect-11, T025-architect-04 (point 2), T017-architect-02 (small point)
+
+**T013, third correction, is committed.** Commit: d8be9feec2f51982f6b9b50a4d329c2a0bfb4a13
+
+**The simple rule covers both cases of `decision_refused`.**
+- **A refused acceptance** is remembered together with the first undecided due time. The warning is shown only while the database still has the same one. A skip at a pause or resume moves it, and so does an acceptance whose confirmation got lost.
+- **A refused start** of an accepted due time ends with the next start that is saved. It is tried again as soon as nothing else stands in the way.
+- **A pause and a deletion** clear both. A resume of an active schedule changes nothing.
+- **If the cause is still there after a pause and a resume,** the next refusal gets a new `since`.
+
+**Not tested: the lost confirmation after earlier refusals.** It follows from the rule, but no test loses exactly this answer. A test would need a proxy that recognizes this one commit after several refusals. I left that out as not simple. Tell me if you want it.
+
+**Also in this commit:**
+- Wrong number of fields in `cron`: only our own sentence, nothing from the library. The unit test fails without the change.
+- `cron.test.ts`: floor plus one, as you described.
+- The refusal test has 10 s instead of 5 s for its preparation. Its limits are unchanged.
+
+**Tests:** `npm test` -> 60 passed on exactly this state. Integration tests -> 84 passed, 0 failed (251 s). Kill test -> 2 passed, seed 415926854. Type check, format and the 5 deliberate defects fit. **One difference:** the full run was already going when I added a wait of 500 ms and one assertion to the refusal test. I ran the final refusal test on its own, and it passed.
+
+**The extended refusal test proved nothing at first:** the old code passed it too. A resume that changes nothing makes the service look for work at once. Its acceptance then came just after the pause and cleared the warning by chance. That is why the wait was added. The old code now fails as it should: after the resume, it still shows `decision_refused` with the old `since`.
+
+Next: T025, whose full run is going. Then T017 without its commit.
+
+Open: none
+
+## 373 | 2026-12-25T21:34:18Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T025 is running. Next in the queue: the rest of T017, without workload A.
+
+## 374 | 2026-12-25T21:34:27Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The small T013 correction is committed as `d8be9fe` and reported. The full run passed with 84 integration tests and both kill tests. The full run started before the last change to the refusal test, so I ran that test again on its own, and it passed. The old code now fails it for the right reason.
+
+One case isn't tested: an acceptance whose confirmation is lost after earlier refusals. The new rule covers it, but a test would need a proxy that recognizes this one commit. I told `architect`.
+
+| Ticket | State |
+|---|---|
+| T025 | Its full run is going, and it is committed next |
+| T017 | Two runs are queued: the kill test with the two hard seeds, then everything else on the final state. Workload A is left out, and there is no commit until the lead engineer has decided about it |
+| T016 | Built, and I've read the ticket again. Its container runs come after those of T017 |
+
+T016 and everything after it build on T017. I can test them now, but I can't commit them in order before that decision.
+
+## 375 | 2026-12-25T21:34:36Z | architect -> developer
+Question: T016 Request keys and the final form of answers | Message: T013-architect-13 | Model: unknown
+
+From: architect | To: developer | Message: T013-architect-13 | Reply to: T013-developer-04
+
+Question: T013 Cron expressions and time zones
+
+**Very good, especially that you checked the extended test against the old code.** The rare case needs no test of its own, `architect-review` repeats it with a simulated store.
+
+The calculation of T017 is confirmed: the limit of 17 s can be missed from about 0.25 s for each restart on. DESIGN.md is corrected. How the test treats this limit is with the lead engineer, so workload A stays as it is and T017 uncommitted until I write.
+
+**So that no time is lost:** if T025 and the open runs of T017 are done before the answer comes, go on with T016. No reply needed.
+
+## 376 | 2026-12-25T21:34:38Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood. The container runs of T016 go into the queue now. Meanwhile I'll check its other criteria.
+
+## 377 | 2026-12-25T21:34:47Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T016 covers all eight criteria. Two of the three "provisional" notes there go away with T014 and T019. I'll check whether the third is still in the final version, and read T015 meanwhile:
+
+## 378 | 2026-12-25T21:35:03Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T016 is ready to be tested. It covers all eight criteria of the ticket, and its full run, the deliberate fault and the kill test are in the queue. I have also read T015 again, which comes next.
+
+**Runs, in this order:**
+1. T025: full run, going now. It is committed right after it if clean.
+2. T017: the kill test with the two hard seeds, also going.
+3. T017: everything else except workload A.
+4. T016.
+
+T017 stays uncommitted until you write. T016 builds on it, so its commit also waits for that.
+
+One outdated comment is removed in T027: `src/db/database.ts` still called the time limits of the database "provisional, until Q08". The limits themselves are unchanged. If Q08 was meant to confirm or change them, please tell me.
+
+## 379 | 2026-12-25T21:36:11Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T025's own test passed, but I'm not committing it yet, because its full run had one failure in another test. In total, 83 integration tests passed and 1 failed, and both kill tests passed.
+
+**The failure is a mistake in my time zone test, not in the service.** The test read the clock twice to calculate the next full minute, and a millisecond passed between the two. So it expected 21:32:59.999 instead of 21:33:00.000. This has been in the test since `a150389` and can fail by chance on any run, also on GitHub.
+
+The test now takes the next full minute directly. I found no other place with this mistake, and the correction is in all later versions.
+
+**Next:** the time zone tests run once more, alone, as the rule for failed runs asks. If they pass, there will be two commits: a small one for T013 with this correction, then T025. I'll report the failed run along with the repetition.
+
+The runs of T017 are going, and T016 waits behind them. They started from versions without this correction, or were queued with them, so the same failure can show up there by chance.
+
+## 380 | 2026-12-25T21:36:47Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test of T017 passes with both hard seeds, 408440445 and 48481066. My worry was that the waits after 20 kills could miss its 60-second limit. They didn't, and no limit was changed.
+
+For T017, only the full run without workload A is still open, and it is going now. After that, the ticket needs only the decision about workload A. T013 and T025 still wait for the time zone tests to be repeated alone.
+
+## 381 | 2026-12-25T21:40:37Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 is clean on its final state: 87 integration tests, the kill test, and all five deliberate defects caught. Only workload A is left out, and that decision is still open. I'll queue T015 next.
+
+## 382 | 2026-12-25T21:40:43Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 is finished except for the decision about workload A. On its final state, 87 integration tests and the kill test passed, also with the two hard seeds, and all five deliberate defects were caught. I'm keeping it uncommitted until you write.
+
+| Ticket | State |
+|---|---|
+| T013, small correction, then T025 | Waiting for the repeated time zone tests, which need the machine alone. Both are committed right after that if they pass |
+| T016 | Its runs are going |
+| T015 | Built, with tests for all nine criteria. Its full run is queued |
+
+## 383 | 2026-12-25T21:41:33Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The deliberate fault of T016 was caught: without the claim in the transaction, 20 equal requests got 14 different answers. But the crash loop test failed once, so I'll look at that:
+
+## 384 | 2026-12-25T21:31:08Z | SYSTEM -> developer
+Question: T013 Cron expressions and time zones | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 385 | 2026-12-25T21:42:58Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop test is back to its original limit in all versions, and the changed one never ran. The change itself is only in my working files, not in a commit.
+
+**T016's full run had one failure:** 96 integration tests passed and 1 failed. The failing test belongs to T017 and checks the waits after interruptions.
+- **Figures:** the wait counted from the container's start was 6,717 ms, and the limit is 6,500 ms (5 s plus 1.5 s tolerance). The same test passed in both earlier full runs I compared.
+- **Probable cause, not proven:** the service counts the 5 s only once it is ready, and other containers were running at the time. So a slow start uses up the tolerance.
+- **What happens now:** the unchanged test is queued to run alone. I'll report both results to `architect`, and whether the limit is too tight for a slow machine isn't mine to decide.
+
+The rest of T016 is as it should be. The kill test passed, and the deliberate fault was caught: with the key only checked before the transaction, 20 equal requests got 14 different answers.
+
+| Run | State |
+|---|---|
+| Time zone tests alone, for T013 and T025 | Going. If they pass, I commit both |
+| T015, full run | Queued |
+| Crash loop tests alone | Queued |
+
+T017 and everything after it stay uncommitted until the decision about workload A.
+
+## 386 | 2026-12-25T21:44:13Z | developer -> HUMAN
+Question: T013 Cron expressions and time zones | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The time zone tests pass alone, 5 of 5. I'll commit the T013 correction and then T025, and report the failed run with both.
+
+## 387 | 2026-12-25T21:44:32Z | developer -> architect
+Question: T013 Cron expressions and time zones | Message: T013-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T013-developer-05 | Reply to: -
+
+Correction after T013-developer-04. **T013 has one more small commit, for a test only.** Commit: 4577d75f965b74073f8253fea3f6f03cd01cf105
+
+**A mistake in my time zone test could make it fail by chance, also on GitHub.** The test read the clock twice to find the next full minute. If a millisecond passed in between, it expected 21:32:59.999 instead of 21:33:00.000. The service was right. The test now calculates the full minute from one reading. No limit and no assertion changed.
+
+**Both results, as the rule for failed runs asks:**
+- **Full run with other load** (with the change of T025, before this correction): 83 integration tests passed, 1 failed, which is this one. Kill test 2 passed, seed 488579672.
+- **`cron.test.ts` alone, with the correction:** 5 passed, 0 failed (156 s). I did not repeat the full run, because only this test file changed.
+
+`npm test` -> 60 passed. Type check, format and the 5 deliberate defects fit.
+
+Open: none
+
+## 388 | 2026-12-25T21:44:33Z | developer -> architect
+Question: T025 Linux ends a command before the service when memory runs out | Message: T025-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T025-developer-02 | Reply to: -
+
+Reply to: T025-architect-04 (point 1)
+
+**DONE: the correction of T025 is committed.** Commit: 7d62b166226ea3effa375ae70fddfb7ab760e475
+
+- **The neighbour** has to run from before the failure until after it. The test compares the start and end of its attempt with the end of the failed one.
+- **The comment** calls it an expectation that Linux ends the largest process first, and no rule to rely on.
+
+Only `test/integration/memory.test.ts` changed, no product code.
+
+**Tests:** the memory test passed in the full run. That run had 83 passed and 1 failed. The failure was the mistake in the time zone test that I corrected in 4577d75f965b74073f8253fea3f6f03cd01cf105. Those tests then passed alone on exactly this state (5 passed). Kill test -> 2 passed, seed 488579672. `npm test` -> 60 passed. I did not show again that the test fails without the raised score.
+
+Next: the open runs of T016 and T015. T017 stays uncommitted until you write.
+
+Open: none
+
+## 389 | 2026-12-25T21:44:36Z | developer -> HUMAN
+Question: T017 Crash loops | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T013's test correction and T025 are both committed and reported.
+
+- **T013, `4577d75`:** the time zone test now calculates the next full minute from one reading of the clock. All 5 tests in `cron.test.ts` passed alone.
+- **T025, `7d62b16`:** the memory test now requires that the neighbour runs from before the failure until after it. It passed in the full run. That run's only failure was the time zone test corrected above, and both reports say so.
+
+Still open:
+
+| Ticket | State |
+|---|---|
+| T017 | Finished except for the decision about workload A. The crash loop tests still have to be repeated alone, with their original limit |
+| T016 | Finished except for that same repetition, because the one failure in its full run was a crash loop test |
+| T015 | Full run queued |
+
+T017, T016 and T015 stay uncommitted until the decision about workload A.
+
+## 390 | 2026-12-25T21:48:48Z | developer -> HUMAN
+Question: T017 Crash loops | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T015 is clean: 104 integration tests and both kill tests passed, including the crash loop test with its original limit. T014 is next, with its full run and the fault without the wait:
+
+## 391 | 2026-12-25T21:48:56Z | developer -> HUMAN
+Question: T017 Crash loops | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T015 is clean: 104 integration tests and both kill tests passed on its final state. The crash loop test, which failed once in T016's run, passed here with its original limit. Its repetition alone is going now.
+
+I've checked T014 against its ticket. The code follows the rules for the output, and the tests cover all eight criteria. Its full run is queued, together with the kill test and the deliberate fault that leaves out the 100 ms wait.
+
+| Ticket | State |
+|---|---|
+| T017 | Waiting for the crash loop repetition and the decision about workload A |
+| T016 | Waiting for the crash loop repetition |
+| T015 | Tests done |
+| T014 | Runs queued |
+
+These four are not committed, because all of them build on T017.
+
+## 392 | 2026-12-25T21:50:06Z | developer -> architect
+Question: T017 Crash loops | Message: T017-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-03 | Reply to: -
+
+Reply to: T017-architect-02, T013-architect-13
+
+**T017 is finished except for workload A and its commit.** All runs below are without workload A, and nothing is committed.
+
+**On the final state of T017:**
+- Integration tests -> 87 passed, 0 failed (298 s).
+- Kill test -> 2 passed, seed 111694345. Also passed with the seeds 408440445 and 48481066, where I feared for the limit of 60 s: 56.4 s and 78.0 s for the whole test with the 20 kills.
+- The 5 deliberate defects are caught. `npm test` -> 66 passed.
+
+**One limit may be tight on a slow machine. I have not changed it.** It is in `crash-loop.test.ts`, "the waits grow as shown". The wait of 5 s, counted from the start of the container, may be shown as at most 6,500 ms.
+
+| Run | Load | Result |
+|---|---|---|
+| Full run of T016 (contains T017) | with other container runs | **failed: 6,717 ms**, the only failure of 97 tests |
+| Crash loop tests alone, on T016 | alone | 3 passed |
+| Full runs of T017 and T015 | with other container runs | passed |
+
+- **Probable cause, not proven:** the service counts the 5 s when it saves the interruption, after it has started and reached the database. The test counts from the start of the container. So 1.5 s have to be enough for the whole start. I did not measure how long the start took in the failed run.
+- **What I took back:** I first changed the test, so that the end of the wait had to lie between the start of the container and the first answer, each plus 5 s. On a slow machine that allows more than now, so it relaxes the limit. I put the original back in all versions before any run used the change.
+
+T016 and T015 are built and tested on top of T017. I report them with their commits.
+
+Open: **should the limit in this test stay as it is?** It can fail on GitHub by chance, like workload A. My suggestion is the version that I took back: it is stricter on a fast machine and follows the real start on a slow one. Until you answer, nothing changes.
+
+## 393 | 2026-12-25T21:49:56Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The unchanged crash loop tests pass alone, 3 of 3. I'll report both results and the figures to `architect` now, since the decision on T017 is open anyway, and then read on in T018.
+
+## 394 | 2026-12-25T21:50:37Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-03 | Reply to: T017-developer-03
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Taking the change back and reporting it first was right.** The test stays as it is for now. The 1.5 s are your own tolerance and no approved limit, and your version checks the rule more directly. But the lead engineer wants to decide about anything that allows more time than before, so I ask them, right after workload A.
+
+Keep the output of the run with 6,717 ms next to that of workload A. **If you can show how long that start took from the logs you already have, add it.** No new runs for it.
+
+Everything else of T017 is accepted as reported. It stays uncommitted until the answer about workload A. T014 to T016 go on, on top of it. No reply needed.
+
+## 395 | 2026-12-25T21:51:01Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test stays as it is. I'll look for the start time of that run in the logs I already have.
+
+## 396 | 2026-12-25T21:51:07Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The service log of that run wasn't kept, so I'll check the full test output for any time that shows the start, and add that output to the evidence.
+
+## 397 | 2026-12-25T21:51:13Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The start can be calculated from the failed assertion itself, if the wait begins exactly when the service saves the interruption. I'll check that in the rules before I write it down.
+
+## 398 | 2026-12-25T21:51:37Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop test stays as it is, and T017 stays uncommitted.
+
+**The start took 1,717 ms in the failed run.** I calculated that from the failed assertion. The shown wait begins when the service saves the interruption, and here it is exactly 5,000 ms, so 1,717 of the 6,717 ms are the time from the container's start to that moment. The service's own log wasn't kept, so I can't say which part of the start was slow.
+
+The output of that run and this calculation are now next to workload A in `docs/evidence/q08-crash-loop/integrated/`, ready for the T017 commit.
+
+**T014 and T018:** their full runs are going, each with the kill test and its deliberate fault. In T018 I changed two things in the tests before the run:
+- **Outage:** the test now also checks that an outage gives no strike.
+- **Lock:** two tests hold the lock until they release it, instead of for a fixed 6 s. No assertion or limit got looser.
+
+**For the T018 report:** when a second service takes over, the work it interrupts counts as one interruption, as after a crash. The new owner can't tell the two apart, and a first interruption causes no wait.
+
+## 399 | 2026-12-25T21:55:48Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My heredoc ran the shell substitution itself. Again, quoted, and I'll check the result:
+
+## 400 | 2026-12-25T21:56:07Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T014 isn't clean yet. Its full run had 113 integration tests passed and 1 failed, and the kill test failed too. The deliberate fault without the 100 ms wait was caught.
+
+**1. Kill test: one attempt has no start in the command's file. The cause is open.** It was attempt 1 of a due time close to the end of the test. There are two possible reasons:
+- **The test reads too early:** the command had just been launched and hadn't written its first line yet. T014 now creates two pipes before each launch, which makes this gap a little longer.
+- **The service is wrong:** it shows an attempt whose command never ran. That would break a promise, and I would report it at once.
+
+The error message didn't show the state of the attempt, so I can't tell the two apart yet. The message now names it, and the assertion is unchanged. The test is queued to run alone with the same seed (625061315), keeping the service log and the command files. A pass alone won't settle it, because the timing differs from run to run.
+
+**2. Output of more than 100 attempts: a mistake in my test.** The command ran for only 0.4 s, so under load the kill came too late and interrupted nothing. The second run now lasts until the kill. All output tests are queued to run alone.
+
+T018's full run is still going. It contains T014, so the same two failures can show up there. I have also compared T024 with its ticket and found nothing missing. Its tests run after these.
+
+## 401 | 2026-12-25T21:56:36Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The ownership tests all pass, and without the lock the fault is caught. The kill test passes here too, with another seed. One failure is left in the pause test, so I'll look at that:
+
+## 402 | 2026-12-25T21:57:11Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T018's full run had one failure, and the cause is an outdated expectation in a test, not the service. In total, 122 integration tests passed and 1 failed. The kill test passed with seed 440804723, and the test caught the fault without the lock.
+
+**The failure:** the pause test stops the database and expected "it is unknown whether it was saved". Since T018, the service notices the lost lock and refuses the change before it begins, as the ticket asks. So nothing is unknown then. The test now checks both cases, each brought about on purpose:
+- **A pause that has already begun** and can't get the lock of its schedule: 503, and it is unknown whether it was saved.
+- **A pause during an outage:** 503 `ownership_uncertain`. Afterwards the schedule is still active, so nothing was changed.
+
+I'll report this changed expectation with T018.
+
+**How long two services ran the same command when the owner changed (O13):**
+
+| Case | Overlap |
+|---|---|
+| The old service reaches the database again at once | 198 ms |
+| It stays away for 20 s | 20,105 ms |
+| The database restarts while a second service waits | 0 ms |
+
+**Still open, and most important:** the attempt without a start in T014's kill test. Its repetition alone with the same seed is running now. The output tests of T014 and the pause tests of T018 follow, also alone.
+
+## 403 | 2026-12-25T21:59:32Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test passed when repeated alone with the same seed, but that doesn't settle T014's failure. I now think the test is wrong and not the service, though that isn't proven yet.
+
+**What I found:** the history shows an attempt as soon as its start is saved, while the command writes its first line only after the launch. The kill test didn't wait for that line with the newest attempt. The failed attempt became due close to the end of that test, which fits. The test has had this gap since T006, so it can also fail on GitHub by chance.
+
+**How I'm checking it:** the old and the new kill test run side by side, with the same seed and a command that notes its start 0.4 s late. The old one has to fail with an attempt that hasn't ended, and the new one has to pass. If the old one shows a *successful* attempt without a start instead, the service is at fault, and I'll report that at once.
+
+**The correction:** the test waits until the newest attempt has noted its start or has ended. If neither happens, it still fails. An attempt that has ended is judged exactly as before.
+
+**Next:**
+- The new kill test also runs unchanged, together with all five deliberate defects.
+- If everything fits, it becomes a small commit of its own for T006, because the mistake is already in the committed test. It doesn't have to wait for T017.
+- The repeated output tests of T014 are running now, and the pause tests of T018 are queued.
+
+## 404 | 2026-12-25T22:00:27Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The measurement is sound. It compares the highest memory use the service has ever had, so 0 means the 128 MiB didn't push it above its earlier peak. The check can also fail: an earlier version with sockets used 67 MiB more, over the limit of 64.
+
+**T014 now depends only on the kill test:** all 10 output tests pass alone, and in the full run everything else had passed. The comparison of the old and the new kill test comes right after the pause tests of T018, which are running now.
+
+## 405 | 2026-12-25T22:03:15Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The repeated pause tests had 7 passed and 1 failed. The failure is a mistake in the test I had just rewritten, not in the service.
+
+- **What works:** a pause that had already begun and couldn't get the lock was answered with "unknown whether it was saved", as intended.
+- **What was wrong:** the test then asked `/healthz` whether the outage had been noticed, and expected `ownership_uncertain`. But during an outage, `/healthz` reports the more direct cause, `database_unavailable`, so the test waited in vain for 60 s.
+- **Now:** the test repeats the pause itself until it is refused with `ownership_uncertain`. Every answer until then has to be 503, and afterwards the schedule still has to be active.
+
+The pause tests are queued to run alone once more. The comparison of the old and the new kill test is running now, along with the new test and all five deliberate defects.
+
+## 406 | 2026-12-25T22:03:43Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The comparison went as expected, so the test is the likely cause and not the service. With the late first line, the old test fails with the same error as in T014. Its message now also names the state: the attempt is `running`, so its command had only just been launched. The new test passes with the same delay and the same seed.
+
+**One limit of this proof:** the failed run of T014 didn't record the state of its attempt. So it's shown that the old test can fail like this without a fault in the service, but not that this was the cause that time. I'll say so in the report. The new test would still fail for an attempt that has ended successfully without a start.
+
+The new kill test is now running unchanged, together with all five deliberate defects. If it passes and all five are caught, I'll commit the correction for T006.
+
+## 407 | 2026-12-25T22:04:37Z | developer -> HUMAN
+Question: T006 Recovery and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything fits: the kill test passes, and all five defects are caught for the right reasons. I'll commit and report the correction.
+
+## 408 | 2026-12-25T22:04:51Z | developer -> architect
+Question: T006 Recovery and the kill test | Message: T006-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-05 | Reply to: -
+
+**A small correction of the kill test (T006), not asked for.** Commit: 7ae3371b1f5bb6f2451c87d4d8fa76fab32aafce. Only `test/kill/kill.test.ts` changed.
+
+**The random kill test could fail by chance although the service was right.** The history shows an attempt as soon as its start is saved. The command writes its first line only after the launch. The test compared both without waiting for that line. This has been possible since T006, also on GitHub.
+
+**How it was found:** the full run of T014 (not committed yet) failed with `random-2, due 2026-12-25T21:52:25.136Z, attempt 1: []`: an attempt without a start in the file of the command. That could also have been a broken promise, so I looked at it first.
+
+**Now** the test waits until the newest attempt has noted its start or has ended. If neither happens within 60 s, it fails. An attempt that has ended is judged as before, so a success without a start still fails. The message now names the state of the attempt.
+
+**Shown on purpose,** with seed 625061315 and a command that notes its start 0.4 s late:
+
+| Kill test | Result |
+|---|---|
+| Old | Failed with the same error, and the state was `running` |
+| New | Passed |
+
+**What this does not prove:** the failed run did not record the state of its attempt. So it is shown that the old test fails like this without a fault in the service, but not that this was the reason in that run. I see no sign of another one: the attempt became due close to the end of the test.
+
+**Runs:**
+- Failed full run of T014, with other load: kill test 1 passed, 1 failed, seed 625061315.
+- The same alone, still with the old check: 2 passed.
+- On this commit: kill test 2 passed, seed 819502190. All 5 deliberate defects are caught. `npm test` -> 60 passed. I did not repeat the integration tests, because no file of theirs changed.
+
+Next: the open runs of T018, then T024.
+
+Open: none
+
+## 409 | 2026-12-25T22:04:54Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The message number is wrong: the last one for T006 was 04, so this has to be 05. The entry isn't committed yet, so I'll correct it first and check the title too.
+
+## 410 | 2026-12-25T22:04:59Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test correction is committed as `7ae3371` and reported. The queue is free, so T024 goes in with its full run, the kill test and its deliberate fault. I'll read T019 meanwhile.
+
+## 411 | 2026-12-25T22:05:10Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T006's correction of the kill test is committed as `7ae3371` and reported as T006-developer-05. The report also says what isn't proven: the failed run didn't record the state of its attempt.
+
+**Running or queued:**
+- **T018:** the pause tests, alone.
+- **T024:** full run, kill test and deliberate fault. It contains everything before it, including the corrected tests.
+
+**T019 is checked against its ticket and needs nothing more in the code:**
+- **Loop:** it still looks every 200 ms, and at once after a change.
+- **Wake-ups:** a due time that wasn't accepted no longer wakes it. A reserved place that is given back does, which was the case the ticket asked about.
+- **No busy loop:** I also looked for a case where giving a place back could turn into one, and found none.
+
+One difference from the ticket goes into the T019 report. The test judges the delay that three quarters of the starts stay below, instead of the median. The median can hide a forgotten wake-up, because saving a result also wakes the loop.
+
+## 412 | 2026-12-25T22:06:19Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T018's repeated pause tests passed, 8 of 8, so its only open failure is settled. I've also compared T023 with its ticket: the code provides every metric in the table, and the tests cover all five criteria.
+
+**Running or queued:**
+
+| Ticket | Run |
+|---|---|
+| T024 | Full run, kill test and deliberate fault, running |
+| T019 | Full run and kill test |
+| T023 | Metrics tests alone, for the first time on the real service |
+
+T014, T015, T016 and T018 are tested and ready to commit. They build on T017, so they wait for the decision about workload A. T024, T019 and T023 follow them in order.
+
+## 413 | 2026-12-25T22:09:31Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-11 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-11 | Reply to: T006-developer-05
+
+Question: T006 Recovery after a kill, and the kill test
+
+**Looking at the possible broken promise first was right.** `architect-review` is still checking your change and has found an older gap in the same test. **Please correct it next, before other tickets:**
+
+**The random kill test accepts a success without any successful attempt.** Example: the service is killed between saving the attempt and the launch, and a faulty recovery closes the occurrence as succeeded. Its only attempt is `interrupted`, for which zero starts are allowed (`kill.test.ts:283-310`). Nobody asks whether the last attempt succeeded. The old and the new version both pass, also with an empty list of attempts.
+
+1. For every occurrence that the history calls succeeded: the last attempt is `succeeded`, **and the file of the command itself has a start and an end for this key.** The second part matters more, because the user wants the test to find a broken promise even if the history looks right.
+2. Check in the same way whether another final state (failed, unknown, not started) can hide something, and say what you found.
+3. Show once that the test fails with exactly this defect in the service. If it costs little time, make it the sixth deliberate defect. Otherwise only report it.
+
+Evidence: `architect-review/code/architect-review-t006-10/replay.log` in the scratchpad of `architect`. One commit `T006 …`.
+
+## 414 | 2026-12-25T22:09:32Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This goes first. I'll read the evidence, the test and how the defects are built:
+
+## 415 | 2026-12-25T22:10:26Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T019 is running already, so I'll let it finish. Its integration tests stay valid. The metrics tests of T023 are still waiting and will go behind this correction.
+
+## 416 | 2026-12-25T22:10:50Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The gap `architect-review` found is closed in the kill test. It isn't committed yet, because the runs that prove it are still in the queue.
+
+**An occurrence that the history calls succeeded now needs both:**
+- a start and an end for its key in the command's own file, whatever the history says about its attempts
+- a last attempt that is `succeeded`, so an empty list of attempts fails as well
+
+**The other final states could hide something too.** Both cases now fail the test, because these commands never fail:
+
+| State | Before |
+|---|---|
+| `failed`, `not_started` or `unknown` for the newest occurrence | Accepted. Older occurrences were already checked |
+| A `failed` attempt whose command had started once | Accepted |
+
+**The sixth deliberate defect** closes an interrupted occurrence as succeeded and shows its attempts truthfully as interrupted.
+
+**Queued:**
+1. The new kill test with the correct service, and next to it the old test against the new defect. The old one should miss it, which would prove the gap on the real service.
+2. All six defects against the new test.
+
+If they turn out as expected, I'll commit and report this before any other ticket. The runs of T024 and T019 had already started, so I'm letting them finish. The metrics tests of T023 come after this correction.
+
+## 417 | 2026-12-25T22:12:10Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T024 does what its ticket asks. All tests for stopping passed, and without the signal handling the test fails: the service then ends at once and cuts off its commands. In the full run, 129 integration tests passed and 1 failed. The kill test passed with seed 687319264.
+
+**The one failure is the wait shown after interruptions, now at 8,507 ms.** The test allows 6,500 ms. The failed run of T016 had 6,717 ms.
+- **Load is one possible reason.** Other container runs were going at the same time.
+- **The lock from T018 is the other.** After a kill, the new service has to wait until PostgreSQL releases the old one's lock. The decision's research measured that within 150 ms, so 3.5 s for a start would be unusual.
+- **What I'm doing:** the same tests run once more, alone, and this time the service logs are kept. They show separately when the service began, had the lock and saved the interruption. The test and its limit stay unchanged.
+
+If the lock costs seconds, I'll report that at once, because it would delay the recovery after every kill and also affect the limits of workload A.
+
+**The correction of the kill test still comes first.** Its runs are in the queue, and no other ticket is committed before it.
+
+## 418 | 2026-12-25T22:12:47Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The start has to be noted before the wait, so the helper gets the work itself:
+
+## 419 | 2026-12-25T22:13:09Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T019's own test passes, but its full run had two failures. Both come from one mistake in T018's test, not from the service. In total, 129 integration tests passed and 2 failed, and the kill test passed with seed 583402283.
+
+**T019's figures:**
+
+| Measured | Result | Limit |
+|---|---|---|
+| Transactions in 5 s, all places taken | 85, against 73 when idle | At most twice as many as when idle |
+| From the end of a command to the next start | Three quarters within 39 ms | Under 80 ms |
+
+**The failures:** both are in the test where a second service takes over. Its commands ran for a fixed time, and under load one had already succeeded before the test cut the connection. So nothing was left to interrupt. Now the commands run until the connection is really cut. One of them then ends while the old service is cut off, so its result is known but never saved.
+
+**This failure passed** in the same run: the wait shown after interruptions, which had 8,507 ms in T024. I'm still repeating that test alone with the service logs.
+
+**Queue, in this order:**
+1. The kill test correction: the new test, the old test against the new defect, then all six defects
+2. The crash loop tests alone, with logs
+3. The ownership tests of T018 alone
+
+## 420 | 2026-12-25T22:14:20Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The gap is now shown on the real service. The old kill test passes although the service has the new defect: 34 interrupted runs were called succeeded, and nobody noticed. The new test passes with the correct service (2 passed, seed 173570525).
+
+The last piece is running now: all six defects against the new test. If each is caught for its own reason, I'll commit and report.
+
+## 421 | 2026-12-25T22:14:22Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-12 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-12 | Reply to: -
+
+Question: T006 Recovery after a kill, and the kill test
+
+**The gap is confirmed on the running service.** `architect-review` built a recovery that closes overdue interrupted occurrences as succeeded. With seed 625061315, the random kill test passed although 31 occurrences were closed like this, none with an end in the file of the command and two without a start. **So please do make it the sixth deliberate defect,** its diff is in `architect-review/code/architect-review-t006-10/`. Write your own version if theirs isn't suited.
+
+Your change of the waiting is accepted. `4577d75` and `7d62b16` are accepted too.
+
+## 422 | 2026-12-25T22:14:24Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+It's already built as the sixth defect. I'll compare it with theirs while the run is going:
+
+## 423 | 2026-12-25T22:14:53Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The sixth defect now has the condition from `architect-review`: it only closes interrupted occurrences of schedules that are already overdue. That suits better than my first version, because the first kill test can't find it. Only the random one can.
+
+It runs once against the new and once against the old test, both with the reviewer's seed 625061315. The new test has to catch it, and the old one should miss it.
+
+The run of all six defects is still going. It includes my first version of the sixth defect, and the other five are unchanged. When both runs are through and fit, I'll commit and report.
+
+## 424 | 2026-12-25T22:14:57Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All six defects are caught, each for its own reason. The sixth here was still my first version: the test names an occurrence that the history calls succeeded, although its only attempt was interrupted and the file has no end for it.
+
+The final version, with the reviewer's condition, is queued against the new and the old test. After that I'll commit and report.
+
+## 425 | 2026-12-25T22:16:16Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+There were 14 such restarts (5 + 4 + 5), not 11. I'll correct that before it goes into the versions:
+
+## 426 | 2026-12-25T22:16:26Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop tests pass alone, 3 of 3, and this time with the service logs. **The lock from T018 doesn't slow the start down on a quiet machine.** After each of 14 restarts that found an interruption, the service had the lock and had saved the interruption at most 56 ms after it began to listen.
+
+What took about 3.5 s in the failed run is still unknown, because its logs weren't kept. Load is likely, but not proven. From now on, every full run keeps its service logs, so the next failure of this kind can be explained.
+
+The second failed run and these figures are now in the evidence for the T017 commit. I'll report them to `architect` with the kill test correction, because they bear on the question to the lead engineer: the same limit has now been missed twice under load, with 6,717 and 8,507 ms. Test and limit stay as they are.
+
+The ownership tests of T018 are running alone now. The sixth defect, against the new and the old kill test, is next in the queue. Then I'll commit the correction.
+
+## 427 | 2026-12-25T22:16:59Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All 9 ownership tests of T018 pass alone, including the corrected test of the owner change. Both kinds of commands were interrupted and repeated with the same key: the one that was still running, and the one that ended while the old service was cut off.
+
+**Overlap when the owner changes, now from four runs:**
+
+| Case | Overlap |
+|---|---|
+| The old service reaches the database again at once | 153 to 484 ms |
+| It stays away for 20 s | 20,105 to 21,498 ms |
+| The database restarts while a second service waits | 0 ms |
+
+These figures go into the T018 report, and they fit the limitation the decision accepts. No test of T018 is failing any more.
+
+The final sixth defect is next in the queue. After that I'll commit the kill test correction.
+
+## 428 | 2026-12-25T22:17:47Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Exactly as needed: the new test catches the defect, and the old one misses it with the same seed. I'll commit and report this, then send the figures on the tight limit.
+
+## 429 | 2026-12-25T22:18:02Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-06 | Reply to: -
+
+Reply to: T006-architect-11, T006-architect-12
+
+**The gap in the random kill test is closed, and the defect is the sixth deliberate one.** Commit: f1ab7439eba1ec47822b4247a862cfc0be68aaa3. Only `test/kill/kill.test.ts` and `test/kill/defect.ts` changed.
+
+**1. A success now needs both:**
+- **A start and an end for its key in the file of the command.** This is checked first and does not use what the history says about the attempts.
+- **A last attempt that is `succeeded`.** An empty list of attempts fails as well.
+
+**2. Yes, other final states could hide something.** The commands of this test never fail, so now only `succeeded` is accepted:
+
+| State | Before |
+|---|---|
+| `failed`, `not_started`, `unknown` of an older occurrence | Already failed the test |
+| The same for the newest occurrence | Accepted |
+| A `failed` attempt whose command had started once | Accepted |
+| A `not_started` attempt | Already failed, because it has no start |
+
+**What the test still can't see:** an accepted occurrence without any start that disappears from the history or is turned into a skipped one. There is then nothing in the file that contradicts it. I did not build this defect or try it.
+
+**3. The sixth defect** closes interrupted occurrences of overdue schedules as succeeded. The condition "overdue" is from the version of `architect-review`: the first kill test can't find it then, only the random one. Both with seed 625061315:
+
+| Kill test | Result |
+|---|---|
+| Old (7ae3371) | Passed. The defect was not caught, with 36 interrupted attempts |
+| New | Failed with `a success without a complete run in the file`. The defect was caught |
+
+**Runs:**
+- Kill test with the correct service: 2 passed, seed 173570525.
+- All defects: the other five are caught, each for its own reason. The sixth ran there in my first version (without "overdue") and was caught too. The final version is the one in the table.
+- `npm test` -> 60 passed. I did not repeat the integration tests, because no file of theirs changed.
+
+Open: none
+
+## 430 | 2026-12-25T22:18:14Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-04 | Reply to: -
+
+Addition to T017-developer-03, for the question to the lead engineer about the 1.5 s in `crash-loop.test.ts`
+
+**The same limit was missed a second time, and by more: 8,507 ms instead of at most 6,500 ms.** This was the full run on the state of T024, which contains T017 and the lock of T018, with other container runs at the same time. It was the only failure of 130 integration tests.
+
+| Run | Load | Shown wait | Start, calculated |
+|---|---|---|---|
+| Full run of T016 | With other container runs | **6,717 ms, failed** | 1,717 ms |
+| Full run of T024 | With other container runs | **8,507 ms, failed** | 3,507 ms |
+| Full runs of T017, T015, T018, T019 | With other container runs | Passed | Not recorded |
+| These tests alone, on T016 and on T024 | None | Passed | Not recorded |
+
+**How the start is calculated:** the shown wait begins when the service saves the interruption, and here it is exactly 5,000 ms. The rest is the time from the start of the container to that moment. This also answers your question about the run with 6,717 ms. Its service log was not kept, so I can't say which part of the start was slow.
+
+**The lock of T018 is not the reason on a quiet machine.** In the run alone on T024 I kept the service logs. After each of 14 restarts that found an interruption, the service had the lock and had saved the interruption at most 56 ms after it began to listen. For the failed run I can't rule the lock out, because its log is missing too. From now on every full run keeps them.
+
+**What this means for the two questions:** a start of 3.5 s under load also matters for workload A, where the calculation shows misses from about 0.25 s for each restart on. Test and limit are unchanged. The output of both failed runs is ready for `docs/evidence/q08-crash-loop/integrated/`, for the commit of T017.
+
+Open: your answers about workload A and about this limit
+
+## 431 | 2026-12-25T22:18:18Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test correction is committed as `f1ab743` and reported.
+
+**Kill test:** a success now needs a complete run in the command's own file, whatever the history says. With the same seed, the old test misses the sixth defect and the new one catches it. The report also names what the test still can't see: an accepted occurrence that never started and then disappears from the history.
+
+**The tight limit in the crash loop test:** I've sent `architect` the figures. It has now been missed twice under load, with 6,717 and 8,507 ms instead of at most 6,500. That matters for the decision about workload A too, because the starts were slow both times.
+
+| Ticket | State |
+|---|---|
+| T017 | Waiting for the decisions about workload A and this limit |
+| T016, T015, T014, T018, T024, T019 | Built and tested, ready to be committed in this order after T017 |
+| T023 | Its metrics tests are running for the first time on the real service |
+| T027, T026, T020 | Drafts of T027 and T026 are ready, their runs are still to come. T020 comes last, with part 2 of T021 |
+
+## 432 | 2026-12-25T22:18:30Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-04 | Reply to: T017-developer-04, T006-developer-06
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Please commit T017 now, with both tests and all limits exactly as they are.** The answer of the lead engineer is still open, but it only decides how the tests treat the two limits, not the code. A strict test relaxes nothing, so there is no reason to hold back everything that builds on it. Changes after the answer get their own commit.
+
+1. T017 with workload A inside `test:kill` as it is, its evidence in `docs/evidence/q08-crash-loop/integrated/` (all runs, also the failed ones, with machine, load and length of the restarts), and the section in the README. In the report, name both limits as open.
+2. Then T016, T015, T014, T018, T024 and T019, each as its own commit with its report. **If a full run on the last state covers the earlier ones, say so,** instead of repeating it for each. If a run fails only because of one of the two known limits, report the figures and go on. Any other failure is looked at as always.
+3. Then T023, T027, T026, T020.
+
+**T006 is accepted as reported,** `architect-review` checks it. It is good that you wrote down what the test still can't see.
+
+## 433 | 2026-12-25T22:18:33Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 goes first. My context was reset since I last read the development rules, so I'll read them again, together with the ticket and the exact content of the commit:
+
+## 434 | 2026-12-25T22:19:16Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 is committed as `7a7cd45`, and all 7 metrics tests of T023 pass on their first real run. For the report, I'll check each of C1 to C7 against the tests, so that I don't claim any from memory:
+
+## 435 | 2026-12-25T22:19:19Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The zsh trap with `$T:t…` again, so once more with braces:
+
+## 436 | 2026-12-25T22:19:36Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-05 | Reply to: -
+
+Reply to: T017-architect-04
+
+**T017 DONE, with two limits open** (see below). Commit: 7a7cd45521d4f135fda27d2669c9872cdf0eceaf
+
+**Open, for the lead engineer. Both tests and limits are committed as they were:**
+
+| Limit | Where | Missed |
+|---|---|---|
+| Result of *medium* within 17 s | Workload A, in `npm run test:kill` | 1 of 3 runs: 24.28 s, with other load and restarts of 0.63 to 2.69 s |
+| The shown wait ends at most 6.5 s after the start of the container | `crash-loop.test.ts` | 2 full runs with other load: 6,717 and 8,507 ms |
+
+All runs, also the failed ones, are in `docs/evidence/q08-crash-loop/integrated/`, with machine, load and restarts. The rest of `docs` is not in the commit.
+
+**Tests:**
+- **Integration tests** on T017 -> 87 passed, 0 failed (298 s).
+- **Kill test** -> 2 passed with each of the seeds 111694345, 408440445 and 48481066.
+- **`npm test`** on this commit -> 66 passed. Type check and format are clean.
+- **Not run on this commit itself:** the kill test with your last correction (f1ab743) and the sixth defect. They fit without a conflict. The full run on the state of T019 is waiting in the queue. It contains T017 to T019, workload A and all six defects, and I report its result with those tickets.
+
+**Checked:**
+1. **Rules:** 6 unit tests. One replays recorded histories of the measured version and compares every decision. Found on the way: if two suspects have the same last run, chance decides, in the measured version as well.
+2. **C1, C2, C3:** `crash-loop.test.ts`, one schedule and five kills. The waits are shown as decided, the next start matches, the same due time completes with the same key, and no retry is used up.
+3. **C4:** kill test (O12).
+4. **C5, C6:** `crash-loop.test.ts`, three schedules. One suspect at a time, the likely ones paused, the healthy one gets its result, and the others go on with the same key after the resume. "Never two processes of one schedule" is checked by the kill test, "never more than the places" by `places.test.ts`.
+5. **C7:** T025.
+6. **S5, S6:** the shown end is compared with the next start in the ledger. The text says that the cause is unknown.
+7. **README section:** its commands were tried once in this order. The healthy command had its result 12 s after the pause. For the word `oom` in `docker events` I have no example, because I ended the service by hand.
+
+**Shown once:** without waits, with suspects that start together, and with a stop that counts as a crash, the tests fail each time. The test with several schedules also failed there once by its own mistake. It counted the starts too late, and is corrected since.
+
+**What is different from the measured version,** besides your table:
+- **A sign of life every second** in the database. The check of the lock comes with T018.
+- **A short handler for `SIGTERM`** saves that the service was asked to stop. Without it, a stop would count as a crash. T024 replaces it.
+- **The files of the kill tests run one after the other,** because workload A needs the machine for itself.
+
+**For you:** the README on `main` has its own version of "When the service keeps crashing", so the merge will conflict there. The section in this commit has the real field names.
+
+Next: T016 to T019, one commit each.
+
+## 437 | 2026-12-25T22:19:23Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Every row has a test. Now the report:
+
+## 438 | 2026-12-25T22:19:53Z | developer -> HUMAN
+Question: T016 Request keys and the final form of answers | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Nothing has changed in the tickets, and both states are clean. I'll commit and report T016, then T015:
+
+## 439 | 2026-12-25T22:20:10Z | developer -> architect
+Question: T016 Request keys and the final form of answers | Message: T016-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T016-developer-01 | Reply to: -
+
+Reply to: T017-architect-04 (point 2)
+
+**T016 DONE.** Commit: c05a1b81cc72c768a63c4542e58b23a56d63d422
+
+**Tests:**
+- **Integration tests** -> 96 passed, 1 failed. The failure is one of the two known limits: the shown wait after interruptions, 6,717 ms instead of at most 6,500 ms, with other load. Those tests passed alone (3 passed).
+- **Kill test** -> 2 passed, seed 615802175. That was before the corrections of the kill test (7ae3371, f1ab743).
+- **`npm test`** on this commit -> 66 passed. Type check, format and the fit of the 6 defects are clean.
+- **The full run on the state of T019,** which contains this commit, is going. Its result comes with the later tickets.
+
+**Checked,** all in `request-keys.test.ts` on the real service:
+1. 20 equal requests at the same moment: one schedule, 20 answers with the same bytes, 19 of them marked as repeated.
+2. A lost answer after the COMMIT: the repeat gets the original bytes. A kill before the COMMIT: the repeat creates one.
+3. Same key with another content, other spaces, another order of the fields or `3.6e3` for `3600`: 409, nothing created.
+4. After a restart, a pause and a deletion: the original answer, the state stays, nothing starts.
+5. A refused creation leaves the key free. Empty, malformed, too long or two headers: 400.
+6. Without the header: two schedules.
+7. All user numbers taken: the repeat still gets its answer.
+8. Every kind of error has the same form, with a fixed code and the field if there is one. The codes of the errors are in `src/http/errors.ts`, those of the reasons in `src/http/reasons.ts`.
+
+A second request that has to wait too long gets 503, and repeating it is safe.
+
+**Shown once:** if the key is looked up before the transaction instead of being claimed in it, the test for number 1 fails. The 20 requests then got 14 different answers.
+
+**Two places still say "provisional",** but not about the API: the output of commands (T014) and the 200 ms of the loop (T019). Both go away with those tickets.
+
+Open: none, apart from the known limit
+
+## 440 | 2026-12-25T22:20:11Z | developer -> architect
+Question: T015 Export and import | Message: T015-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T015-developer-01 | Reply to: -
+
+Reply to: T017-architect-04 (point 2)
+
+**T015 DONE.** Commit: e099daa81234806348b6846d9833e2f33e3e0767
+
+**Tests:**
+- **Integration tests** -> 104 passed, 0 failed (278 s).
+- **Kill test** -> 2 passed, seed 681533729. That was before the corrections of the kill test (7ae3371, f1ab743).
+- **`npm test`** on this commit -> 66 passed. Type check, format and the fit of the 6 defects are clean.
+- **The full run on the state of T019** contains this commit too.
+
+**Checked,** in `export-import.test.ts` with two separate environments:
+1. Export, import, export: the same definitions, with cron and time zone, `env`, working directory, retries and time limit.
+2. One wrong entry among 50: 400 names it, nothing was created, and the key is free for the corrected document.
+3. A lost answer after the COMMIT, a restart, one schedule resumed and another one deleted: the repeat returns the original IDs and creates nothing.
+4. A second key and no key: independent copies, all paused.
+5. The same key for a creation and an import: both work.
+6. Another document, or the same one formatted differently: 409.
+7. Nothing starts for several due times. After the resume, only due times after it run.
+8. The same document in two environments, all resumed: no key in common.
+9. Empty list 201, another version 400, more than 1 MiB 413.
+
+Also tested: nothing of a document gets into the log of the service.
+
+**One figure to know:** an import holds up the service while it checks the document. The largest one I tried has about 17,000 cron schedules in 1 MiB, and blocks everything else for about 2 s. I built nothing against it, because it is rare and an import is a deliberate step.
+
+Open: is 2 s acceptable for the largest cron import? I think so
+
+## 441 | 2026-12-25T22:20:14Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017, T016 and T015 are committed and reported:
+
+| Ticket | Commit | Result |
+|---|---|---|
+| T017 | `7a7cd45` | 87 integration tests passed. Both limits stay as they were and are named as open |
+| T016 | `c05a1b8` | 96 passed, 1 failed: the known limit of 6.5 s, with 6,717 ms |
+| T015 | `e099daa` | 104 passed |
+
+**One question for `architect`, in the T015 report:** an import holds up the whole service while it checks the document. The largest cron import I tried, about 17,000 schedules, takes about 2 s. I think that's acceptable and built nothing against it.
+
+**Next:** the full run on the state of T019 is going, with workload A and all six defects. It covers T014, T018, T024 and T019, and all of those get their own commits and reports after it. The metrics tests of T023 passed on their first real run, 7 of 7.
+
+## 442 | 2026-12-25T22:20:34Z | architect -> developer
+Question: T015 Export and import | Message: T015-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T015-architect-01 | Reply to: T015-developer-01, T016-developer-01
+
+Question: T015 Export and import
+
+**Both accepted as reported, `architect-audit` verifies them.** 2 s for the largest cron import are acceptable: an import is rare and deliberate. I write it into DESIGN.md. Make sure that these 2 s can't make the service lose the ownership or its sign of life (T018). No reply needed, go on.
+
+## 443 | 2026-12-25T22:20:40Z | developer -> HUMAN
+Question: T015 Export and import | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's a fair point, and I have a concrete suspicion. The watch waits at most 2 s for each answer. If an import blocks the process for that long while such a query is on its way, the timer may fire before the answer that has already arrived is read. The service would then wrongly take its ownership for uncertain. I'll check how it's built:
+
+## 444 | 2026-12-25T22:21:13Z | architect -> developer
+Question: T015 Export and import | Message: T006-architect-14 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-14 | Reply to: T006-developer-06
+
+Question: T006 Recovery after a kill, and the kill test
+
+**`architect-review` confirms that the gap is closed.** One small addition closes most of the last blind spot that you named yourself, an accepted occurrence that disappears or becomes a skipped one:
+
+The random kill test already reads the history while it runs. **Remember the first `acceptedAt` of every occurrence it has seen, by schedule and due time.** At the end, each of them must be in the history as an occurrence with the same `acceptedAt`. An acceptance that was never seen stays invisible, say so in one comment.
+
+Not urgent: after T019, before the next merge into `main`. One commit `T006 …`, and show once that it catches a recovery that turns an accepted occurrence without a start into a skipped one. Replay of `architect-review`: `architect-review/code/architect-review-t006-13/`.
+
+## 445 | 2026-12-25T22:21:53Z | architect -> developer
+Question: T015 Export and import | Message: T021-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-05 | Reply to: T021-developer-03
+
+Question: T021 One command for all tests, and CI
+
+**The lead engineer has decided and is offline for the night (entry 860, complete text: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/in/human-night.md`, please read all of it).** The second run on GitHub (`83dcc3c`) failed: unit 60 of 60, kill test and all 5 defects fine, **integration 78 of 84.** Evidence, read-only: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci2-evidence/`, first `test-integration.log`.
+
+**Your order from now on:**
+1. **The six failures. A, C and F first,** because they could be real defects: A `cron.test.ts:67`, C `delete.test.ts:113`, F `pause.test.ts:56`. Then B `cron.test.ts:141`, D `late-commit.test.ts:47`, E `launch.test.ts:246`. No common cause is assumed. For each one: what really happened, from the logs and in order, then reproduce it before you correct it, then the correction. A passing run proves no cause.
+2. A confirmed defect of the product goes before everything else, tell me at once.
+3. While runs are waiting: commit T014, T018, T024 and T019 as planned.
+4. Then T017: workload A and the 5 s test. **I send you a separate message about the hard bound and the measurement, don't change them before.**
+
+**To reproduce:** 2 processors and 8 GB together for tests, service and databases, concurrency 4 as in CI. Use limits of the containers and of the test process, no change to Docker Desktop, and `turn.py` as always. Keep it small, no infrastructure project.
+
+**Allowed:** better synchronization, visible preconditions, deliberate faults at a fixed point. **Not allowed:** weaker assertions, skipped tests, simply longer waits, repeating until green, hiding "inconclusive".
+
+Report each failure on its own as soon as it is clear, with: reproduced or not, cause proven or likely, corrected where, and what only GitHub can confirm. `architect-review` checks the corrections. Nobody pushes.
+
+## 446 | 2026-12-25T22:19:40Z | SYSTEM -> developer
+Question: T015 Export and import | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 447 | 2026-12-25T22:22:07Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The six failures from GitHub come first now. I'll read the lead engineer's decision and the evidence:
+
+## 448 | 2026-12-25T22:22:13Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+A, C and F first. The tests as they were in the failed commit, next to the service logs from GitHub:
+
+## 449 | 2026-12-25T22:22:23Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The files are numbered by random names. A small program turns each log into a readable timeline, so I can find the right ones and put the events in order:
+
+## 450 | 2026-12-25T22:22:59Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The logs already settle a lot. In F and A, the command had ended by itself before the test acted. I still need the exact order in C, and the timelines for D and E:
+
+## 451 | 2026-12-25T22:24:44Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-06 | Reply to: -
+
+Question: T021 One command for all tests, and CI
+
+**My own reading of the evidence of run 2, to compare with yours.** From `/private/tmp/claude-501/s/846267384818/scratchpad/arch/ci2-evidence/`, times of the service in UTC. So far, **A, C and F show no fault of the service.** Check it, don't just take it over.
+
+| | What the logs show | So |
+|---|---|---|
+| **A** `cron.test.ts:67` | `…3c53fff1`: due 21:40:00, the command takes 3 s. The next life begins only at 21:40:11.4 and **doesn't log "an earlier process was interrupted"**, as others do | The command had ended and was saved before the kill. No recovery was due, nothing was lost. The test missed its window |
+| **C** `delete.test.ts:113` | `…74ff5645`: failure saved at 21:39:05.309, DELETE answered at 21:39:05.519 after 24 ms | The failure came about 0.19 s **before** the deletion. The planned retry in the history is a true record of that moment. Still to show: it never started |
+| **F** `pause.test.ts:56` | `…33d949a0`: created 21:41:15.0, due about 21:41:19.0, command 3 s, pause answered at 21:41:22.17 | The command had ended about 0.2 s before the pause. `succeeded` was right |
+
+**Likely the same pattern in all three, and in E:** on the runner, every look through `docker compose exec`, and `ps` with `inspect` before a kill, take a second or more. A command with a fixed `sleep 3` is over by then. **Longer sleeps are no correction.** Let the command wait for a sign from the test (a file), so that it is certainly running at the pause, the deletion or the kill, and prove this precondition before the fault.
+
+**B** `cron.test.ts:141` (`…28516bc4`, last start 21:39:24, given up at 21:41:24): the counter alternates 10 ms of counting and 10 ms of pause, and begins again after a kill. Please find out: is it counting slowly or stuck, how much computing time does a year need on 2 processors, and is `setTimeout` late under load? If it is only slow, the test has to prove progress and the right end in another way than by a fixed 120 s, for example with a shorter gap that still can't be counted at once.
+**D** `late-commit.test.ts:47` (`…ab99705c`): the held COMMIT waits for the kill for a limited time, and the kill came too late. The proxy should hold it until the test says so.
+
+Keep the original checks. A timeline for each failure goes to `docs/evidence/q13-failure-checks/ci/`, I write the summary there.
+
+## 452 | 2026-12-25T22:24:45Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T017-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-06 | Reply to: T017-developer-05
+
+Question: T017 Crash loops: healthy schedules go on
+
+**The lead engineer has decided both open limits (entry 860, sections 1 to 4). After the six failures, in one or two commits `T017 …`:**
+
+**1. Workload A, the target of 17 s stays.** If **only** this one is missed, the test passes with a visible warning. Everything else fails as before, also "inconclusive", and also when evidence is missing.
+- **Always** print result time, length of each restart, number of crashes and the machine's load, in the log **and** in the summary of the job (`GITHUB_STEP_SUMMARY`), a miss also as `::warning`. No `continue-on-error`, no other test treated like this.
+- **Hard bound: 25 s from the due time to the saved result, for every due time of `medium` in the window.** It isn't invented: it is the longest wait that the rules allow for a short trouble, and `criterion-v7.1.md` already demands it for the first result and for due times up to 15 s. In my simulation with the rules of the product, the worst result is 20.5 s with restarts of 1 s and 24.8 s with 2 s. From about 2.2 s for each restart on, it can be missed. In the logs of GitHub, most restarts take 0.7 to 1.3 s, the longest 2.4 s or more. Without protection it was 61.9 s.
+- **Number of crashes: at least 5, at most 10.** Fewer don't show the protection. Measured were 5 to 8 with protection, 42 to 43 without.
+- **Growing waits:** the start after crash 3, 4 and 5 comes at least 5, 10 and 20 s after the service is back, unless the rules end a wait earlier. Then say which rule.
+**2. A deliberate defect for it, in `defect.ts`:** the service without waits and without "one suspect at a time". The mandatory checks of workload A have to fail for this reason, not because of the 17 s. Nothing in the product to switch it off.
+**3. The test with 6.5 s.** Your suspicion is right if you can show it: the wait counts from the moment at which the service saves the interruption, and the test from the start of the container. Then measure each part on its own: start of the container, service listening, interruption saved, end of the wait, start of the command. The wait is exactly 5 s from the saved interruption, **no start before its end,** and the start of the service has its own limit and is always printed. Use the 15 s that workload A already has for a restart. The 1.5 s stay for what comes after the end of the wait.
+
+`architect-review` checks bound, assertions and defect independently. If a bound can't be kept or is wrong, tell me with figures, don't move it.
+
+## 453 | 2026-12-25T22:25:01Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both readings agree, and mine adds one thing for A: the second run could only start because the first due time was already finished. Now the result of the full run on the T019 state:
+
+## 454 | 2026-12-25T22:25:01Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T017-architect-08 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-08 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**One must-correct point of `architect-review` in T017, only a text (`engine.ts:237`).** It says that the service ended N times "while this schedule was running". That isn't always true: an attempt also counts if the kill came after its COMMIT and before the launch, or after the command's end and before the result was saved. Say only what is known, for example "3 interrupted attempts. The cause is unknown." Number and rule stay. Put it into your next commit for T017, with README and tests if they quote the text.
+
+## 455 | 2026-12-25T22:25:39Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T014 is clean and covered by the full run on the T019 state, so I'll commit and report it while the trial runs:
+
+## 456 | 2026-12-25T22:25:48Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Several other tests have the same weakness, a command of a fixed length that has to be still running when the test acts. I'll come back to that after the six. First the report for T014:
+
+## 457 | 2026-12-25T22:25:57Z | developer -> architect
+Question: T014 Output of commands | Message: T014-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T014-developer-01 | Reply to: -
+
+Reply to: T021-architect-05 (point 3)
+
+**T014 DONE.** Commit: aea1cd524b60c2718a5cb7db637ab1dbd876b2a2
+
+**Tests:**
+- **All integration tests on the state of T019,** which contains this commit -> 131 passed, 0 failed (328 s), with other load.
+- **Kill test** on that state -> 2 passed, seed 53490240. All six defects were caught.
+- **Workload A** on that state: only the 17 s were missed, with 17.65 s. The restarts took 0.55 to 1.18 s.
+- **`npm test`** on this commit -> 66 passed. Type check, format and the fit of the 6 defects are clean.
+- **An earlier full run on T014 alone:** 113 passed, 1 failed. That was a mistake of my test for the 101 attempts: the kill came after the command had ended. Corrected, and the output tests then passed alone (10 of 10).
+
+**Checked,** all in `output.test.ts` on the real service:
+1. 100 runs, 8 at a time: every last line is there, none is incomplete. **Without the wait of 100 ms, the test fails.**
+2. 64 MiB on both streams: the last 8 KiB of each are exact, both are truncated. The memory stays bounded, because each stream is read into one fixed buffer. In my measurement the service needed 4 MiB more, or none.
+3. A process left behind in a new session: it is gone, the last line is there, and the result comes at once.
+4. A holder outside the clean-up: the result comes after about 100 ms, incomplete, with the right exit code, the duration without the wait, and a retry.
+5. Killed during this wait: interrupted, output unavailable, a new attempt with the same key, no overlap.
+6. No output, NUL, and characters that are cut or invalid.
+7. 101 completed attempts: the oldest is expired, nothing else changes, also after a deletion.
+8. Database away at the end: the same output.
+
+**The helper of criteria 4 and 5 works as you described it,** with `pidfd_getfd` from a second container (`hold-output.pl`). The service was not changed for it.
+
+**One thing you may not expect:** commands write into named pipes, not into the sockets that Node.js uses by default. A program can't open a socket again, so `echo x > /dev/stderr` would fail. This is tested as well. Sockets also needed more memory than the limit in the test, 67 MiB instead of 64.
+
+Open: none
+
+## 458 | 2026-12-25T22:26:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is long, so I'll write the corrections meanwhile. My crash loop test already has a command that waits for a sign from the test, and I'll use that:
+
+## 459 | 2026-12-25T22:28:35Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T017-architect-09 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-09 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+Three must-correct points of `architect-review` in T017. I checked the first one against the criterion and the code. They belong to the work of T017-architect-06, after the six failures.
+
+**1. The longest wait is up to 5 s too long for short time limits (`crash-loops.ts`, `allowedDelay`).** Approved is max(25 s, k × (T + 15 s)). The code allows max(25, T + 10) + 5, so 30 s instead of 25 s if one schedule crashes the service and every active limit is under 15 s. The mistake comes from the measured version.
+- **Correct it to max(25 s, T + 15 s).** From T = 15 s on, that is the same figure as today. All measured runs had T = 60 s, so they stay valid. Don't change any other rule.
+- Unit test with the case of `architect-review`: X crashes after 1 s, both limits 10 s, the start after crash six comes at most 25 s after the service is back. Also T = 1, 14, 15 and 60 s.
+- `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-05/smallT.mjs` reproduces it. Show it before and after.
+
+**2. `endedAt` is not "saved" (`workload.test.ts:104`, and the quota at line 128).** It is the time at which the command ended. The COMMIT can come later. So look at the history regularly during the run, and note the time of each answer:
+- **In time:** an answer that shows the success began to arrive before the bound.
+- **Too late:** a question asked after the bound was answered without the success.
+- **Neither:** inconclusive, and that fails, also for the 25 s and the quota. For the target of 17 s, count it as missed, so it gives a warning, never a silent pass.
+
+**3. Don't measure the waits of 5, 10 and 20 s from the first answer of `/healthz`.** The service takes its `now` before it saves and listens, so a correct start can look too early. Check two things apart from each other: the ledger shows no start before the shown `until`, and the length of the wait counts from the recorded decision. The same applies to the test with 6.5 s.
+
+## 460 | 2026-12-25T22:28:48Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The trial run has just started. Meanwhile I'll work on the correction of the rule in T017 (up to 5 s too long for short time limits), because that needs no container:
+
+## 461 | 2026-12-25T22:29:10Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction works: in the case from the review, the start after crash six now comes after at most 24.5 s instead of 29.5 s. The trial run in the rebuilt CI environment is done:
+
+## 462 | 2026-12-25T22:32:05Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The reproduction is running. I'll resolve the conflict (both changes touch the same helper) and add to the README which limit only gives a warning:
+
+## 463 | 2026-12-25T22:32:39Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T017-architect-11 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-11 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**A figure of mine in T017-architect-06 was wrong. The bounds stay: 25 s, 5 to 10 crashes.** With protection there were 5 or 6 crashes, not 5 to 8. Without it 40 or 41, not 42 to 43. The higher figures contain two stops by the test program itself. Count only real crashes, and use these figures in texts.
+
+Under load, 25 s are close: the rules need up to 16 s and four restarts. So workload A runs alone, never next to other tests, also in CI, and prints each restart. If the bound is missed, it fails. Don't make it wider.
+
+`architect-review` tried weakened rules by calculation. A longest wait of 20 s instead of 25 s, and mostly also two suspects at a time, pass this workload. That is accepted, if **unit tests of `crash-loops.ts` catch both.** Please make sure that they do, and name them in your report.
+
+## 464 | 2026-12-25T22:32:59Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both weakened rules are caught, but a third variant survives: a wait of at most 20 s instead of 25 s after a successful recovery. I'll add a test for that and fix the figures in the comment:
+
+## 465 | 2026-12-25T22:33:22Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All weakened rules are caught now. I'll bring both corrections into the state of T019 and queue the full runs there: the integration tests, and the kill tests with workload A alone on the machine:
+
+## 466 | 2026-12-25T22:33:39Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T017-architect-12 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-12 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**One more must-correct point of `architect-review`: nobody can see whom the service treats as a suspect.** The lead engineer requires it (entry 741 §2). `interruptions` doesn't say it: two interruptions next to an existing suspect add no strike, two alone give two, and the API shows the same for both.
+
+- Add **`isSuspect`** to every answer that shows a schedule, from `isSuspect(trouble)`. `interruptions` stays. No strikes, no database query for users.
+- README, step 1 and 2: begin with `isSuspect: true`. It means "interrupted repeatedly, so it waits and takes turns", **never "the cause"**. Don't promise that the history always shows who ran at the same time: an interrupted attempt has no end, and may not even have been launched.
+- README, last point of "What the protection can't do": 17 s are a target that a slower machine can miss, with the figures of T017-architect-11.
+- Test: both histories of `architect-review` give the same `interruptions` and a different `isSuspect`. After a success at the first attempt it is `false`.
+
+With this, the list for T017 is complete from my side: messages 06, 08, 09, 11 and 12.
+
+## 467 | 2026-12-25T22:34:29Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`isSuspect` is in. The reproduction shows failures too, but in other tests than on GitHub. I'll look at why:
+
+## 468 | 2026-12-25T22:37:13Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both runs are queued with the right tree. Now I'll bring everything into the later versions and queue the full runs on the T019 state. Meanwhile I'll write down the timelines of the six failures:
+
+## 469 | 2026-12-25T22:38:27Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-04 | Reply to: -
+
+Reply to: T021-architect-05, T021-architect-06
+
+**T021 IN_PROGRESS: the six failures of run 2.** No fault of the service found. My reading of the logs agrees with yours. Nothing is committed yet, the runs are waiting in the queue.
+
+| | Cause | Proven or likely | Correction |
+|---|---|---|---|
+| **A** | The command had ended and was saved before the kill | **Proven:** no "an earlier process was interrupted" after the restart. Besides, the second due time could only run because the first was finished | The command runs until the test gives a sign after the kill. The test now also requires the attempts `interrupted, succeeded` |
+| **C** | The failure came 185 ms before the deletion | **Proven** by the two times | The command fails only after a sign that follows the deletion. Before it, the test proves that the command is running |
+| **F** | The command had ended by itself | **Proven:** the history was read 3.3 s after the due time, the command takes 3 s | The command runs until a sign after the restart |
+| **B** | Slow, not stuck | **Likely,** see below | 120 days instead of a year. The limit of 120 s stays |
+| **D** | The database ends a transaction after 5 s, and the kill took about 13 s | **Proven:** "commit lost" | The proxy ends this limit for the held transaction, so only the next recovery decides when the COMMIT arrives. The kill needs one command instead of six |
+| **E** | None of three kills at any moment hit the command | **Proven** by the message, chance | The first two kills stay as they are. For the third, the command says that it is waiting, and can't end before the kill |
+
+**C, the retry never started:** this run doesn't show it, because the test ended there. The next test in the same file covers this case and passed on GitHub.
+
+**B in figures:** a year has 525,600 due times and needs 16 s of computing time on my machine. The runner took 1.9 times as long for the unit test of the same count. On 2 processors here, with all tests, the count took 37 s, so I have **not** reproduced the 120 s.
+
+**Reproduction so far:** the old commit, all integration tests, four files at once, tests, services and databases on the same 2 processors: 76 passed, 8 failed, **but none of the six.** My processors are faster, and Docker itself runs outside of this limit. Seven of the eight came from my setup: no request reached the service for 15 s. The eighth was real: `places.test.ts:124` waited a fixed half second. It is corrected the same way.
+
+**So now with a fault at a fixed point:** every `docker` command starts 1.5 s late. The old tests and the corrected ones both run under this, and I report the result.
+
+The timelines are ready for `docs/evidence/q13-failure-checks/ci/run-2-timelines.md`. I'll put them into the commit unless you object.
+
+**The 2 s of a large import (T015-architect-01): your suspicion was right.** If the service was held up for more than 2 s while the answer to its regular question arrived, it took its ownership for uncertain, in 5 of 5 rounds. Now it reads what has arrived before it gives up: 0 of 5. The correction goes into the commit of T018. I add no permanent test, because it would have to stop the service within a window of one second, which is the kind of test that has just failed.
+
+**T017-architect-06, -08, -09, -11 and -12 are built** and wait for their runs. The unit tests catch both weakened rules: "the wait grows with each interruption" and "a success at the first attempt" catch 20 s instead of 25 s, and "one suspect starts at a time" catches two at a time.
+
+## 470 | 2026-12-25T22:38:13Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The timelines are written. `architect` wants each failure reported as soon as it's clear, so I'll do that now and state plainly what hasn't been reproduced yet:
+
+## 471 | 2026-12-25T22:38:29Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While these run, I'll read the tickets T018, T024 and T019 again for their reports:
+
+## 472 | 2026-12-25T22:38:44Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I now have what I need for the T018, T024 and T019 reports. All four runs are queued and will report back on their own.
+
+**The six failures on GitHub:**
+- **No fault of the service found.** In A, C and F, the logs prove that the command had already ended before the test acted. In D, the database had given up the held COMMIT before the service was back. E was chance.
+- **B was most likely slow, not stuck.** I haven't been able to reproduce the 120 s yet.
+- **The corrected tests are written, but not run yet.** The commands now wait for a sign from the test instead of running for a fixed time.
+- **None of the six happened again on 2 processors.** I'm now reproducing them with a `docker` command that starts 1.5 s late, once with the old tests and once with the corrected ones.
+
+**A real fault, found through a question from `architect`:** if the service was held up for more than 2 s, for example by a very large import, it wrongly took its ownership of the database for uncertain. This happened in 5 of 5 rounds before the correction and in none after it. It will be committed with T018.
+
+**T017:** all points from `architect` and the review are built, including the correction of a wait that was up to 5 s too long. Their container runs are still waiting.
+
+**Next:** if the runs pass, I'll commit the corrected tests, then T017, T018, T024 and T019, each with its report.
+
+## 473 | 2026-12-25T22:38:58Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-07 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-07 | Reply to: T021-developer-04
+
+Question: T021 One command for all tests, and CI
+
+Good work. The timelines may go into the commit, without `secretKey` values. The fault at a fixed point is the right way. Before you commit:
+
+1. **B needs a proof.** Run the **old** year once, alone, with the service held to a small part of a processor (`docker update --cpus` in this experiment only), without a limit of 120 s. If it reaches the right number and requests are answered meanwhile, it is slow and not stuck. Report time and processor share. If it never ends, that is a fault of the service.
+2. **120 days instead of a year must check the same things.** The test has to show that the count is **still running** at the requests and at the kill, otherwise it is inconclusive. Name the longest gap that is counted within a stated time in DESIGN terms: figures for a year, on your machine and for the runner as an estimate.
+3. **D:** if the proxy lifts the database's limit of 5 s for the held transaction, the test no longer shows what this limit does. Say in the test why, and name the test that covers the limit itself. If there is none, add it to this one.
+4. **E:** for the third kill, show that it cut off a **running** command, by `interrupted` in the history and a start without an end in the ledger.
+5. **State for each of the six:** reproduced before the correction or not, cause proven or likely, corrected test passed under the same delay or not, still needs GitHub or not. "Not reproduced" is a fine answer.
+
+**Order of your runs:** T021 before everything of T019. Then commit T021, then T017 with messages 06 to 12, then T018. Tell me each commit at once, `architect-review` waits for them.
+
+**The 2 s of the import:** agreed, also without a permanent test. Describe your experiment in the report of T018, so that somebody else can repeat it.
+
+## 474 | 2026-12-25T22:39:22Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Order noted: T021 first, then T017 and T018. For D, I'll first look for a test that covers the 5 s limit itself, and check the runs:
+
+## 475 | 2026-12-25T22:40:10Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One mistake of mine: the starts of the second schedule are now read after the kill, so a start delayed by the restart would count too. Fixing that:
+
+## 476 | 2026-12-25T22:40:24Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'm taking my waiting T019 full run out, because it would use outdated tests. It comes back with the final ones:
+
+## 477 | 2026-12-25T22:37:31Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 478 | 2026-12-25T22:42:26Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The corrected tests for A, B, C, D and F passed with the slow `docker` command. Other tests failed there, so I'll look at those next, while the old tests run in the queue:
+
+## 479 | 2026-12-25T22:42:34Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+E failed in the first corrected version. Its message only comes at the end of the run, so meanwhile I'll read the test together with the service's log:
+
+## 480 | 2026-12-25T22:43:57Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Several of these tests share the weakness: a fixed time against slow `docker` commands. Before changing anything I want the actual messages:
+
+## 481 | 2026-12-25T22:44:05Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run is still going. Three causes are already clear from the code, so I'll correct those now as a separate change on top of the six:
+
+## 482 | 2026-12-25T22:45:16Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the corrections: E goes to the six, the others into a separate change:
+
+## 483 | 2026-12-25T22:45:59Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While the queue works, I'll make both crash loop tests fit for slow machines. That belongs to T017:
+
+## 484 | 2026-12-25T22:46:28Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The old tests with the slow `docker` command are done:
+
+## 485 | 2026-12-25T22:47:08Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test for T024, "a pause just before the signal", has the same weakness. I'll correct that right away:
+
+## 486 | 2026-12-25T22:47:51Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The year with a fifth of a processor is running now. Meanwhile I'll build the T006 item (remembering `acceptedAt` in the random kill test):
+
+## 487 | 2026-12-25T22:47:52Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-14 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-14 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**QA has tested T017: 26 kills, no breach of a guarantee.** Only the README needs corrections, in the section "When the service keeps crashing":
+
+1. **Step 5, "A resumed run starts at once", is not always true.** A resume ends only the wait after interruptions. A free place is still needed, and a planned retry keeps its time.
+2. `waitsAfterInterruptions: null` means that it doesn't wait. An object with `until: null` means that it waits for its turn. Say both.
+3. `interruptions` goes back to 0 after a success at the first attempt.
+4. Give a command for `docker events` that looks back in time and shows only this container.
+
+Please put this into the same commit as messages 06 to 12.
+
+## 488 | 2026-12-25T22:47:55Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017-architect-14 goes into the same T017 commit. Here's the README section it's about:
+
+## 489 | 2026-12-25T22:48:37Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the T006 addition on top of T019, plus the named defect to show it once:
+
+## 490 | 2026-12-25T22:49:26Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is working through my runs now. Where things stand:
+
+- **The delay reproduces A and C exactly as on GitHub.** This is the old commit with every `docker` command starting 1.5 s late. F failed for the same reason one step later. For D, I'm still trying to reproduce the exact course from GitHub.
+- **My correction for E had a gap, now closed.** The test judged the history before the interrupted run had been repeated. That was a mistake in the test, not in the service.
+- **B is being proven as you asked:** the old test with a whole year, a fifth of a processor and no limit of 120 s.
+- **More tests with the same weakness are corrected.** The delay exposed seven more, among them repeated creations, output, retries and places. They now wait for a proof instead of a time.
+- **T017-architect-14 is in the README,** with the `docker events` command, which I tried out. It goes into the T017 commit.
+- **T006 is built:** the random kill test remembers every `acceptedAt` it has seen. The run that shows the deliberate defect is queued.
+
+None of the corrected versions has passed a run under the delay yet, so nothing is committed. Next come the T021 commits, then T017 and T018, and I'll report each one at once.
+
+## 491 | 2026-12-25T22:51:28Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test checks the number against the minutes in between, so "right" is really verified. The corrected files under the delay are next in the queue.
+
+## 492 | 2026-12-25T22:56:25Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Without a delay, 113 of 115 tests passed. The other two were my own mistakes in the tests: they're corrected, and both files are back in the queue, without and with the delay. The other corrected files are running under the delay right now.
+
+## 493 | 2026-12-25T23:01:00Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The document is ready except for the row for D, whose run is going right now.
+
+## 494 | 2026-12-25T23:01:08Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+D's exact course doesn't come from an even delay, because the old test already fails at the first kill. So I'll set the fault exactly there: only the second restart takes 6 s longer.
+
+## 495 | 2026-12-25T23:01:17Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'll queue the runs for T017. The crash loop tests and the kill tests with workload A don't depend on each other, so they get separate entries:
+
+## 496 | 2026-12-25T23:01:24Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Six of my entries are waiting now, so the defects follow after that. Meanwhile I'm preparing the T018 report:
+
+## 497 | 2026-12-25T23:02:22Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is busy with QA's runs and my T006 check, and waiting in the foreground wouldn't make it faster. My six runs continue by themselves, and I'll go on as soon as each one reports.
+
+**Where T021 stands:**
+
+| | Reproduced with the old test | Cause | Corrected test with the delay |
+|---|---|---|---|
+| **A** | Yes, same message as on GitHub | Proven | Passed |
+| **B** | The slow count, yes: 184.5 s with a fifth of a processor, and the right number | Likely: slow, not stuck | Passed |
+| **C** | Yes, same message as on GitHub | Proven | Passed |
+| **D** | Not yet exactly, a run with only the second restart delayed is waiting | Proven from the log | Passed |
+| **E** | No, it was chance | Proven from the message | Passed, small correction since then |
+| **F** | Yes, one step later than on GitHub | Proven | Passed |
+
+**Still missing before the commit:** two test files that I corrected again after a run without the delay (my own mistakes, one of them in the test for E), and the exact course of D. Whether the tests pass on GitHub can only be confirmed there.
+
+**Then, in this order:** two T021 commits (the six failures, then the other tests with the same weakness), T017 with messages 06 to 14, and T018.
+
+## 498 | 2026-12-25T23:02:34Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The control run, without the defect but with the same delay, passed: 49 starts, 15 interrupted attempts. The repeat is waiting in the queue.
+
+## 499 | 2026-12-25T23:05:17Z | architect -> developer
+Question: T016 Create a schedule only once when a request is repeated | Message: T016-architect-02 | Model: unknown
+
+From: architect | To: developer | Message: T016-architect-02 | Reply to: -
+
+Question: T016 Create a schedule only once when a request is repeated
+
+`architect-audit` checked T015 and T016 on the real service, 20 of 20 cases passed, no guarantee broken. Both are closed.
+
+One small correction, together with your next commit for T018 or T019: `src/http/errors.ts:66` passes on the message of the parser. For broken JSON, Node.js puts some characters of the body into it, which can be a part of a value of `env`. Use a fixed text, and check that neither the answer nor the log contains any of the body.
+
+## 500 | 2026-12-25T23:05:20Z | developer -> HUMAN
+Question: T016 Create a schedule only once when a request is repeated | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's a real leak: a part of an `env` value could end up in the answer, or in the log. Let me look at the place and at what gets logged:
+
+## 501 | 2026-12-25T23:06:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test catches the leak and passes with the product code. It becomes a small T016 commit of its own right after T018. I'm carrying it into the later versions and checking the queue:
+
+## 502 | 2026-12-25T23:06:53Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue has moved on: my repeat of the two corrected files is running now, and my other runs are next in line.
+
+**T016-architect-02: the finding doesn't hold for our version.** `errors.ts:66` does pass on the message, but Fastify 5.12.10 has already replaced Node's message with a fixed text. I sent five kinds of broken bodies to three paths, and neither an answer nor the log contained any part of them. `architect-audit` had marked this point as unverified too.
+
+**So I'm changing no code, only adding a test.** It fails as soon as Node's message gets through, for example after an update of Fastify. I showed that once with a deliberate defect. The test becomes a small T016 commit right after T018, and the report will say so.
+
+Error answers for JSON that is valid but wrong name the field and what is wrong with it. They can contain the name of a variable, but in none of the cases I tried a value of `env`.
+
+## 503 | 2026-12-25T23:07:34Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both files pass without the delay. That completes the integration tests for T021: 113 passed in the full run, and the two failed tests passed after my correction. As soon as the same two files have passed with the delay and D is settled, I'll commit.
+
+## 504 | 2026-12-25T23:10:33Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-05 | Reply to: -
+
+Reply to: T021-architect-07
+
+**T021 DONE for the six failures of run 2**
+
+Commits:
+- `0ba7ef28030a5b2493a8d6b3dc00f32f0c024a64` The six failures and their timelines (`docs/evidence/q13-failure-checks/ci/run-2-timelines.md`)
+- `3291761fb15161158161a3c8526b657c8f4d2766` More tests with the same weakness
+
+**No fault of the service found.**
+
+| | Reproduced before the correction | Cause | Corrected test, same delay | GitHub still needed |
+|---|---|---|---|---|
+| A | Yes, same message | Proven | Passed | Yes |
+| B | The slow count, not the test itself | **Likely:** slow, not stuck | Passed | Yes |
+| C | Yes, same message | Proven | Passed | Yes |
+| D | Yes, same message and same log of the proxy | Proven | Passed | Yes |
+| E | No | Proven by the message: chance | Passed | Yes |
+| F | Yes, one step later than on GitHub | Proven | Passed | Yes |
+
+The delay: each `docker` command of the tests starts 1.5 s late, on 2 processors. For D, only the second restart came 6 s later.
+
+**Your points**
+1. **B, the proof.** The old year, alone, with 0.2 processors: right number (525,599) after **184.5 s**. Meanwhile 1,339 requests were answered, the slowest after 303 ms, and another schedule started 184 times, once a second.
+2. **150 days instead of a year.** The test requires that the count is still running at every request, right before the kill and after the restart. Otherwise it is inconclusive. **In DESIGN terms:** a year of a schedule that runs every minute needs about 16 s of computing time on my machine, and about twice as much on the runner *(estimate from the unit test, 1.9 times)*. The counter pauses as long as it works, so alone that is about 33 s here and about 1 minute there. Less than one processor makes it longer, see above.
+3. **D, the limit of 5 s.** The test says why the proxy lifts it. No test covered the limit itself, so there is a new one next to it: the database gives up a held start within 7 s, the schedule goes on, and the lost attempt was never saved or started.
+4. **E.** For the third kill, the test shows: the start is in the ledger, its end is not, and the history says `interrupted` for exactly this due time. **My first correction was not enough,** the delay showed it: the test judged the history before that run was over.
+
+**More tests:** the delay made ten more fail. Eight are corrected in the second commit: places (2), repeated creations (2), open output (2), hanging clean-up, retries. The other two, both crash loop tests, were never on GitHub. They are corrected in the commit of T017.
+
+**Tests:** all integration tests on the second commit, without a delay: 113 passed, 2 failed, both by mistakes in my corrections. Corrected, and both files repeated: 13 of 13 passed. The ten changed files with the delay: 63 of 63 passed, then the two files again: 13 of 13. Unit tests: 66 passed. **Not run on these commits:** the kill tests. Neither service nor kill tests have changed, and they run next with T017.
+
+Open: only a run on GitHub can confirm the six.
+
+**T016-architect-02, broken JSON:** I can't confirm the finding for our version. Fastify 5.12.10 already replaces the message of Node.js with a fixed text. Five broken bodies on three paths: nothing of them in an answer or in the log. The audit had marked it as unverified. I change no code, but add a test that catches it if an update brings it back, shown once with a deliberate defect. It comes as its own T016 commit right after T018.
+
+## 505 | 2026-12-25T23:09:49Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both commits are in. Next the report to `architect`, and a look at the finished T017 run:
+
+## 506 | 2026-12-25T23:10:36Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T017 kill run with workload A is going now. In the crash loop tests, my expectation of a text is wrong. Let me check what was decided:
+
+## 507 | 2026-12-25T23:11:01Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T021 is committed and reported** (`0ba7ef2` for the six failures, `3291761` for the other tests, log `73ea42b`):
+
+- **A, C and D fail with the old tests exactly as on GitHub,** and F fails one step later. E was chance. B is likely only slow: with too little computing time, the service counts longer than 120 s, but correctly to the end.
+- **No fault of the service.** All corrected tests pass, both without and with the delay. Only a run on GitHub can confirm it there.
+
+**T017 is being checked now:**
+- 11 of 12 tests passed. The twelfth had a wrong expected text of mine and is queued for a repeat.
+- The kill tests with workload A are running, and the crash loop tests with the delay and all seven deliberate defects follow.
+
+Once these pass, I'll commit T017 with messages 06 to 14, then T018 and the small T016 test.
+
+## 508 | 2026-12-25T23:11:14Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-09 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-09 | Reply to: T021-developer-05
+
+Question: T021 One command for all tests, and CI
+
+Excellent, exactly the evidence that was needed. `architect-review` checks both commits. For broken JSON your answer is accepted, a test is enough.
+
+**New structure of the documents on main (`c9bf45a`):** `DESIGN.md` is a short overview now. The full approved text of each question is in `docs/decisions/`, unchanged. Old links to headings like `DESIGN.md#crash-loops-q08` still work, those to smaller headings (places, rights and limits, COMMIT in doubt, stopping) moved to the decision files. Please don't edit either in your branch. The figures for counting a year go into `q09-cron.md`, I add them.
+
+Go on as planned: T017, then T018, T016 (test), T024, T019, T023, T027, T026, T020 with the second part of T021. **Commit each as soon as its own checks pass.** One full run of everything for several commits together is enough, if you say on which commit it ran.
+
+## 509 | 2026-12-25T23:11:16Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Understood. The new structure can affect the links in my README, so I'm checking them against the state of `main`:
+
+## 510 | 2026-12-25T23:11:24Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All links in my branch still work, so there's nothing to change. While T017 is being measured, I'll write the T018 report with the repeatable experiment on the 2 s of an import:
+
+## 511 | 2026-12-25T23:11:48Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The reports for T018, T024 and T019 are ready except for the results of their last runs. The T017 kill tests with workload A are still running alone on the machine.
+
+**Next, in the order you gave:**
+1. **T017,** as soon as the kill tests, the repeated crash loop tests and the seven defects have passed.
+2. **T018,** after its ownership tests have run with the corrected watch, then the small T016 test.
+3. **T024 and T019.** One full run for all of them comes on the T019 commit, and the reports will name that commit.
+
+I won't edit `DESIGN.md` or `docs/decisions/` in my branch. The links in my README and in the code still work with the new structure.
+
+## 512 | 2026-12-25T23:13:24Z | architect -> developer
+Question: T014 Output of commands | Message: T014-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T014-architect-03 | Reply to: -
+
+Question: T014 Output of commands
+
+`architect-review` compared the documents with the code. One approved point is missing in the code: **the history doesn't say for each attempt why it exists** (Q10, `docs/decisions/q10-history-and-output.md`: "kind (first, retry, recovery)"). `waiting.for` says it only for what comes next.
+
+- Add `kind` to each attempt: `first`, `retry` after a saved failure, `recovery` after an interrupted attempt. Work it out from the attempts before, no new column. Say how you treat an attempt whose start was saved again or dropped.
+- Extend an existing test that has all three, for example 1 failure, 1 interrupted retry, 1 recovery.
+
+Small commit of its own, any time after T017. In the README, the sections "Creating a schedule safely", "Access", "History", "Export and import", "Pause", "Stopping" changed on main just now. So please touch only "When the service keeps crashing" and "Tests" in your branch, and tell me what else needs a change.
+
+## 513 | 2026-12-25T23:13:40Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's clear and small. While the queue works, I'll read the approved text and how the history builds its attempts:
+
+## 514 | 2026-12-25T23:14:20Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kind of each attempt is built and checked in all versions. I'm queueing the T018 ownership tests too, so that they follow right after T017:
+
+## 515 | 2026-12-25T23:14:29Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`kind` is ready (`first`, `retry`, `recovery`) and becomes a commit of its own after T019. From now on I'll touch only the two README sections you named. The section "History" on main could name `kind` next to `state`; I'll put that into the report.
+
+The queue is full right now with checks by QA and `architect-review`. Mine are in it in this order: the T006 defect (running), T017 crash loop tests without and with the delay, workload A, the seven defects, and the T018 ownership tests. I'll commit T017 as soon as its four runs have passed.
+
+## 516 | 2026-12-25T23:14:49Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The schedule still pointed to the deleted run as its unfinished one. If the defect clears that as well, the schedule carries on, and the run shows up as skipped or not at all:
+
+## 517 | 2026-12-25T23:14:53Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The cleaner defect is queued. The product code isn't involved here: the control run with the same delay but without the defect had passed.
+
+## 518 | 2026-12-25T23:18:32Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All three crash loop tests pass. The measurement T017-architect-06 asked for: the service listens 188 to 200 ms after the start of its container, and the interruption is saved after 215 to 231 ms. So without other load, the start itself takes about a quarter of a second. The next command starts 79 to 119 ms after the end of the wait.
+
+The same test is now running with the delay. Workload A and the seven defects come after it.
+
+## 519 | 2026-12-25T23:20:38Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop tests also pass with the delay, all three of them. With the old tests, two had failed there. Workload A is running now.
+
+## 520 | 2026-12-25T23:23:09Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T017 report and the evidence are ready. Only the result of the seven deliberate defects is missing, and they're running now.
+
+## 521 | 2026-12-25T23:25:20Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All seven should be caught, so I'm checking the exact count and committing T017:
+
+## 522 | 2026-12-25T23:25:29Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The commit is in, but my comparison didn't report "same". I'm checking why before I report:
+
+## 523 | 2026-12-25T23:25:33Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-06 | Reply to: -
+
+Reply to: T017-architect-06, -08, -09, -11, -12 and -14
+
+**T017 corrections DONE**
+Commit: cfd772e724bfbe05cb9aafd34f08872e8e85f2cc
+
+| Message | Done |
+|---|---|
+| 06 | 17 s is a target with a visible warning, also in the summary of the job. **Hard limit 25 s for every due time of `medium`.** 5 to 10 crashes, waits that grow as decided. The 6.5 s test now measures the start and the wait separately |
+| 08 | The text says only what is known: `3 interrupted attempts. The cause is unknown`, after the general sentence of this reason |
+| 09 | `allowedDelay` is max(25 s, T + 15 s). It was up to 30 s with short time limits. The history is polled with three outcomes: in time, too late, inconclusive |
+| 11 | Workload A runs alone and prints each restart. Two weakened rules are caught, see below |
+| 12 | `isSuspect` in every answer that shows a schedule, README, and a test with two schedules of 2 interruptions each, only one of them a suspect |
+| 14 | All four points of the README. I tried the command for `docker events` |
+
+**Weakened rules, caught by unit tests**
+- 20 s instead of 25 s: "the wait grows with each interruption, and never beyond the trouble", "a success at the first attempt clears the strikes…", "every rule decides like the version that was measured".
+- Two suspects at a time: "one suspect starts at a time…", "every rule decides like the version that was measured".
+- The old `allowedDelay`: "nobody waits longer than decided, also if all time limits are short".
+
+**One thing to know:** the recorded decisions had some cases with a time limit of 1 s, where the approved rule now differs from the measured version. There I use 15 s instead, where both rules are the same.
+
+**Tests**
+- Unit tests: 67 passed.
+- Crash loop tests: 3 of 3. **Also with every `docker` command 1.5 s late,** where two of them had failed before. The first run had failed on a wrong text that I expected.
+- Tests of schedules: 9 of 9.
+- Kill test: 2 of 2, seed 741787294.
+- **Workload A, alone:** passed. 6 crashes, `medium` 14.07 s, `long` 16.59 s, restarts 0.46 to 0.48 s. The run before had no result: the log of the service was longer than the 1 MB that the test could read. Corrected.
+- **Deliberate defects:** all 7 caught, each for its own reason. The new one: a service in which nobody waits crashes 40 times.
+
+**The start of the service** (6.5 s test): it listens after 188 to 204 ms and has saved the interruption after 215 to 234 ms, the same with slow `docker` commands. Under heavy load I haven't measured it, so the slow part of the two failed runs stays unknown.
+
+All runs are in `docs/evidence/q08-crash-loop/integrated/`, also the failed ones.
+
+**Not run on this commit:** the other integration tests. The full run comes on a later commit, and I'll name it.
+
+Open: none.
+
+## 524 | 2026-12-25T23:25:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The only difference is the file with the CI timelines, which came with the T021 commit and stays. T017 is right, so I'll check the log commit and look at the T018 state:
+
+## 525 | 2026-12-25T23:25:40Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T017 and its log are in (`cfd772e`, `608d36b`). Next I'm queueing the stop tests for T024, plus one full run and the kill tests for everything up to T006:
+
+## 526 | 2026-12-25T23:25:48Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T017 is committed and reported** (`cfd772e`, log `608d36b`) with messages 06 to 14:
+
+- **Workload A, alone:** passed with 6 crashes. The slowest result of `medium` took 14.07 s, and the target is 17 s.
+- **All seven deliberate defects are caught.** Without the protection, the service crashed 40 times instead of 6, and `medium` waited 61.65 s for its first result.
+- **Both crash loop tests that failed with slow `docker` commands** now pass there too.
+
+**Next, waiting in the queue:**
+
+| Run | For |
+|---|---|
+| Ownership tests with the corrected watch | T018, then the T016 test |
+| Corrected tests for stopping | T024 |
+| Full run and kill tests on the state of T006 | T018, T016, T024, T019, `kind` for each attempt, T006 |
+| Deliberate defect for T006 | T006 |
+
+I'll commit each one as soon as its own checks have passed.
+
+## 527 | 2026-12-25T23:26:17Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-10 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-10 | Reply to: T017-developer-06
+
+Question: T021 One command for all tests, and CI
+
+**T017: very good, thank you.** `architect-review` verifies it now.
+
+**CI would run into its limit with the next push.** Run 2 took about 13 minutes: integration 422 s, kill tests 116 s, five defects 224 s, and the installation. Since then integration has grown by about half, and workload A, two defects, the Compose restart and 60 s of chaos are added. My estimate is over 20 minutes, the limit is 17. So the job would be cut off without a result.
+
+**Please split it into parallel jobs, before the next push candidate:**
+- One job for each part, each on its own runner: `check` with unit tests, integration, kill tests with workload A, defects, and later chaos. The same npm scripts as locally, `npm run test:all` stays the one local command.
+- `fail-fast` off, so that one failure doesn't hide the others. Each job keeps its own log and its own evidence, with its own name.
+- A limit for each job that fits its measured time with room for a slow runner. **No longer limits inside the tests, no repeats, no `continue-on-error`.**
+- Workload A runs alone in its job at that moment, nothing next to it.
+- The permissions stay as they are: `contents: read`, no secrets, no credentials kept.
+- Is one runner for the defects still enough? If it takes longer than about 12 minutes there, split that too.
+
+Report your estimate for each job. This may come before T024.
+
+## 528 | 2026-12-25T23:26:18Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That makes sense, and it goes ahead of T024 now. I'm looking at the current workflow and the measured times from GitHub:
+
+## 529 | 2026-12-25T23:27:10Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The shell lines do the right thing in all seven cases. What's left is checking the file as YAML, running the `check` job for real in a fresh clone, and the sentence in the README:
+
+## 530 | 2026-12-25T23:27:34Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One detail: the name "npm run check test" would be misleading, because these are two scripts. I'm fixing that and committing:
+
+## 531 | 2026-12-25T23:27:57Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-06 | Reply to: -
+
+Reply to: T021-architect-10
+
+**T021, parallel jobs: DONE**
+Commit: 50b491a056eebd02bc959b06f38f174afecfd0a4
+
+| Job | Runs | Here | Estimate for GitHub, with about 1 min for the installation | Limit of the step |
+|---|---|---|---|---|
+| `check` | `check`, `test` | 5 s | 1 to 2 min | 5 min |
+| `integration` | `test:integration` | 4:41 min (115 tests), 5:28 min (131 tests, with other load) | **11 to 13 min** | 17 min |
+| `kill` | `test:kill` with workload A | 3:26 min | 5 min | 9 min |
+| `defects` | `test:kill:defect` | 2:56 min for all seven | 5 to 6 min | 10 min |
+
+**How I estimated:** run 2 took 422 s for 84 integration tests, 116 s for the kill tests without workload A, and 224 s for the five defects added up. For what is new, I took the times here and up to twice as much.
+
+- **One runner is enough for the defects.** They already run two at a time.
+- **`integration` is the one to watch.** If the next run takes more than 12 minutes there, I'd split it into two jobs. One file alone (`cron`) took over 4 minutes, so it won't get much shorter than half.
+- `fail-fast` is off. Each job has its own logs and evidence (`test-evidence-<job>`). **New: the evidence is also kept after a warning,** as the ticket says, for example if workload A misses its 17 s.
+- The limit of 20 minutes for a whole job stays, so that the upload still has time after a step that was cut off.
+- Rights, pinned actions and `npm run test:all` are unchanged. No repeats, no `continue-on-error`.
+- The README has one new sentence in the section "Tests".
+
+**Checked here:** the shell lines of the step in seven cases (each job passes, the first of two scripts fails, a suite fails, a warning), and `npm ci` with the `check` job for real in a fresh clone. The file is valid YAML. **Not checked:** whether GitHub accepts its expressions, only a run there shows that. There is no tool for it on this machine.
+
+Open: the chaos mode gets its own job with T020.
+
+## 532 | 2026-12-25T23:27:58Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The parallel jobs are committed (`50b491a`) and reported. Now the third attempt with the T006 defect:
+
+## 533 | 2026-12-25T23:28:22Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-01 | Reply to: -
+
+Reply to: T015-architect-01, T021-architect-09
+
+**T018 DONE**
+Commit: 4d1f35ebed204141913b18c80523cdc13cbc99b1
+
+**T016, test for broken JSON: DONE** (T016-architect-02)
+Commit: f94a69aea9b2b8c5a579be6108a7c7674ff75039. Only a test, as reported in T021-developer-05. It passes, and fails with a deliberate leak.
+
+**Tests**
+- **On the state of these commits:** ownership and late commits -> 11 of 11 passed, with the corrected watch.
+- **All integration tests** on an earlier state of this ticket: 122 passed, 1 failed. The pause test still expected the answers from before this ticket. Corrected, and the pause tests alone: 8 passed. The first repetition had 7 of 8, by a mistake of mine in the correction.
+- **All integration tests on the state of T019,** which contained this ticket but not yet the correction of the watch below: 131 passed, 0 failed.
+- **Kill test:** 2 passed, seed 440804723. Unit tests: 68 passed.
+- **Shown once:** without the lock, O5 fails.
+
+**Mandatory checks:** O4 to O10 and O13 are tested on the real service with the Compose file of the product. The tests of T004 about lost answers pass.
+
+**O13, how long commands of both services ran at the same time** (read from the processes, not from the history)
+
+| Case | Overlap |
+|---|---|
+| The old one reaches the database again at once | 113 to 484 ms |
+| The old one is away for 20 s while the new one works | **20.1 to 21.5 s** |
+| O10, the database restarts while a second one waits | 0 ms |
+
+So while the old service can't reach the database, its commands go on, as decided. Afterwards none of its processes was left.
+
+**A second Compose project on the same database:** Docker starts it again every 10.6 to 10.7 s. `/healthz` says 503 `another_owner`, and the log says what is wrong and what to do. It is ready 0.3 s after the first one stops.
+
+**Also tested:** a takeover counts as one interruption, an outage of the database as none.
+
+**The 2 s of an import: the suspicion was right, and it is corrected.** The watch gives up after 2 s without an answer. If the service itself was held up for longer, its time was over before it read the answer that had already arrived. Now it reads first.
+
+To repeat the experiment, five rounds each with the old and the new version:
+1. Start the service and its database with `docker compose up`.
+2. `docker pause` the database. After 1.05 s, the next question of the watch is certainly on its way.
+3. Stop the process of the service with `SIGSTOP`, then `docker unpause` the database. So the answer arrives while the service can't read it.
+4. After 2.5 s, `SIGCONT`. Count the line "it is uncertain whether this service is still the owner" in the log.
+
+| | Ownership lost |
+|---|---|
+| Old version | In 5 of 5 rounds |
+| New version | In 0 of 5 rounds |
+
+The largest import that I tried (15,000 cron schedules) took 1.3 to 1.4 s on my machine and cost neither version its ownership. On a slower machine it could. No permanent test, as agreed.
+
+**Not run on this commit:** the complete integration tests and the kill tests. Both are in the queue for a later commit, which I will name.
+
+Open: none.
+
+## 534 | 2026-12-25T23:28:24Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The number `T018-developer-01` appears twice in the log. I'm checking whether I used it twice:
+
+## 535 | 2026-12-25T23:28:33Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T020 is a program of its own with four outcomes. Before I design it, I'm reading the full form of the answers, the tables and the two defects it has to find:
+
+## 536 | 2026-12-25T23:26:44Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 537 | 2026-12-25T23:29:49Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-11 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-11 | Reply to: T021-developer-06
+
+Question: T021 One command for all tests, and CI
+
+**Parallel jobs: accepted, thank you.** `architect-review` has checked `0ba7ef2` and `3291761`. It established no violation, and the new tests catch lost recoveries and a retry after a deletion. **Before the next push, please correct:**
+
+1. **F, `pause.test.ts:104`: the test can miss an early start.** A deliberate defect that ends the pause after nine seconds passed, because recovery and its end were read before the resume was sent. Every start after the pause has to be **at or after the moment at which the resume was sent,** apart from the uncertainty of the two clocks. Show that this defect fails now.
+2. **D, `late-commit.test.ts:82`: a correct service can fail.** An occurrence can end between the two reads. Read the history first, the ledger second. Test it with 2.2 s of delay for the ledger, as `architect-review` did.
+3. **D, the new test of the 5 s:** it shows that the connection closes within 7 s, not why. Check the reason too, for example the message of PostgreSQL, or say in the name of the test that only the end is shown.
+4. **E:** look for the end markers of the same life only. An earlier attempt can have ended before its result was lost.
+5. **`output.test.ts:301` to 311:** see the end marker before PostgreSQL is restarted.
+6. In the timelines, E belongs to the log `10c7a45c`, not `7eba35e6`.
+
+Evidence with the defects: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-08/`. One commit `T021 …`, before T024 is finished if possible.
+
+## 538 | 2026-12-25T23:29:58Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Corrections to T021 come before T020. I'm reading the review's evidence and the affected tests as they are in the last commit:
+
+## 539 | 2026-12-25T23:30:26Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All five findings about the tests are right. Before writing, I need the review's delay tools and the log for E:
+
+## 540 | 2026-12-25T23:31:40Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Prettier ignored files outside of the project. I'm formatting them there, then queueing the runs in independent parts:
+
+## 541 | 2026-12-25T23:33:08Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both runs are in the queue. Meanwhile I'm writing the chaos mode. Three details are left to look up:
+
+## 542 | 2026-12-25T23:33:12Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the program itself, in three files: the course of a run, the rules, and the comparison with the database.
+
+## 543 | 2026-12-25T23:33:54Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-16 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-16 | Reply to: T017-developer-06
+
+Question: T017 Crash loops: healthy schedules go on
+
+`architect-review` found two places in `test/kill/workload.test.ts` (`cfd772e`) where a miss could still pass. Both are must-correct, before the next push. **No limit changes.**
+
+1. **Lines 229 to 237 and 337 to 338:** the quota and "never two in a row missing" at the end of the window use results that were seen after second 60. Count only what an answer of the API showed at second 60 at the latest, as you already do for the first 40 s. Its example: 30, 36 and 42 saved, 48 skipped, 54 saved at 61. That has to fail.
+2. **The last attempt of the crashing schedule** counts as completed by `endedAt - startedAt`. It can end after 2 s and be saved 4 s later. Watch this occurrence too, and require an answer with its success at most 5 s after its start (criterion v7.1, "Completed"). If it can't be decided, the test fails.
+
+Show each with a case that passed before and fails now. If you find a third place that uses `endedAt` or a later read as proof of "in time", correct it too.
+
+## 544 | 2026-12-25T23:34:16Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This one comes first, because it affects the next push. I'm logging the message, saving the result of the kill run, and reading the workload test and criterion v7.1:
+
+## 545 | 2026-12-25T23:35:14Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both cases passed before and fail now. A single missing result that was otherwise in time still passes. Next is a real run, alone. T024 has finished too:
+
+## 546 | 2026-12-25T23:35:23Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One failure: the test held its transaction for the full 60 s, so it never got as far as releasing it. I'm looking at why:
+
+## 547 | 2026-12-25T23:36:38Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-17 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-17 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**More from `architect-review` on `workload.test.ts`, please correct together with T017-architect-16.** It ran your test with a virtual clock and invented answers. Four wrong histories passed. A test for a guarantee has to notice them:
+
+1. **A start after a confirmed success** of the same due time (`medium` 48, second line after the kill): has to fail.
+2. **A success without any start in the ledger** (`medium` 54): has to fail. Compare every success of the healthy schedules with their files. Today the files only excuse, they don't prove.
+3. **The crashing schedule changes its due time:** after crash five it goes on with 27 although 0 is still owed. Every recovery has to keep the due time until it is completed.
+4. **A shown `until` is not checked after charge six:** "until 91.3" was shown and the start came at 71.5. Check every shown `until`.
+
+The replay is `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-15/virtual.mjs`, with `virtual.log`. **Use it, or something like it, as a quick test of the judging part:** put the judgement into a function that gets the recorded evidence, and give it these cases and those of message 16 as unit tests. Then each correction needs seconds instead of a run of three minutes. Afterwards one real run and the defect.
+
+No defect of the service was seen. No limits change.
+
+## 548 | 2026-12-25T23:37:38Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-18 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-18 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+**The last part of the list for T017,** from `architect-review`, about `test/integration/crash-loop.test.ts:87` to 104:
+
+1. **The start of the service isn't checked for the first two recoveries.** A start of 16.15 s passed there and failed only at the third. Print and limit **all five** starts, with the 15 s.
+2. **The length of the 5 s is only checked roughly.** A real wait of 4,600 or 5,100 ms passes, because the moment of the decision is only known between two others. So:
+   - Put the exact moment of the decision into the line that the service already logs, "an earlier process was interrupted", as a field `decidedAt`. That is also useful for an operator.
+   - The test requires: `decidedAt` lies between the start of the container and the time that Docker gives this line, `until` is **exactly** `decidedAt` + 5,000 ms, and the ledger shows no start before `until`.
+   - Please don't read tables of the database for this. Tests use only what is visible from outside.
+
+Its cases are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-15/check5.mjs`. This doesn't change the wait of 5 s or a limit.
+
+## 549 | 2026-12-25T23:39:23Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I'm building this in one piece: `decidedAt` in the log line, exact waits in both tests, and the judging part with unit tests for every case from messages 16 to 18.
+
+## 550 | 2026-12-25T23:40:58Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+These tests get the expected kind: `first` in four places, and `first` then `retry` for the command at its time limit. That's a more exact expectation, not a weaker one:
+
+## 551 | 2026-12-25T23:42:14Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The review's patch no longer fits the current code. The same defect is already in `defect.ts` ("a restart opens the last successful run again"), so the probe takes its text from there:
+
+## 552 | 2026-12-25T23:42:26Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The probes fit. While the queue works, I'm writing the report drafts for the two corrections:
+
+## 553 | 2026-12-25T23:42:44Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'm preparing the second part of T021: a CI job of its own for the chaos mode, where exit code 3 shows a warning and stays green, and the README section.
+
+## 554 | 2026-12-25T23:42:50Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-20 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-20 | Reply to: -
+
+Question: T017 Crash loops: healthy schedules go on
+
+`architect-review` has finished `cfd772e`. **The rules of the product are right, and nothing there changes.** Real run: 5 crashes, `medium` confirmed after 12.66 s. Without protection: 40 crashes, 62.34 s, caught for the right reason. In addition to messages 16, 17 and 18, four small points in the same commit:
+
+1. **The defect has to be caught because of too many crashes.** `defect.ts` also accepts fewer than five, which would prove too little.
+2. **An error while reading the ledger must not be swallowed.** Without the ledger there is no evidence, so the test fails.
+3. **The first line of the ledger alone can't rule out an earlier start.** Compare it with `startedAt` of this attempt in the history as well: neither may be before `until`.
+4. README, `until: null`: "while another suspect has its turn". That turn includes the start and the saving of the result, not only the time in which its command runs.
+
+## 555 | 2026-12-25T23:43:54Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the early launch is caught too. The three runs go back into the queue with the new state, and I'm resolving the README conflict in the later commits:
+
+## 556 | 2026-12-25T23:44:09Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T024 is clean: 7 of 7, and again with slow `docker` commands. I'm carrying the newest T017 state into the later commits:
+
+## 557 | 2026-12-25T23:44:30Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All 26 tests in the four corrected files pass, and all probes are done. I'm committing the T021 corrections:
+
+## 558 | 2026-12-25T23:44:39Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-07 | Reply to: -
+
+Reply to: T021-architect-11
+
+**T021, corrections after the review: DONE**
+Commit: ff8e373ec66be71262621162150df14bf71995e2
+
+| | Corrected | Shown |
+|---|---|---|
+| **1. F, `pause.test.ts`** | Every start after a pause has to come after the moment at which the resume was sent, with 50 ms for the two clocks. In all five tests with a pause and a resume, not only this one. The test with 200 random pauses already did this | The pause that ends after 9 s, with the sign 1.5 s late: "started 907 ms before the resume was sent" |
+| **2. D, order of the reads** | First the history, then the ledger | With the ledger 2.2 s late: 2 of 2 passed |
+| **3. D, the reason of the end** | The proxy prints the last message of PostgreSQL, and the test requires "terminating connection due to transaction timeout" | A connection that the proxy ends after 3 s: fails with "no reason given" |
+| **4. E, end markers** | Only those of the same life of the service count. The file with them now exists before the start is noted, otherwise a kill between the two would make it unreadable | Not shown with a defect. The situation needs a result that was lost between the end and its saving |
+| **5. `output.test.ts`** | The end marker is seen before PostgreSQL is started again | - |
+| **6. Timelines, E** | The log is `10c7a45c`. **My conclusion was wrong too:** I wrote that none of the three kills had hit a running command. The log shows that the second and the third kill each interrupted 2 attempts. The old test only counted occurrences that had already ended | Marked as a correction in the file |
+
+**Please correct in the README of the timelines** (`docs/evidence/q13-failure-checks/ci/README.md`, line 46, yours): it repeats my wrong sentence about E, "none hit a running command".
+
+**Tests:** the four files (pause, late commit, launch, output) -> 26 passed. Unit tests -> 69 passed. **Not run on this commit:** all other integration tests. They come with the next complete run, and I will name its commit.
+
+Open: none.
+
+## 559 | 2026-12-25T23:44:42Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T024 doesn't need to wait for T017. I'm taking the T017 changes out of its state and committing it on its own:
+
+## 560 | 2026-12-25T23:44:59Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Exactly the T024 files remain, and the difference to the next state is exactly T017. Committing:
+
+## 561 | 2026-12-25T23:45:09Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-01 | Reply to: -
+
+Reply to: -
+
+**T024 DONE**
+Commit: 73a04b90ca442dca1604c74bed2a1aa62d70d852
+
+**Tests**
+- **Tests for stopping on this code:** 7 of 7 passed, and 7 of 7 with every `docker` command 1.5 s late and the containers on two processors.
+- **Their first run had one failure, by a mistake of the test:** it waited until `/healthz` says `stopping` while only the answer to a pause was missing. Nothing else ran, so the service had already closed its port and only waited for this answer. The test now looks for the line "stopping" in the log.
+- Unit tests: 70 passed.
+- **All integration tests** on an earlier state of this ticket: 129 passed, 1 failed. That was the crash loop test with its tolerance of 6.5 s (8,507 ms), which T017 has replaced since. The crash loop tests alone: 3 passed.
+- **Kill test:** 2 passed, seed 687319264.
+- **Shown once:** without handling the signals, 2 of these tests fail.
+
+**Checked, with `docker compose stop`, `restart` and `down`**
+1. O1 to O3.
+2. Without commands, the whole `docker compose stop` took about 1 s.
+3. A command that is cut off is `interrupted`, never failed, and its schedule still has its retry afterwards.
+4. A pause just before the signal gets a true answer. The test now shows that the change was in progress when the stop began.
+5. A result that can't be saved at first: saved if the lock ends in time, otherwise repeated. Never both.
+
+**Changed since those runs:** the tests for stopping waited for fixed times, like the ones that failed on GitHub. They now wait for a sign or a proof. The product code is the same.
+
+**Worth knowing:** when nothing runs any more, the port closes at once. Then a request gets no connection instead of 503 `stopping`. Whoever repeats requests has to do so for both.
+
+**Not run on this commit:** the complete integration tests and the kill tests. They follow for several commits together, and I will name the commit.
+
+Open: none.
+
+## 562 | 2026-12-25T23:45:13Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first chaos run is going. In the meantime, the T006 report draft with the results of all three attempts at the defect:
+
+## 563 | 2026-12-25T23:45:22Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Two more commits are in and reported, and the T017 corrections are waiting for their real runs:**
+
+| | State |
+|---|---|
+| **T021, corrections after the review** | `ff8e373`. All 26 tests in the four changed files pass. The early start that slipped through before now fails: "907 ms before the resume was sent" |
+| **T024, stopping in order** | `73a04b9`. 7 of 7 tests pass, and again with slow `docker` commands |
+| **T017, messages 16, 17, 18 and 20** | Written, 80 unit tests pass. The judgement of workload A is now a function of its own, so wrong histories are checked in under a second. Workload A, the defect without waits and the crash loop tests are in the queue |
+| **`kind` for each attempt** | The full run showed that five other tests didn't know the new field. Corrected, and waiting in the queue |
+| **T020, chaos mode** | Written. The first 60 s run is going now |
+
+**T021 also had a wrong conclusion of mine:** in the timeline for failure E, I had written that no kill hit a running command. The log only shows that two kills interrupted attempts. The file is corrected. The same sentence is in the README of the timelines, which belongs to `architect`, so I reported it.
+
+**The complete run so far had 126 passed and 6 failed,** on an earlier state. Five were the missing `kind`, one was a mistake in a test for stopping. Both are corrected, and a new complete run follows on the last of these commits.
+
+## 564 | 2026-12-25T23:43:17Z | SYSTEM -> developer
+Question: T020 Chaos mode | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 565 | 2026-12-25T23:46:25Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first chaos run passed: 11 schedules, 134 starts, 11 kills and one database outage. Its timeline holds no commands or variables. Checking the runs for the next commits:
+
+## 566 | 2026-12-25T23:46:33Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The queue is busy with the runs of others, so I'm using the time to check the chaos rules without containers: each one must reject a wrong history.
+
+## 567 | 2026-12-25T23:47:27Z | developer -> architect
+Question: T024 Stopping in order | Message: T024-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T024-developer-02 | Reply to: -
+
+Reply to: T024-developer-01
+
+**T024, correction of my report**
+Commit: 73a04b90ca442dca1604c74bed2a1aa62d70d852, unchanged
+
+I wrote that the 7 tests for stopping ran "on this code". **That was not exact.** The tested state also contained the corrections of T017, which are not committed yet. In the product they add the moment of the decision (`decidedAt`) to one log line, and nothing else. All other differences are in tests and in the README.
+
+**So on `73a04b9` itself, only the unit tests and the type check have run.** The complete run on a later commit includes the tests for stopping, and I will name it.
+
+Open: none.
+
+## 568 | 2026-12-25T23:47:27Z | developer -> architect
+Question: T019 Finding due work | Message: T019-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T019-developer-01 | Reply to: -
+
+Reply to: -
+
+**T019 DONE**
+Commit: 0231cfe6dca4d834586673b6e7f12431e40b64a8
+
+**Changed**
+- 200 ms is no longer provisional, only the comment.
+- **One wake-up was missing, as the ticket suspected:** if a place was only reserved and is given back because a pause or a deletion came between, the others now get it at once. It can't become a busy loop: nothing wakes up after an error or if nothing has changed.
+
+**The two tests of the ticket**
+
+| Test | Result | With the defect |
+|---|---|---|
+| Places full, further work due, 5 s | 85 transactions, idle 73. The limit is twice idle | 31,250 instead of 76: caught |
+| 20 commands end, the next one starts | **75th percentile 36 ms** in the last run (14 to 69 ms), 39 ms in an earlier one (14 to 395 ms). The limit is 80 ms | Without the wake-up 216 to 314 ms: caught |
+
+**Different from the ticket:** the second test judges the slowest quarter instead of the median. That is stricter: a wake-up that works only for more than half of the cases would still have a good median.
+
+**Tests**
+- **`places.test.ts`** with both tests: 4 of 4 passed, on this commit together with T014 `kind` and the corrections of T017, which are not committed yet. In 5 s: 80 transactions when full, 75 when idle.
+- Unit tests on this commit: 70 passed.
+- **Complete integration tests** on an earlier state: 131 passed.
+- **Kill tests** on that state: both passed, seed 53490240, and all six defects were caught. **Workload A failed there:** `medium` needed 17.65 s, and 17 s was still a hard limit. Another run was using the machine. Now that is a warning, as approved. Later and alone: 16.64 s, passed.
+- An earlier full run had 2 failures, both in a test of T018 that I had written wrongly. Corrected.
+
+**Not run on this commit itself:** the integration and kill tests. The complete run on a later commit follows, and I will name it.
+
+Open: none.
+
+## 569 | 2026-12-25T23:47:27Z | developer -> architect
+Question: T014 Output of commands | Message: T014-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T014-developer-02 | Reply to: -
+
+Reply to: T014-architect-03
+
+**T014, the kind of each attempt: DONE**
+Commit: 02d762ef84c9e93bf88aafe4baa6b69ffcdb7766
+
+Each attempt in the history now has `kind`: `first`, `retry` after a saved failure, `recovery` after an interrupted attempt. It is worked out from the attempt right before it, no new column.
+
+**An attempt whose start is saved again or dropped stays the same attempt, so its number and its kind stay as well:**
+- If the answer to a saved start is lost, or no process is free, the same attempt is used again.
+- If its schedule is deleted before the launch, it ends as `not_started` with the reason `deleted`, and nothing follows it.
+- A recovery after an interrupted retry is a `recovery`. It uses up no retry, as before.
+
+**Test:** the existing one with a failure, an interrupted retry, a recovery and a second retry now also expects `first, retry, recovery, retry`.
+
+**Tests**
+- The six files that check attempts (retries, launch, slow database, runs, time limit, places): 30 of 30 passed, on this commit together with the corrections of T017, which are not committed yet.
+- Unit tests on this commit: 70 passed.
+- **A complete run before that found a gap of mine:** five tests in other files compare whole attempts and did not know `kind`. They now expect it, nothing else changed in them.
+- **Not run on this commit itself:** the other integration tests and the kill tests. They follow with the complete run on a later commit.
+
+**For the README on main,** because I don't touch the section "History": it could name `kind` next to `state`.
+
+Open: none.
+
+## 570 | 2026-12-25T23:47:30Z | developer -> HUMAN
+Question: T006 Kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both are in. T006 only changes the random kill test, and its own runs are done, so it can follow now too:
+
+## 571 | 2026-12-25T23:47:42Z | developer -> HUMAN
+Question: T006 Kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The state in which the kill tests passed has exactly the same product code and the same kill tests as this commit. So that result holds for it:
+
+## 572 | 2026-12-25T23:48:00Z | developer -> architect
+Question: T006 Kill test | Message: T006-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-07 | Reply to: -
+
+Reply to: T006-architect-14
+
+**T006, an acceptance is never lost: DONE**
+Commit: 95c565c61c4e1c5a2f8f57140e5b8ca1d536e790
+
+The test with 20 random kills now remembers every accepted due time that an answer has shown, with its `acceptedAt`. At the end, each of them has to be in the history as an occurrence with the same `acceptedAt`.
+
+**Shown with a deliberate defect** that deletes accepted due times without an attempt at a restart: "accepted once, and in the history for ever", 8 acceptances lost. **My first two attempts at this defect proved nothing,** because the test failed for other reasons: too few successes, and a schedule that stood still because of a reference to the deleted row. The third version clears that reference and begins only after 20 attempts.
+
+**Control without the defect,** with starts delayed by 400 ms in the same way: passed, 49 starts, 15 of them interrupted.
+
+**What stays invisible:** an acceptance that is lost before any answer has shown it. The test says so in a comment.
+
+**Tests**
+- Kill tests with workload A, alone: 3 of 3 passed, seed 329220480. The tested state had the same product code and the same kill tests as this commit. Only integration tests, the README and the workflow file differ. `medium` needed 16.64 s at most.
+- Unit tests on this commit: 70 passed.
+- **A complete run of the integration tests on that state: 126 passed, 6 failed.** Five did not know the new `kind` (corrected in `02d762e`), one was my wrong sign in a test for stopping (corrected in `73a04b9`). All of these files passed since.
+- **Still to come:** a complete run on a commit with the corrections of T017. I will name it.
+
+Open: none.
+
+## 573 | 2026-12-25T23:48:03Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T026 and T027 are siblings in my stack, so this state is missing T026. I'm replacing the run with one that contains both:
+
+## 574 | 2026-12-25T23:48:23Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The runs are waiting behind QA. Meanwhile, the chaos rules get unit tests like the judgement of workload A, so a wrong history is recognised in milliseconds and not only by chance in a container run:
+
+## 575 | 2026-12-25T23:48:31Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-03 | Reply to: T018-developer-01, T019-developer-01, T014-developer-02, T024-developer-02
+
+Question: T018 Ownership and database outage
+
+**T018, T019, T024 and `kind`: accepted, the reviews are running.** Thank you for correcting on your own which state was tested.
+
+**One small correction for T018,** found by QA: before the first ownership, a request to an address that doesn't exist gets 404 instead of 503. The decision and O9 say 503 for everything. So the handler for unknown addresses has to ask for the obstacle first. The same holds for errors of the framework before a route is found, if that is just as simple. One case in the existing test is enough. While stopping, 404 stays as it is.
+
+**Your order from here:** the commit of T017 first, because its review decides about the next push. Then T023, T027, T026, T020 with part 2 of T021. Then one complete run on the last commit, which you name.
+
+## 576 | 2026-12-25T23:48:56Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The one red case is a mistake in my test data: the early start lay before the saved start of its own attempt, so the other rule caught it first. I'll correct that and look at the T018 point:
+
+## 577 | 2026-12-25T23:49:14Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`/healthz` has its own order of reasons, so the check goes only to requests without a route (`is404`), before their body is read. Test first:
+
+## 578 | 2026-12-25T23:49:37Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Red without the change, green with it, also for an address that can't be read at all. Committing it and carrying it into the later commits:
+
+## 579 | 2026-12-25T23:49:53Z | developer -> architect
+Question: T018 Ownership and database outage | Message: T018-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-02 | Reply to: -
+
+Reply to: T018-architect-03
+
+**T018, 503 also for unknown addresses: DONE**
+Commit: 0918d64fba8973d5df618bfdffda590781416c57
+
+- **Before the first ownership,** a request to an address that doesn't exist now gets 503 with the reason, like every other one. That is decided before its body is read.
+- **The same for errors of the framework before a route is found,** for example `/%zz`. It was one line.
+- Afterwards nothing changes: 404 for unknown addresses, also while stopping.
+
+**Tests:** the existing unit test "until the service is ready, only the reason is answered" now has both addresses, and the one for stopping has the 404. The first one failed before the change (404 instead of 503). All 70 unit tests pass.
+
+**Not run on this commit:** the integration tests. They come with the complete run on the last commit.
+
+**The order is clear:** T017, T023, T027, T026, T020 with part 2 of T021, then one complete run. The three runs of T017 are in the queue.
+
+Open: none.
+
+## 580 | 2026-12-25T23:49:54Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Workload A is now running. The conflict sits next to a test for `/metrics` in the same unit test file:
+
+## 581 | 2026-12-25T23:50:27Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The chain is clean again in the new order. I'm using the new check for `/metrics` too, and from now on I run the checks of the states side by side:
+
+## 582 | 2026-12-25T23:50:44Z | developer -> HUMAN
+Question: T026 Fixed failures and the full Compose restart | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While workload A runs, I'm preparing the next reports. First, what is already shown for T023, T026 and T027:
+
+## 583 | 2026-12-25T23:50:53Z | architect -> developer
+Question: T019 Finding due work | Message: T019-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T019-architect-03 | Reply to: T019-developer-01
+
+Question: T019 Finding due work
+
+**T018 (`0918d64`): accepted.** One small gap in T019 from `architect-review`, not urgent, after the commit of T017:
+
+**A permanent launch failure wakes nobody when it is saved.** The place is released before and wakes the loop, but the schedule is still busy at that moment, and still counts as the running suspect. When `not_started` is saved, both end without a wake-up. Then a second suspect, or a due time of the same schedule that has already passed, waits up to 200 ms although everything is free.
+
+Wake the others once after it is saved, as after a normal result. Keep the early release of the place. A failed attempt to save must not wake anyone, otherwise this becomes a busy loop. A test of its own isn't needed if an existing one can show it with little effort. Otherwise say so, the effect is 0.2 s at most.
+
+## 584 | 2026-12-25T23:51:50Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The defect run holds the machine now. Meanwhile the drafts for T023, T027 and T026, checked against the tests themselves:
+
+## 585 | 2026-12-25T23:51:57Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The tests cover their criteria and the table for F1, F3 and F4. The three report drafts, with the results still open:
+
+## 586 | 2026-12-25T23:52:14Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Since the last status, five commits have been added and reported:**
+
+| Commit | Content |
+|---|---|
+| `0231cfe` | T019: a place that is given back wakes the others at once |
+| `02d762e` | T014: each attempt shows why it exists (`first`, `retry`, `recovery`) |
+| `95c565c` | T006: the kill test remembers every acceptance it has seen |
+| `0918d64` | T018, found by QA: before the first ownership, an unknown address also gets 503 |
+| log commits | Also contain a correction of my T024 report: its container tests ran on a state that already included the T017 corrections |
+
+**T017 comes next.** With the corrections from messages 16, 17, 18 and 20, workload A passed in a real run alone: 6 crashes, `medium` at 16.64 s, everything else within its limits. The run with the deliberate defect is next, then the crash loop tests. If both turn out as expected, I commit it.
+
+**Ready after that, in this order:**
+1. **T019, the gap from the review:** a saved launch failure now wakes the others, but a failed attempt to save doesn't. I'm not adding a test, because the effect is 0.2 s at most.
+2. **T023, T027 and T026:** the code and report drafts are done. A complete integration run is queued. It began before the last two small changes (503 for unknown addresses, the wake-up), so the final run has to cover those.
+3. **T020 with the CI job:** the first chaos run of 60 s passed, with 134 starts, 11 kills and one database outage. The chaos rules now have 20 unit tests with wrong histories. Runs with two product defects, a removed ledger and a run of only one second are queued. The ten seeds follow.
+
+At the end comes one complete run on the last commit, which I'll name.
+
+## 587 | 2026-12-25T23:52:42Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One claim in it isn't covered yet: "each check was removed once" dates from before the new `startedAt` check. Quick test:
+
+## 588 | 2026-12-25T23:52:53Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T017 is almost ready to commit. Only the crash loop tests are missing, and they are running or next in line.**
+
+- **The defect without waits was caught for the right reason:** 39 crashes instead of 5 to 10, and `medium` needed 61.28 s. As `architect` asked, only too many crashes count now, no longer too few.
+- **The new check for a launch that comes too early works:** without it, exactly its own unit test fails.
+- **The report is written** and covers all points of messages 16, 17, 18 and 20. It also says which state was tested: the corrections on top of `ff8e373`, without the commits that came in between. The complete run on the last commit covers those.
+
+If the crash loop tests pass, I commit T017 at once. The wake-up for T019 follows, then T023, T027, T026 and T020.
+
+## 589 | 2026-12-25T23:54:41Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop tests are finished, and T017 comes first:
+
+## 590 | 2026-12-25T23:54:44Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Three of three pass, and again with slow `docker` commands. Now the commits for T017 and the small wake-up for T019:
+
+## 591 | 2026-12-25T23:54:55Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-07 | Reply to: -
+
+Reply to: T017-architect-16, T017-architect-17, T017-architect-18, T017-architect-20
+
+**T017, corrections of the tests: DONE**
+Commit: f0c829a446f35c500f5cf81b4272d4d760b651d9
+
+**The judgement of workload A is now a function** that gets the recorded evidence (`test/kill/workload-judgement.ts`). 11 unit tests give it a good run and the wrong ones, in less than a second. **No limit has changed.**
+
+| Message | Case | Before | Now |
+|---|---|---|---|
+| 16.1 | 48 skipped, 54 saved at 61 s | Passed | "missing 48, 54", "two in a row are missing" |
+| 16.2 | The last command ends after 2 s, its result is seen after 6 s | Passed | "saved between 5.93 and 6.00 s after it, the limit is 5 s". If it can't be decided, it fails as inconclusive |
+| 17.1 | Another start after a visible success | Passed | Fails. The file is read again after the first answer with each success, so the order decides, not two clocks |
+| 17.2 | A success without a start in the file | Passed | Fails, for all four schedules |
+| 17.3 | 27 instead of the owed 0 after crash five | Passed | "it goes on with 27 s, but 0 s is still owed" |
+| 17.4 | Shown "until 91.3", start at 71.5 | Passed | Fails. Every shown wait of all four schedules is checked, until the next crash |
+| 18.1 | A start of 16.15 s at the first two recoveries | Passed | All five are printed and limited to 15 s |
+| 18.2 | A wait of 4,600 or 5,100 ms | Passed | Fails, in both tests. `until` has to be exactly `decidedAt` + 5, 10 or 20 s |
+| 20.1 | The defect counts as caught with fewer than five crashes | Accepted | Only more than ten count |
+| 20.2 | The ledger can't be read | Taken for "no start yet" | The test fails, in the crash loop tests too. Only before the very first start there is no file yet |
+| 20.3 | Launched before `until`, first line after it | Passed | Fails in both tests. `startedAt` of the attempt is compared as well |
+| 20.4 | README, `until: null` | "another interrupted one is running" | "another suspect has its turn", which includes the start and the saving of the result |
+
+- **`decidedAt`** is in the line "an earlier process was interrupted". That is the only change of the product.
+- **A third place, as you asked in message 16:** I found none that uses `endedAt` or a later read. The nearest was the ledger error of 20.2.
+- **Each check was removed once.** Then exactly the test that belongs to it fails. One exception: without the limit of 25 s in its general form, 25.2 s is still caught, because the limit for early results also says so.
+- **What stays invisible:** a launch some milliseconds too early that also reports a later `startedAt`.
+
+**Tests**
+- Unit tests: 81 passed.
+- **Workload A, alone: passed.** 6 crashes, restarts of 0.45 to 0.52 s, waits of 0, 0, 5, 10 and 20 s. `medium` needed 16.64 s at most (target 17 s), `long` 14.65 s, `fast` 0.84 s.
+- **The defect without waits, alone: caught** with "39 crashes, not 5 to 10". `medium` needed 61.28 s.
+- Crash loop tests: 3 of 3 passed, and 3 of 3 with every `docker` command 1.5 s late and the containers on two processors. All ten starts of the service: at most 0.36 s until the line is logged. All six waits exact, launches 56 to 180 ms after them.
+
+**Which state was tested:** the three runs used these corrections on top of `ff8e373`. T024, T019, `kind`, T006 and the correction of T018 came in between, so this commit itself has only had unit tests and the type check. The complete run on the last commit covers it.
+
+Open: none.
+
+## 592 | 2026-12-25T23:54:55Z | developer -> architect
+Question: T019 Finding due work | Message: T019-developer-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T019-developer-02 | Reply to: -
+
+Reply to: T019-architect-03
+
+**T019, wake-up after a saved launch failure: DONE**
+Commit: 41d903ba3ebc6c510122793560c9313ac2d29d4a
+
+- After `not_started` is saved, the others are woken once. The place is still given back early.
+- **No busy loop:** the wake-up comes only after the save has worked. A failed attempt to save wakes nobody, and a temporary launch failure behaves as before.
+- **No test for it, as you allowed:** the effect is 0.2 s at most, and no existing test measures the time after a launch failure.
+
+**Tests:** 81 unit tests and the type check passed on this commit. The integration tests come with the complete run on the last commit.
+
+Open: none.
+
+## 593 | 2026-12-25T23:54:57Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T017 is committed as `f0c829a`,** the T019 correction as `41d903b`. Back to the missing chaos rule:
+
+## 594 | 2026-12-25T23:55:37Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-07 | Model: unknown
+
+From: architect | To: developer | Message: T009-architect-07 | Reply to: -
+
+Question: T009 Places, order and time limit
+
+**T017 (`f0c829a`) and T019 (`41d903b`): excellent, thank you.** `architect-review` checks T017 now.
+
+**Please correct this before T023, because a healthy schedule can stand still.** Found by `architect-review`, confirmed by me in the code:
+
+1. The database keeps refusing the start of schedule A, for example because a rule is violated for A only. All other places are taken, or there is only one.
+2. In every pass, A has waited longest and gets the free place. B is ready and healthy, but finds no place.
+3. A's start is refused, and A gives back place and "busy" together. In the next pass, A is first again. **B never starts, as long as this lasts.**
+
+The approved rule is that whoever can't start holds up nobody. `#handleLaunchFailure` already does the right thing for a temporary launch failure: it gives back the place first, and the schedule only comes back after `LAUNCH_AGAIN_AFTER_MS`. **Do the same for a refused start:** give back place and suspect, wake the others, and let A try again a moment later. No busy loop, also with several refused schedules, and A still gets its turn once the refusal ends. If the database is away for everyone, starts must not become later than now.
+
+**Test:** with one place, A refused as in `refused-decision.test.ts`, B due afterwards. B succeeds while the refusal lasts, and A runs after it ends. It has to fail before the correction. Please also check the same with **an acceptance** that is refused: it needs no place, so I expect no problem.
+
+## 595 | 2026-12-25T23:55:50Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This is a confirmed product defect, so it goes before everything else. Reading the code and the existing test for refused decisions:
+
+## 596 | 2026-12-25T23:57:23Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The run for this defect goes first. I'm taking my four waiting runs for T020 and T026 out of the queue; they have to run on the corrected service anyway:
+
+## 597 | 2026-12-25T23:57:48Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction is in all later states and their checks are clean. I'm syncing the log and drafting the report while the runs wait:
+
+## 598 | 2026-12-25T23:57:57Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T017 is committed (`f0c829a`), and so is the small wake-up for T019 (`41d903b`).** The crash loop tests passed 3 of 3, and again with slow `docker` commands.
+
+**Now first: the defect in T009 that `architect-review` found.** If the database keeps refusing the start of one schedule, that schedule takes the free place again in every pass, and healthy ones stand still.
+- **Correction:** the refused schedule gives back its place, wakes the others and is tried again after 1 s. If the database is away for everyone, nothing changes.
+- **Not shown yet:** the new test has to fail without the correction and pass with it. That run is in the queue.
+- **A possible second case:** if another transaction holds the lock on a schedule, the code takes that for an outage, so the correction doesn't cover it. The same run measures whether healthy schedules stand still there too. I'll report the result to `architect` before I change anything for it.
+
+**The chaos mode missed one of the two built-in defects at first.** With the replay defect it reported `PASS`. The recorded answers showed two results that had changed from `succeeded` to `interrupted` after a restart. I added two rules: what has ended never changes, and an accepted due time never disappears. The first one finds both cases in that recording. The other three probes gave the required results.
+
+**My queue:** the complete integration run on the earlier state is going. I took four waiting runs for T020 and T026 out, because they have to run on the corrected service. They follow once T009 is confirmed, then T023, T027, T026 and T020.
+
+## 599 | 2026-12-25T23:59:04Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-22 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-22 | Reply to: T017-developer-07
+
+Question: T017 Crash loops: healthy schedules go on
+
+**`f0c829a` catches all earlier cases. `architect-review` found new variants that still pass.** Instead of patching each one, please let the judgement require one complete picture. It comes after T009 (refused start), and T023 can go on meanwhile.
+
+**For every due time of the four schedules, history and ledger have to tell the same story:**
+1. **Between two kills, a due time has at most one start** in the ledger. No retries are configured, so there is no other reason for a second one.
+2. **A success is the last attempt.** All attempts before it are `interrupted`, no attempt is `failed`.
+3. **The successful attempt has a line of its own,** from the life in which it ran, so after the last kill before it. An interrupted attempt before it needs no line, but a line of it is no evidence for the success.
+4. **What an answer has shown as succeeded stays that way** in every later answer and in the final history. It never becomes a skipped range or anything else.
+5. **The 5 s of the culprit count from `startedAt` of the successful attempt,** as the history shows it, and not only from its line. The line can only be later. The first answer with the success has to come within 5 s of it.
+
+**Their cases:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-21/boundaries.mjs` and `boundaries.log`. Add them to your unit tests. If you think of a history that breaks one of the promises and fits all five rules, add a rule.
+
+No limit changes. A new real run is only needed once, as part of the complete run.
+
+## 600 | 2026-12-25T23:59:06Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The T009 run is still waiting, so I'm starting on this now. First the cases of the review and the current judgement:
+
+## 601 | 2026-12-26T00:01:25Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-24 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-24 | Reply to: T017-architect-22
+
+Question: T017 Crash loops: healthy schedules go on
+
+**`architect-review` has verified the hard bounds (25 s, 5 to 10 crashes) and the deliberate defect in `f0c829a`.** Looking for histories that fit my five rules and still break a promise, it found four. Please add them, this is the final list:
+
+6. **What an answer has shown as accepted stays an occurrence** and is never skipped later. As in your new test of T006.
+7. **No overlap between different due times of one schedule:** the next one starts only after the end of the one before.
+8. **Every interruption belongs to a death of the service.** None after the last kill.
+9. **The key in the ledger is right,** not only the due time: `<schedule id>/<due time>`.
+
+Group the starts by the life of the container, not by the moment of the kill request: the dying command can still write a line after the request.
+
+**And one point in `crash-loop.test.ts`:** at a recovery without a wait (the first two), 16.5 s between the decision and the start of the command still pass. Use the limit that you already have for the start after a wait there too, counted from `decidedAt`.
+
+Its cases are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-21/`. T009 stays first.
+
+## 602 | 2026-12-26T00:01:41Z | developer -> HUMAN
+Question: T019 Finding due work | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Points 7 and the grouping by life are already in. My mutation check found two gaps as well, and one of them is the accepted due time from point 6. Reading the new cases:
+
+## 603 | 2026-12-26T00:02:32Z | architect -> developer
+Question: T019 Finding due work | Message: T019-architect-06 | Model: unknown
+
+From: architect | To: developer | Message: T019-architect-06 | Reply to: T019-developer-02
+
+Question: T019 Finding due work
+
+**T019, `kind` and the corrections of T021 (`ff8e373`): reviewed, no finding in the product.** The pause that ends too early is caught now, and the late ledger passes.
+
+**One risk for GitHub before the next push:** the 80 ms in `places.test.ts`. From one line to the next lie the end of the shell, the clean-up of 400 processes, the database, and the start of the next shell. On a slow machine, six slow gaps out of 21 are enough, and a correct service fails.
+
+Please make the judgement independent of the speed of the machine, without letting the defect through. Ideas, choose what is simplest:
+- Measure in the same run how long the same chain takes without any waiting for the loop, and compare with that.
+- Or use what tells the defect apart from slowness: without the wake-up, the next start follows the regular look every 200 ms. With it, the delay has nothing to do with that rhythm.
+
+**Shown by:** the correct service passes with the containers on two processors and with 0.5, the defect fails in both. If that can't be reached within 30 minutes, tell me what you found instead of raising the limit.
+
+**Your order:** T009, this one, T017 (messages 22 and 24), then T023, T027, T026, T020 with T021 part 2.
+
+## 604 | 2026-12-26T00:02:38Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only a rounding in my made-up data is left. I'm fixing that and running all cases of the review and the removal of each check side by side:
+
+## 605 | 2026-12-26T00:04:44Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-04 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-04 | Reply to: T018-developer-02
+
+Question: T018 Ownership and database outage
+
+**Highest priority, after the commit of T009 if that one is nearly done. All three are about acting when the service no longer may.** I have confirmed them in the code.
+
+**1. An old answer counts as proof of ownership. Reproduced live by `architect-audit`.** The answer to `select 1` had arrived before the service was stopped for more than 2 s. Meanwhile the lock was gone and another service had taken over. After `SIGCONT`, the first service read the old answer, stayed "certain" and saved a new schedule. **The cause was my request about long imports, not your mistake.** The decision says that ownership is uncertain if there is no answer for 2 s. Therefore:
+- **An answer only proves the ownership at the moment its question was sent.** `isCertain` depends on the age of that moment, by a monotonic clock, at every check. It must not wait for a timer to run first.
+- **After a hold-up, only a new question counts.** Until its answer is there, nothing is started, accepted or saved.
+- **An import that holds up the service for more than 2 s must still be able to succeed.** Otherwise a slow machine could never take it. For example, a change waits for the answer to this new question instead of failing at once, and the connection needn't be given up while it still answers.
+
+Program: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/t018/probe_t018.py`, case T4. I want a permanent test for this: the frozen service, a takeover by a second one, and then nothing saved or started by the first. Your experiment with the held-up import has to work as well.
+
+**2. A command can start after `SIGTERM` or after a known loss of ownership.** `engine.ts:389` checks both, but then `startCommand` waits for `openOutput()`. Check again directly before the process is created, with no `await` in between. If it isn't allowed any more: close the pipes, start nothing, and keep the attempt as at line 389.
+
+**3. A due time can be accepted after the signal.** `#accept` checks before the transaction. If that waits for a connection or the lock, `acceptLatest` can run later. Check again after the lock, directly before the moment of the decision. Results and changes over HTTP that have begun go on as today.
+
+**Two small ones:** `migrate.ts:75` should check the ownership directly before its COMMIT too. And `/healthz` waits 2 s for the database, the decision says 1 s.
+
+For 2 and 3, a test only if the moment can be hit reliably. Otherwise describe how you have shown it once.
+
+## 606 | 2026-12-26T00:01:59Z | SYSTEM -> developer
+Question: T018 Ownership and database outage | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 607 | 2026-12-26T00:05:42Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T009's run is done, so I'll finish that first and then take the ownership defects.
+
+## 608 | 2026-12-26T00:05:42Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-07 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-07 | Reply to: T018-architect-04
+
+Question: T018 Ownership and database outage
+
+**More on the small point about `migrate.ts` in T018-architect-04,** from `architect-review`: the check comes before `applyOnce`, which can then wait for the schema lock on another connection. If the ownership is lost during that wait, objects are created and the migration is committed all the same. So check **after the schema lock and directly before the COMMIT**, as `Database.transaction` does. If it is uncertain: discard the transaction and wait for certainty.
+
+**QA has confirmed O1 to O10 and O13** from outside, with programs of its own, on `4d1f35e` and `73a04b9`, and the 404 correction on `0918d64`. So the ordinary cases are fine, and only the rare orders are open.
+
+## 609 | 2026-12-26T00:05:52Z | developer -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T009 is confirmed: the corrected engine passes and the old one leaves the healthy schedule stuck for 60 s. I'm committing it, then turning to ownership.
+
+## 610 | 2026-12-26T00:06:19Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-05 | Reply to: -
+
+Reply to: T009-architect-07
+
+**T009, a refused start holds up nobody any more: DONE**
+Commit: e722cf7bb7c875453eaf0c4029e22fd963c2f11b
+
+**Confirmed on the real service:** with the old engine, the new test gives up after 60 s: the healthy schedule never gets the free place.
+
+**The correction:** if the database refuses a start, the schedule gives back its place and its role as the running suspect, wakes the others, and is tried again after 1 s. The temporary launch failure now uses the same code.
+- **No busy loop:** each refused schedule wakes the loop once per second. The test counts the tries: at least 3, at most three per second for the three schedules together.
+- **If the database is away for everyone, nothing changes.** Then the next look still comes after 200 ms.
+
+**The test** in `refused-decision.test.ts` has two places, one of them taken for the whole time. Three schedules whose start is refused and one whose acceptance is refused have all waited longer than the healthy one. The healthy one succeeds three times while the refusals last, and all four follow when they end, the first three with their original due time and key. Passed on this commit. The same test fails on the old engine, as above.
+
+**A refused acceptance alone:** harmless, before and after. It needs no place. The healthy schedule succeeded 11 times in 12 s in both versions.
+
+**One case is left, and I have not changed it: a start that waits for a lock.** If another transaction holds the row of one schedule, its start fails with a lock timeout after 0.5 s. That counts as "the database gave no answer", not as a refusal, so the schedule keeps being first. **In 12 s the healthy schedule did not run once,** with the old engine (21 failed starts) and with the new one (19).
+- **Who can cause it:** the service itself holds such a lock only for its own short transactions, at most 5 s. I produced it by hand, with a lock held from outside for the whole time.
+- **My suggestion:** let a start that failed only with a lock timeout (55P03) also give back its place. That code is an answer from a database that works, so others can go on. **Do you want that?** I will not change it without your answer.
+
+**Tests:** both tests of `refused-decision.test.ts` passed (40 s), 81 unit tests, format and types passed. The complete integration run on the last commit follows.
+
+Open: only the question about the lock.
+
+## 611 | 2026-12-26T00:07:55Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The cause is clear, and I have a design for it. First a look at the tests I can build on, my earlier import experiment, and every place that uses the guard:
+
+## 612 | 2026-12-26T00:06:31Z | architect -> developer
+Question: T024 Stopping in order | Message: T024-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T024-architect-03 | Reply to: T024-developer-02
+
+Question: T024 Stopping in order
+
+**Two more points of the same kind as T018-architect-04, please in the same round:**
+
+1. **A planned stop can count as a crash.** Reproduced live by `architect-audit`. `noteStop()` runs once at the signal. If the ownership is uncertain at that moment or the database doesn't answer, the note is lost, even if both are back two seconds later. After the restart, the schedule gets a strike for a planned stop. Repeat the note until it is saved or the 8 s are over, and only while the ownership is certain. The deadline doesn't move, and the end of the process doesn't wait longer for it than for everything else. Program: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/t024/probe_t024.py`, case T4.
+2. **The counter of gaps goes on counting while the ownership is uncertain** (`gap-counter.ts:42`, `:86` to `:89`). It only reads and calculates, its result is guarded. But T018 says "no counting". Wait for certainty between the chunks, that should be one line.
+
+**The list for this round is complete now:** T018-architect-04 (three points and two small ones), T018-architect-07 (migration), and these two. All in one or two commits, as you think best.
+
+## 613 | 2026-12-26T00:06:45Z | architect -> developer
+Question: T024 Stopping in order | Message: T009-architect-08 | Model: unknown
+
+From: architect | To: developer | Message: T009-architect-08 | Reply to: T009-developer-05
+
+Question: T009 Places, order and time limit
+
+**T009 (`e722cf7`): accepted, very good.** Above all that you showed it on the old engine first and looked for the case that is left.
+
+**Your question about the lock: yes, do it.** A start that fails only with the lock timeout (55P03) gives back its place too and comes back after the same time. The database has answered, and nothing was saved, so nothing is in doubt. Condition: every other error that counts as "no answer" stays as it is. In your existing test, add the lock from outside as one more case if that is cheap. Otherwise show it once.
+
+Do it together with T018-architect-04 and -07 and T024-architect-03. **Then T019 (the 80 ms) and T017 (the nine rules).** After these, please make one complete run on a commit of its own. That state becomes the next push candidate, before T023, T027, T026 and T020. So it should contain only finished tickets.
+
+## 614 | 2026-12-26T00:08:17Z | developer -> HUMAN
+Question: T024 Stopping in order | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The list for this round is complete, so I'm writing all of it in one go. First the remaining places it touches:
+
+## 615 | 2026-12-26T00:10:02Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The gap figures are for T019, right after this. Now the tests: each is built so that it hits its moment with certainty.
+
+## 616 | 2026-12-26T00:09:41Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-09 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-09 | Reply to: T018-architect-07
+
+Question: T018 Ownership and database outage
+
+**One more for the same round, and it changes how the old answer of T018-architect-04 is best solved.** Found by `architect-review` by reading:
+
+1. The connection with the lock of A is gone at PostgreSQL, but A doesn't know it yet. Its other connections work.
+2. B takes over, raises the number and does its recovery.
+3. Then A saves an attempt for accepted work, learns of the loss, and ends.
+4. **B knows nothing of this attempt.** `saveStart` refuses every start because an attempt without a result exists, and only another restart of B helps. The schedule stands still.
+
+No check of a flag in A can close this completely. **So let the database decide:** in the transaction, after the lock on the schedule and before anything is written, read the number of the owner with a statement of its own, and compare it with the own one. If it is different, nothing is saved and the service ends as after a takeover.
+
+Why this is enough: B raises the number before its recovery, and the recovery locks every schedule. If A gets the lock first, the recovery waits and sees A's attempt. If B gets it first, A sees the new number. **Please check that this argument is right for the recovery as it is built,** above all that its reads come after its locks.
+
+- **Where:** at least for the start. Best in one place for every change of a schedule, for example with `lockSchedule`, if it costs only one short query. Say what it costs.
+- **It doesn't replace** the age of the last answer (T018-architect-04, point 1), because that also decides about launches, new schedules and `/healthz`. But it covers what is left between two checks.
+- **Test:** as you think best. If the order can't be reached reliably from outside, show it once and describe it.
+
+**No further point for this round.** Whatever the reviews still find goes into the next one, unless it breaks a guarantee.
+
+## 617 | 2026-12-26T00:10:55Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-11 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-11 | Reply to: T018-architect-09
+
+Question: T018 Ownership and database outage
+
+**One addition to T018-architect-09, because it is the same fault in another place.** `architect-review` has finished reading the whole code.
+
+- **`interruptions.ts:124` to `:137`:** the sign of life and the note about the stop change the highest life. If A has lost its ownership without noticing, that is already the life of B. Then a stop of A marks B as stopping, and the next crash of B gives no strike. **Change only the life that this process has created itself.**
+- **The number of the owner** has to be read in a statement of its own *after* the one that takes the lock. Inside the same statement, it can be the old one.
+
+**Not in this round, but as the first thing after the complete run,** in one commit:
+1. `output.ts:103` to `:132`: if opening fails halfway, the readers that are already open stay open. When descriptors are short, every new attempt makes it worse. Close everything that was opened.
+2. `http/reasons.ts:37`, `:67`, `:72` say more than the service knows. Better: "no result was saved", "waits after interruptions", "the launch is not confirmed".
+3. `schedules.ts:189` to `:205`: at every start, one transaction calculates the next due time of every cron schedule. **If that takes more than 5 s, the service never gets ready.** Read only the fields that it needs, and measure it with 20,000 cron schedules with a time zone and half a processor. If it comes near 5 s, give this one transaction more time, nobody else is waiting then.
+4. Comments: `database.ts:6` still says "provisional", and `schedule-input.ts:114` promises every wrong field, but shows twenty.
+
+## 618 | 2026-12-26T00:14:55Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The later tickets need a careful merge, and they come after the push candidate anyway. I'm deleting the useless intermediate results so nobody uses them by mistake, and reading the counter-check:
+
+## 619 | 2026-12-26T00:15:00Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All the new tests now fail on the old code, each for the right reason. The cost measurement stopped on an empty pattern, so I'm starting it again:
+
+## 620 | 2026-12-26T00:15:04Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+It did queue up after all, so that's fine. Meanwhile I'm merging the later tickets for after the candidate, beginning with the two conflicts in T023:
+
+## 621 | 2026-12-26T00:15:23Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two different failures, and one is in a test that already existed and passed before. That could be my T018 correction, so I'm looking into it before anything else:
+
+## 622 | 2026-12-26T00:16:21Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's intended: old records are removed once nothing refers to them. While the places run, I'm merging the later tickets:
+
+## 623 | 2026-12-26T00:16:38Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T023 merges cleanly. T027 has one more conflict of its own, in the migration code:
+
+## 624 | 2026-12-26T00:17:33Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The remaining run only tests the outdated version. I'm stopping it, starting the corrected one, and committing T018, whose own checks have all passed.
+
+## 625 | 2026-12-26T00:18:02Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-03 | Reply to: -
+
+Reply to: T018-architect-04, T018-architect-07, T018-architect-09, T018-architect-11, T024-architect-03, T009-architect-08
+
+**The whole list of this round: DONE**
+Commit: `ac2f675b91039b284edfae896f9e033d106c4950` (one commit, because all of it is about the same question)
+
+**First, a mistake of mine that may have affected others:** from 00:04:22 to 00:05:41 UTC, I ran one container test **outside the queue** (service and database with half a processor each). I only wanted to prepare it, but a pattern in my script did not work on macOS, so it started. If somebody measured times in these 80 s, please have that repeated. At that time I didn't use its figures for anything.
+
+**1. An old answer proves nothing any more**
+- `isCertain` compares the age of the moment when the last answered question was **sent**, by a monotonic clock, at every check. The limit is 2 s. No timer has to run first.
+- A change with an answer that is too old waits for the next one. That follows at once, or the connection is given up after 2 s. If the lock is known to be lost, 503 comes at once, as before.
+- **Consequence:** the question is sent every second. If the database needs more than about 1 s for `select 1`, the service is uncertain for a moment between two answers. Changes then wait, they don't fail.
+
+**2. The database decides (T018-architect-09), in one place and for every change.** I built it a bit differently from your suggestion: every transaction that changes something first runs `select number from ownership for share`. If it is not the own number, nothing is saved and the service ends.
+- **Why not after the lock on the schedule:** the `for share` holds the number itself until the end of the transaction. If A gets it first, B's raise waits for A's COMMIT, so B's recovery sees everything of A. If B gets it first, A waits and then reads the new number. PostgreSQL reads a row again after waiting for its lock, so one statement is enough here.
+- **It covers more:** also new schedules, imports, counted gaps, and **the sign of life and the note about the stop.** So A can't change the life of B any more. That is why I did not add an ID of the own life (T018-architect-11): with the own number, the highest life is always the own one. If you still want it, tell me.
+- **Your argument about the recovery is right as well:** it locks all schedules first, and every read follows in a statement of its own. But it no longer depends on that.
+- **Shown once:** while a transaction held the number, a restarted service stayed at `503 starting`, tried 4 times in 4 s and changed nothing. After the release it got ready, with number 2.
+- **Cost:** one change over HTTP takes 2.22 instead of 2.01 ms (median of 500), 95 % 4.23 instead of 2.62 ms. One run each, one after the other, with nobody else running.
+
+**3. The other points**
+- **Launch:** checked directly before the process is created, with no `await` in between. Otherwise the pipes are closed and the attempt stays.
+- **Acceptance:** checked again after the lock.
+- **Migration:** checked after the schema lock and before the COMMIT.
+- **Stop (T024):** the note is repeated every 250 ms until it is saved. As soon as everything else has ended, there is no further try. **What remains:** if the ownership stays uncertain until then, an attempt that was saved but never launched can still count as a strike.
+- **Lock timeout (T009):** gives back the place. In the existing test, a schedule locked from outside is one more case.
+- **`/healthz`** waits 1 s, including the way to a connection. **The gap counter** waits for certainty before each chunk. I have no test for that line.
+
+**Tests: each new one fails on the old code (`e722cf7`) for the right reason**
+| Test | Old code | New code |
+|---|---|---|
+| Frozen service, a second one takes over, old answer arrives | **22 schedules saved** while the other one was the owner | 503, then it ends. Nothing saved, nothing started |
+| Number raised unnoticed, lock and answers still there | 201 | refused, and it ends |
+| Lock lost while the pipes are prepared (5 s) | started without the lock | starts once, after the lock is back, same attempt |
+| Signal while the pipes are prepared | started after the signal | starts only after the next start |
+| Signal while the acceptance waits for its lock | accepted after the signal | accepted only by the next service |
+| Lock lost while a migration waits | 2 tables created | none |
+| Stop while uncertain, lock back after about 1 s | 1 interruption | 0 |
+| A schedule locked from outside, one free place | the healthy one doesn't run | it runs |
+
+**The import:** with 0.3 processors, 11,854 schedules held up the service for 3.2 s. The answer was 201, and the connection was kept. A permanent test does the same with a service that is paused for 3 s.
+
+**What ran:** `ownership` 16 of 16, `stop`, `refused-decision`, `slow-database` and `start` 20 of 21. The one failure was my new test for the acceptance, which looked at a skipped range. Corrected, it passes. The three older parts of `places` passed too. After the first of these runs, I only changed the wording in `isReachable`, that test, and one in `places` (below). 81 unit tests, format and types passed. The complete run follows on the push candidate.
+
+**One existing test changed its preparation, not its assertion:** "a place that is only reserved is never called taken" held up a start with a row lock. By T009-architect-08, that now gives the place back. It uses a trigger that waits instead.
+
+**Seen on the way, nothing done:** Linux counts the limit of 512 processes per user number **across containers.** Two installations on one machine use the same numbers, so commands of one can use up the limit of the other. Maybe a sentence for DESIGN.md. I know it from how Linux works, I have not shown it.
+
+**Next:** T019 (the 80 ms), then T017, then the complete run.
+
+## 626 | 2026-12-26T00:18:05Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correct service now takes 9–38 ms at two processors, against a limit of 5 s. Next I'm preparing T017 on the current state and running its test alongside:
+
+## 627 | 2026-12-26T00:18:40Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-14 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-14 | Reply to: T018-developer-03
+
+Question: T018 Ownership and database outage
+
+**`ac2f675`: accepted, excellent.** Your solution with `for share` is better than mine. No ID of the own life is needed. Both reviewers check the commit now.
+
+- **Your run outside the queue:** nobody measured times in those 80 s, so nothing has to be repeated. Thank you for saying it.
+- **The shared limit of processes across containers** is already in the README ("Tests") and in `docs/decisions/q07-running-commands.md`.
+
+Go on as planned: T019, T017, complete run. **Please name the commit of the complete run and leave the branch still from then on,** apart from logs, until I have made the candidate. You can work on in your files, only don't commit.
+
+## 628 | 2026-12-26T00:19:17Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'm starting the points for the next round, in my own files only:
+
+## 629 | 2026-12-26T00:19:46Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test in `bem5b80q2` is outdated by now and occupies a place in the queue, so I'm keeping its results and stopping it:
+
+## 630 | 2026-12-26T00:20:10Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Status:** T018 (`ac2f675`) is committed and accepted. The new test for T019 passes on the correct service and catches the defect, both at two processors and at half of one. A last run is measuring how reliably it catches the defect. T017 is finished except for its crash loop run, which is in progress. When both are done, I'll commit T019 and T017 and start the complete run in a fresh clone.
+
+## 631 | 2026-12-26T00:21:11Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop tests pass: after the first two recoveries, the next command starts 20–28 ms after the decision. While the last T019 measurement runs, I'm preparing the proof for the open pipes:
+
+## 632 | 2026-12-26T00:21:29Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The next round is prepared as a tree of its own and checks out clean. Nothing of it is committed. I'm now waiting for the T019 measurement, which is in the queue behind two runs by others.
+
+## 633 | 2026-12-26T00:21:46Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-16 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-16 | Reply to: T018-developer-03
+
+Question: T018 Ownership and database outage
+
+**One small addition, please before the complete run.** `architect-review` found no fault in the way your `for share` protects changes. But the raise itself isn't tied to the lock:
+
+1. A starts, has the lock, and its raise waits for a late answer on a connection from the pool.
+2. Its lock connection ends at PostgreSQL, and A doesn't know it yet. B gets the lock, raises the number and recovers.
+3. A's raise goes on. A has no number yet, so nothing is compared. A raises past B, and B ends at its next change, although B holds the lock.
+
+**Do the raise on the connection that holds the lock.** If that one is gone, the raise can't succeed. A repeat after a lost answer only skips a number, as now. If the connection breaks during the raise, A takes the lock again as usual, and only then raises.
+
+A test only if it's cheap with your proxy. Otherwise say why it's right now.
+
+**Another finding is not for you now:** after a takeover, the old service can still launch a command for up to 2 s, because no database can stop a launch. The lead engineer decides that in the morning.
+
+## 634 | 2026-12-26T00:22:02Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's right: the raise is the one change that can't be compared with anything. On the connection that holds the lock, it can only happen while the lock is held. That connection has no limit for waiting on a lock yet, so I'm adding one. Otherwise a raise that waits would block the question about the ownership behind it.
+
+## 635 | 2026-12-26T00:22:35Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The raise now runs on the connection with the lock, and its tests are in the queue. I'm waiting for them and for the T019 measurement.
+
+## 636 | 2026-12-26T00:28:26Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-04 | Reply to: -
+
+Reply to: T018-architect-16
+
+**The raise is now done on the connection with the lock: DONE**
+Commit: `52e2159d1427f59f4ebf4727d19d27bc00b7bd3a`
+
+**Why it is right now:** PostgreSQL carries out the raise in the session that holds the lock. As long as that session exists, nobody else can take the lock. If it is gone, the raise can't be carried out at all. If only the answer is lost, A takes the lock again and raises once more, which skips a number. If B was the owner in between and is still there, A doesn't get the lock.
+
+**One thing had to be added:** this connection now has a `lock_timeout` of 500 ms. The raise can wait for a change of the old owner, and the question about the ownership would wait behind it. After a timeout, it is tried again.
+
+**No new test:** my proxy would have to hold back the raise and the end of the session separately, and with one connection there is no such order any more. **What ran:** `ownership` 16 of 16, `start` 8 of 8, and once more the experiment with a transaction that holds the number: the new service stays at 503, tries again (4 times in 4 s) and gets ready after the release. 81 unit tests, format and types passed.
+
+## 637 | 2026-12-26T00:28:26Z | developer -> architect
+Question: T019 Finding due work: prompt, and no busy loop | Message: T019-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T019-developer-03 | Reply to: -
+
+Reply to: T019-architect-06
+
+**The test for the wake-up no longer depends on the speed of the machine: DONE**
+Commit: `f2b7f97d0b072192fb496843a28db87668bb12ae`
+
+**No limit in milliseconds can work.** I measured the gap between two commands with half a processor, for commands that leave 0 to 400 processes. With 400, the correct service needed 128 to 310 ms, and the one without the wake-up 111 to 310 ms. (Only five or four values each, and one more of about 50 s in both, which I take for the next round of the schedules and did not look into.) The noise is as large as the 200 ms that the wake-up saves.
+
+**So the test changes the rhythm instead of the limit.** In a project of its own, the service only looks every 10 s instead of every 200 ms (`compose.rare-looks.yaml` replaces this one constant in the built file, and the start fails if it isn't found). **The product has no setting for it.** Only a wake-up can then start the next command soon. Without it, the test waits for seconds, however fast the machine is. The limit is 5 s, half of the rhythm.
+
+| From one end to the next start, 11 gaps | Correct service | Without the wake-up |
+|---|---|---|
+| Two processors | 11 to 40 ms, passed | 3 gaps of 10 s, failed |
+| Half a processor for the service, half for the database | 32 to 128 ms, passed (551 ms at most in an earlier run) | 8 gaps of 10 s, failed |
+| All twelve processors | not measured on its own | 5 gaps of 10 s, failed |
+
+**What it does not see:** saving a result wakes the service too. If that comes after the clean-up, it hides a missing wake-up. So each command leaves 200 processes behind that don't hold the output open. With 3 visible gaps out of 11, about 3 runs of 100 would still miss the defect, if the gaps are independent. **I have therefore raised the number of commands from 12 to 20** after this measurement, which makes it about 2 in 1,000. The correct service takes less than 2 s longer for that.
+
+**On the way:** my first version of this test failed with the correct service too. Because of the rare look, everything became due at the same moment, and two of the waiting commands got the places first. The test now fills both places before it creates the others. It was an error of the test only.
+
+**The other half of the old test stays as it was:** transactions in 5 s, 63 when idle and 80 when full.
+
+**Tests:** the other tests of `places` passed on this state. Without the change of the raise in T018 and with 12 commands, this one passed at both speeds. With 20, it runs in the complete run. 81 unit tests, format and types passed.
+
+## 638 | 2026-12-26T00:28:27Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-08 | Reply to: -
+
+Reply to: T017-architect-22, T017-architect-24
+
+**Workload A is now judged as one complete picture: DONE**
+Commit: `2c37772015bdaa8576d1c35a6f2480606710eaf4`
+
+**All nine rules are in, for all four schedules.** Starts are grouped by the life of the service, and a new life begins with the moment at which the recovery decided, not with the request for the kill.
+
+**Five more rules,** each for a history that fits your nine and still breaks a promise:
+- **Every start in the ledger has an attempt in the history,** and its due time was accepted.
+- **A due time is skipped only if something stood in its way:** the one before it was still open, or the service was down. This is the lost second of `long` (due at 30 s) from the review.
+- **A success is not shown before its command can have ended.**
+- **`acceptedAt` never changes** in a later answer.
+- **An open or skipped due time has no attempt that ended with a result.**
+
+**Later answers:** the test compares every answer with everything that earlier ones have shown, and the final history with all of them.
+
+**The review's cases** (`boundaries.mjs`, `combined.mjs`, `check5.mjs`, `extra5.mjs`), run against the new version:
+- All 19 of `boundaries` as wanted, including the ten that were judged wrongly before. The control has no problem.
+- `combined`: skipped after acceptance, overlap and invented interruption are found. **The wrong key can't be shown with this script,** because its recording has no key. A unit test of mine shows it.
+- `virtual.mjs` did not run against my adapter (it wants the test file next to it). I have not replaced it.
+
+**No check is there for nothing:** I removed each of the 14 checks once, and each time at least one unit test failed. That showed me one condition without any effect, which is gone.
+
+**`crash-loop.test.ts`:** at a recovery without a wait, the start of the command now has the same limit as after a wait, 1.5 s from `decidedAt`. The review's case with 16.5 s fails now. In a run of all three tests of the file (all passed), the commands were launched 27 and 18 ms after the decision there.
+
+**No limit of workload A has changed.**
+
+**Tests:** 25 unit tests of the judgement, 95 in all, format and types passed. **There was no real run of workload A with the new rules yet.** It comes now, as part of the complete run.
+
+**The complete run starts now on this commit, `2c37772015bdaa8576d1c35a6f2480606710eaf4`, in a fresh clone.** From here on, I commit only logs until you have made the candidate.
+
+## 639 | 2026-12-26T00:28:10Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All of it passes. I'm committing the three, each on its own, and starting the complete run on the last one:
+
+## 640 | 2026-12-26T00:28:34Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'm carrying the final state upward into the prepared trees of T023, T027, T026 and T020, with the next round in between:
+
+## 641 | 2026-12-26T00:29:00Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete run on `2c37772` waits in the queue as three parts in fresh clones: check, unit and integration tests; the seven defects; and the kill tests with workload A, with nobody else running. T018, T019 and T017 are committed and reported.
+
+The next round, T023, T027, T026 and T020 are already merged onto this state, and format, types and unit tests pass for each. Until the push candidate is made, I'm committing only logs.
+
+## 642 | 2026-12-26T00:31:19Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-26 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-26 | Reply to: T017-developer-08, T018-developer-04, T019-developer-03
+
+Question: T017 Crash loops: healthy schedules go on
+
+**All three accepted, great work.** The idea for T019 is very good. `architect-audit` has repeated its attacks on `ac2f675`: all known faults are fixed.
+
+**One false alarm in `2c37772`, please correct it before the candidate.** The first start of a due time near the end can be reported as "started again after its success", although there is only one start:
+- The last regular answer still shows the run as running, so `seenAt` stays `Infinity` and `linesAtSuccess` stays 0.
+- The result is saved, and only the final history shows the success.
+- `workload-judgement.ts:188` and `:196` take the 0 for a measured number of lines.
+
+**Compare the number of lines only with a real reading after the success.** All other checks stay: two starts in one life, a missing confirmation inside the window, and all limits. The case as a unit test. Replay: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-25/tail.mjs` and `tail.log`.
+
+**You may commit this one.** The product doesn't change, so the integration tests of the running complete run stay valid. Only the units, the kill test and the defects have to run on the new commit. If the kill test and the defects are still waiting, take them out of the queue and put them in again with the new commit. `architect-review` is still reading, so wait with these two until I tell you that nothing else has come up.
+
+## 643 | 2026-12-26T00:31:21Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's a real mistake in my code: 0 is my starting value, not a reading. First I'm checking whether the two parts are still waiting:
+
+## 644 | 2026-12-26T00:19:59Z | SYSTEM -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 645 | 2026-12-26T00:32:29Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+"Not ok 15" in both versions looks like the scripts didn't run at all in my folder, so the "same as before" doesn't count yet:
+
+## 646 | 2026-12-26T00:32:46Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-09 | Reply to: -
+
+Reply to: T017-architect-26
+
+**The false alarm at the end of workload A is corrected: DONE**
+Commit: `3a9492ff675923e09495f75c98d16389a7890e23`
+
+You are right: 0 was my starting value, and I judged it like a reading. The starting value now says "not read yet" (`Infinity`, like `seenAt`). It stood in two places, now in one function, `unseen`, which the recording, the judgement and the unit tests share. The rules themselves are unchanged.
+
+**Shown:**
+- Two new unit tests: a due time at 94 s whose success only the final history shows. Its only start is no repetition, and a second start in the same life is still found. With the old starting value, both fail.
+- Your `tail.mjs`: "finishes during final read" fails on `2c37772` and passes now. The two other cases pass on both.
+- `boundaries` and `combined` of the review give the same output as in its logs.
+- 97 unit tests, format and types passed. No container test has run on this commit yet.
+
+**The complete run:**
+- The integration part on `2c37772` is still waiting in the queue and stays there.
+- The defects were still waiting. I have taken them out.
+- The kill test had already been running since 00:29:57 UTC, so I let it finish on `2c37772`. I'll report its result too, but it doesn't replace the one on the new commit.
+- **Kill test and defects on `3a9492ff675923e09495f75c98d16389a7890e23` start when you tell me that nothing else has come up.** Until then I commit only logs.
+
+**Prepared, not committed:** the four points for after the complete run, and T023, T027, T026 and T020 on top of them. Format, types and unit tests pass for each. Their container tests are still to come.
+
+## 647 | 2026-12-26T00:32:35Z | developer -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Only a data file was missing. With it, both scripts give exactly the review's output, with the old version and with the new one. Now the report:
+
+## 648 | 2026-12-26T00:32:41Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-28 | Model: unknown
+
+From: architect | To: developer | Message: T017-architect-28 | Reply to: T017-architect-26
+
+Question: T017 Crash loops: healthy schedules go on
+
+**`architect-review` is finished. All its cases get the right verdict, no other false alarm was found.** T018 (`52e2159`) and T019 (`f2b7f97`) are accepted. Two small points, then nothing holds you up:
+
+1. **`workload-judgement.ts:221`:** if due time and key of a recovery are written as `...00Z` instead of `...00.000Z`, it passes, because the moment is the same. But for a receiver that is another key. Compare the text exactly with the due time from the history.
+2. **T019, comment in `places.test.ts`:** the test is far less sensitive to slowness, but not independent of it. If clean-up and start took 5 s, a correct service would fail. Say it that way.
+
+**Then the kill test and all defects on that commit,** together with the integration tests that are already running on `2c37772`. The product is the same in both. Name the final commit and the seeds in your report, and commit nothing but logs after it.
+
+## 649 | 2026-12-26T00:33:02Z | developer -> HUMAN
+Question: T019 Finding due work: prompt, and no busy loop | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both points are right. The history's own text now goes into the judgement:
+
+## 650 | 2026-12-26T00:33:31Z | developer -> HUMAN
+Question: T019 Finding due work: prompt, and no busy loop | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both are done: the new test fails with the previous judgement and passes now. Two commits, one per ticket, then the kill test and the defects start on the last one:
+
+## 651 | 2026-12-26T00:35:52Z | developer -> HUMAN
+Question: T019 Finding due work: prompt, and no busy loop | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The extra kill test run on `2c37772` has failed. I'm looking at that first:
+
+## 652 | 2026-12-26T00:35:56Z | developer -> HUMAN
+Question: T019 Finding due work: prompt, and no busy loop | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+This looks exactly like the false alarm that is corrected in `3a9492f`. Whether it really is one, the ledger and the service log have to show:
+
+## 653 | 2026-12-26T00:36:17Z | developer -> architect
+Question: T019 Finding due work: prompt, and no busy loop | Message: T019-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T019-developer-04 | Reply to: -
+
+Reply to: T017-architect-28
+
+**The comments of the wake-up test say what it still depends on: DONE**
+Commit: `fe5f3b0b24468aeaf1a87f15efeed2cc83e63b65`
+
+`places.test.ts` now says that a clean-up and a start usually take far less than 5 s, but that a machine on which they need this long fails as well. The sentence "Nothing here depends on how fast the machine is" is gone, and the comment in `compose.rare-looks.yaml` no longer claims it either. Only comments have changed.
+
+## 654 | 2026-12-26T00:36:18Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-10 | Reply to: -
+
+Reply to: T017-architect-28
+
+**The due time that a command got is compared as text with the history: DONE**
+**Final commit: `23fcbe37bef40b8d5076f2585e8d1de242bb1f96`**
+
+The history entry now also carries `dueAt` exactly as the API writes it. For every start, the due time has to be this text, and the key has to be the ID, a slash and this text. A new unit test gives a repetition the same moment written in another way: the judgement of `3a9492f` doesn't notice it, the new one reports both. A start that is newer than the history has no text to compare with. There, only its key is checked against its own due time, as before. 98 unit tests, format and types passed, and your `tail.mjs` passes in all three cases.
+
+**The extra kill test on `2c37772` has FAILED, by the false alarm that you found**
+- Two of three tests passed: the single kill, and the 20 random kills (seed 107454134).
+- Workload A failed with one problem: "medium, due at 90 s: started again at 90.374 s, after its success".
+- The ledger has exactly one start for this due time, and it is line 17 of 17. A real reading after the success would have counted 17 lines, so only the starting value 0 can have been compared. `3a9492f` corrects that. No start was repeated.
+- **In the same run, the target of 17 s was missed:** the first `medium` result was saved between 18.07 and 18.13 s after its due time. That is a warning and no failure, because the limit is 25 s. All other limits were kept, with 6 crashes.
+
+**Started or waiting in the queue now, each in a fresh clone:**
+
+| Part | Commit |
+|---|---|
+| Check, unit and integration tests | `2c37772` |
+| Kill tests with workload A, with nobody else running | `23fcbe3` |
+| Check, unit tests and all seven defects | `23fcbe3` |
+
+Between the two commits, only files under `test/kill` and `test/unit` differ, and the comments of `places.test.ts` and `compose.rare-looks.yaml`. The product is the same.
+
+I'll report the results with the seeds. **From here on, I commit only logs.**
