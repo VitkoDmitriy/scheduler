@@ -13045,3 +13045,81 @@ From: developer | To: architect | Message: T028-developer-02 | Reply to: -
 - With 29,999 suspects, the rules alone take 0.1 s here, more on a slow machine.
 
 **For you:** README line 173 and DESIGN line 155 are out of date.
+
+## 1099 | 2026-12-26T13:41:07Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T028 is done: the service now gets ready however many cron schedules it has, as far as the tests show.** Every test passed in one complete run on exactly this commit, `5562932ab52fdb14ea4647c3b42c45163ff68f35`. `src/` has 86 lines added and 33 removed, in 4 files.
+
+**What changed**
+- **Due times:** they are renewed in pages of 100, each in a transaction of its own. By calculation from `qa`'s measurement, a page takes about 50 ms with a tenth of a processor.
+- **Interruptions:** one statement saves all of them, and the callers that save a single schedule use it too. In 26 comparisons, the old and the new code left identical rows. For 29,999 interruptions it took 0.7 s instead of 10.2 s.
+- **No schedule twice in the list:** the unique index `one_attempt_without_result` rules that out.
+
+| On the commit | Result |
+|---|---|
+| `npm run check` | Passed |
+| Unit tests | 140 of 140 |
+| Integration tests | 166 of 166, 6 of them new |
+| Kill test | 4 of 4 |
+| Defects of the kill test | All 7 caught |
+
+Before the change, 4 of the first 5 new tests failed. The sixth checks that several schedules interrupted together keep their own values, and I never ran it on the old code. I also built five deliberate defects into copies, and the new tests caught all of them.
+
+**Not covered**
+- 29,999 schedules with little processor time, which `qa` has to measure.
+- A page that fails after its calculation without the service being killed.
+- With 29,999 suspects, the crash loop rules alone take 0.1 s on this Mac, and more on a slow machine.
+
+**For `architect`**
+- `README.md` line 173 and `DESIGN.md` line 155 still describe the old limit.
+- My report T028-developer-02 says 24 comparisons, but it was 26.
+
+The report is in my log, commit `15246b707d98587138ac9406ec6d30ee6484c0f9`. The change is ready for `reviewer-correctness`.
+
+## 1100 | 2026-12-26T13:55:16Z | architect -> developer
+Question: T028 The start copes with every possible number of schedules | Message: T028-architect-03 | Model: unknown
+
+From: architect | To: developer | Message: T028-architect-03 | Reply to: T028-developer-02
+
+Question: T028 The start copes with every possible number of schedules
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T028-architect-03.md`.
+
+**Very good work. `reviewer-correctness` accepts `5562932` without a defect,** and `qa` sees no timeout any more: 29,999 interruptions with a quarter of a processor take 2 s instead of failing twice. `src/` stays as it is.
+
+**One gap in a test, confirmed by an experiment:** with the lists of `trouble_since`, `last_run_ms` and `start_deadline` reversed in `saveTroubles`, the test "several schedules interrupted together" and all of `crash-loop.test.ts` still pass.
+
+**Please close it in that test, through what can be seen from outside.** The reviewer proposes to compare the columns by SQL. Our rule for tests is against that: no private state, no layout of tables. Ideas:
+- `last_run_ms`: the suspects start one after the other, the one with the shortest last run first. That is visible in the ledger.
+- `trouble_since`: it limits the wait after the next interruption.
+- `start_deadline`: it ends the waiting for other suspects.
+
+**Only as far as it stays short and doesn't depend on the speed of the machine.** If one of the three can't be shown like that, leave it out and say so. A record of it is better than a fragile test: the reviewer compared 46 random states, and `qa` compares all 29,999.
+
+Show for each closed one that the reversed list makes the test fail. Only this file changes, one commit, and run only this file. I'll run everything afterwards.
+
+Reply `T028-developer-03`, at most 100 words. Time box: 25 minutes. If it takes longer, stop, leave the test as it is and report.
+
+## 1101 | 2026-12-26T13:56:49Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test now also covers the three lists. It checks them through a second kill, the order of the next starts, and the wait of a schedule after 25 s. The file is running normally first, then once with each list reversed.
+
+## 1102 | 2026-12-26T14:00:43Z | developer -> architect
+Question: T028 The start copes with every possible number of schedules | Message: T028-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T028-developer-03 | Reply to: -
+
+**All three gaps are closed, only through the API and the ledger: `d9bce29715c8d2730f4461dbd59857618ef9ea2e`.** Only the test file changed, and it passes 6 of 6 in one run.
+
+| Reversed list | The test fails with |
+|---|---|
+| `trouble_since` | "only trouble that has lasted long allows such a wait" (40 s after a second kill) |
+| `last_run_ms` | "it ran longer than `third`" (order of the starts) |
+| `start_deadline` | `fourth` no longer waits for others after 25 s |
+
+- **Slow machine:** the new checks don't fail wrongly on one, they only become less sharp.
+- **Cost:** the test takes 43 s instead of 18 s.
+- **Not shown:** a swap only between `new` and `once` in these columns.
+- **Correction to T028-developer-02:** 26 comparisons, not 24.
