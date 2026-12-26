@@ -1,0 +1,17 @@
+isolate 12
+{'pid': 938, 'lock': 1051.014, 'scan': 390.583, 'timeout': 5000, 'idle_min': 3556, 'est': 8062, 'at_quota': True}
+{'pid': 940, 'lock': 748.068, 'scan': 305.521, 'timeout': 5000, 'idle_min': 3943, 'est': 6841, 'at_quota': True}
+{'pid': 941, 'lock': 141.147, 'scan': 496.185, 'timeout': 5000, 'idle_min': 4361, 'est': 7059, 'at_quota': True}
+{'pid': 942, 'lock': 872.574, 'scan': 499.571, 'calc': 969.67, 'write_all': 26.75, 'timeout': 5030, 'idle_min': 3592, 'est': 3595, 'at_quota': False}
+{'pid': 944, 'lock': 974.576, 'scan': 398.623, 'calc': 939.68, 'write_all': 155.84, 'timeout': 5071, 'idle_min': 3694, 'est': 3696, 'at_quota': False}
+{'pid': 945, 'lock': 1078.077, 'scan': 411.132, 'calc': 967.63, 'write_all': 29.63, 'timeout': 5086, 'idle_min': 3594, 'est': 3596, 'at_quota': False}
+{'pid': 946, 'lock': 776.759, 'scan': 308.335, 'calc': 954.69, 'write_all': 44.24, 'timeout': 5079, 'idle_min': 3991, 'est': 3993, 'at_quota': False}
+{'pid': 947, 'lock': 1374.565, 'scan': 806.374, 'calc': 924.69, 'write_all': 169.18, 'timeout': 5083, 'idle_min': 2899, 'est': 2900, 'at_quota': False}
+{'pid': 949, 'lock': 1410.512, 'scan': 691.896, 'calc': 931.71, 'write_all': 174.09, 'timeout': 5000, 'idle_min': 2799, 'est': 2801, 'at_quota': False}
+{'pid': 950, 'lock': 594.407, 'scan': 396.883, 'calc': 928.7, 'write_all': 174.41, 'timeout': 5095, 'idle_min': 4102, 'est': 4104, 'at_quota': False}
+{'pid': 951, 'lock': 775.601, 'scan': 497.748, 'calc': 958.72, 'write_all': 139.98, 'timeout': 5077, 'idle_min': 3801, 'est': 3803, 'at_quota': False}
+{'pid': 953, 'lock': 979.714, 'scan': 391.268, 'calc': 912.7, 'write_all': 182.74, 'execute': 163.644, 'commit': 2486}
+lock n 3 p50 748.07 range 141.147 1051.014
+scan n 3 p50 390.58 range 305.521 496.185
+idle_min n 3 p50 3943 range 3556 4361
+est n 3 p50 7059 range 6841 8062

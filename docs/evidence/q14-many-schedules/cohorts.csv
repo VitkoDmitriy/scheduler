@@ -1,0 +1,28 @@
+UTC,power according to pmset,timestamp,trial,schedules,service CPU,DB CPU,method,elapsed s,200,DB timeouts,s after restore,schedule mismatches
+09:13:45.460,"earlier, before 09:35, unsampled",1798276425.460285,k1,1000,default,default,stop,0.424,True,,,0
+09:20:53.241,"earlier, before 09:35, unsampled",1798276853.241465,curve-5000,5000,default,default,stop,0.541,True,,,0
+09:20:58.667,"earlier, before 09:35, unsampled",1798276858.66716,curve-10000,10000,default,default,stop,0.702,True,,,0
+09:21:00.423,"earlier, before 09:35, unsampled",1798276860.423195,curve-10000,10000,default,default,kill,0.709,True,,,0
+09:21:10.124,"earlier, before 09:35, unsampled",1798276870.124618,curve-20000,20000,default,default,stop,1.04,True,,,0
+09:21:21.859,"earlier, before 09:35, unsampled",1798276881.859552,curve-29999,29999,default,default,stop,1.371,True,,,0
+09:22:23.464,"earlier, before 09:35, unsampled",1798276943.464074,cpu-0.50-0,29999,0.5,0.0,stop,3.366,True,0,0,
+09:23:03.028,"earlier, before 09:35, unsampled",1798276983.028537,light-0.25-0,29999,0.25,0.0,stop,60.143,False,10,1.229,0
+09:24:08.275,"earlier, before 09:35, unsampled",1798277048.2756228,light-0.10-0,29999,0.1,0.0,stop,181.174,False,6,1.717,0
+09:27:15.204,"earlier, before 09:35, unsampled",1798277235.2042072,light-0.10-0.10,29999,0.1,0.1,stop,70.091,False,2,1.449,0
+09:28:31.263,"earlier, before 09:35, unsampled",1798277311.263851,latency,29999,12.0,12.0,stop,1.587,True,0,0,0
+09:28:58.007,"earlier, before 09:35, unsampled",1798277338.007317,phase-base0,29999,0.25,12.0,stop,32.045,False,5,1.432,0
+09:29:35.651,"earlier, before 09:35, unsampled",1798277375.651647,phase-shift0,29999,0.25,12.0,stop,32.489,False,5,1.562,
+09:31:00.492,"earlier, before 09:35, unsampled",1798277460.492369,second/size2-5000-0.10-0-48,5000,0.1,0.0,stop,41.634,True,5,0,0
+09:31:49.338,"earlier, before 09:35, unsampled",1798277509.3387341,second/size2-10000-0.10-0-52,10000,0.1,0.0,stop,53.166,False,4,0.366,0
+09:32:46.931,"earlier, before 09:35, unsampled",1798277566.931189,second/size2-10000-0.25-0-30,10000,0.25,0.0,stop,4.427,True,0,0,0
+09:33:02.780,"earlier, before 09:35, unsampled",1798277582.78052,second/size2-20000-0.50-0-40,20000,0.5,0.0,stop,2.675,True,0,0,0
+09:33:11.005,"earlier, before 09:35, unsampled",1798277591.0058932,second/size2-20000-0.25-0-55,20000,0.25,0.0,stop,11.953,True,1,0,0
+09:33:28.552,"earlier, before 09:35, unsampled",1798277608.5527208,second/size2-20000-0.10-0-52,20000,0.1,0.0,stop,52.205,False,2,0.835,0
+09:34:27.309,"unknown, no simultaneous sample",1798277667.309546,phase2-base0.25,29999,0.25,0.25,stop,20.055,True,2,0,0
+09:34:51.673,"unknown, no simultaneous sample",1798277691.673909,phase2-shift0.25,29999,0.25,0.25,stop,32.988,False,4,1.016,0
+09:35:30.010,"unknown, no simultaneous sample",1798277730.010912,phase2-base0.1,29999,0.25,0.1,stop,32.468,False,4,1.657,0
+09:36:08.505,"unknown, no simultaneous sample",1798277768.505923,phase2-shift0.1,29999,0.25,0.1,stop,32.027,False,4,1.879,0
+09:41:02.009,"pmset AC Power, battery discharging",1798278062.00965,second/owed,29999,0.25,0.0,kill,182.055,False,25,1.301,0
+09:44:15.639,"pmset AC Power, battery discharging",1798278255.639283,isolate/both,29999,0.25,0.1,stop,29.161,False,,,
+09:44:44.913,"pmset AC Power, battery discharging",1798278284.913497,isolate/service-only,29999,12.0,0.1,same container continued,42.207,False,,,
+09:45:27.238,"pmset AC Power, battery discharging",1798278327.2389288,isolate/full,29999,12.0,12.0,same container continued,1.255,True,,,

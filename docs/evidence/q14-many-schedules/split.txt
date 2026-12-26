@@ -1,0 +1,60 @@
+phase-base0 6
+{'pid': 505, 'lock': 21.687, 'scan': 108.011, 'timeout': 5000, 'idle_min': 4713, 'est': 5800, 'at_quota': True}
+{'pid': 507, 'lock': 30.342, 'scan': 51.844, 'timeout': 5004, 'idle_min': 4920, 'est': 6206, 'at_quota': True}
+{'pid': 508, 'lock': 61.484, 'scan': 14.03, 'timeout': 5006, 'idle_min': 4911, 'est': 6187, 'at_quota': True}
+{'pid': 509, 'lock': 21.061, 'scan': 12.62, 'timeout': 5003, 'idle_min': 4967, 'est': 5759, 'at_quota': True}
+{'pid': 510, 'lock': 30.51, 'scan': 20.732, 'timeout': 5004, 'idle_min': 4951, 'est': 5647, 'at_quota': False}
+{'pid': 512, 'lock': 19.489, 'scan': 14.592, 'calc': 928.87, 'commit': 972}
+lock n 4 p50 26.01 range 21.061 61.484
+scan n 4 p50 32.94 range 12.62 108.011
+idle_min n 4 p50 4915.5 range 4713 4967
+est n 4 p50 5993.5 range 5759 6206
+phase-shift0 6
+{'pid': 560, 'lock': 28.084, 'scan': 204.083, 'timeout': 5004, 'idle_min': 4604, 'est': 6301, 'at_quota': True}
+{'pid': 561, 'lock': 23.914, 'scan': 57.122, 'timeout': 5005, 'idle_min': 4922, 'est': 5996, 'at_quota': True}
+{'pid': 563, 'lock': 20.633, 'scan': 13.567, 'timeout': 5004, 'idle_min': 4968, 'est': 6258, 'at_quota': True}
+{'pid': 564, 'lock': 70.58, 'scan': 104.88, 'timeout': 5005, 'idle_min': 4819, 'est': 5507, 'at_quota': True}
+{'pid': 565, 'lock': 19.588, 'scan': 67.051, 'timeout': 5004, 'idle_min': 4916, 'est': 5598, 'at_quota': False}
+{'pid': 567, 'lock': 27.396, 'scan': 14.83, 'calc': 948.65, 'write_all': 165.81, 'execute': 146.165, 'commit': 1168}
+lock n 4 p50 26.0 range 20.633 70.58
+scan n 4 p50 81.0 range 13.567 204.083
+idle_min n 4 p50 4870.5 range 4604 4968
+est n 4 p50 6127.0 range 5507 6301
+phase2-base0.1 5
+{'pid': 764, 'lock': 564.681, 'scan': 397.197, 'timeout': 5003, 'idle_min': 4006, 'est': 7454, 'at_quota': True}
+{'pid': 765, 'lock': 1923.033, 'scan': 395.665, 'timeout': 5005, 'idle_min': 2682, 'est': 5759, 'at_quota': True}
+{'pid': 767, 'lock': 1231.949, 'scan': 700.486, 'timeout': 5004, 'idle_min': 3069, 'est': 5440, 'at_quota': True}
+{'pid': 768, 'lock': 1602.611, 'scan': 1095.255, 'timeout': 5000, 'idle_min': 2206, 'est': 4323, 'at_quota': False}
+{'pid': 769, 'lock': 25.868, 'scan': 16.433, 'calc': 952.14, 'commit': 1004}
+lock n 3 p50 1231.95 range 564.681 1923.033
+scan n 3 p50 397.2 range 395.665 700.486
+idle_min n 3 p50 3069 range 2682 4006
+est n 3 p50 5759 range 5440 7454
+phase2-base0.25 3
+{'pid': 673, 'lock': 138.866, 'scan': 108.397, 'timeout': 5004, 'idle_min': 4707, 'est': 6904, 'at_quota': True}
+{'pid': 674, 'lock': 41.254, 'scan': 49.372, 'timeout': 5004, 'idle_min': 4912, 'est': 5701, 'at_quota': True}
+{'pid': 675, 'lock': 18.99, 'scan': 26.995, 'calc': 4747.59, 'commit': 4892}
+lock n 2 p50 90.06 range 41.254 138.866
+scan n 2 p50 78.88 range 49.372 108.397
+idle_min n 2 p50 4809.5 range 4707 4912
+est n 2 p50 6302.5 range 5701 6904
+phase2-shift0.1 5
+{'pid': 818, 'lock': 537.486, 'scan': 695.708, 'timeout': 5005, 'idle_min': 3768, 'est': 7059, 'at_quota': True}
+{'pid': 819, 'lock': 999.086, 'scan': 801.567, 'timeout': 5002, 'idle_min': 3161, 'est': 7161, 'at_quota': True}
+{'pid': 821, 'lock': 529.068, 'scan': 903.252, 'timeout': 5000, 'idle_min': 3478, 'est': 5166, 'at_quota': True}
+{'pid': 822, 'lock': 920.446, 'scan': 801.023, 'timeout': 5000, 'idle_min': 3277, 'est': 4440, 'at_quota': False}
+{'pid': 823, 'lock': 23.655, 'scan': 13.876, 'calc': 972.68, 'write_all': 232.74, 'execute': 212.881, 'commit': 1276}
+lock n 3 p50 537.49 range 529.068 999.086
+scan n 3 p50 801.57 range 695.708 903.252
+idle_min n 3 p50 3478 range 3161 3768
+est n 3 p50 7059 range 5166 7161
+phase2-shift0.25 5
+{'pid': 724, 'lock': 57.878, 'scan': 217.615, 'timeout': 5000, 'idle_min': 4597, 'est': 8394, 'at_quota': True}
+{'pid': 725, 'lock': 59.767, 'scan': 30.837, 'timeout': 5000, 'idle_min': 4908, 'est': 6919, 'at_quota': True}
+{'pid': 727, 'lock': 51.867, 'scan': 129.981, 'timeout': 5002, 'idle_min': 4818, 'est': 6812, 'at_quota': True}
+{'pid': 728, 'lock': 41.777, 'scan': 94.191, 'timeout': 5001, 'idle_min': 4862, 'est': 6538, 'at_quota': True}
+{'pid': 729, 'lock': 63.374, 'scan': 93.894, 'calc': 1864.53, 'write_all': 188.14, 'execute': 168.604, 'commit': 2223}
+lock n 4 p50 54.87 range 41.777 59.767
+scan n 4 p50 112.09 range 30.837 217.615
+idle_min n 4 p50 4840.0 range 4597 4908
+est n 4 p50 6865.5 range 6538 8394
