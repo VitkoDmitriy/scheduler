@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
 
 const OBSERVER = 'test/integration/compose.observer.yaml';
@@ -360,20 +361,21 @@ describe('the start with many cron schedules', { concurrency: true }, () => {
 
     test('several schedules interrupted together: each keeps its own values', async () => {
       // What is known about them from before, and what has to follow. In the order of their starts.
+      const [long, short] = ['1 hour', '0 s'];
       const cases = [
-        { ledger: 'longest', strikes: 2, before: 2, isSuspect: true, waitMs: null },
-        { ledger: 'fourth', strikes: 3, before: 7, isSuspect: true, waitMs: 10_000 },
-        { ledger: 'new', strikes: 0, before: 0, isSuspect: false, waitMs: null },
-        { ledger: 'third', strikes: 2, before: 3, isSuspect: true, waitMs: 5_000 },
-        { ledger: 'once', strikes: 1, before: 5, isSuspect: false, waitMs: null },
+        { ledger: 'longest', strikes: 5, before: 6, since: long, isSuspect: true, waitMs: null },
+        { ledger: 'fourth', strikes: 3, before: 7, since: long, isSuspect: true, waitMs: 10_000 },
+        { ledger: 'new', strikes: 0, before: 0, since: null, isSuspect: false, waitMs: null },
+        { ledger: 'third', strikes: 2, before: 3, since: short, isSuspect: true, waitMs: 5_000 },
+        { ledger: 'once', strikes: 1, before: 5, since: short, isSuspect: false, waitMs: null },
       ];
       const works: ((typeof cases)[number] & { id: string })[] = [];
       for (const one of cases) works.push({ ...one, id: await createWork(one.ledger) });
       await project.kill();
       await project.sql('truncate noted.interruptions');
-      for (const { id, strikes, before } of works) {
-        if (before === 0) continue;
-        const moment = `now() - interval '1 minute'`;
+      for (const { id, strikes, before, since } of works) {
+        if (since === null) continue;
+        const moment = `now() - interval '${since}'`;
         await project.sql(`update schedules set strikes = ${strikes}, interruptions = ${before},
           trouble_since = ${moment}, last_interrupted_at = ${moment} where id = '${id}'`);
       }
@@ -383,20 +385,25 @@ describe('the start with many cron schedules', { concurrency: true }, () => {
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
 
-      const { schedules } = (await project.get('/schedules')).body;
-      const log = await project.compose('logs', '--no-color', '--no-log-prefix', 'scheduler');
-      const lines = log.split('\n').filter((line) => line.startsWith('{'));
-      const recorded = lines
-        .map((line): Json => JSON.parse(line))
-        .findLast(({ msg }) => msg === 'an earlier process was interrupted');
-      assert.equal(recorded?.interrupted, works.length);
-      const decided = Date.parse(recorded.decidedAt);
-      const shown = works.map(({ id, ledger }) => {
-        const one = schedules.find((schedule: Json) => schedule.id === id);
-        const until = one.waitsAfterInterruptions?.until ?? null;
-        const waitMs = until && Date.parse(until) - decided;
-        return { ledger, interruptions: one.interruptions, isSuspect: one.isSuspect, waitMs };
-      });
+      /** What the service has recorded last, and what it shows now. */
+      const read = async () => {
+        const { schedules } = (await project.get('/schedules')).body;
+        const log = await project.compose('logs', '--no-color', '--no-log-prefix', 'scheduler');
+        const lines = log.split('\n').filter((line) => line.startsWith('{'));
+        const recorded = lines
+          .map((line): Json => JSON.parse(line))
+          .findLast(({ msg }) => msg === 'an earlier process was interrupted');
+        const decided = Date.parse(recorded?.decidedAt);
+        const shown = works.map(({ id, ledger }) => {
+          const one = schedules.find((schedule: Json) => schedule.id === id);
+          const until = one.waitsAfterInterruptions?.until ?? null;
+          const waitMs = until && Date.parse(until) - decided;
+          return { ledger, interruptions: one.interruptions, isSuspect: one.isSuspect, waitMs };
+        });
+        return { interrupted: recorded?.interrupted, decided, shown };
+      };
+      const { interrupted, decided, shown } = await read();
+      assert.equal(interrupted, works.length);
       assert.deepEqual(
         shown,
         works.map(({ ledger, before, isSuspect, waitMs }) => {
@@ -404,6 +411,26 @@ describe('the start with many cron schedules', { concurrency: true }, () => {
         }),
       );
       assert.equal(await project.sql('select count(*) from noted.interruptions'), '5');
+
+      // The rest shows only later. `longest` runs meanwhile, so the other suspects wait for it.
+      const sleepUntil = (moment: number) => sleep(Math.max(0, moment - Date.now()));
+      await sleepUntil(decided + 10_000);
+      await project.kill();
+      await project.compose('start', 'scheduler');
+      await project.waitForHealth(200);
+      const [longest] = (await read()).shown;
+      assert.equal(longest?.waitMs, 40_000, 'only trouble that has lasted long allows such a wait');
+
+      // Both could start now. The one with the shorter last run is first, however late that is.
+      await waitUntil('the next start of `third`', async () => {
+        return (await project.readLedger('third')).length === 2;
+      });
+      assert.equal((await project.readLedger('fourth')).length, 1, 'it ran longer than `third`');
+      // After short trouble, nobody waits longer than 25 s for others. `fourth` still has to.
+      await sleepUntil(decided + 25_000);
+      const { schedules } = (await project.get('/schedules')).body;
+      const fourth = schedules.find(({ id }: Json) => id === works[1]?.id);
+      assert.deepEqual(fourth.waitsAfterInterruptions, { until: null });
     });
   });
 
