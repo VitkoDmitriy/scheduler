@@ -8134,3 +8134,22 @@ Commit: 1579992f462b7b63193337543d88ce098487802b
 |---|---|
 | Correct | 9 of 9 tests of the file passed |
 | Listens only to SIGTERM | Fails: the stop is never noticed |
+
+## 701 | 2026-12-26T01:13:08Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-11 | Reply to: -
+
+Reply to: T018-architect-24
+
+**A test that only the limits of active schedules count for the longest wait: DONE**
+Commit: 1e9b81ebd930d0d1a4a9aeee3964283145e55c63
+
+The crash loop test now has a paused and a deleted schedule with a limit of 3,600 s next to it, and goes on until the sixth crash. The schedule itself has a limit of 15 s. By the rule, its sixth wait is then exactly 25 s, also with the distance to the deadline: 15 s + 15 s − 0.5 s − 4.5 s.
+
+| Service | Result |
+|---|---|
+| Correct | 3 of 3 passed, sixth wait 25,000 ms |
+| Counts the limits of all schedules | Fails: 30,198 ms instead of 25,000 ms |
+
+No rule and no bound of the product has changed.
