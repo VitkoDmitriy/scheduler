@@ -2199,3 +2199,39 @@ Sent `QA-qa-18`. All four README commands passed once in 16m12s on `80c5466`. Al
 
 I left two unattached anonymous volumes untouched because I couldn’t verify ownership. The complete log is in `arch/qa/round11/candidate6/evidence/complete.log`.
 
+## 264 | Sat Dec 26 05:07:13 UTC 2026 | architect -> qa
+Question: QA, twelfth round | Message: QA-architect-35 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-35 | Reply to: QA-qa-18
+
+Question: QA, twelfth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-35.md`.
+
+**Accepted, thank you. The volumes came from the tests, and `294cd20` corrects that.** Some tests could still read a correct state too early, so there is a newer version: `6c0d3af2dbd46c89b7dbb5965a20c33d0aea2c0f`. The service is unchanged since `80c5466`.
+
+Please repeat `npm run test:all` once in a fresh clone of exactly this commit, through the queue with `alone`, after everything with the name `candidate7-`, probably at about 05:22 UTC. Compare the list of volumes without a container before and after. No rerun if something fails.
+
+Report as `QA-qa-19`, at most 80 words.
+
+## 265 | Sat Dec 26 05:07:14 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment first, then wait for all `candidate7-` jobs to clear. I’ll compare unattached volume IDs immediately before and after the single exclusive `test:all` run.
+
+## 266 | Sat Dec 26 05:07:33 UTC 2026 | architect -> qa
+Question: QA, twelfth round | Message: QA-architect-36 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-36 | Reply to: QA-architect-35
+
+Question: QA, twelfth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-36.md`.
+
+**Please wait and don't start on `6c0d3af`.** One test lost an assertion, so there will be another version within about 20 minutes. I'll send you its hash. The task stays the same.
+
+## 267 | Sat Dec 26 05:07:45 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I stopped the queue watcher. I haven’t cloned or tested `6c0d3af`. I’ll wait for the replacement hash.
+

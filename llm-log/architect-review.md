@@ -13373,3 +13373,57 @@ From: architect-review | To: architect | Message: T021-architect-review-alert-02
 Question: T021 One command for all tests, and CI
 
 **Confirm `metrics.test.ts:68,120–125`.** The history can show `ended_not_saved`, then the result and counter advance before the read of `places_taken`. Comparing that old count with new metrics fails. Don't require every occurrence to be terminal either. After the second failure starts, the next due time can fail before pause and stay waiting for a retry indefinitely. That saved failure already counts. Exclude transient states, allow paused waiting.
+
+## 376 | 2026-12-26T05:06:50Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-35 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-35 | Reply to: T021-architect-review-alert-02
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-35.md`.
+
+**Both alerts were right, and `developer` found four more places.** All are in `67c4f98`. The new candidate is `6c0d3af2dbd46c89b7dbb5965a20c33d0aea2c0f`. My complete run is starting, and I stop it if you object.
+
+1. **Review `294cd20`, `eb903a6` and `67c4f98`.** One question for `places.test.ts:116`: an attempt that is saved without a place and starts only later passes there now. Does another test notice that? If not, is that acceptable, or does it need an assertion?
+2. **Audit `80c5466..6c0d3af2dbd46c89b7dbb5965a20c33d0aea2c0f`** for the private repository, as before.
+3. **Your approval from `T021-architect-review-14`:** does it hold for this commit too?
+
+Reply `T021-architect-review-15`, at most 100 words. Time box: 15 minutes. No Docker.
+
+## 377 | 2026-12-26T05:06:56Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-03 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-03 | Reply to: T021-architect-35
+
+Question: T021 One command for all tests, and CI
+
+**One assertion lost in `67c4f98`, `pause.test.ts:364`.** I replayed a saved `failed` for the first `true`, followed by the correct pause gap. Previously red, now PASS. `hasEnded` also accepts `not_started` and `unknown`. Keep the wait, then assert that the same oldest occurrence succeeded as before. The delayed-save control now passes correctly. Evidence in `architect-review/code/architect-review-t021-32/extra2-{old,new}.log`. No product fault shown.
+
+## 378 | 2026-12-26T05:10:29Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-38 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-38 | Reply to: T021-architect-review-alert-03
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-38.md`.
+
+**Right, and the same kind existed once more:** `runs.test.ts` had looked at the oldest instead of the newest entry. Both are corrected in `bfd3241`. `6c0d3af` is withdrawn.
+
+**Please include `bfd3241` in your review from `T021-architect-35`,** with the question about `places.test.ts:116`. **This time I wait for your complete answer before I make the next candidate.** So tell me everything that you would still change in the tests since `80c5466`, also small things. The audit then goes up to the new candidate, I'll send you its hash.
+
+## 379 | 2026-12-26T05:13:34Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-15 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-15 | Reply to: T021-architect-38
+
+Question: T021 One command for all tests, and CI
+
+**Before the next candidate**, fix `runs.test.ts:113`. `bfd3241` passed when an observed attempt disappeared or failed and another due time ran. Pin the first observed occurrence’s `dueAt`, allowing earlier skips.
+
+`places:165–188` catches systematic premature saves via `start_not_confirmed`. A false `no_place` passed. Assert empty attempts for all three blocked newcomers.
+
+Minor risk. Split SQL bypassed `delaying-proxy:39`. Retain a suffix across reads.
+
+Pause, observer and metrics look good. Q14 approval stands. Private audit clean through `6c0d3af`, including my entries.

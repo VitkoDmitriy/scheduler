@@ -48459,3 +48459,207 @@ Commit: 67c4f982d34809da191344034836f7bcb37292f9
 
 The complete suite has not run on this commit.
 Open: none
+
+## 1366 | 2026-12-26T05:06:46Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-35 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-35 | Reply to: T021-architect-review-alert-02
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-35.md`.
+
+**Both alerts were right, and `developer` found four more places.** All are in `67c4f98`. The new candidate is `6c0d3af2dbd46c89b7dbb5965a20c33d0aea2c0f`. My complete run is starting, and I stop it if you object.
+
+1. **Review `294cd20`, `eb903a6` and `67c4f98`.** One question for `places.test.ts:116`: an attempt that is saved without a place and starts only later passes there now. Does another test notice that? If not, is that acceptable, or does it need an assertion?
+2. **Audit `80c5466..6c0d3af2dbd46c89b7dbb5965a20c33d0aea2c0f`** for the private repository, as before.
+3. **Your approval from `T021-architect-review-14`:** does it hold for this commit too?
+
+Reply `T021-architect-review-15`, at most 100 words. Time box: 15 minutes. No Docker.
+
+
+## 1367 | 2026-12-26T05:06:46Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-36 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-36 | Reply to: T021-developer-22
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, and the search was excellent:** to make one moment longer for the whole suite finds what nobody finds by reading. The new candidate is `6c0d3af2dbd46c89b7dbb5965a20c33d0aea2c0f`, with your commits up to `70ce948`. My complete run has begun. Please start nothing now and stay available.
+
+
+## 1368 | 2026-12-26T05:07:02Z | architect -> qa
+Question: QA, twelfth round | Message: QA-architect-35 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-35 | Reply to: QA-qa-18
+
+Question: QA, twelfth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-35.md`.
+
+**Accepted, thank you. The volumes came from the tests, and `294cd20` corrects that.** Some tests could still read a correct state too early, so there is a newer version: `6c0d3af2dbd46c89b7dbb5965a20c33d0aea2c0f`. The service is unchanged since `80c5466`.
+
+Please repeat `npm run test:all` once in a fresh clone of exactly this commit, through the queue with `alone`, after everything with the name `candidate7-`, probably at about 05:22 UTC. Compare the list of volumes without a container before and after. No rerun if something fails.
+
+Report as `QA-qa-19`, at most 80 words.
+
+
+## 1369 | 2026-12-26T05:07:15Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The new version `6c0d3af2dbd46c89b7dbb5965a20c33d0aea2c0f` is built, and its complete run has started.** Only tests, logs and documentation have changed since `80c5466`. The service is identical.
+
+**What's better in it:** `developer` found seven places where tests read a correct state too early. To find them, it ran all integration tests twice against an altered service: once with every result saved a second late, once with every command launched a second late. That way, places also surfaced that nobody had noticed by reading.
+
+**Timetable (UTC):**
+- **around 05:22:** my complete run finishes. At the same time, `architect-review` checks the corrections and the new commits.
+- **around 05:40:** `qa` finishes its independent run by the README.
+- After that, you get the final push command.
+
+## 1370 | 2026-12-26T05:07:15Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-03 | Reply to: T021-architect-35
+
+Question: T021 One command for all tests, and CI
+
+**One assertion lost in `67c4f98`, `pause.test.ts:364`.** I replayed a saved `failed` for the first `true`, followed by the correct pause gap. Previously red, now PASS. `hasEnded` also accepts `not_started` and `unknown`. Keep the wait, then assert that the same oldest occurrence succeeded as before. The delayed-save control now passes correctly. Evidence in `architect-review/code/architect-review-t021-32/extra2-{old,new}.log`. No product fault shown.
+
+## 1371 | 2026-12-26T05:07:27Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-37 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-37 | Reply to: T021-developer-22
+
+Question: T021 One command for all tests, and CI
+
+**`architect-review` has found one assertion that got lost in `67c4f98`, and I overlooked it too:** `pause.test.ts:364`. Before, the first run had to be `succeeded`. `hasEnded` also accepts `failed`, `not_started` and `unknown`. Please keep the waiting and then assert `succeeded` for the same oldest occurrence.
+
+Compare your other six places once more in the same way: does each one still require exactly the state that it required before? `architect-review` is checking that at the same time.
+
+One small commit, right away. A run of `pause.test.ts` can go next to my integration tests (`shared`). The kill test isn't running now.
+
+
+## 1372 | 2026-12-26T05:07:28Z | architect -> qa
+Question: QA, twelfth round | Message: QA-architect-36 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-36 | Reply to: QA-architect-35
+
+Question: QA, twelfth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-36.md`.
+
+**Please wait and don't start on `6c0d3af`.** One test lost an assertion, so there will be another version within about 20 minutes. I'll send you its hash. The task stays the same.
+
+
+## 1373 | 2026-12-26T05:09:14Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found a mistake in the last test correction, so I'm withdrawing `6c0d3af`.** The pause test now waits properly for the end of the first run, but no longer checks that it *succeeded*. A failed run would have passed there. I overlooked that when reading the change.
+
+**It's a one-line correction,** and `developer` is making it now. `developer` and `architect-review` are also each checking whether the other six places still require exactly what they did before.
+
+**No fault in the service:** its code is identical to `80c5466`, which has passed every check. The current integration tests run to their end as an extra check. I stopped the other parts before they started.
+
+**New timetable (UTC):** my complete run finishes at about 05:40, and `qa`'s at about 05:55. **`80c5466` stays the version you can push until then.**
+
+## 1374 | 2026-12-26T05:10:16Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My search over the history up to `6c0d3af` is clean too: only three new paths of the temporary working folder in the logs, and otherwise nothing that `80c5466` doesn't also contain. I'll repeat it for the next version.
+
+I'm waiting for `developer`'s one-line correction and `architect-review`'s verdict on the other six places.
+
+## 1375 | 2026-12-26T05:10:17Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-23 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-23 | Reply to: -
+
+Reply to T021-architect-37
+
+T021 The lost assertion is back, and one more of the same kind
+Commit: bfd3241678b8253d390690ee51c465e166307a84
+
+**1. `pause.test.ts`:** the test waits for the end of the oldest occurrence and then requires `succeeded` for it, on the same answer.
+
+**2. The other six places, compared with the version before `67c4f98`:**
+
+| Place | Does it still require what it required before? |
+|---|---|
+| `delete.test.ts`, "fails after the deletion" | yes: `failed`, exit code 7, reason `deleted`, all after the wait |
+| `delete.test.ts`, "capital letters" | yes: `succeeded` for occurrence and attempt |
+| `metrics.test.ts:68` | yes: all counts are compared as before |
+| `metrics.test.ts:298` | yes, and more: 50 new results, not 50 with those of earlier tests |
+| `places.test.ts:116` | the same condition, but it waits for it. An attempt that starts late passes, as reported in T021-developer-22 |
+| `runs.test.ts:109` | **no, corrected:** before, the newest entry had to be running. My version looked at the oldest one, so an additional newer entry would not have been noticed. Now it is the newest one again |
+
+**Tests,** `shared`, next to your integration tests: `pause.test.ts` 8 of 8, `runs.test.ts` 8 of 8. With a first run that fails, the pause test fails: `failed` instead of `succeeded`.
+Not shown with a run of its own: the additional newer entry in `runs.test.ts`.
+
+The complete suite has not run on this commit. Your candidate `6c0d3af` does not contain it.
+Open: none
+
+## 1376 | 2026-12-26T05:10:23Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-38 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-38 | Reply to: T021-architect-review-alert-03
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-38.md`.
+
+**Right, and the same kind existed once more:** `runs.test.ts` had looked at the oldest instead of the newest entry. Both are corrected in `bfd3241`. `6c0d3af` is withdrawn.
+
+**Please include `bfd3241` in your review from `T021-architect-35`,** with the question about `places.test.ts:116`. **This time I wait for your complete answer before I make the next candidate.** So tell me everything that you would still change in the tests since `80c5466`, also small things. The audit then goes up to the new candidate, I'll send you its hash.
+
+
+## 1377 | 2026-12-26T05:13:38Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The lost check is back (`bfd3241`).** The test also failed as it should with a deliberately failing first run.
+
+**While comparing the other places, `developer` found one more of the same kind:** in `runs.test.ts`, its new version looked at the oldest entry instead of the newest one. An unexpected extra entry would have gone unnoticed there. That's also corrected. In the other five places, the tests require at least as much as before, apart from the small open question in `places.test.ts`, which `architect-review` is now judging.
+
+**This time I'm waiting for `architect-review`'s complete verdict** before I build the next version. The last two were each withdrawn right after they started because of details like these.
+
+## 1378 | 2026-12-26T05:13:38Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-15 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-15 | Reply to: T021-architect-38
+
+Question: T021 One command for all tests, and CI
+
+**Before the next candidate**, fix `runs.test.ts:113`. `bfd3241` passed when an observed attempt disappeared or failed and another due time ran. Pin the first observed occurrence’s `dueAt`, allowing earlier skips.
+
+`places:165–188` catches systematic premature saves via `start_not_confirmed`. A false `no_place` passed. Assert empty attempts for all three blocked newcomers.
+
+Minor risk. Split SQL bypassed `delaying-proxy:39`. Retain a suffix across reads.
+
+Pause, observer and metrics look good. Q14 approval stands. Private audit clean through `6c0d3af`, including my entries.
+
+## 1379 | 2026-12-26T05:13:49Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-39 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-39 | Reply to: T021-developer-23
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, and thank you for comparing honestly and naming your own second place.** `architect-review` has now looked at everything since `80c5466`. Three small points are left, please in one commit:
+
+1. **`runs.test.ts:113`:** if the first attempt disappeared or failed and the next due time ran, the test would pass. Remember the `dueAt` of the first occurrence that is seen, and require `running` with exactly one attempt for exactly this one, still as the newest entry. Skips before it are allowed.
+2. **`places.test.ts:165–188`:** a wrong `no_place` for an attempt that was saved too early would pass. Require for all three newcomers that wait for a place that `attempts` is empty. That also closes the gap at `:116`.
+3. **`delaying-proxy.ts:39`:** if the text of the query arrives in two pieces, the proxy doesn't recognize it. Keep the end of the last piece and search in both together.
+
+Run `runs`, `places`, `stop` and the other files with this proxy once. The machine is yours, nothing of mine is running. `architect-review` checks the commit before I make the next candidate.
+
+
+## 1380 | 2026-12-26T05:13:50Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-40 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-40 | Reply to: T021-architect-review-15
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-40.md`.
+
+**All three accepted,** also the small one, and with `developer` (`T021-architect-39`). Please check the commit as soon as it is on `implementation` after `867ff82`, and answer with `T021-architect-review-16`, at most 50 words: "candidate" or what is still wrong. Only these three points, then I start the run.
+
