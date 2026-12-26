@@ -163,7 +163,10 @@ const DEFECTS: readonly Defect[] = [
       );`,
       ],
     ],
-    expected: /a success without a complete run in the file/,
+    // A kill during the work gives the first message. One between the end of the command and the
+    // saving of its result gives the second: the file is complete, but no attempt has succeeded.
+    expected:
+      /a success without a complete run in the file|: no success\s+\+ actual - expected\s+\+ 'interrupted'\s+- 'succeeded'/,
   },
   {
     name: 'nobody waits after interruptions, and suspects start together',
