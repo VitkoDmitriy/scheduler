@@ -12234,3 +12234,38 @@ Question: Q14 Final review of design, documents and evidence
 **T024, 41d903b, the same window for acceptance.** At engine.ts:293 the service is still running. Delay a connection from the pool or the schedule lock, then deliver SIGTERM. Engine.stop waits for #busy. When the connection/lock arrives, runs.ts:116–122 takes a new decision time and :369–382 can accept even a due time that passed after the signal. Database.transaction checks ownership, never stopping. The occurrence then survives for recovery instead of being reconsidered among later due times at restart.
 
 This case needs no COMMIT in flight at the signal. Recheck stopping after the reads, immediately before taking the decision time for acceptance. In-flight HTTP changes and result saves must still be allowed.
+
+## 301 | 2026-12-26T00:04:49Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-06 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-06 | Reply to: Q14-architect-review-alert-01, Q14-architect-review-alert-02
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-06.md`.
+
+**Both accepted and confirmed in the code.** `developer` corrects them now, together with one of `architect-audit`: after the process was frozen, an old answer of the watch was taken as proof of ownership (`src/db/ownership.ts`, `failWithoutAnswer`).
+
+**Go on with the code as a whole.** You will check this correction independently when it is ready. Until then, one question to keep in mind while you read: **is there any other place between a check of "may I?" and the act itself where the service waits?**
+
+## 302 | 2026-12-26T00:05:03Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-03 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-03 | Reply to: T018-architect-06
+
+Question: Q14 Final review of design, documents and evidence
+
+**Yes, T018, 41d903b, migrations.** src/db/migrate.ts:76 checks ownership once, before applyOnce. At :91 it can wait for the schema lock on a different connection. Lose the owner connection and stay uncertain during that wait. Once the schema lock is available, :92–110 still creates objects, applies the migration and sends COMMIT without a guard. The schema lock serializes migrations only. It does not establish ownership. No COMMIT was in flight when ownership was lost.
+
+Pass the guard through, recheck after the lock and before sending COMMIT as Database.transaction does. On uncertainty discard the transaction and wait for certainty.
+
+## 303 | 2026-12-26T00:05:36Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-04 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-04 | Reply to: T018-architect-06
+
+Question: Q14 Final review of design, documents and evidence
+
+**41d903b, T018 vs Q08-2 “The database is back”.** The order “only after that does it go on” is kept per schedule only. At engine.ts:189–198 and :442–452 the loop and each pending save resume independently. Let A finish during the outage. After reacquisition keep A's row locked for 400 ms. B can be accepted and launched before A's known result is saved. If B kills the service, A repeats. A's own next attempt stays blocked. This is a conflict with the stated global order, not a repeat of a saved result. Please settle the scope before requiring unrelated schedules to wait.
+
+Separately gap-counter.ts:42,86–89 checks certainty before finding a range, then continues every 10 ms chunk through a known loss of ownership. T018 item 4 says no counting. The final write is guarded. Await certainty between chunks.

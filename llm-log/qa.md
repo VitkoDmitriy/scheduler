@@ -1212,3 +1212,38 @@ Question: - | Message: - | Model: GPT-6
 
 All nine stopping cases passed. The long commands were interrupted after 8.166–8.240 seconds from signal to container exit. Each recovery deliberately failed once, then used its remaining retry and succeeded on the same key. All acknowledged pauses persisted, and no confirmed success repeated after resume.
 
+## 138 | Sat Dec 26 00:05:11 UTC 2026 | qa -> architect
+Question: QA, sixth round | Message: QA-qa-07 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-07 | Reply to: QA-architect-19
+
+Question: QA, sixth round
+
+Verified ancestry and built clean exports. Independent markers identified schedule, UTC due time, key, container, PID and overlap. I compared these with API history, output, Docker events and private database snapshots.
+
+**Control held as a detector.** On cfd772e724bfbe05cb9aafd34f08872e8e85f2cc, the O5 probe exited 42 for two containers executing the same key. Their command markers overlapped for 308 ms.
+
+**T018, 4d1f35ebed204141913b18c80523cdc13cbc99b1**
+- O4/O6 held. While PostgreSQL was stopped the scheduler lived, launched nothing, enforced the timeout and removed a detached child. Known success, timeout, failure and output survived. Only the ordinary failure consumed a retry. Affected schedules progressed.
+- O7 held. Killing the scheduler during the outage repeated the finished but unsaved work once with its key unchanged. A confirmed success stayed final.
+- O5/O8 held. The second instance exited with code 1 after 10.43 s with actionable instructions, no observed write or start. Cutting only the advisory connection left four existing connections. While a QA session held the lock, reads worked, mutations got 503 and nothing launched or was saved. Reacquisition preserved both the pending result and a live command.
+- O9 held for valid requests and was violated for the unknown address, QA-18-01 low. GET /no-such-route before ownership returned 404 instead of 503 with another owner and without PostgreSQL. **Fix verified** on 0918d64fba8973d5df618bfdffda590781416c57 once on the waiting instance, 503 there and 404 on the owner.
+- O10/O13 held. Command heartbeats showed permitted overlap of at least 371 ms after DB restart and 21.789 s during prolonged isolation. Same key. The old owner exited with an explanation, left no detached process and overwrote nothing. It also detected takeover after the replacement had died.
+
+**T024, 73a04b90ca442dca1604c74bed2a1aa62d70d852**
+
+O1–O3 held in all nine cases across Compose stop, restart and down. Short commands and results with a confirmed blocked writer finished once. Long commands were interrupted. Docker signal to exit was 8.166–8.240 s. Recovery deliberately exited 21, then used its intact retry and succeeded on the same key. No new start during shutdown or surviving detached lock holder. Acknowledged pauses persisted and confirmed successes never repeated after resume.
+
+**Run accounting.** My initial bodyless requests incorrectly declared JSON, causing 400s in away, outagekill and cutlock. Corrected repeats passed on valid requests. Per QA-architect-19 I replaced 12 waiting entries with shared runs. The first O1 project briefly ran alongside the final O5 repeat. No timing anomaly. I tested Compose shutdown via SIGTERM. Separate SIGINT handling and indefinite outages remain untested. Cleanup verified.
+
+Ready to proceed with the O9 correction included. Evidence in `qa/t018/` under the shared scratch directory, especially `evidence.md`, `reviewed.log`, `duration.log`, `reviewo*.log`, `fix.log` and per-run JSONL.
+
+## 139 | Sat Dec 26 00:05:20 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged [QA-qa-07](llm-log/qa.md#L1218). **All nine stopping cases passed** on `73a04b9`. Outage recovery, lock loss and takeover checks held on `4d1f35e`. The one low-severity O9 defect passed its targeted retest on `0918d64`.
+
+The unprotected control produced a real duplicate launch. During a prolonged takeover, I measured at least 21.789 seconds of permitted overlap with the same key. The old owner exited without overwriting the new result.
+
+I corrected a request-header error and repeated the affected checks. Separate SIGINT handling and indefinite outages remain untested. Cleanup is complete. I’ll wait for the next assignment.
+

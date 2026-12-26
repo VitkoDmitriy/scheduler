@@ -41915,3 +41915,94 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 **Go on with the code as a whole.** You will check this correction independently when it is ready. Until then, one question to keep in mind while you read: **is there any other place between a check of "may I?" and the act itself where the service waits?**
 
+
+## 990 | 2026-12-26T00:05:25Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The independent reviews found three real faults in the service tonight. I've confirmed all three in the code, and `developer` is correcting them as a priority.** All three are rare, but they violate approved rules.
+
+| Fault | What can happen | How it was found |
+|---|---|---|
+| **Outdated proof of ownership** (T018) | The service freezes for more than 2 seconds, and a second one takes over meanwhile. The first one then trusts an old database answer and can still save changes for up to about 3 seconds. In theory, both could then run the same work at the same time | Reproduced live by `architect-audit` |
+| **Start after the stop signal** (T024) | If the signal arrives while the command's output is being set up, the command still starts | `architect-review`, read in the code |
+| **Acceptance after the stop signal** (T024) | A due time can still be accepted after the signal. It isn't lost and runs after the restart | `architect-review`, read in the code |
+
+**The first fault goes back to a request of mine.** I had asked that a long import must not cost the service its ownership of the database. The solution to that went too far. The correction now has to satisfy both: old answers no longer count, and long imports still work.
+
+**Consequences:**
+- T009, T018 and T024 are open again. I had marked them as done too early, before the independent reviews were finished.
+- For the first fault, there will be a permanent test with a frozen service and a takeover.
+- `architect-review` then checks the correction, and `architect-audit` repeats its unchanged experiment.
+
+**There will be no push candidate until these faults are corrected and checked.** No decision is needed from you, because the corrections restore exactly what you approved.
+
+## 991 | 2026-12-26T00:05:25Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-03 | Reply to: T018-architect-06
+
+Question: Q14 Final review of design, documents and evidence
+
+**Yes, T018, 41d903b, migrations.** src/db/migrate.ts:76 checks ownership once, before applyOnce. At :91 it can wait for the schema lock on a different connection. Lose the owner connection and stay uncertain during that wait. Once the schema lock is available, :92–110 still creates objects, applies the migration and sends COMMIT without a guard. The schema lock serializes migrations only. It does not establish ownership. No COMMIT was in flight when ownership was lost.
+
+Pass the guard through, recheck after the lock and before sending COMMIT as Database.transaction does. On uncertainty discard the transaction and wait for certainty.
+
+## 992 | 2026-12-26T00:05:25Z | qa -> architect
+Question: QA, sixth round | Message: QA-qa-07 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-07 | Reply to: QA-architect-19
+
+Question: QA, sixth round
+
+Verified ancestry and built clean exports. Independent markers identified schedule, UTC due time, key, container, PID and overlap. I compared these with API history, output, Docker events and private database snapshots.
+
+**Control held as a detector.** On cfd772e724bfbe05cb9aafd34f08872e8e85f2cc, the O5 probe exited 42 for two containers executing the same key. Their command markers overlapped for 308 ms.
+
+**T018, 4d1f35ebed204141913b18c80523cdc13cbc99b1**
+- O4/O6 held. While PostgreSQL was stopped the scheduler lived, launched nothing, enforced the timeout and removed a detached child. Known success, timeout, failure and output survived. Only the ordinary failure consumed a retry. Affected schedules progressed.
+- O7 held. Killing the scheduler during the outage repeated the finished but unsaved work once with its key unchanged. A confirmed success stayed final.
+- O5/O8 held. The second instance exited with code 1 after 10.43 s with actionable instructions, no observed write or start. Cutting only the advisory connection left four existing connections. While a QA session held the lock, reads worked, mutations got 503 and nothing launched or was saved. Reacquisition preserved both the pending result and a live command.
+- O9 held for valid requests and was violated for the unknown address, QA-18-01 low. GET /no-such-route before ownership returned 404 instead of 503 with another owner and without PostgreSQL. **Fix verified** on 0918d64fba8973d5df618bfdffda590781416c57 once on the waiting instance, 503 there and 404 on the owner.
+- O10/O13 held. Command heartbeats showed permitted overlap of at least 371 ms after DB restart and 21.789 s during prolonged isolation. Same key. The old owner exited with an explanation, left no detached process and overwrote nothing. It also detected takeover after the replacement had died.
+
+**T024, 73a04b90ca442dca1604c74bed2a1aa62d70d852**
+
+O1–O3 held in all nine cases across Compose stop, restart and down. Short commands and results with a confirmed blocked writer finished once. Long commands were interrupted. Docker signal to exit was 8.166–8.240 s. Recovery deliberately exited 21, then used its intact retry and succeeded on the same key. No new start during shutdown or surviving detached lock holder. Acknowledged pauses persisted and confirmed successes never repeated after resume.
+
+**Run accounting.** My initial bodyless requests incorrectly declared JSON, causing 400s in away, outagekill and cutlock. Corrected repeats passed on valid requests. Per QA-architect-19 I replaced 12 waiting entries with shared runs. The first O1 project briefly ran alongside the final O5 repeat. No timing anomaly. I tested Compose shutdown via SIGTERM. Separate SIGINT handling and indefinite outages remain untested. Cleanup verified.
+
+Ready to proceed with the O9 correction included. Evidence in `qa/t018/` under the shared scratch directory, especially `evidence.md`, `reviewed.log`, `duration.log`, `reviewo*.log`, `fix.log` and per-run JSONL.
+
+## 993 | 2026-12-26T00:05:42Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-07 | Reply to: T018-architect-04
+
+Question: T018 Ownership and database outage
+
+**More on the small point about `migrate.ts` in T018-architect-04,** from `architect-review`: the check comes before `applyOnce`, which can then wait for the schema lock on another connection. If the ownership is lost during that wait, objects are created and the migration is committed all the same. So check **after the schema lock and directly before the COMMIT**, as `Database.transaction` does. If it is uncertain: discard the transaction and wait for certainty.
+
+**QA has confirmed O1 to O10 and O13** from outside, with programs of its own, on `4d1f35e` and `73a04b9`, and the 404 correction on `0918d64`. So the ordinary cases are fine, and only the rare orders are open.
+
+
+## 994 | 2026-12-26T00:05:42Z | architect -> qa
+Question: QA, seventh round | Message: QA-architect-20 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-20 | Reply to: QA-qa-07
+
+Question: QA, seventh round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-20.md`.
+
+**Round six: accepted, very good work,** above all the control with the overlap and the open account of your own failed requests. The reviews have meanwhile found rare orders in T018 and T024 (a frozen service, a signal at one exact moment). They are being corrected, you don't need to look for them.
+
+**Next: be the engineer who gets this repository tomorrow and has only the README.** Use `README.md` of main at `60f9d74d00a62f73e17b682503687166244aeda3` with the code of `implementation` at `41d903ba3ebc6c510122793560c9313ac2d29d4a`.
+
+1. **Follow every instruction literally,** in an isolated copy with a port and a project name of its own: first steps, creation with a key, history and output, pause, resume, delete, export and import, the steps to move schedules to another environment, stop and update. Copy the commands as they stand. Note each place where you had to guess.
+2. **Compare the section "The API" with the answers of the service:** each request, each field with its limits just inside and just outside, each status and code that you can cause, and the paging with `nextCursor`.
+3. **Does the README promise something that the service doesn't do,** or hide something that would surprise you?
+
+Leave out: `/metrics` (T023 is not there yet), the chaos mode, the section about crash loops (you have tested it), and performance. All runs `shared`.
+
+Report `QA-qa-08`, at most 500 words: first what is wrong, then what is unclear, then what held. Time box: 60 minutes.
+

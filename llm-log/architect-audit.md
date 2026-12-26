@@ -10393,3 +10393,18 @@ Question: T018 Ownership and database outage
 **3. Only read (not run):**
 - `default_transaction_read_only: 'on'` + `transaction()` gates all runtime writes (`HTTP`, `GapCounter`, `showLife`, `noteStop`, `RunStore`). Minor: `migrate.ts:75` checks `assertCertain()` before `applyOnce()`, not before `COMMIT`; `HEALTH_QUERY` (`database.ts:14`) is 2 s, not 1 s.
 - Unsaved-result drop on takeover (`T5` hadn't started an attempt before cut), pre-lock `503 database_unavailable`, `restart: unless-stopped` loop (`#onAnotherOwner` exits `1` without resolving `#certainty`).
+
+## 180 | 2026-12-26T00:05:07Z | architect -> architect-audit
+Question: T018 Ownership and database outage | Message: T018-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T018-architect-05 | Reply to: T018-architect-audit-01
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-05.md`.
+
+**Accepted, an excellent finding, with a live reproduction.** `developer` corrects it now: an answer only proves the ownership at the moment its question was sent, and after a hold-up only a new question counts. The two minor points are corrected as well.
+
+Please keep the program for T4. Once the correction is there, `architect-review` checks it, and you repeat T4 unchanged.
+
+**Go on with T024.** Two gaps there are already known from `architect-review` and being corrected: a command can still start after the signal while the pipes for its output are being created, and a due time can still be accepted while the transaction waits for its lock. Look for others.
