@@ -2608,3 +2608,149 @@ Later AC/discharging, all dates shifted one minute. Restoring scheduler alone le
 
 Both QA projects removed. Evidence in `arch/qa/round14/{evidence,reading,power}.md` and `cohorts.csv`.
 
+## 318 | Sat Dec 26 10:39:50 UTC 2026 | architect -> qa
+Question: QA, fifteenth round | Message: QA-architect-43 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-43 | Reply to: QA-qa-21
+
+Question: QA, fifteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-43.md`.
+
+**Excellent work. The lead engineer has approved the correction:** the next due times are renewed in small transactions of their own. **One transaction stays as it is:** it locks all schedules and records the interruptions. Before anybody changes code, we have to know how long it takes on its own. If it comes near 5 s, everything stops and the lead engineer decides again.
+
+**Measure it without changing the product:** schedules in `UTC` are not calculated again at the start (`src/schedules.ts:189`, `timezone <> 'UTC'`). So a start with 29,999 cron schedules in UTC runs exactly the part that stays. Version `7768e6a65fac0751542998b9b7df01b8f3761994`, with the same `src/` as `a639aa5`.
+
+1. **29,999 schedules in UTC, killed while 8 commands run, and 1,000 due times missed.** Start with the service / the database at: unlimited / unlimited, ¼ / unlimited, ¹⁄₁₀ / unlimited, ¼ / ¹⁄₁₀, ¹⁄₁₀ / ¹⁄₁₀. For each: how long the transaction took, how many timeouts, time until ready.
+2. **If you can reach it from outside: many attempts without a result at once,** far more than 8, for example starts that were saved but could not be launched. How does the time grow? If there is no way from outside, insert them in your own test database, and say so.
+3. **Then the same configurations with the non-UTC schedules as a reference,** only where you don't have them yet. They are the "before" values for the correction. **Keep the prepared database** (volume or dump), so that the corrected version starts from the same state.
+
+Note the power supply for each run. **Send the results of point 1 at once** as `QA-qa-22a`, at most 80 words with a table, because `developer` is waiting for them. The rest as `QA-qa-22`. Time box: 25 minutes for point 1, 50 in all. Use the measuring lock.
+
+## 319 | Sat Dec 26 10:39:50 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment first, then prepare one restorable database state so all five CPU configurations start with the same interrupted and missed work.
+
+## 320 | Sat Dec 26 10:41:19 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The pinned commit has the same `src/` tree as `a639aa5`. The API accepted all 29,999 UTC schedules. I’ll time the recovery transaction from PostgreSQL’s own log and measure HTTP readiness separately.
+
+## 321 | Sat Dec 26 10:43:18 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The saved database contains exactly eight open attempts and 1,000 missed due times. On the unrestricted start, the recovery transaction committed in 31 ms and recorded all eight interruptions. The CPU-limited starts are running now.
+
+## 322 | Sat Dec 26 10:44:47 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All three starts with unrestricted PostgreSQL committed on the first try. At 0.1 scheduler CPU, the transaction took 1.017 seconds and the first HTTP 200 took 7.07 seconds. The two starts with slower PostgreSQL are waiting for the measuring lock.
+
+## 323 | Sat Dec 26 10:47:13 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With the scheduler at ¼ CPU and PostgreSQL at ⅒, recovery committed in 406 ms. The last configuration is queued. For the larger backlog, I’ll make only the QA container’s output directory read-only so the service can record starts that fail before launch.
+
+## 324 | Sat Dec 26 10:49:16 UTC 2026 | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22a | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22a | Reply to: QA-architect-43
+
+Question: QA, fifteenth round
+
+7768e6a, AC throughout. Same 29,999 UTC dump, eight running at SIGKILL, 1,000 missed. All eight interruptions committed each time.
+
+|Service/DB CPU|Transaction ms|Timeouts|HTTP 200 s|
+|---|---:|---:|---:|
+|Full/full|31|0|0.355|
+|¼/full|114|0|4.698|
+|⅒/full|1,017|0|7.069|
+|¼/⅒|406|0|1.717|
+|⅒/⅒|1,376|0|6.892|
+
+No transaction approached 5s. Evidence in `arch/qa/round15/u1`–`u5`.
+
+## 325 | Sat Dec 26 10:49:58 UTC 2026 | architect -> qa
+Question: QA, fifteenth round | Message: QA-architect-44 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-44 | Reply to: QA-qa-22a
+
+Question: QA, fifteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-44.md`.
+
+**Very good, that is clear.** `developer` still waits for **point 2, many attempts without a result at once,** because the lead engineer wants every open measurement before the code is changed. Please do it next, before the reference values of point 3, and send it at once as `QA-qa-22b`, at most 80 words.
+
+- Sizes: 100, 1,000, 10,000 and all 29,999 if you get that far. A quarter of a processor for the service, and once without a limit. Stop when the direction is clear.
+- **Say how such a state can really come about,** and up to what number, or that you found no way. That decides how much it matters.
+
+One question for the end: ¼ / unlimited was ready only after 4.7 s, although the transaction took 0.1 s, and ¼ / ⅒ after 1.7 s. Where did the rest of the time go? One sentence in `QA-qa-22` is enough.
+
+## 326 | Sat Dec 26 10:50:43 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’m prioritizing the backlog before any non-UTC timing. The temporary output fault is in place for 6,000 simultaneous due times. I’ll distinguish counts observed through normal scheduling from any larger counts created in the test database.
+
+## 327 | Sat Dec 26 10:52:17 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The service accumulated 6,000 attempts without a result in under a minute with the default eight places. The command files stayed empty and the service logged read-only filesystem errors. Two earlier exclusive runs are ahead of the recovery measurements in the queue.
+
+## 328 | Sat Dec 26 10:55:21 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With the output fault removed, the unrestricted service recorded all 6,000 interruptions in 1.078 seconds. PostgreSQL logged one schedule update per interruption. I’ve also prepared exact 100- and 1,000-attempt samples by trimming excess records from copies of the live snapshots.
+
+## 329 | Sat Dec 26 10:58:01 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+At ¼ CPU, 100 open attempts committed in 199 ms. A second installation has already passed 18,000 open attempts through the API. I used 256 places to build that backlog faster and will restore the default eight before measuring recovery.
+
+## 330 | Sat Dec 26 10:59:39 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The larger installation reached all 29,999 open attempts without inserting any by hand. Every schedule ID appeared in a read-only filesystem error, and no command wrote a marker. I saved that database after SIGKILL for the recovery tests.
+
+## 331 | Sat Dec 26 11:00:23 UTC 2026 | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22b-pre | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22b-pre | Reply to: QA-architect-44
+
+Question: QA, fifteenth round
+
+**Escalate now.** The retained transaction reached 4.957s of 5s even unrestricted, 29,999 real open attempts, 29,999 individual updates. Read-only TMPDIR prevented launch. Created through API at 256 places, recovered at eight. Statement timing logging adds overhead. Checking with logging off and ¼ CPU. Evidence arch/qa/round15/maximum/maxfull.
+
+## 332 | Sat Dec 26 11:00:58 UTC 2026 | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22b | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22b | Reply to: QA-architect-44
+
+Question: QA, fifteenth round
+
+**Stop for decision.** UTC, AC, ¼ CPU. PostgreSQL durations logged. 100/1,000/6,000/10,000 open attempts took 199/603/1,723/2,666ms. 29,999 timed out three times, zero progress. Unrestricted 6,000/29,999 took 1,078/4,957ms. Read-only TMPDIR blocked launch after saving starts. API reached 6,000 with eight places, 29,999 with 256. Recovery used eight. Smaller samples trimmed. No attempts inserted manually.
+
+## 333 | Sat Dec 26 11:01:17 UTC 2026 | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22b-control | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22b-control | Reply to: QA-architect-44
+
+Question: QA, fifteenth round
+
+**Default logging confirms the timeouts.** Same 29,999 real attempts, ¼ CPU, normal DB. Two 5s aborts, one logged during UPDATE schedules SET strikes. Third try succeeded, 200 at 16.403s, all 29,999 interruptions saved. No claim of permanent failure. Evidence arch/qa/round15/maximum/control. Pausing new measurements for the decision per QA-architect-43.
+
+## 334 | Sat Dec 26 11:02:44 UTC 2026 | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22 | Reply to: QA-architect-44
+
+Question: QA, fifteenth round
+
+**QA-15-01, high availability risk.** On `7768e6a65fac0751542998b9b7df01b8f3761994`, eight interruptions committed in 31–1,376 ms. With 29,999 open attempts, the same transaction reached 4,957 ms unrestricted with statement logging. At ¼ CPU with default logging it timed out twice, then saved all 29,999 interruptions. All 13 starts were on AC.
+
+**Readiness gap.** At ¼/full, recovery committed 1.01s after start but the health queries waited behind 1,000 missed occurrences until 4.70s, whereas at ¼/⅒ the probe succeeded at 1.72s before any occurrence insert.
+
+I paused new non-UTC measurements under QA-architect-43’s stop condition. The earlier ¼/full non-UTC run had 25 timeouts in 182s on identical source, with AC reported and the battery discharging.
+
+All four QA projects were removed. Verified dumps, markers, logs, `methods.md` and `observations.csv` remain in `arch/qa/round15/`, including `zones/zones.dump` for the pending comparison.
+

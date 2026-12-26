@@ -1,0 +1,8 @@
+services:
+  scheduler:
+    environment:
+      TMPDIR: /qa-output
+      PLACES: 256
+      PROCESSES_PER_COMMAND: 16
+    tmpfs:
+      - /qa-output:ro,noexec,nosuid,size=1m

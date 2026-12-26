@@ -53139,3 +53139,372 @@ Question: T021 One command for all tests, and CI | Message: - | Model: Claude Op
 **The kill test passes: all four tests, in about 4.5 minutes.** The seven deliberate defects are running now, followed by the chaos mode.
 
 No agent is blocked. `developer` is waiting for your decision on ENG-10.
+
+## 1553 | 2026-12-26T10:39:36Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`7768e6a` has passed every local check, each in a fresh clone:**
+
+| Check | Result |
+|---|---|
+| Formatting, types, build | Passed |
+| Unit tests | 140 of 140 |
+| Integration tests | 160 of 160, none skipped |
+| Kill test | 4 of 4 |
+| Crash loop, 2-second command | Result after 5.1 s at most (target 17 s, hard limit 25 s) |
+| Deliberate defects | 7 of 7 caught |
+| Chaos mode, 60 s, seed 1 | PASS |
+
+Everything passed on the first run, even on battery. This gives us a tested fallback. **It isn't cleared for a push yet:** the final audit and GitHub CI are still missing, and the ENG-10 fault is still in it, documented as a known limit.
+
+**All work that doesn't depend on your decision is done, and the agents are waiting.** I'm deliberately not starting the final audit yet, because the fix would change the code it has to check.
+
+I still recommend the fix: a service that may not come back after a restart touches exactly what this assignment is about, even if it takes a very large number of schedules and a slow machine.
+
+Do you approve approach B: changing the service's recovery so that it recalculates due times in small, separately saved batches, with the new tests and without changing the maximum or the 5-second limit?
+
+## 1554 | 2026-12-26T10:39:36Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+ 
+
+Approved. Proceed with approach B for ENG-10.
+
+Preserve 7768e6a as our locally verified fallback.
+
+1. Confirm feasibility
+
+Before implementation, record QA's remaining measurements,
+including the shared interruption transaction.
+
+If that transaction alone approaches the 5-second limit,
+stop and report the findings before proceeding.
+
+2. Implementation
+
+Recalculate due times in small batches, each committed
+in a separate database transaction.
+
+Keep the existing maximum of 29,999 schedules and the
+5-second transaction limit unchanged.
+
+Recovery must be idempotent. Restarting recovery after
+a crash at any point must preserve the intended semantics
+without double-counting interruptions or skipped runs.
+
+Preserve ownership checks, atomic interruption accounting,
+crash-loop protection and all execution guarantees.
+
+Keep the implementation minimal and understandable.
+No unrelated refactoring or additional features.
+
+3. Verification
+
+Specifically cover:
+- Crashes during and between batches.
+- Repeated crashes during recovery.
+- Ownership loss during recovery.
+- Correct due-time calculations across batch boundaries.
+- No lost work or unintended duplicate executions.
+- No command execution before recovery completes.
+- Maximum-scale recovery under constrained CPU and
+  slower database conditions.
+
+Demonstrate the regression on 7768e6a and its correction
+under equivalent, reproducible conditions. Prefer deterministic
+regression tests over machine-dependent timing assumptions.
+
+Do not weaken existing assertions or retry until green.
+
+4. Independent review
+
+Provide reviewer-correctness with a fresh, read-only snapshot
+of the exact implementation commit using git archive.
+
+Have it independently review the recovery change, given
+architect-review's involvement in the design.
+
+Update the relevant documentation and evidence, including
+the rationale, measured results and remaining limitations.
+
+Run full local verification and the planned final audit.
+
+5. Progress checkpoint
+
+At 17:30 Israel time, if approach B has not passed full
+local verification, pause further implementation and report
+the current status, remaining work, risks and options.
+
+Allow verification already in progress to finish.
+
+Do not automatically revert or select the fallback.
+7768e6a remains available for our decision, subject to
+the required final audit and GitHub CI.
+
+Our target remains a verified candidate by 20:00 Israel
+time today.
+
+6. Existing rules
+
+Preserve all previously agreed Git, logging, publication
+and approval rules. No agent pushes or modifies the remote.
+
+Proceed autonomously within this approved scope, subject
+to the checkpoints above.
+
+
+## 1555 | 2026-12-26T10:39:36Z | architect -> qa
+Question: QA, fifteenth round | Message: QA-architect-43 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-43 | Reply to: QA-qa-21
+
+Question: QA, fifteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-43.md`.
+
+**Excellent work. The lead engineer has approved the correction:** the next due times are renewed in small transactions of their own. **One transaction stays as it is:** it locks all schedules and records the interruptions. Before anybody changes code, we have to know how long it takes on its own. If it comes near 5 s, everything stops and the lead engineer decides again.
+
+**Measure it without changing the product:** schedules in `UTC` are not calculated again at the start (`src/schedules.ts:189`, `timezone <> 'UTC'`). So a start with 29,999 cron schedules in UTC runs exactly the part that stays. Version `7768e6a65fac0751542998b9b7df01b8f3761994`, with the same `src/` as `a639aa5`.
+
+1. **29,999 schedules in UTC, killed while 8 commands run, and 1,000 due times missed.** Start with the service / the database at: unlimited / unlimited, ¼ / unlimited, ¹⁄₁₀ / unlimited, ¼ / ¹⁄₁₀, ¹⁄₁₀ / ¹⁄₁₀. For each: how long the transaction took, how many timeouts, time until ready.
+2. **If you can reach it from outside: many attempts without a result at once,** far more than 8, for example starts that were saved but could not be launched. How does the time grow? If there is no way from outside, insert them in your own test database, and say so.
+3. **Then the same configurations with the non-UTC schedules as a reference,** only where you don't have them yet. They are the "before" values for the correction. **Keep the prepared database** (volume or dump), so that the corrected version starts from the same state.
+
+Note the power supply for each run. **Send the results of point 1 at once** as `QA-qa-22a`, at most 80 words with a table, because `developer` is waiting for them. The rest as `QA-qa-22`. Time box: 25 minutes for point 1, 50 in all. Use the measuring lock.
+
+
+## 1556 | 2026-12-26T10:39:37Z | architect -> developer
+Question: T028 The start copes with every possible number of schedules | Message: T028-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T028-architect-01 | Reply to: T021-developer-38
+
+Question: T028 The start copes with every possible number of schedules
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T028-architect-01.md`.
+
+**The tests of T021 are merged (`7768e6a`), and everything has passed on it: 160 integration tests, kill test, 7 defects, chaos mode. Thank you.** Please merge `main` into `implementation` first, it has the ticket.
+
+**The lead engineer has approved approach B.** Ticket: `docs/tasks/T028-start-with-many-schedules.md`. The analysis of `architect-review` on which it is based: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-q14-31/analysis.md`. Its page calculates **under the lock** of the page. That is a little slower than your proposal, but simpler, and a success or a pause that an earlier process still saves can't be missed.
+
+**Two steps:**
+1. **Now: only the tests.** The regression test that never gets ready on `7768e6a`, on any machine and for exactly this reason, and the others from the ticket as far as they can be written before the change. Show the failure on `7768e6a`.
+2. **Only after my message that the measurement of `qa` is good: the change in `src/`.** Don't touch it before. As small as possible, no other refactoring, no new setting, 5 s and 29,999 unchanged.
+
+**If you see that a point of the ticket is wrong or not needed, say so before you build it.** Reuse existing tests where one already covers a situation, and name it.
+
+**When `src/` is changed, everything has to run once completely.** At 15:30 UTC there is a checkpoint with the lead engineer.
+
+Reply `T028-developer-01` for step 1, at most 150 words: which tests, how they fail on `7768e6a`, what is missing. Time box: 45 minutes. `qa` is measuring, so use the lock.
+
+
+## 1557 | 2026-12-26T10:49:39Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The index is right again (`eb1edc0`). `developer` hasn't merged yet, so it gets the correct version.
+
+**The Mac is back on AC power. Thank you, that comes just in time for the measurements.**
+
+## Running now
+- **`qa`, feasibility:** measuring the transaction that approach B leaves unchanged, on its own. It locks all schedules and records interruptions. The trick is that schedules in UTC aren't recalculated at startup, so a start with 29,999 of them measures exactly this part, with no code change. The tests include 8 interrupted and 1,000 missed runs, down to a tenth of a processor for both service and database.
+- **`developer`, tests only:** writing the regression test that never gets ready on `7768e6a`. It's meant to work on any machine, because an artificial delay in the test database takes the place of a slow processor.
+
+## Checkpoints
+1. **The transaction gets close to 5 seconds:** I stop everything and report to you. No product code has been touched by then.
+2. **The measurement is clearly below that:** I release the change for `developer`.
+3. **17:30 Israel time:** if the full local run hasn't passed by then, I pause further changes and report status, risks and options. A reminder is set.
+
+## After that
+`reviewer-correctness` gets the exact commit as a read-only snapshot and reviews the change independently. Then come the full test run and the final audit.
+
+I'll report as soon as the feasibility measurement is in. I expect it within about 25 minutes.
+
+## 1558 | 2026-12-26T10:49:39Z | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22a | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22a | Reply to: QA-architect-43
+
+Question: QA, fifteenth round
+
+7768e6a, AC throughout. Same 29,999 UTC dump, eight running at SIGKILL, 1,000 missed. All eight interruptions committed each time.
+
+|Service/DB CPU|Transaction ms|Timeouts|HTTP 200 s|
+|---|---:|---:|---:|
+|Full/full|31|0|0.355|
+|¼/full|114|0|4.698|
+|⅒/full|1,017|0|7.069|
+|¼/⅒|406|0|1.717|
+|⅒/⅒|1,376|0|6.892|
+
+No transaction approached 5s. Evidence in `arch/qa/round15/u1`–`u5`.
+
+## 1559 | 2026-12-26T10:49:52Z | architect -> qa
+Question: QA, fifteenth round | Message: QA-architect-44 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-44 | Reply to: QA-qa-22a
+
+Question: QA, fifteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-44.md`.
+
+**Very good, that is clear.** `developer` still waits for **point 2, many attempts without a result at once,** because the lead engineer wants every open measurement before the code is changed. Please do it next, before the reference values of point 3, and send it at once as `QA-qa-22b`, at most 80 words.
+
+- Sizes: 100, 1,000, 10,000 and all 29,999 if you get that far. A quarter of a processor for the service, and once without a limit. Stop when the direction is clear.
+- **Say how such a state can really come about,** and up to what number, or that you found no way. That decides how much it matters.
+
+One question for the end: ¼ / unlimited was ready only after 4.7 s, although the transaction took 0.1 s, and ¼ / ⅒ after 1.7 s. Where did the rest of the time go? One sentence in `QA-qa-22` is enough.
+
+
+## 1560 | 2026-12-26T11:00:27Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Feasibility: the first part is clear, one measurement is still missing.** This is the transaction that B leaves unchanged, measured by itself with 29,999 schedules, 8 interrupted and 1,000 missed runs, all on AC power:
+
+| Processor, service / database | Transaction | Failed attempts |
+|---|---|---|
+| Unlimited / unlimited | 0.03 s | 0 |
+| Quarter / unlimited | 0.1 s | 0 |
+| Tenth / unlimited | 1.0 s | 0 |
+| Quarter / tenth | 0.4 s | 0 |
+| Tenth / tenth | 1.4 s | 0 |
+
+**None of these comes close to 5 seconds.** All 8 interruptions were recorded correctly each time.
+
+**Still missing:** what happens with far more than 8 interrupted attempts at once. The service saves each of them separately within this transaction, so the time grows with their number. In normal operation, at most 8 commands run at the same time. Starts that were saved but couldn't be launched don't count towards that limit, though, so more are possible in theory. `qa` is measuring how the time grows and how such a state could really come about.
+
+I'll release the change only after that. Until then, `developer` is writing only the tests, and the product code is untouched. If this measurement gets close to the limit, I'll stop and report to you first, as you asked.
+
+## 1561 | 2026-12-26T11:00:27Z | developer -> architect
+Question: T028 The start copes with every possible number of schedules | Message: T028-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T028-developer-01 | Reply to: -
+
+T028 IN_PROGRESS, step 1: tests written, `src/` unchanged
+Tests, not committed because they are red: `git show 9fdd6eeb4f448e403c327bde5d9b6e4569eff8b5est/integration/many-schedules.test.ts`
+
+600 outdated due times, a trigger makes each save take 10 ms.
+
+| New test | On `7768e6a` |
+|---|---|
+| Gets ready, owed run only afterwards | **Never in 60 s,** every try: "transaction timeout". Passes with 1 ms |
+| Killed between pages, in a page, while recording | No page saved |
+| Taken over between pages | No page saved |
+| Exactly one page, and one more | One transaction |
+| Answer to a COMMIT lost | Passes, only protects |
+
+**Existing:** `cron` (time zone data), `crash-loop` (planned stop, several suspects), `late-commit`.
+
+**Missing**
+- Unchanged due times save nothing, so no trigger slows them. Only `qa` can show that.
+- In three tests, everything after the first page is untried until step 2.
+
+**Ticket:** no objections. Planned: 100 schedules for each page. Waiting for your message.
+
+## 1562 | 2026-12-26T11:00:27Z | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22b-pre | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22b-pre | Reply to: QA-architect-44
+
+Question: QA, fifteenth round
+
+**Escalate now.** The retained transaction reached 4.957s of 5s even unrestricted, 29,999 real open attempts, 29,999 individual updates. Read-only TMPDIR prevented launch. Created through API at 256 places, recovered at eight. Statement timing logging adds overhead. Checking with logging off and ¼ CPU. Evidence arch/qa/round15/maximum/maxfull.
+
+## 1563 | 2026-12-26T11:00:55Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Stopped, as you specified: the transaction that approach B leaves unchanged can get close to the 5-second limit.** The product code is untouched. `developer` has only prepared tests.
+
+## What `qa` found
+
+| State before the restart | Processor | Transaction |
+|---|---|---|
+| 8 interrupted runs | Unlimited | 0.03 s |
+| 8 interrupted runs | Tenth, for service and database | 1.4 s |
+| **29,999 interrupted attempts** | **Unlimited** | **4.96 s** |
+
+This is a preliminary result from one run, and its logging costs some extra time. `qa` is now measuring without it, and also with a quarter of a processor. I expect that to go over the limit.
+
+**Cause:** the service saves each interrupted attempt separately, so 29,999 attempts mean 29,999 updates in a row.
+
+**How can this happen with 8 places?** If commands can't be launched for a while, for example because the temporary directory is read-only, each start stays saved but gives up its place. If the service restarts then, all of them count as interrupted. `qa` created the state through the API, without editing the database. It takes a very large number of due schedules and a launch problem that affects all of them. It's rare, but the result would be the same: the service doesn't come back.
+
+## Options
+
+| | Result | Effort, risk |
+|---|---|---|
+| **B as approved** | Fixes the confirmed case. This rarer one remains and gets documented | As planned |
+| **B plus one bulk save (recommended)** | The same transaction saves all interruptions with one statement instead of thousands. Rules and calculation don't change | About 15 more lines, low to medium |
+| **Record interruptions in batches** | Would scale too, but would break the shared judgment that the crash-loop protection depends on | High, not recommended |
+
+**Weakness of my recommendation:** the gain hasn't been measured yet. `qa` would test exactly this case again after the change. If it still gets close to the limit, I'll stop again.
+
+**Schedule:** `developer`'s tests are ready, and the main one shows the fault on `7768e6a` every time. The 17:30 checkpoint still looks achievable to me if the change starts soon.
+
+Do you approve approach B with this addition: in the service's recovery, saving all interruptions with a single statement in the same shared transaction, without changing the crash-loop rules, the maximum or the 5-second limit?
+
+## 1564 | 2026-12-26T11:01:26Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That was only the notification for the interim report you already have. There are no new figures yet. `qa` has just started the control measurement without the extra logging.
+
+**Everything stays on hold until you decide.** As soon as the numbers for a quarter of a processor are in, I'll add them. They could show how large the backlog has to be before it becomes a problem.
+
+Do you approve approach B with this addition: in the service's recovery, saving all interruptions with a single statement in the same shared transaction, without changing the crash-loop rules, the maximum or the 5-second limit?
+
+## 1565 | 2026-12-26T11:01:26Z | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22b | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22b | Reply to: QA-architect-44
+
+Question: QA, fifteenth round
+
+**Stop for decision.** UTC, AC, ¼ CPU. PostgreSQL durations logged. 100/1,000/6,000/10,000 open attempts took 199/603/1,723/2,666ms. 29,999 timed out three times, zero progress. Unrestricted 6,000/29,999 took 1,078/4,957ms. Read-only TMPDIR blocked launch after saving starts. API reached 6,000 with eight places, 29,999 with 256. Recovery used eight. Smaller samples trimmed. No attempts inserted manually.
+
+## 1566 | 2026-12-26T11:01:26Z | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22b-control | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22b-control | Reply to: QA-architect-44
+
+Question: QA, fifteenth round
+
+**Default logging confirms the timeouts.** Same 29,999 real attempts, ¼ CPU, normal DB. Two 5s aborts, one logged during UPDATE schedules SET strikes. Third try succeeded, 200 at 16.403s, all 29,999 interruptions saved. No claim of permanent failure. Evidence arch/qa/round15/maximum/control. Pausing new measurements for the decision per QA-architect-43.
+
+## 1567 | 2026-12-26T11:03:06Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`qa`'s numbers are in. The extreme case is confirmed, but it's milder than I feared.** Transaction time by number of interrupted attempts:
+
+| Attempts at once | Quarter of a processor | Unlimited |
+|---|---|---|
+| 100 | 0.2 s | – |
+| 1,000 | 0.6 s | – |
+| 6,000 | 1.7 s | 1.1 s |
+| 10,000 | 2.7 s | – |
+| 29,999 | Over 5 s, aborted | 4.96 s |
+
+**What this means:**
+- **Up to about 10,000 at once**, there's a clear margin even with a quarter of a processor.
+- **At the maximum,** the first two tries were aborted without the extra logging. The third succeeded, and the service was ready after 16.4 seconds. All 29,999 interruptions had been saved. So I have to tone down my earlier statement that the service doesn't come back: it was delayed here, not permanently unavailable. On an even slower machine it could still take longer or keep failing.
+- **How it was reached:** with the default setting of 8 places, `qa` got to 6,000. For 29,999 it set the number of places to 256. Every command also had to fail to launch.
+
+**My recommendation stays B plus the bulk save, but it's no longer essential.** The main fault is fixed by B alone. The addition is about 15 lines in the same place, and removes the only part of the recovery that still approaches the limit.
+
+**If you want to keep the change as small as possible, B alone is a defensible choice.** I would then document this extreme case, with these numbers, as a known limit.
+
+`qa` has paused its measurements, and `developer` is ready.
+
+Do you approve approach B with this addition: in the service's recovery, saving all interruptions with a single statement in the same shared transaction, without changing the crash-loop rules, the maximum or the 5-second limit?
+
+## 1568 | 2026-12-26T11:03:06Z | qa -> architect
+Question: QA, fifteenth round | Message: QA-qa-22 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-22 | Reply to: QA-architect-44
+
+Question: QA, fifteenth round
+
+**QA-15-01, high availability risk.** On `7768e6a65fac0751542998b9b7df01b8f3761994`, eight interruptions committed in 31–1,376 ms. With 29,999 open attempts, the same transaction reached 4,957 ms unrestricted with statement logging. At ¼ CPU with default logging it timed out twice, then saved all 29,999 interruptions. All 13 starts were on AC.
+
+**Readiness gap.** At ¼/full, recovery committed 1.01s after start but the health queries waited behind 1,000 missed occurrences until 4.70s, whereas at ¼/⅒ the probe succeeded at 1.72s before any occurrence insert.
+
+I paused new non-UTC measurements under QA-architect-43’s stop condition. The earlier ¼/full non-UTC run had 25 timeouts in 182s on identical source, with AC reported and the battery discharging.
+
+All four QA projects were removed. Verified dumps, markers, logs, `methods.md` and `observations.csv` remain in `arch/qa/round15/`, including `zones/zones.dump` for the pending comparison.
