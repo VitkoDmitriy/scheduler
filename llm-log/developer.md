@@ -7305,3 +7305,39 @@ Commit: `f2b7f97d0b072192fb496843a28db87668bb12ae`
 **The other half of the old test stays as it was:** transactions in 5 s, 63 when idle and 80 when full.
 
 **Tests:** the other tests of `places` passed on this state. Without the change of the raise in T018 and with 12 commands, this one passed at both speeds. With 20, it runs in the complete run. 81 unit tests, format and types passed.
+
+## 638 | 2026-12-26T00:28:27Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-08 | Reply to: -
+
+Reply to: T017-architect-22, T017-architect-24
+
+**Workload A is now judged as one complete picture: DONE**
+Commit: `2c37772015bdaa8576d1c35a6f2480606710eaf4`
+
+**All nine rules are in, for all four schedules.** Starts are grouped by the life of the service, and a new life begins with the moment at which the recovery decided, not with the request for the kill.
+
+**Five more rules,** each for a history that fits your nine and still breaks a promise:
+- **Every start in the ledger has an attempt in the history,** and its due time was accepted.
+- **A due time is skipped only if something stood in its way:** the one before it was still open, or the service was down. This is the lost second of `long` (due at 30 s) from the review.
+- **A success is not shown before its command can have ended.**
+- **`acceptedAt` never changes** in a later answer.
+- **An open or skipped due time has no attempt that ended with a result.**
+
+**Later answers:** the test compares every answer with everything that earlier ones have shown, and the final history with all of them.
+
+**The review's cases** (`boundaries.mjs`, `combined.mjs`, `check5.mjs`, `extra5.mjs`), run against the new version:
+- All 19 of `boundaries` as wanted, including the ten that were judged wrongly before. The control has no problem.
+- `combined`: skipped after acceptance, overlap and invented interruption are found. **The wrong key can't be shown with this script,** because its recording has no key. A unit test of mine shows it.
+- `virtual.mjs` did not run against my adapter (it wants the test file next to it). I have not replaced it.
+
+**No check is there for nothing:** I removed each of the 14 checks once, and each time at least one unit test failed. That showed me one condition without any effect, which is gone.
+
+**`crash-loop.test.ts`:** at a recovery without a wait, the start of the command now has the same limit as after a wait, 1.5 s from `decidedAt`. The review's case with 16.5 s fails now. In a run of all three tests of the file (all passed), the commands were launched 27 and 18 ms after the decision there.
+
+**No limit of workload A has changed.**
+
+**Tests:** 25 unit tests of the judgement, 95 in all, format and types passed. **There was no real run of workload A with the new rules yet.** It comes now, as part of the complete run.
+
+**The complete run starts now on this commit, `2c37772015bdaa8576d1c35a6f2480606710eaf4`, in a fresh clone.** From here on, I commit only logs until you have made the candidate.
