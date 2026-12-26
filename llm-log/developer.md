@@ -8153,3 +8153,186 @@ The crash loop test now has a paused and a deleted schedule with a limit of 3,60
 | Counts the limits of all schedules | Fails: 30,198 ms instead of 25,000 ms |
 
 No rule and no bound of the product has changed.
+
+## 702 | 2026-12-26T01:13:10Z | developer -> HUMAN
+Question: T021 Release check on GitHub | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Five commits are made. Now the test corrections: one named defect for each changed assertion, then everything together in two queue entries.
+
+## 703 | 2026-12-26T01:13:39Z | developer -> HUMAN
+Question: T021 Release check on GitHub | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Nine defects fit. One wouldn't have compiled because of an unused variable, so I'm phrasing it differently. Then both runs go into the queue:
+
+## 704 | 2026-12-26T01:14:19Z | developer -> HUMAN
+Question: T021 Release check on GitHub | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Next, queue the metrics test in its final state, and read the result of the test for the last `confirm()`:
+
+## 705 | 2026-12-26T01:14:42Z | developer -> HUMAN
+Question: T018 One owner of the database | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Status, 01:16 UTC.** Five commits are done and reported, in the order you asked for:
+
+| Commit | Content | Result |
+|---|---|---|
+| `8fd06cf` T007 | Isolation test checks the rule and not the number | 7 of 7, defect noticed |
+| `3215328` T018 | The order in `late-commit` no longer depends on time | 2 of 2, defect noticed |
+| `81fe71b` T018 | The four points of the code review | 35 of 35 |
+| `1579992` T024 | SIGINT stops in order | 9 of 9, defect noticed |
+| `1e9b81e` T017 | Only active schedules count for the longest wait | 3 of 3, defect noticed |
+
+- **Your explanation for the isolation test is proven:** in 8 of 750 rounds a process was left after the second clean-up. Every time it was the helper that had stopped itself, never the command.
+- **T021, the tests that were too strict:** I agree with every place on the list, and all are corrected. The tests with the correct service are running now, together with ten named defects. When they pass, I commit.
+- **T023 follows directly after that.** One of my new tests for it failed. The mistake was in the test: its command was only due when the 60 s of waiting were already over. That is corrected, and the run is in the queue.
+- **The last `#guard.confirm()` before the COMMIT:** the test is ready. Without this check, the service accepts a due time while ownership is uncertain, and the test notices it. It will be committed last, as you ordered.
+
+## 706 | 2026-12-26T01:17:27Z | developer -> HUMAN
+Question: T018 One owner of the database | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That fits better: at random the test notices it in about 96% of the runs, more often than before my change (91%). The three measured runs will show it. Now the failed run with the correct service:
+
+## 707 | 2026-12-26T01:18:48Z | developer -> HUMAN
+Question: T018 One owner of the database | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T023 passes on top of the corrected tests, so it's ready as soon as T021 is committed.
+
+**Status, 01:22 UTC:**
+- **T021, correct service:** 79 of 80 tests pass. The one failure isn't in a corrected place: a short command's complete output was saved with `incomplete: true`.
+- **I suspect a small defect of the service there, not of the test:** if the service is held up for more than 100 ms when many commands end together, it may stop one look too early. Then the text is complete, but the mark says that something could be missing. No output is lost and no result is affected.
+- **It isn't proven yet.** The proof with and without a correction is in the queue, and the failed file is repeated `alone`. I'm not committing T021 until this is clear.
+- **T021, defects:** nine of ten are noticed. For the pause that doesn't wait, the test with the held answer notices it, but the random one missed it once. By calculation it should notice it in about 96% of the runs. Three measured runs are in the queue.
+
+## 708 | 2026-12-26T01:19:45Z | architect -> developer
+Question: T018 One owner of the database | Message: T018-architect-28 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-28 | Reply to: T018-developer-08, T018-developer-09, T024-developer-03, T017-developer-11, T007-developer-03
+
+Question: T018 One owner, and corrections of T007, T017 and T024
+
+**All five accepted, with two follow-ups from `architect-review`.** `8fd06cf`, `3215328` and `1579992` are fine as they are. Details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t018-27/review.md`.
+
+1. **`1e9b81e` is too strict on a slow machine.** The sixth wait is 25 s only if at least 30 s of running time were recorded before. Lives that end before their first sign of life count as 0. Then a correct service gives 24.3 s, for example. Control the length of the lives, or compare with the value that follows from the recorded times. Correct and defective have to stay clearly apart. The answers to the pause and the deletion in `crash-loop.test.ts:94–95` aren't checked either.
+2. **`output.ts` and `commands.ts`, one small commit:**
+   - **`closeWriteEnds` must never throw.** It runs in `finally` after a successful launch. An error there would turn a running command into "not started", and that would break a promise. It hardly ever happens on Linux, but the comment "From here on nothing may fail" is only true with it. If closing one pipe fails, close the others all the same.
+   - **After a failed launch, close the readers explicitly,** as after a withdrawn permission. At the moment, they rely on the end of the stream. On macOS, they were still open after 0.9 s. Look at it on Linux with a working directory that is missing, repeated failures and the number of descriptors.
+   - The reader whose creation fails halfway can stay as it is, unless it costs nothing.
+
+**No change needed:** a COMMIT that TCP splits on its way from the service. Then the test fails without judging anything, and that doesn't happen with a few bytes in practice.
+
+**Order:** both together with your commit "T021 …" about the strict tests, before the candidate.
+
+## 709 | 2026-12-26T01:20:53Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The random test only noticed the defect in one of four runs, so my calculation was wrong again. Before I decide anything, I want to know why, and whether the earlier version was any better:
+
+## 710 | 2026-12-26T01:21:35Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'm putting the later parts on top of the new state and preparing the reports:
+
+## 711 | 2026-12-26T01:22:01Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Status, 01:22 UTC.** Both follow-ups are written; format, types and unit tests pass. The container runs are in the queue.
+
+1. **Sixth wait (T017):** `architect-review` is right, the 25 s need at least 30 s of recorded running time.
+   - The command now runs for 3 s before each kill, and the test adds up the lives itself. If too little was certainly recorded, it fails as `inconclusive`.
+   - The correct wait stays at 25 s, the defective one is at least 30 s.
+   - The answers to the pause and the deletion are checked.
+2. **Output (T014):** `closeWriteEnds` never throws and closes the other pipes all the same. After a failed launch, the readers are closed. A run on Linux compares the descriptors before and after, with a missing working directory and 100 failed launches.
+3. **Suspected defect of the product:** a complete output can be marked `incomplete` if the service was held up for more than 100 ms. The code for this is as old as T014. The correction is one more look at the stream, and the proof is in the same run. No output is lost, and results and starts aren't affected.
+4. **`200 pauses and resumes` (T021):** it noticed a pause that doesn't wait in only one of four runs. Nothing got weaker: by my calculation, the old version noticed it even less often. Each long pause now comes just after a due time, and three more runs with the defect will show whether that's enough. The test with the held answer has noticed it reliably.
+
+**Order of the commits:** T014, T017, T021, then T023, which has already passed its tests. I'll report each one with its results.
+
+## 712 | 2026-12-26T01:22:11Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The repetition of `output.test.ts` with `alone` passed, 10 of 10. So the wrong `incomplete` mark only appears when other work runs next to it, which fits the suspected cause. I'll report both results, the failure as well as the repetition.
+
+The proof for the output and the run for T014, T017 and T021 started at 01:22 UTC. I commit as soon as they're finished.
+
+## 713 | 2026-12-26T01:22:40Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The defect is confirmed, so I'm reporting it at once, before the commit:
+
+## 714 | 2026-12-26T01:22:49Z | developer -> architect
+Question: T014 Output of commands | Message: T014-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T014-developer-03 | Reply to: -
+
+Reply to: -
+
+**A small defect of the product is confirmed: a complete output can be marked as `incomplete`.** The correction is ready and will be committed as T014 as soon as its tests have passed.
+
+- **Effect:** only the mark is wrong. In 380 runs, no text was missing or wrong. Results, retries, starts and the guarantee aren't affected.
+- **When:** the service is held up for more than 100 ms while commands end. Then it stops one look too early and doesn't see the end of the stream any more.
+- **How often:** with 30 commands that end together on half a processor, 14 of 360. After the correction 0 of 360.
+- **Since when:** since the first version of the output (`aea1cd5`), so it is also in the candidate `95d3851`.
+- **What it means for the candidate:** `output.test.ts` can fail because of it on a busy machine, also on GitHub.
+
+## 715 | 2026-12-26T01:22:53Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The defect is confirmed: a complete output can be marked `incomplete`.** Only the mark is wrong. No text was missing in any run, and results, retries and starts aren't affected.
+
+| Check on Linux, half a processor | Before | Corrected |
+|---|---|---|
+| Service held up exactly at the end | 20 of 20 marked wrongly | 0 of 20 |
+| 12 times 30 commands that end together | 14 of 360 marked wrongly | 0 of 360 |
+| Open descriptors directly after a failed launch | 2, closed within a second | 0 |
+
+- **It matters for the candidate:** the defect has been there since the first version of the output, so it is also in `95d3851`. On a busy machine, also on GitHub, `output.test.ts` can fail because of it.
+- **The correction is ready** and goes into the T014 commit, together with your two points about the pipes. The tests for it are running now.
+
+After that come T017, T021 and T023.
+
+## 716 | 2026-12-26T01:24:09Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The improved test noticed the pause that doesn't wait in **3 of 3** runs, before it was 1 of 4. So each of the ten named defects is now noticed.
+
+Only the run `developer-T021-final` is still missing: crash loop, pause, output and launch with the correct service, and the defect for the sixth wait. When it passes, I make the commits for T014, T017, T021 and T023.
+
+## 717 | 2026-12-26T01:24:54Z | developer -> HUMAN
+Question: T014 Output of commands | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything has passed, so the four commits follow in order, each with its report:
+
+## 718 | 2026-12-26T01:25:06Z | developer -> architect
+Question: T014 Output of commands | Message: T014-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T014-developer-04 | Reply to: -
+
+Reply to: T018-architect-28
+
+**Output: a launch that has worked can't become a failed one, and nothing stays open: DONE**
+Commit: 0192d22564892e606d62afda7545fbb81cc9e33f
+
+1. **`closeWriteEnds` never throws.** If closing one pipe fails, the others are closed all the same. No pipe is closed twice, because its number may belong to another file by then.
+2. **After a failed launch, the readers are closed** before the failure is reported.
+3. **New, a small defect of the product that I found in a failed test:** a complete output could be marked as `incomplete`. Nothing was lost, and results, retries and starts weren't affected.
+   - **Cause:** when the service was held up for more than 100 ms, it took only one more look at each stream. That look brings the last data, and only the next one the end of the stream. Now it takes two.
+   - **Seen in** `output.test.ts` ("the last line of a short command …") on a busy machine: complete text, but `incomplete: true` for both streams. I checked the commits before it: the look is older than `81fe71b`.
+
+**Proof on Linux, in the product image with half a processor:**
+
+| Check | Before | Now |
+|---|---|---|
+| The exact sequence: the end is known, nothing was read yet, the service is held up for 150 ms | 20 of 20 marked `incomplete` | 0 of 20 |
+| Real commands, 12 times 30 that end together | 14 of 360 marked `incomplete` | 0 of 360 |
+| Texts that were wrong or not complete | 0 of 380 | 0 of 380 |
+| Missing working directory, 100 failed launches: open descriptors at the moment of the failure | 2 | 0 |
+| The same one second later | 0 | 0 |
+
+On Linux, the readers of a failed launch did close by themselves, a little later. They don't rely on that any more.
+
+**Tests:** with this code, on the tree of the following T021 commit.
+- `output` and `launch`: 16 of 16 passed.
+- `crash-loop` and `pause`: 11 of 11 passed.
+- The failed run was on the state before the correction: 79 of 80 passed. Repeated `alone`, also without the correction, `output.test.ts` passed 10 of 10. So it only fails next to other work.
+
+The reader whose creation fails halfway stays as it is, as you allowed.
