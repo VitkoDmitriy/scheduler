@@ -30,18 +30,29 @@ describe('a start that is committed after the death of the service', () => {
     const proxyLog = () => project.compose('logs', '--no-color', '--no-log-prefix', 'proxy');
 
     await waitUntil('the first start', async () => (await readStarts()).length === 1);
-    await project.killService(async () => {
-      const ends = await project.readLedger('late-ends').catch(() => []);
-      assert.equal(ends.length, 0, 'inconclusive: it had already ended');
-    });
-    // The recovery has decided on a second attempt. Its COMMIT is on its way, nothing was launched.
-    // The proxy switches off the limit of the database for this one transaction. Otherwise the time
-    // that a restart takes on this machine would decide. The limit itself has the next test.
+    // The recovery decides on a second attempt. Its COMMIT is held back, nothing was launched. The
+    // service gives it up after 10 s, so the second kill is prepared before the first one, and comes
+    // as soon as the proxy says so. The proxy switches off the limit of the database for this one
+    // transaction. Otherwise the time that a restart takes on this machine would decide. The limit
+    // itself has the next test.
     const kill = await project.prepareQuickKill();
-    await waitUntil('the held COMMIT', async () => (await proxyLog()).includes('commit held'));
-    assert.doesNotMatch(await proxyLog(), /sender gone/, 'inconclusive: the service has given up');
-    await kill();
+    const proxy = project.followLog('proxy');
+    const killAgain = async () => {
+      await waitUntil('the held COMMIT', async () => proxy.read().includes('commit held'));
+      await kill();
+    };
+    const killTwice = Promise.all([
+      project.killService(async () => {
+        const ends = await project.readLedger('late-ends').catch(() => []);
+        assert.equal(ends.length, 0, 'inconclusive: it had already ended');
+      }),
+      killAgain(),
+    ]);
+    await killTwice.finally(() => proxy.stop());
     await project.waitForHealth(200);
+    // This also shows that the second kill has happened: nothing else ends the connection earlier.
+    const [, heldMs = 'unknown'] = /sender gone after (\d+) ms/.exec(await proxyLog()) ?? [];
+    assert.ok(Number(heldMs) < 9_500, `inconclusive: the service had given up after ${heldMs} ms`);
     await project.giveSign('late-go-on');
 
     let occurrence: Json;

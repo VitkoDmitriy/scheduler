@@ -112,8 +112,12 @@ describe('health and metrics', () => {
     const hanging = await create({
       command: 'echo x >> /data/limit; sleep 60',
       timeLimitSeconds: 1,
+      intervalSeconds: 3,
     });
-    await waitForStarts('limit', 1);
+    // Asks only the service, so that the pause comes before the next due time.
+    await waitUntil('its start', async () => {
+      return (await project.history(hanging.id))[0]?.attempts?.[0]?.startedAt != null;
+    });
     await pause(hanging.id);
     // The resume skips what has passed meanwhile, and that is counted too.
     await sleep(2_500);
@@ -131,6 +135,7 @@ describe('health and metrics', () => {
     const [succeeded = 0, failed = 0, timedOut, interrupted, notStarted = 0] = expected.attempts;
     assert.ok(succeeded > 5 && failed >= 2 && notStarted > 5, String(expected.attempts));
     assert.deepEqual([timedOut, interrupted], [1, 0]);
+    assert.equal((await project.readLedger('limit')).length, 1, 'it was really launched, once');
     assert.equal(metrics['retries'], 1);
     assert.equal(metrics['recoveries'], 0);
     assert.equal(metrics['skipped_due_times'], expected.skipped);
@@ -140,7 +145,10 @@ describe('health and metrics', () => {
   test('waiting work while all places are taken, and a recovery after a kill', async () => {
     const long = await Promise.all(
       ['a', 'b'].map((name) =>
-        create({ command: `echo x >> /data/long-${name}; sleep 6; exec true`, intervalSeconds: 2 }),
+        create({
+          command: `echo x >> /data/long-${name}; until [ -e /data/long-end ]; do sleep 0.05; done`,
+          intervalSeconds: 2,
+        }),
       ),
     );
     await Promise.all(['a', 'b'].map((name) => waitForStarts(`long-${name}`, 1)));
@@ -162,6 +170,7 @@ describe('health and metrics', () => {
     for (const { id } of [...long, waiting]) await pause(id);
     const after = await read();
     assert.equal(after['attempts{outcome=interrupted}'], 2);
+    await project.giveSign('long-end');
     await waitUntil('nothing runs', async () => (await read())['places_taken'] === 0);
     const settled = await read();
     assert.equal(settled['waiting_occurrences'], 0);
@@ -175,7 +184,7 @@ describe('health and metrics', () => {
 
   test('work that waits for something else than a place is not counted', async () => {
     const untilSign = (name: string) =>
-      `echo x >> /data/${name}; until [ -e /data/${name}-end ]; do sleep 0.05; done`;
+      `echo "$SCHEDULER_DUE_TIME" >> /data/${name}; until [ -e /data/${name}-end ]; do sleep 0.05; done`;
     // The database refuses every start of this one, although there are places.
     const refused = await create({ command: 'true', name: 'refused' });
     await project.sql(
@@ -199,6 +208,7 @@ describe('health and metrics', () => {
     assert.equal((await read())['waiting_occurrences'], 1);
 
     // The result of the one that ends cannot be saved. Its place is free again before that.
+    const service = project.followLog('scheduler');
     const release = await project.holdTransaction(
       `select from schedules where id = '${ending.id}' for update`,
     );
@@ -211,12 +221,25 @@ describe('health and metrics', () => {
       assert.equal((await newest(refused.id)).waiting.reason, 'decision_refused');
       assert.equal(seen['places_taken'], 2);
       assert.deepEqual([seen['waiting_occurrences'], seen['oldest_waiting_seconds']], [0, 0]);
+      await waitUntil('saving has failed once', async () => {
+        const lines = service.read().split('\n');
+        return lines.some((l) => l.includes('could not be saved yet') && l.includes(ending.id));
+      });
     } finally {
+      service.stop();
       await release();
     }
     await waitUntil('it is saved', async () => {
       return (await project.history(ending.id)).at(-1)?.state === 'succeeded';
     });
+    // The next due times can have come meanwhile, so only this one counts.
+    const saved = (await project.history(ending.id)).at(-1)!;
+    assert.deepEqual(
+      saved.attempts.map(({ kind, state, exitCode }: Json) => [kind, state, exitCode]),
+      [['first', 'succeeded', 0]],
+    );
+    const starts = (await project.readLedger('ending')).filter(([due]) => due === saved.dueAt);
+    assert.equal(starts.length, 1, 'its result is known, so it is not repeated');
     const all = [refused, ending, first, second];
     await Promise.all(all.map(({ id }) => project.request('DELETE', `/schedules/${id}`)));
     for (const name of ['first', 'second']) await project.giveSign(`${name}-end`);
@@ -227,8 +250,12 @@ describe('health and metrics', () => {
   test('a schedule that waits after interruptions, and the age of its work', async () => {
     const { id } = await create({ command: 'echo x >> /data/interrupted; sleep 60' });
     for (const count of [1, 2, 3]) {
-      await waitForStarts('interrupted', count);
-      await project.killService();
+      // Prepared, because the last wait takes only 5 s from the start of the service.
+      const [kill] = await Promise.all([
+        project.prepareQuickKill(),
+        waitForStarts('interrupted', count),
+      ]);
+      await kill();
       await project.waitForHealth(200);
     }
     const metrics = await read();
@@ -244,7 +271,10 @@ describe('health and metrics', () => {
   });
 
   test('a blocked schedule', async () => {
-    const { id } = await create({ command: 'echo x >> /data/blocked; sleep 1.5' });
+    // It ends when processes become short, because then it cannot start `sleep` any more.
+    const { id } = await create({
+      command: 'echo x >> /data/blocked; while true; do sleep 0.05; done',
+    });
     await waitForStarts('blocked', 1);
     await project.limitProcesses(5);
     try {

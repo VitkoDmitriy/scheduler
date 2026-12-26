@@ -87,10 +87,11 @@ describe('due times that do not run', () => {
   };
 
   test('stopped across due times: one run for the latest, the others skipped, the next on time', async () => {
-    const interval = 4_000;
+    // Long enough for one command of Docker before the first due time.
+    const interval = 8_000;
     const schedule = await project.createSchedule({
       command: note('start', 'stopped'),
-      intervalSeconds: 4,
+      intervalSeconds: interval / 1_000,
     });
     const due = (number: number) => Date.parse(schedule.createdAt) + number * interval;
     await project.compose('stop', '--timeout', '1', 'scheduler');
@@ -128,16 +129,19 @@ describe('due times that do not run', () => {
   test('killed while a late run was unfinished: first that run, then the latest due time', async () => {
     const interval = 3_000;
     const schedule = await project.createSchedule({
-      command: `${note('start', 'killed')}; sleep 5; ${note('end', 'killed')}`,
+      command: `${note('start', 'killed')}; until [ -e /data/killed-go-on ]; do sleep 0.05; done
+        ${note('end', 'killed')}`,
       intervalSeconds: 3,
     });
     const due = (number: number) => Date.parse(schedule.createdAt) + number * interval;
     // The command is still running at its second due time. The third one passes without a service.
     await sleep(due(2) + 500 - Date.now());
     await project.kill();
-    assert.equal((await readLedger('killed')).length, 1, 'inconclusive: it had already ended');
+    assert.equal((await readLedger('killed')).length, 1);
     await sleep(due(3) + 200 - Date.now());
     await project.compose('start', 'scheduler');
+    await project.waitForHealth(200);
+    await project.giveSign('killed-go-on');
     await waitUntil('two results', async () => (await completed(schedule.id)) >= 2);
 
     const history = await read(schedule.id);

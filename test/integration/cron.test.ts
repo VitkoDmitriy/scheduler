@@ -19,12 +19,15 @@ describe('cron', { concurrency: true }, () => {
     await project.waitForHealth(200);
     return project;
   };
-  const readStarts = async (project: ComposeProject, ledger: string) =>
-    (await project.readLedger(ledger).catch(() => [])).map(([time, dueTime, key]) => ({
+  /** Fails if the file is missing or cannot be read. */
+  const readNoted = async (project: ComposeProject, ledger: string) =>
+    (await project.readLedger(ledger)).map(([time, dueTime, key]) => ({
       time: Number(time),
       dueTime,
       key,
     }));
+  const readStarts = (project: ComposeProject, ledger: string) =>
+    readNoted(project, ledger).catch(() => []);
 
   describe('of a schedule that is due every minute', () => {
     let project: ComposeProject;
@@ -114,8 +117,14 @@ describe('cron', { concurrency: true }, () => {
       await project.compose('start', 'scheduler');
       await project.waitForHealth(200);
       const from = Date.now();
-      await waitUntil('the start', async () => (await readStarts(project, 'long')).length === 1);
-      const [start] = await readStarts(project, 'long');
+      // The next minute can begin between two looks. One look has to be enough: the kill has to come
+      // before the count has ended.
+      let firstLook: Awaited<ReturnType<typeof readStarts>> = [];
+      await waitUntil('the start', async () => {
+        firstLook = await readStarts(project, 'long');
+        return firstLook.length >= 1;
+      });
+      const [start] = firstLook;
       assert.ok(start && start.time - from < 5_000, 'the start did not wait for the count');
 
       const readGap = async (): Promise<Json> => {
@@ -125,6 +134,11 @@ describe('cron', { concurrency: true }, () => {
       };
       const gap = await readGap();
       assert.equal(gap.dueTimes, null, 'inconclusive: it is already counted');
+      // Decided once, for the latest minute at that moment. The command can note its start later.
+      const latest = Math.floor(Date.parse(gap.decidedAt) / MINUTE_MS) * MINUTE_MS;
+      assert.equal(start.dueTime, iso(latest), 'the latest due time comes first');
+      assert.equal(gap.rule.acceptedDueAt, iso(latest));
+      assert.equal(gap.lastDueAt, iso(latest - MINUTE_MS), 'everything before it is skipped');
 
       const other = await create({ intervalSeconds: 1, env: { LEDGER: 'other' } });
       // At the same time, because the count goes on meanwhile.
@@ -146,6 +160,15 @@ describe('cron', { concurrency: true }, () => {
       assert.equal((await readGap()).dueTimes, null, 'inconclusive: counted before the kill');
 
       assert.ok(slowest < 1_000, `an answer took ${slowest} ms`);
+      const noted = await readNoted(project, 'long');
+      assert.deepEqual(noted.slice(0, firstLook.length), firstLook, 'begins as in the first look');
+      const starts = noted.filter(({ time }) => time < killedAt);
+      for (const [index, { time, dueTime = '' }] of starts.slice(1).entries()) {
+        const due = Date.parse(dueTime);
+        const earlier = Date.parse(starts[index]?.dueTime ?? '');
+        const isNext = due > earlier && due % MINUTE_MS === 0 && due <= time;
+        assert.ok(isNext, `${dueTime} started at ${iso(time)}, after ${iso(earlier)}`);
+      }
       const others = (await readStarts(project, 'other')).filter(({ time }) => time < killedAt);
       assert.ok(others.length >= 3);
       for (const { time, dueTime } of others) {
@@ -224,12 +247,13 @@ describe('cron', { concurrency: true }, () => {
       }
       const running = ['early-1', 'early-2', 'late-1', 'late-2', 'between'];
       const assertStarts = async (dueTimes: number[]) => {
-        for (const ledger of running) {
-          const starts = await readStarts(project, ledger);
+        // At the same time, because the restarts have to fit into one minute.
+        const all = await Promise.all(running.map((ledger) => readStarts(project, ledger)));
+        for (const [index, starts] of all.entries()) {
           assert.deepEqual(
             starts.map(({ dueTime }) => dueTime),
             dueTimes.map(iso),
-            ledger,
+            running[index],
           );
         }
       };
@@ -345,11 +369,14 @@ describe('cron', { concurrency: true }, () => {
       const assertAll = async () => {
         for (const [id, entries] of expected) assert.deepEqual(await read(id), entries);
         const starts = async (ledger: string) =>
-          (await readStarts(project, ledger)).map(({ dueTime, key }) => [dueTime, key]);
+          (await readNoted(project, ledger)).map(({ dueTime, key }) => [dueTime, key]);
         const start = (id: string, dueTime: string) => [dueTime, `${id}/${dueTime}`];
         assert.deepEqual(await starts('done'), [start(done, iso(latest))]);
         assert.deepEqual(await starts('owed'), [start(owed, completed), start(owed, iso(latest))]);
-        for (const ledger of ['resumed', 'deleted']) assert.deepEqual(await starts(ledger), []);
+        // Whoever starts creates its file. If the files cannot be listed, that proves nothing.
+        const files = (await project.compose('exec', '-T', 'observer', 'ls', '/data')).split('\n');
+        const started = ['done', 'owed', 'resumed', 'deleted'].filter((it) => files.includes(it));
+        assert.deepEqual(started, ['done', 'owed'], 'the others have not started');
         for (const id of [done, owed, resumed]) {
           const { body } = await project.get(`/schedules/${id}`);
           assert.equal(body.nextDueAt, iso(latest + DAY_MS));

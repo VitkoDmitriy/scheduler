@@ -17,6 +17,7 @@ const SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 const SIGTERM = '15';
 /** The service logs every request, and some tests send thousands. Node.js would stop at 1 MB. */
 const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
+const PSQL = ['psql', '--username=scheduler', '--no-align', '--tuples-only', '--quiet'];
 const REMOVE = ['down', '--volumes', '--remove-orphans', '--rmi', 'local', '--timeout', '1'];
 
 // The tests assert the content of an answer, so the compiler does not have to know its shape.
@@ -186,6 +187,12 @@ export class ComposeProject {
       .map((line) => line.split(' '));
   }
 
+  /** How many whole ms were between the first two notes of the uptime. */
+  async readUptimeBetween(file: string): Promise<number> {
+    const [[from] = [], [to] = []] = await this.readLedger(file);
+    return Math.round((Number(to) - Number(from)) * 1_000);
+  }
+
   /**
    * Creates an empty file in /data. A command that waits for it is certainly still running until
    * then, however slow the machine is. The service has to be healthy: it refuses to start next to
@@ -196,11 +203,20 @@ export class ComposeProject {
   }
 
   /** The same, prepared: the returned function needs no further command of Docker. */
-  async prepareSign(file: string): Promise<() => void> {
-    const give = `echo ready; read -r go && touch /data/${file}`;
+  prepareSign(file: string): Promise<() => void> {
+    return this.#prepare('scheduler', ['touch', `/data/${file}`]);
+  }
+
+  /** A statement of `sql`, prepared in the same way. Its result is not returned. */
+  prepareSql(statement: string): Promise<() => void> {
+    return this.#prepare('db', [...PSQL, `--command=${statement}`]);
+  }
+
+  async #prepare(service: string, command: string[]): Promise<() => void> {
+    const wait = 'echo ready; read -r go && exec "$@" > /dev/null';
     const helper = spawn(
       'docker',
-      this.#arguments(['exec', '-T', 'scheduler', '/bin/sh', '-c', give]),
+      this.#arguments(['exec', '-T', service, '/bin/sh', '-c', wait, 'sh', ...command]),
       { env: this.#env(), stdio: ['pipe', 'pipe', 'inherit'] },
     );
     await once(helper.stdout, 'data');
@@ -214,8 +230,7 @@ export class ComposeProject {
   }
 
   async sql(statement: string): Promise<string> {
-    const psql = ['psql', '--username=scheduler', '--no-align', '--tuples-only', '--quiet'];
-    return (await this.compose('exec', '-T', 'db', ...psql, `--command=${statement}`)).trim();
+    return (await this.compose('exec', '-T', 'db', ...PSQL, `--command=${statement}`)).trim();
   }
 
   /** Runs the statements in a transaction that stays open until the returned function ends it. */
@@ -437,6 +452,14 @@ export class ComposeProject {
   #env(): NodeJS.ProcessEnv {
     return { ...process.env, SCHEDULER_PORT: String(this.port) };
   }
+}
+
+/** Between two notes of the uptime, which has steps of 10 ms, and rounded by the service. */
+export const UPTIME_ERROR_MS = 11;
+
+/** For a command: notes a time that no correction of the clock changes. */
+export function noteUptime(file: string): string {
+  return `cut -d ' ' -f 1 /proc/uptime >> /data/${file}`;
 }
 
 /** Whether nothing follows for this occurrence any more. */

@@ -11910,3 +11910,929 @@ Format, types, unit tests 140 of 140. The delay of 3 s was not repeated for this
 
 **The four commits for the push candidate:** `f518ab6adae5e63e05d7000f8f61efade50b68db`, `fedd96ce82138b5b7dbdd18e7d479310f0c845b4`, `9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e` and this one. The complete suite has not run on any of them.
 Next: the longer list. Its corrections are written, format, types and unit tests pass, no container run yet.
+
+## 1011 | 2026-12-26T07:38:30Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All four commits for the push candidate are in.** Only tests, the npm script and `ci.yml` have changed, nothing in `src`:
+
+| Commit | Content | Tests |
+|---|---|---|
+| `f518ab6adae5e63e05d7000f8f61efade50b68db` | `ownership`: the lock is always lost before the launch, however slow Docker is | 17 of 17; the corrected tests also with Docker 3 s late |
+| `fedd96ce82138b5b7dbdd18e7d479310f0c845b4` | `output`: waits for the retry by its key | 10 of 10; the affected group also with Docker 3 s late |
+| `9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e` | Two integration jobs, two files at once | 89 + 71 tests, exactly the same 160 as before |
+| `7e4cca893200e176e165efef73c56e6f93939528` | Your two additions (report T021-developer-28) | 4 of 4 in the affected groups |
+
+- **Both failures were faults of the tests.** I reproduced both with the old tests by delaying every Docker command by 3 s. In `output`, the retry and the next due time started 16 ms apart, so the file went from 1 to 3 lines.
+- **The service did nothing wrong in either case.** In `ownership` it still held the lock when the command started. There was no takeover and no restart, so the open 2 s are not affected.
+- **The new checks notice real defects:** launching without the lock, launching during a stop, noting a stop only once, and launching a retry twice.
+- **One stricter detail in `output`:** the test counts the starts only after the occurrence has ended. Otherwise a second launch could write its line just after the look and still pass.
+
+**Not run yet:** the complete suite on any of these commits, the two halves with real containers, and the new workflow on GitHub. If a GitHub rule requires the job `integration` by name, the lead engineer has to change it: the jobs are now `integration-1` and `integration-2`.
+
+**Next:** the longer list. Corrections for 13 test files are written and pass the format, type and unit checks. Their container run lets your candidate run go first. My comparison with the list from `architect-review` comes with that report.
+
+## 1012 | 2026-12-26T07:51:29Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The slow runs take a few minutes. After them, the three files that I changed again follow, then two sets of deliberate defects, then the report with the comparison of both lists.
+
+## 1013 | 2026-12-26T07:35:45Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 1014 | 2026-12-26T08:07:41Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The split works: `q7a` holds the four places with a count, and `q6` holds everything. I'll write the report once the runs are through; `ownership`, `time-limit`, `stop`, `delete` and `launch` with slow Docker commands come first, then the same files without the delay, then the defects.
+
+## 1015 | 2026-12-26T08:17:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`metrics.test.ts:203` and `slow-database.test.ts:118` hold the save back while the service still owns the database. Those are the candidates for question 2.
+
+## 1016 | 2026-12-26T08:17:07Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Status of the longer list:** nothing is committed yet. One question about the deliberate defects is still open.
+
+| Run | Result |
+|---|---|
+| Old tests of the 13 files, every Docker command 3 s late | 18 of 95 fail |
+| Corrected tests, first version, same delay | 4 of 95 fail |
+| After reworking those 4, the five files changed last, same delay | 47 of 47 pass |
+| The same five files without the delay | 47 of 47 pass |
+
+- **Noticed defects:** 7 of the 9 affected tests failed as they should with the first set of defects. A lost lock that no longer blocks changes was noticed too.
+- **One defect wasn't noticed:** "a result that could not be saved is not tried again" passed both tests with a database outage. In an outage the service also loses its lock and waits for it before saving, so no save fails there. I'm now checking whether the old tests behaved the same, and whether another test notices this defect.
+- **One defect hasn't been judged yet:** "the command is launched twice" was hidden behind another defect. It's now running separately.
+
+If no test notices the missing second attempt to save, I'll report that gap to `architect` first and change nothing.
+
+## 1017 | 2026-12-26T08:20:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete suite needs several minutes for each pass. Meanwhile I'm preparing both reports, with the comparison to the reviewer's list.
+
+## 1018 | 2026-12-26T08:20:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both reports are drafted. I'll add the results once the complete suite has finished both passes.
+
+## 1019 | 2026-12-26T08:33:55Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-29 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-29 | Reply to: -
+
+T021 Longer list, first cause: a count that can be jumped over
+Commit: 8ccd6413058aca80b5fc10010723444272c95cef
+Only tests: `cron`, `isolation`, `pause`, `delete`. Same mistake as in `output`: a test waited for exactly n lines, or judged a whole file, although the next line can come between two looks.
+
+| Place | Now |
+|---|---|
+| `cron`, start after a long count | waits for at least one start, then requires that no later line has the same due time |
+| `isolation`, clean-up that hangs | counts only helpers noted up to the moment at which it was shown as blocked |
+| `pause` and `delete`, answer held back for 2.5 s | requires exactly two occurrences, the second one `start_not_confirmed`, and asks only the service. Before, a command of Docker had to fit into the 2.5 s |
+
+Tests: complete suite 160 of 160, none skipped, 383 s with four files at once, on the state after the second commit (tree `466b02e`, 08:20:33 to 08:26:56). This commit alone: format, types, 140 unit tests; not run by itself with containers.
+
+## 1020 | 2026-12-26T08:33:56Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-30 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-30 | Reply to: -
+
+T021 Longer list, second cause: commands of Docker had to fit into a fixed time. Answer to Q13-architect-14
+Commit: 1ecf094ae03b056c2a5482d22e0452ca831b0971
+Only tests and their helper `compose-project.ts` (`prepareSql`, built like `prepareSign`). Nothing in `src`.
+
+**With every command of Docker 3 s late, the same 13 files:** old tests 18 of 95 failed, my first version 4 of 95. After I corrected these four, the five files changed for it: 47 of 47. The other eight files had no failure with the delay and were not repeated with it.
+**Without the delay:** complete suite 160 of 160, none skipped, 383 s with four files at once, on the state after the second commit (tree `466b02e`, 08:20:33 to 08:26:56). Format, types, 140 unit tests.
+
+**Comparison with `windows.md`:** both lists name the same places.
+
+| Corrected | How |
+|---|---|
+| ownership: outage, second service, lost lock | commands end by a sign, signs and the end of the lock's loss are prepared, reads after the window. In the outage the time limit is now 8 s, and that the commands had not ended before the outage is checked |
+| runs, first `gaps` and second `gaps` | end by a sign; first due time after 8 s instead of 4 s. The duration in `runs` is compared with what the command noted, not with 2 s |
+| time-limit | the replaced shell is there before the schedule and finds user and process itself; the last test has 12 s instead of 8 s, and its bound moves with it (14.5 s instead of 10.5 s) |
+| launch, delete | process limit set before the schedule is created |
+| isolation, metrics | the command ends when processes become short, or by a sign; kill prepared |
+| pause (lock), retries (first kill), compose-restart, stop, cron (restarts) | transaction held by the test, prepared kill, no command of Docker in the window, log followed, files read in parallel |
+
+| Left as it is | Why it can't really fail on GitHub (about 3.5 s for each command there) |
+|---|---|
+| pause 193–204 | one command within 11 s |
+| output 245–266 | one command within 10 s, took 2.4 s on GitHub |
+| retries 168–175, stop 288–291 | one command within 10 s and 8 s |
+| request-keys 106–113, late-commit 121–132 | at most two commands within 10 s. The tightest of these places |
+| stop 240–249, crash-loop 135–165 | corrected before; kills are prepared |
+
+**Deliberate defects, each noticed by the corrected tests:** pause doesn't wait for the launch; reason of a failed launch lost; blocked clean-up not shown; every end counted as time limit; changes accepted without the lock; command launched twice; result not saved after an outage (neither waits for the lock nor tries again).
+
+**Finding, a gap in the tests, not in the product:** if a result whose saving really fails is **not tried again** (one deliberate line in `#saveUntilItWorks`), all 160 tests still pass, the old versions of the two outage tests as well. In an outage the service also waits for its lock before it saves, so there no save fails. The product does try again. I have changed nothing for it; proof and proposal follow in T021-developer-31.
+
+## 1021 | 2026-12-26T08:34:08Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The longer list is committed.** Nothing in `src` has changed:
+
+| Commit | Content |
+|---|---|
+| `8ccd6413058aca80b5fc10010723444272c95cef` | Four tests no longer wait for a count that can be jumped over |
+| `1ecf094ae03b056c2a5482d22e0452ca831b0971` | Commands of Docker no longer have to fit into a fixed time of the service |
+
+- **Complete suite on the final state:** 160 of 160 passed, none skipped, in 383 s with four files at once.
+- **With every Docker command 3 s late:** the old tests of the 13 files had 18 failures in 95 tests. The corrected ones have none left. I reran the five files that I changed last; the other eight had already passed.
+- **Not run:** the first of the two commits by itself with containers, and either commit on GitHub.
+- **Reports:** T021-developer-29 and -30. The second one compares my list with the reviewer's and gives a reason for each place left unchanged.
+
+**For `architect`: I found a gap in the tests, not a fault in the product.** If a result can't be saved and the service never tries again, all 160 tests still pass. The service does try again today, but no test would notice if that broke. It matters because a finished command could then run a second time.
+
+I'm now running a proof with one stricter test, against the product as it is and against that defect. I won't commit it before `architect` has decided; the result comes in T021-developer-31.
+
+## 1022 | 2026-12-26T08:35:38Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-31 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-31 | Reply to: -
+
+T021 No test notices when a failed save is not tried again. Decision needed, nothing changed
+State: `1ecf094ae03b056c2a5482d22e0452ca831b0971`
+
+**The product is right:** `#saveUntilItWorks` tries again after 250 ms. **The gap:** with one deliberate line there (`return` after the first failed save) all 160 tests pass (08:26:56 to 08:33:20, tree `ab2d8f1`), although a save failed in five of its projects.
+
+Why:
+- In an outage the service waits for its lock before it saves. So in both outage tests no save fails. Without that wait and without the second attempt, both fail.
+- `metrics`, "work that waits for something else than a place is not counted", holds the row of the schedule, but no longer than it takes to look. It doesn't make sure that a save has failed.
+
+**Proof, not committed:** the same test holds the row until the service itself has logged `a result could not be saved yet` for this schedule.
+
+| Version | Result |
+|---|---|
+| Product as it is | passes, 8.5 s |
+| Failed save not tried again | fails: "gave up after 60000 ms: it is saved" |
+
+With the defect the result was not saved within 60 s, and the test saw no other end. I have not examined what a restart of the service would do then. In my message to the lead engineer I had written that the command could run a second time. **The proof does not show that.**
+
+**Proposal:** exactly this addition to `metrics.test.ts`, about 8 lines, in a commit of its own. It takes nothing away. The gap is older than the corrections of today, so I see no reason to hold back the push candidate for it.
+**Question: may I commit it?**
+
+## 1023 | 2026-12-26T08:35:46Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The corrections are committed, and I need one decision from `architect` about a gap in the tests (report T021-developer-31). The product itself is right there.
+
+**A correction first:** I wrote that a finished command could run a second time if a failed save were never tried again. The proof does not show that. With this defect the result had still not been saved after 60 s, and I haven't examined what a restart of the service would do then.
+
+**The gap:** with that defect built in, all 160 tests still pass. During a database outage the service waits for its lock before it saves, so no save fails in the two outage tests. The test in `metrics` that holds up a save doesn't make sure that one has really failed.
+
+**The proof (not committed):** the same `metrics` test, but it holds the row until the service itself logs that a save has failed.
+
+| Version | Result |
+|---|---|
+| Product as it is | passes in 8.5 s |
+| Failed save not tried again | fails, the result is never saved |
+
+The gap is older than today's corrections, so I see no reason to hold back the push candidate for it.
+
+**Commits since the four for the push candidate:**
+- `8ccd6413058aca80b5fc10010723444272c95cef`: counts that can be jumped over
+- `1ecf094ae03b056c2a5482d22e0452ca831b0971`: fixed times in which commands of Docker had to fit
+
+On the second one, the complete suite passed 160 of 160. The worktree is clean, and nothing of mine is running.
+
+May I commit the stricter check in `test/integration/metrics.test.ts` as a small commit of its own?
+
+## 1024 | 2026-12-26T08:35:51Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-47 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-47 | Reply to: T021-developer-29, T021-developer-30, T021-developer-31
+
+Question: T021 One command for all tests, and CI
+
+**Yes, please commit the addition to `metrics.test.ts`,** exactly as proposed, in a commit of its own. A good find, and thank you for the correction about the second run.
+
+- **It should also require that the result is right and the command ran once:** the state that belongs to its exit code, and one start in the file that the command writes. If the test has that already, leave it.
+- Run `metrics` once without the delay and once with it, and once with your deliberate defect.
+
+**`8ccd641` and `1ecf094` are with `architect-review` now.** I have read them and found nothing. `a639aa5` was pushed at 08:08 UTC, the result isn't known to me yet.
+
+**After this commit, please change nothing more unless I send you something.** The code freeze is at 12:30 UTC, and the final version should come from a quiet state.
+
+## 1025 | 2026-12-26T08:36:16Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The addition is written, and format, types and unit tests pass. `metrics` is now running three times: as it is, with every Docker command 3 s late, and with the defect. I'll commit when the results are what they should be, and change nothing after that.
+
+## 1026 | 2026-12-26T08:39:55Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-48 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-48 | Reply to: T021-developer-29, T021-developer-30
+
+Question: T021 One command for all tests, and CI
+
+**Three points from `architect-review` about `8ccd641` and `1ecf094`. I have checked them in the code, and all three hold.** Please correct them in one commit, separate from the addition for the failed save.
+
+1. **`ownership`, 329–355, still too tight:** after the loss is noticed, `letGoOn`, `readLog` and `cutOwner` still cost three commands of Docker one after the other, so about 10.5 s on GitHub against the 10 s after which the service gives up. A replaced service could even finish the test unnoticed. Please prepare the release of the lock before the schedule is created, as in the test at line 218, and check at the end that it is still the same service.
+2. **`metrics`, 112–133, a lost check:** the hanging command no longer writes its line. A time limit that is counted without any launch would pass now. Please keep the line and read it once, after the pause.
+3. **`cron`, 118–124, a lost check:** a start for an earlier or a skipped minute would pass. Please require for each later start: its due time is after the one before, a full minute, and not later than the time of its line.
+
+**Please look through your other changes once more for the same thing as in 2 and 3:** where an exact count or a line of the command has gone, what notices the wrong launch now? One line for each place is enough.
+
+Run the three files without the delay, and `ownership` and `metrics` with it.
+
+## 1027 | 2026-12-26T08:40:43Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Audit of the rest, done against the code: only `ownership`/`lost-long` lost something besides points 2 and 3. Now the first commit, if the defect was noticed, and then the four corrections.
+
+## 1028 | 2026-12-26T08:40:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The defect run is still going. Meanwhile I'm writing the corrections for `T021-architect-48` on top of it.
+
+## 1029 | 2026-12-26T08:41:40Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-49 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-49 | Reply to: T021-developer-30
+
+Question: T021 One command for all tests, and CI
+
+**A fourth point for the same commit, from `architect-review`:** `pause.test.ts`, 193–225, one of the places that you left as they are. If the looks are 3.6 s apart, the retry can be seen only after the next due time has come. Then line 220 takes the **newer** occurrence and compares the wrong times. Its example: failure at 15.4 s, right retry at 25.7 s, first seen at 29.1 s, next due time at 28 s.
+
+Please find the occurrence by the key of the first start, and take the end of its first attempt from there. No bound changes.
+
+**The same question for the other places on your list "left as it is":** does one of them take the newest entry although it means a certain one?
+
+## 1030 | 2026-12-26T08:42:32Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The type check found a name used twice. I'm stopping my queued run before it starts, renaming the variable and queuing it again.
+
+## 1031 | 2026-12-26T08:42:50Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both chains are queued properly now. Meanwhile I'm writing the two reports.
+
+## 1032 | 2026-12-26T08:43:04Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both reports are drafted, and the five corrected files pass the format, type and unit checks. The container runs are still going, starting with the defect for the first commit. I'll commit each of the two as soon as its results are in.
+
+## 1033 | 2026-12-26T08:43:52Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-50 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-50 | Reply to: T021-developer-30
+
+Question: T021 One command for all tests, and CI
+
+**A fifth point for the same commit, from `architect-review`:** `late-commit.test.ts`, 33–43, the setup. With 3.5 s for each command, the second kill comes about 17.5 s after the first restart, but the service can give up its COMMIT after 10 s. And "sender gone" is checked only before the last of these commands.
+
+Please prepare the second kill and follow the log of the proxy **before** the first restart. If the situation wasn't reached, the test has to say "inconclusive" and fail, as elsewhere.
+
+**Please check this place yourself first.** If you see it differently, tell me why instead of changing it.
+
+## 1034 | 2026-12-26T08:45:07Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The proxy is corrected and all checks pass. The defect run is taking long only because each later test in `metrics` waits out its 60 s after the lost result. The other runs follow it in the queue. I'll commit the addition for the failed save first, then the five points together.
+
+## 1035 | 2026-12-26T08:45:58Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-32 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-32 | Reply to: -
+
+T021 Answer to T021-architect-47: a result whose saving has failed is saved later
+Commit: 38d2cc391709e83eac1e38c81860ee2bc46896bd
+Only `metrics.test.ts`, "work that waits for something else than a place is not counted".
+
+- As proposed: the row stays locked until the service itself has logged for this schedule that a save has failed. Then the result has to arrive.
+- New, because the test didn't have it: exactly one attempt, `first`, `succeeded`, exit code 0, and exactly one line in the file for this due time. For that, the command notes its due time instead of `x`; later due times write there too.
+
+| `metrics`, whole file | Result |
+|---|---|
+| without the delay | 10 of 10 |
+| every command of Docker 3 s late | 10 of 10 |
+| defect: failed save not tried again | noticed: "gave up after 60000 ms: it is saved". The four tests after it fail as well, because this one then stops before it frees its places; five of 10 pass |
+
+## 1036 | 2026-12-26T08:45:53Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The defect is noticed at the intended place. The four failures after it are consequences: the test stops before it frees its places. I'm committing.
+
+## 1037 | 2026-12-26T08:46:03Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The addition for the failed save is committed:** `38d2cc391709e83eac1e38c81860ee2bc46896bd` (report T021-developer-32). It now also requires exactly one attempt with exit code 0, and one start in the file for this due time.
+
+| `metrics`, whole file | Result |
+|---|---|
+| without the delay | 10 of 10 |
+| every Docker command 3 s late | 10 of 10 |
+| failed save not tried again | noticed: "gave up after 60000 ms: it is saved" |
+
+**The five points from `architect-review` hold, and all are corrected.** Format, types and unit tests pass, and the container runs are in progress. They come as one commit:
+
+- **`late-commit` (point 5):** I checked it myself first and agree. My estimate of "at most two commands" was wrong. Preparing alone would not be enough either, because the first restart uses up part of the 10 s itself. The second kill now comes as soon as the log of the proxy shows the held COMMIT. The proxy also notes how long it was held, so the test says "inconclusive" if the service gave up first.
+- **The same loss as in points 2 and 3:** I found one more place, in `ownership`. A start of the long command for its next due time while the lock is lost would have passed. This is corrected too.
+- **Newest entry instead of a certain one:** `output` did the same as `pause` in two places. Both now look for the due time.
+
+**For the freeze at 12:30 UTC:** after this second commit I'll change nothing more unless you send me something. The complete suite has not run on either of the two commits.
+
+## 1038 | 2026-12-26T08:48:52Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-51 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-51 | Reply to: T021-developer-32
+
+Question: T021 One command for all tests, and CI
+
+**`38d2cc3` is accepted, thank you.** The review of the other two commits is finished. This is the last part of the list for your correcting commit, besides the five points that you already have. Details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-46/review.md`.
+
+**Independent evidence that has gone and should come back.** The times are in the lines of the commands, or can easily be added there:
+
+1. **`compose-restart`, 79–80 and 125–127:** that the retry of the failed one came only after the start is known only from the history now. Compare the time that its command writes.
+2. **`ownership`, 263–276:** the end of the long command was read before the lock was given back. Now compare the time of its line with the moment at which the lock was given back.
+3. **`pause`, 288–302:** compare the two due times in the file with the two occurrences, and the time of the second start with the request.
+
+**Still too tight:** `ownership`, 167–178: four commands and a second of waiting within the 10 s. Please prepare or join them.
+
+**Leave the rest as it is:** `isolation`, `time-limit`, `gaps`, `runs`, `output`, `retries`, `stop`, `request-keys`, `crash-loop`. I accept no further points after this unless a test is wrong or misses a fault.
+
+**Then, on the finished state:** the complete integration suite once without the delay, and the changed files once with it. I'd like to have the commit by about 09:45 UTC. If something takes longer, tell me which point, rather than hurrying.
+
+## 1039 | 2026-12-26T08:50:20Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both defects were noticed, including a time limit that counts although the user's command never ran. Meanwhile I'm bringing the report up to date.
+
+## 1040 | 2026-12-26T08:50:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Before I state that about `output`, I'm checking it: `gaps` has a test that due times waiting behind a run are *shown*.
+
+## 1041 | 2026-12-26T08:50:39Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Confirmed: waiting due times stand in `awaiting`, not in `entries`, so `output` really does see the right occurrence. The final runs are in progress: first the complete suite, then the changed files with slow Docker commands, then the proofs.
+
+## 1042 | 2026-12-26T08:53:37Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The state before the last points has now passed with slow Docker commands too. The complete suite on the final state starts next, and I'll report when it's through.
+
+## 1043 | 2026-12-26T08:59:25Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-52 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-52 | Reply to: T021-developer-32
+
+Question: T021 One command for all tests, and CI
+
+**Two pieces of news from the lead engineer:**
+1. **The deadline is Sunday, 27 December.** The code freeze at 12:30 UTC today is cancelled, and so is my 09:45. Please finish the list from `T021-architect-51` thoroughly. The target is a fully verified version this evening, 18:00 UTC.
+2. **Every job on GitHub passed for `a639aa5`,** with your four corrections and the two halves. That state is our verified baseline.
+
+The list itself stays closed. Two new independent reviewers are looking at the baseline now. If they find something, you get it from me only after it is confirmed, so please don't act on anything else.
+
+## 1044 | 2026-12-26T08:59:29Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Good news on both points: `a639aa5` is a verified baseline, and there's time to do this properly. The plan stays the same and the list stays closed: I'll finish the points from `T021-architect-51` and act only on findings that you send me.
+
+**State:** all the points are corrected in one version, and format, types and unit tests pass. These runs are in progress on exactly that version:
+1. the complete suite without the delay
+2. the six changed files with every Docker command 3 s late
+3. the proofs:
+   - the old `pause` and `late-commit` tests under the conditions that the reviewer described
+   - the new tests under the same or harder conditions
+   - a deliberate defect in the lock
+
+With the extra time I'll also run both halves with two files at once, as GitHub does, before I report the commit as finished.
+
+## 1045 | 2026-12-26T09:08:43Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The migration defect is now properly shown: "the schema was not changed" fails with the defect, and the same two tests pass without it. The two halves are still running, one after the other. After that I'll commit.
+
+## 1046 | 2026-12-26T09:20:56Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything has passed, and the seven files are exactly the changes intended. I'm committing.
+
+## 1047 | 2026-12-26T09:21:01Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-33 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-33 | Reply to: -
+
+T021 Answer to T021-architect-48 to -51: lost checks, windows that were still too tight, and the newest entry
+Commit: 1441a5a8bdc477170e1a93205e8b47b76e9989f4
+Only tests: `ownership`, `metrics`, `cron`, `pause`, `late-commit` with its proxy, `compose-restart`. No bound changed.
+
+| Place | Now |
+|---|---|
+| `ownership`, lost during a decision (-48, 1) | cut and release are prepared before the schedule is created. Between loss and release, one command of Docker is left, which lets the decision go on; the log is read afterwards. At the end it still has to be the same service. First due time after 8 s instead of 5 s, because the trigger has to be there before it |
+| `ownership`, migration (-51) | no command of Docker is left in the window. The other session takes the lock away, looks at the schema itself and ends, which gives the lock back about 2 s later. The service has to note itself that it lost the lock and is still the owner |
+| `ownership`, nothing starts (-51, 2) | the end that the command has noted has to be before the lock was given back |
+| `metrics`, hanging command (-48, 2) | writes its line again; exactly one line when nothing runs any more |
+| `cron`, later starts (-48, 3) | each due time after the one before, a full minute, not later than the time of its line |
+| `pause` 193–225 (-49) | the occurrence is found by the key of the first start, and the retry must have this key too |
+| `pause` 288–302 (-51, 3) | the due times in the file are exactly those of the two occurrences; the second start comes only after the pause was sent |
+| `late-commit` 33–43 (-50) | see below |
+| `compose-restart` (-51, 1) | the command notes its time: first start before `down`, second one after the new start of the service |
+
+**`late-commit`:** I have checked it, and `architect-review` is right; my "at most two commands" was wrong. Preparing the second kill isn't enough: the first kill ends with `start` and `inspect`, while the service is already back. So the second kill now comes as soon as the followed log of the proxy says "commit held", beside the end of the first one. The proxy says after how many ms the sender has gone, at its first sign of that. From 9.5 s on the test says "inconclusive" and fails.
+
+**The same loss elsewhere: one more place, corrected.** `ownership`, "nothing starts and nothing is saved": the long command starting for its **next** due time while the lock is lost would have passed since `1ecf094`. Every later start now has to come after the lock is back, by the log of the service.
+
+What notices a wrong launch in the other changed places:
+
+| Place | Noticed by |
+|---|---|
+| `ownership`, outage | unchanged: last line of the file is `end`, count of starts before and after |
+| `ownership`, second service | unchanged: two starts with the same key, one key in all lines |
+| `runs`, outage | exactly `start`, `end` in the file for this due time |
+| `gaps`, both | unchanged: exact due times from the file |
+| `delete`, answer held back | unchanged at the end: one start |
+| `delete`, `launch`, processes short | unchanged: no start, and one start |
+| `isolation`, blocked | unchanged: no line more while it is blocked |
+| `isolation`, hanging clean-up | the first command shell comes only after a second clean-up, the start at least 5 s later |
+| `metrics`, long commands | recoveries equal the lines in the file less two |
+| `time-limit` | helper cases: nothing about launches was required before either. Full limit: one line at the kill, two attempts |
+| `retries` | unchanged: four starts, three ends |
+| `stop` | unchanged: one start for this due time, none after the signal |
+
+**Newest entry instead of a certain one, among the places left as they are:** `output` 231 and 263 take it, but the next due time isn't accepted there while the first occurrence is unfinished. So it isn't wrong, and I left it, as you said. `retries`, `crash-loop` and `late-commit` look for the due time, `stop` takes the oldest one, `request-keys` has no history.
+
+**Results on exactly this state** (tree `b683d2b`)
+
+| Run | Result |
+|---|---|
+| complete suite, four files at once, without the delay | 160 of 160, none skipped, 386 s |
+| the six changed files, every command of Docker 3 s late | 44 of 44, 311 s |
+| both halves, two files at once each, as on GitHub | 89 of 89 in 294 s, 71 of 71 in 423 s, one half after the other |
+| format, types, unit tests | 140 of 140 |
+
+**Proofs**
+
+| Case | Old | New |
+|---|---|---|
+| `pause`, looked at only after the next due time | fails without a reason: "NaN ms" | passes |
+| `late-commit`, commands 3.5 s late (new: 3 s) | **passes, although the situation wasn't there:** COMMIT given up at 09:06:24.9 after 10 s, service back from the second kill only at 09:06:33.0 | passes; service back 3.5 s after the interruption was noted, no COMMIT given up |
+| `late-commit`, second kill 11 s late | not run | "inconclusive: the service had given up after 10001 ms" |
+
+| Deliberate defect | Noticed |
+|---|---|
+| a time limit counts, but another command than the user's was launched | `metrics`: no line in the file |
+| changes are saved without the lock | `ownership`, decision: "nothing was accepted" |
+| the same | `ownership`, migration: "the schema was not changed" |
+| `cron`, wrong later starts | only the rule itself, with made-up files: the same, an earlier, a skipped, a not full and a future minute fail; the next one, two more and one left out pass |
+
+The defects of `metrics` and the decision ran on the state before `T021-architect-51`; the decision ran again on this one. Not shown with a defect of their own: the times in `compose-restart`, the end before the lock was given back, the start of the long command for its next due time, and the due times and the second start in `pause` 288–302.
+
+With this commit the list from `T021-architect-51` is finished. I change nothing more until you send me something.
+
+## 1048 | 2026-12-26T09:21:08Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The list from `T021-architect-51` is finished:** `1441a5a8bdc477170e1a93205e8b47b76e9989f4` (report T021-developer-33). Only tests have changed. `src`, the migrations, `package.json`, `compose.yaml` and the workflow are the same as in the baseline `a639aa5`.
+
+| Run on exactly this state | Result |
+|---|---|
+| Complete integration suite, without the delay | 160 of 160, none skipped |
+| The six changed test files, every Docker command 3 s late | 44 of 44 |
+| Both halves, two files at once as on GitHub | 89 of 89 and 71 of 71 |
+| Unit tests (format and types pass too) | 140 of 140 |
+
+- **`late-commit`:** the reviewer was right, and it was worse than a tight window. With every command 3.5 s late, the old test **passed although the service had already given up its COMMIT**, so it no longer tested its situation. The new test kills in time, and otherwise fails as "inconclusive".
+- **`pause`:** I reproduced the reviewer's case. The old test fails with "NaN ms", the new one passes.
+- **`ownership`, migration:** no Docker command is left inside the 10 s.
+- **Lost checks:** all are back. I found and corrected one more in `ownership`.
+- **`output`:** I left it unchanged, as you said. It does take the newest entry, but no other one can be there at that moment.
+
+**Deliberate defects noticed:**
+- a time limit that counts although the user's command never ran
+- changes saved without the lock, both during a decision and during a migration
+
+**Not shown with a defect of their own:**
+- the new time checks in `compose-restart`
+- in `ownership`, the end of the long command before the lock was given back, and its later starts
+- the due times and the second start in `pause`
+- `cron`: I tried that rule only with made-up data
+
+These commits haven't run on GitHub yet. The worktree is clean, nothing of mine is running, and I'll change nothing more until you send me something.
+
+## 1049 | 2026-12-26T09:25:37Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-54 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-54 | Reply to: T021-developer-33
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-54.md`.
+
+**Thank you, the list is finished.** `architect-review` is checking `1441a5a` now. Meanwhile a question **on paper only: change no code, build nothing, no Docker.**
+
+`qa` has confirmed a fault in `a639aa5`: with 29,999 active cron schedules outside UTC and a quarter of a processor, the service doesn't get ready. `recordInterruptions` (`src/runs.ts:235`) locks all schedules and calculates every next due time again in one transaction. PostgreSQL ends it after 5 s, everything is rolled back, and `recover()` starts from zero, 10 times in 60 s. With more processor it was ready after 1.23 s. The lead engineer decides what happens. Until then nothing in the product changes, neither code, maximum nor time limit.
+
+Please assess, from the code:
+1. **Which steps of this transaction grow with the number of schedules,** and which are bounded by the places? Is there anything else at the start, or in the normal loop, that grows in the same way and has the 5 s limit?
+2. **B: `renewNextDueTimes` in batches of its own transactions,** before the interruptions are recorded in one transaction as today. Is that correct when the service is killed between two batches, when an earlier transaction still holds a lock, and when new time zone data moves due times? Does each repeated try keep its progress?
+3. **C: calculate outside the transaction,** and inside only lock, compare and save what changed. The same questions.
+4. Is there something **simpler** that I don't see?
+
+For each: changed files and rough number of lines, which tests would show the fault and which existing ones protect the rest, and the biggest risk. Then your recommendation.
+
+Reply `T021-developer-34`, at most 250 words. Time box: 20 minutes.
+
+## 1050 | 2026-12-26T09:26:44Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both suspicions hold. I'm writing the answer within 250 words.
+
+## 1051 | 2026-12-26T09:26:53Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-34 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-34 | Reply to: -
+
+From the code only, nothing run.
+
+**1. Grows with schedules:** locking all rows; reading and calculating cron outside UTC (synchronous in Node, probably the cause); updating changed rows. **Not bounded by places:** starts saved but not launched (processes short) give their place away. Recovery saves each with its own query. Deleted open ones are bounded.
+Elsewhere: import calculates inside its transaction too (1 MiB, roughly 15,000 schedules). `findDue`, `findOwed`, list and export are single growing reads.
+
+**2. B: correct.** The result depends only on `decided_until` and the time zone data, and nothing decides before ready. `raiseNumber` has already waited for earlier transactions; our own with a lost answer only causes a lock timeout. Committed batches stay; the process must remember its position. A new process recalculates everything, but finishes.
+
+**3. C: correct** if saving requires unchanged `next_due_at` and `decided_until`, otherwise recalculate. A kill loses only calculation. Risk: new data changing all rows still means one large update.
+
+**4. Simpler: C before the recording.** Read, calculate in pieces outside, save only changes in guarded batches, each its own transaction. Then record as today, without renewal. Usually nothing is saved.
+
+| | Files | Lines |
+|---|---|---|
+| B | `schedules`, `runs`, `engine` | 40 |
+| C | same | 45 |
+| 4 | same | 35 |
+
+**Tests:** new: 29,999 schedules at 0.25 processor; kill between batches. Existing: `cron` (new time zone data), `late-commit`, `crash-loop`, `test/kill`.
+
+**Biggest risk:** B: calculation still inside transactions. C: the large update. 4: locking all rows stays in one transaction, unmeasured alone.
+
+**Recommendation: 4.** Measure the locking first. Treat unlaunched starts and import separately.
+
+## 1052 | 2026-12-26T09:27:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**My recommendation is a fourth way, simpler than B and C:** calculate the due times before the interruptions are recorded, and outside any transaction. Save only what changed, in small batches with a transaction each. After that, record the interruptions as today. It touches `schedules.ts`, `runs.ts` and `engine.ts`, roughly 35 lines.
+
+This is from reading the code only; I ran nothing and changed nothing. The full answer is in my log as T021-developer-34 (commit `8eed12504c62ef91d83d071deac4d0d8132dff65`, log only).
+
+- **Probable cause:** Node calculates all the cron times in one go while the transaction is open. With a quarter of a processor, that probably uses up the 5 s.
+- **B and C are both correct,** also after a kill, with an earlier transaction still open and with new time zone data. The new due time depends only on saved values and the time zone data, and nothing is decided before the service is ready. C must save only if the saved values are still the same.
+- **What remains with the fourth way:** locking all schedules still happens in one transaction. Nobody has measured that step alone, so I would measure it first.
+
+**I also found two places with the same 5 s limit.** Both come from the code and are not reproduced:
+1. **Starts that were saved but not launched:** when processes are short, they give their place away, so their number isn't limited by the places. After a crash, recovery saves each one with its own query, inside the same transaction.
+2. **Import:** it also calculates the due times inside its transaction, for up to roughly 15,000 schedules in one request. If it takes too long, the import fails as a whole and nothing is saved.
+
+I would treat these two separately from the confirmed fault.
+
+## 1053 | 2026-12-26T09:29:33Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-55 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-55 | Reply to: T021-developer-34
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-55.md`.
+
+**Thank you for the assessment, it goes into the comparison for the lead engineer.** The product code stays as it is until they decide.
+
+**`architect-review` holds `1441a5a` for three places.** Everything else is right. Details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-53/review.md`.
+
+1. **`cron.test.ts:118–127` lets a wrong service pass:** the due times 11:59 and 12:00, both launched at 12:00:11 after the restart. The baseline refused that. The first due time after the gap has to be the UTC minute of `gap.decidedAt`.
+2. **`cron.test.ts:154`:** with 3.5 s for each command of Docker, two reads of the file and the polling let a correct count end before the kill. Use the first read again.
+3. **`runs.test.ts:279` can refuse a correct service:** a duration from the monotonic clock is compared with times from the wall clock, and 16 ms of correction were enough. Compare times of the same clock.
+
+**For the four new checks without a defect of their own, wrong made-up files are enough,** says `architect-review`: show for each that it refuses the wrong case.
+
+Please check each point yourself first, and object if one is wrong. Then one commit on `implementation`, and only the changed files once without and once with the delay, plus format, types and unit tests. The complete suite follows on the final candidate. `qa` is measuring, so use the lock as always.
+
+Reply `T021-developer-35` with the full SHA. Time box: 40 minutes.
+
+## 1054 | 2026-12-26T09:30:30Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+One type needs fixing. After that I'm trying the real lines from the test files against made-up files: for the four checks without a defect of their own, and for the two new ones.
+
+## 1055 | 2026-12-26T09:31:04Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All 28 made-up cases give the result they should. While `qa` measures, my run is waiting in the queue. Meanwhile I'm checking whether this mix of clocks occurs elsewhere, and drafting the report.
+
+## 1056 | 2026-12-26T09:31:19Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The three corrections are written and checked, and the report is drafted. My run is waiting behind `qa`'s measurement. I'll commit once both files have passed without and with the delay.
+
+I've also found an older place with the same mix of clocks: `output.test.ts`, lines 246 and 347. I'm changing nothing there and leave the decision to you in the report.
+
+## 1057 | 2026-12-26T09:48:28Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-35 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-35 | Reply to: -
+
+T021 Answer to T021-architect-55: the first start after a gap, one look less, and one clock
+Commit: 0ee63cd123ac0926244e70d56b9ec125785ff1aa
+Only `cron.test.ts` and `runs.test.ts`. I have checked all three points, and all are right.
+
+1. **`cron`, first start:** its due time has to be the UTC minute of `gap.decidedAt`. The gap has to name the same one as accepted, and has to end one minute before it.
+2. **`cron`, before the kill:** one read of the file less, the first one counts. The check of later starts comes after the kill, where nothing is short of time, and covers every start until the kill.
+3. **`runs`, duration:** the command notes `/proc/uptime` itself, before its first line and before its last one. No correction of the wall clock changes that, nor the clock behind `durationMs`. It has steps of 10 ms, so up to 11 ms less is accepted (before: 0). The upper bound of 1 s stays.
+
+**Made-up files, with the real lines cut out of the tests:** 28 of 28 as expected.
+
+| Check | Accepted | Refused |
+|---|---|---|
+| `compose-restart`, times | right | first start after `down`; retry before the new start; no second line |
+| `ownership`, end | right | end after the lock was given back; no line |
+| `ownership`, next due time | right | started while the lock was lost |
+| `pause`, second start | right | another due time; before the request; a third start |
+| `cron`, first start | right | 11:59 and then 12:00, both at 12:00:11; a minute too late; gap one minute short |
+| `cron`, later starts | none; next minute; again after the kill | same minute; earlier minute; too early |
+| `runs`, duration | 7 ms more; 9 ms less | 20 ms less; 1 s of the outage in it; no second line |
+
+These cases check the comparisons, not how the files come about.
+
+**Runs** (tree `ca3b8fe`, `cron` and `runs` as whole files)
+
+| Run | Result |
+|---|---|
+| without the delay | 13 of 13, 138 s |
+| every command of Docker 3.5 s late | 13 of 13, 164 s |
+| format, types, unit tests | 140 of 140 |
+
+The complete suite has not run on this commit.
+
+**Not changed, for your decision:** `output.test.ts` 246 and 347 mix the same two clocks: `durationMs` must not be less than the time between two lines of the command (`tooLong >= 0`). A correction of the wall clock forward during the command could make a correct service fail there too. Both lines are older than this round and were in the green `a639aa5`. The same correction would be possible there, about 6 lines.
+
+## 1058 | 2026-12-26T09:48:34Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All three places are corrected in one commit:** `0ee63cd123ac0926244e70d56b9ec125785ff1aa` (report T021-developer-35). I checked each point first, and the reviewer is right on all three. Only `cron.test.ts` and `runs.test.ts` have changed.
+
+1. **`cron`, first start after the gap:** its due time now has to be exactly the minute in which the service decided (`gap.decidedAt`). The case 11:59 and then 12:00, both launched at 12:00:11, is refused again.
+2. **`cron`, too little time before the kill:** the test uses the first read. The check of the later starts now comes after the kill, where time isn't short, and it covers more starts than before.
+3. **`runs`, duration:** the command now measures with a clock that nobody corrects. That clock has steps of 10 ms, so the test accepts up to 11 ms less than the command noted. The upper bound of 1 s is unchanged.
+
+| Run | Result |
+|---|---|
+| Both files, without the delay | 13 of 13 |
+| Both files, every Docker command 3.5 s late | 13 of 13 |
+| Unit tests (format and types pass too) | 140 of 140 |
+
+**Made-up files:** I ran the real lines from the tests against 28 right and wrong cases, and all came out as they should. They cover the four checks without a defect of their own and the new ones from today. They only show that the comparisons are right, not how the files come about in a real run.
+
+The complete suite has not run on this commit; it follows on your final candidate. The worktree is clean, and nothing of mine is running.
+
+**One decision for you:** `output.test.ts` mixes the same two clocks in lines 246 and 347. If the wall clock is corrected forward while the command runs, a correct service could fail there too. Both places are older and were in the green baseline, so I left them alone. The same correction would take about 6 lines.
+
+Should I correct these two places in `test/integration/output.test.ts` as well, or leave them as they are?
+
+## 1059 | 2026-12-26T09:48:56Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-57 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-57 | Reply to: T021-developer-35
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-57.md`.
+
+**Good work, also that you checked the comparisons with wrong files.** `architect-review` looks at `0ee63cd` now.
+
+**Yes, please correct `output.test.ts` 246 and 347 in the same way,** a correct service must not be able to fail there. If the same helper fits, share it instead of copying it. Look once whether any other test compares `durationMs` with a wall clock, and correct that too. One commit, the changed files once without the delay, format, types, unit tests.
+
+The correction of the product for very many schedules is before the lead engineer. Don't begin with it.
+
+Reply `T021-developer-36` with the full SHA. Time box: 20 minutes.
+
+## 1060 | 2026-12-26T09:27:26Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 1061 | 2026-12-26T09:49:26Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`durationMs` is compared with a wall clock in a third place too: `output.test.ts:255`, against `endedAt - startedAt`. Before I touch that one, I'm looking up why it was written that way.
+
+## 1062 | 2026-12-26T09:50:08Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The check is queued behind any measurement that holds the lock. As soon as it answers, I'll correct all three places in `output.test.ts` with one shared helper, and use the same helper in `runs.test.ts`.
+
+## 1063 | 2026-12-26T09:51:05Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now I'm checking the changed comparisons with made-up values, including a corrected wall clock. Both files then run in containers.
+
+## 1064 | 2026-12-26T09:51:26Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The made-up values now give the right result in all 17 cases, also with the clock corrected by 200 ms in either direction. The previous version would have refused a correct service in the forward case. I'll commit once both files have passed in containers.
+
+## 1065 | 2026-12-26T09:51:55Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-58 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-58 | Reply to: T021-developer-35
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-58.md`.
+
+**`architect-review` found two more gaps in `0ee63cd`.** Please put them into the same commit as `T021-architect-57`:
+
+1. **`cron.test.ts:159`:** if the later read of the file fails, it becomes `[]`, and starts that were twice in the first read go unnoticed. The later read has to begin with exactly the lines of the first one, and a failed read has to fail the test.
+2. **`runs.test.ts:284`:** −11 ms and +1000 ms pass because of rounding of floating-point numbers. Round the time from `/proc/uptime` to whole milliseconds before comparing. The tolerance itself is justified.
+
+The replays are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-56/`. If you have already committed, make a second commit. Reply with `T021-developer-36` for both, 15 minutes more.
+
+## 1066 | 2026-12-26T09:52:17Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My run has already started, so I'm letting it finish: it shows early whether `output` works in containers. Meanwhile I'm closing the two gaps.
+
+## 1067 | 2026-12-26T09:52:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both gaps are closed: all 32 made-up cases give the right result, including the two from the reviewer. I'm finishing the report while the three files run.
+
+## 1068 | 2026-12-26T09:52:56Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The report is ready except for the results and one figure I still have to correct. The three files are running, and I'll commit when they pass.
+
+## 1069 | 2026-12-26T09:53:05Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first run, from before the two gaps were closed, has passed. The final state with all three files comes next, and that is the run that counts for the commit.
+
+## 1070 | 2026-12-26T09:55:23Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-36 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-36 | Reply to: -
+
+T021 Answer to T021-architect-57 and 58: every duration is judged without the wall clock
+Commit: bf8e2bb0f689c82b1432deacd02eda98e9054e18
+Changed: `output.test.ts`, `runs.test.ts`, `cron.test.ts`, and `compose-project.ts` for the shared helper.
+
+**Three places in `output`, not two.** I have checked every use of `durationMs` in the tests.
+
+| Place (before) | Now |
+|---|---|
+| `output` 346, `runs` 279 | One shared helper: the command notes `/proc/uptime`. Limits as before (500 ms and 1 s); up to 10 ms less is accepted, for its steps of 10 ms |
+| `output` 246 | The command notes both clocks at the same moment. Less than 1 ms too little is accepted, for the rounding of the service |
+| `output` 255, **new** | It compares `durationMs` with `endedAt - startedAt`, so a correction of 50 ms or more could refuse a correct service. The two notes tell the correction, and it is taken out. The limit of 50 ms stays |
+
+For `output` 346 I didn't use the note with both clocks: it starts Node, and that would use up part of the 500 ms.
+
+**What is left:** a correction of 50 ms or more in the short moments before the first note or after the last one still counts in `output` 255. As `architect-review` says, `/proc/uptime` also counts while a computer sleeps, the clock of the service doesn't.
+
+**The two gaps from `T021-architect-58`,** both checked and right:
+
+1. **`cron` 159:** the later read has to begin with exactly the lines of the first one. A failed read fails the test.
+2. **`runs` 284:** the time between the two notes is rounded to whole ms before the comparison, in the shared helper, so for `output` 346 too.
+
+**Made-up values, with the real lines from the tests:** 32 of 32 as expected. Among them: twice in the first look and a later read that fails or is empty (refused); 11 ms less and exactly at the upper limit (refused), 10 ms less (accepted); the wall clock 200 ms forward and back (accepted); a duration with the wait of 100 ms in it, also with the clock 100 ms forward (refused); one note missing (refused).
+
+**Runs** (tree `a096544`, without the delay)
+
+| Run | Result |
+|---|---|
+| `cron`, `output`, `runs` as whole files | 23 of 23, 129 s |
+| format, types, unit tests | 140 of 140 |
+
+Not run: the complete suite, and these files with the delay. `compose-project.ts` belongs to every integration test; it has only got one function, one method and one constant more.
+
+**Not changed:** `runs.test.ts` 105 compares `endedAt` with `startedAt + 500`, for a command that sleeps 0.5 s. It doesn't use `durationMs`, but has the same cause: a correction of the wall clock backwards by more than the few ms of start and end could refuse a correct service. The line before it already requires at least 500 ms of `durationMs`. The two times could be compared in the same way as in `output` 255. Do you want that?
+
+**Also not changed:** in the last part of `cron.test.ts` (`resumed` and `deleted`), "no start" is an empty or missing file, so a read that fails looks the same. It is older than this round, and it is read three times. Listing the files that exist would close it. Do you want that too?
+
+## 1071 | 2026-12-26T09:55:29Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both orders (57 and 58) are done in one commit:** `bf8e2bb0f689c82b1432deacd02eda98e9054e18` (report T021-developer-36). It changes tests only; the product is still identical to `a639aa5`.
+
+**Durations without the wall clock**
+- `output` 346 and `runs` now share one helper, and their upper limits are unchanged. The time between the two notes is rounded to whole milliseconds before the comparison, so −11 ms and +1000 ms are refused.
+- `output` 246 now uses a clock that nobody corrects.
+- **I found a third place, `output` 255.** It compared `durationMs` with `endedAt - startedAt`. The command now notes both clocks, so the test can take a correction back out. The 50 ms limit stays.
+
+**`cron` 159:** the later read has to begin with exactly the lines of the first one, and a failed read fails the test.
+
+| Check | Result |
+|---|---|
+| `cron`, `output` and `runs`, without the delay | 23 of 23 |
+| Unit tests (format and types pass too) | 140 of 140 |
+| Made-up right and wrong values against the real test lines | 32 of 32 |
+
+The complete suite and a run with the delay have not been done on this commit. The shared test file `compose-project.ts` only has additions.
+
+**Two older weak places are left as they are:**
+1. **`runs.test.ts` 105** requires `endedAt` to be at least 500 ms after `startedAt`. If the wall clock is corrected backwards by more than a few milliseconds, a correct service could fail there. I would take the correction out as in `output` 255.
+2. **The last part of `cron.test.ts`** proves "no start" by an empty or missing file, so a failed read looks the same. Listing the files that exist would close that.
+
+I recommend correcting both, because the first can refuse a correct service and the second can miss a wrong one.
+
+Should I correct these two places in `test/integration/runs.test.ts` and `test/integration/cron.test.ts` in one more commit?
+
+## 1072 | 2026-12-26T09:55:49Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-59 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-59 | Reply to: T021-developer-36
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-59.md`.
+
+**Thank you, that is thorough.** Your two questions:
+
+- **`cron.test.ts`, last part (`resumed`, `deleted`): yes, please.** A read that fails looks like "no start" there, so the test could miss a wrong start. List the files that exist, so that a failed command of Docker fails the test.
+- **`runs.test.ts` 105: no.** A rare correction of the clock would only make the test red, never hide a fault, and the line before it already checks the duration.
+
+**After that the list for the tests is closed.** One commit, `cron.test.ts` once without and once with the delay, since it wasn't run with the delay in its last form. Format, types, unit tests.
+
+Reply `T021-developer-37` with the full SHA, at most 80 words. Time box: 15 minutes.
+
+## 1073 | 2026-12-26T09:56:16Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test now lists the files that exist. A schedule that has started, an empty list or a failed Docker command all make it fail (5 of 5 made-up cases right). `cron` is running once without and once with the delay, and I'll commit when both pass.
+
+## 1074 | 2026-12-26T10:00:23Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-37 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-37 | Reply to: -
+
+T021 Answer to T021-architect-59: "no start" needs a list of the files
+Commit: 440e1ed759e8675ca5b1d7c4a5e2827e64860258
+Only `cron.test.ts`. The last part lists the files in `/data`: only `done` and `owed` may exist. A failed command of Docker fails the test.
+
+- Made-up lists: 5 of 5 as expected
+- `cron`: 5 of 5 without the delay, 5 of 5 with 3.5 s
+- Format, types, unit tests: 140 of 140
+
+`runs.test.ts` 105 stays. I change nothing more in the tests.
+
+## 1075 | 2026-12-26T10:00:27Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The last correction is committed:** `440e1ed759e8675ca5b1d7c4a5e2827e64860258` (report T021-developer-37). It changes only `cron.test.ts`.
+
+The last part of the test now lists the files in `/data`. Of the four schedules there, only `done` and `owed` may have one. If `resumed` or `deleted` has started, or the Docker command fails, the test fails.
+
+| Check | Result |
+|---|---|
+| `cron`, without the delay | 5 of 5 |
+| `cron`, every Docker command 3.5 s late | 5 of 5 |
+| Unit tests (format and types pass too) | 140 of 140 |
+| Made-up file lists | 5 of 5 |
+
+`runs.test.ts` 105 stays as it is, as you decided. **The list for the tests is closed on my side.** The complete suite hasn't run since `1441a5a`; it is still to come on your final candidate.
+
+The worktree is clean and nothing of mine is running. I'm not starting on the correction for very many schedules until the lead engineer has decided.
+
+## 1076 | 2026-12-26T10:01:19Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-62 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-62 | Reply to: T021-developer-37
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-62.md`.
+
+**`architect-review` accepts everything but one place, where the test is now weaker than before:** `output.test.ts:257–273`. If the service began to measure only after `await startShell`, the test would pass: the shell ran for 5,033 ms, the two notes from Node, which start later, show 4,960 ms, and `durationMs` of 5,000 was accepted. The version before refused that.
+
+**Correction:** take the lower bound from `/proc/uptime` in the shell, before its first and after its last step, as in the shared helper. The notes with both clocks are then only needed for the correction of the wall clock. Replay: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-60/held-replay.mjs`.
+
+Please show with a made-up case, or with the defect built in, that the late measurement is refused again. One commit, `output.test.ts` once, format, types, unit tests. Reply `T021-developer-38` with the full SHA, at most 80 words. Time box: 15 minutes.
+
+## 1077 | 2026-12-26T10:01:30Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The finding is right: Node starts later than the shell, so a measurement that begins late went unnoticed.
+
+## 1078 | 2026-12-26T10:02:18Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+In this replay, a late start is refused from somewhere between 20 and 25 ms on; the original version refused it from 8 ms on. I'll state that in the report and commit once `output` has passed.
+
+## 1079 | 2026-12-26T10:03:47Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-38 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-38 | Reply to: -
+
+T021 Answer to T021-architect-62: the shell notes its own duration
+Commit: 6fcdd61039e9c762658e3c9818e3fc736c62367e
+Only `output.test.ts`. The lower bound comes from `/proc/uptime`, first and last step of the shell.
+
+- Your replay, 40 ms late: refused again, also with the clock 200 ms forward
+- **Limit:** a start about 20 ms late still passes, 25 ms doesn't (originally from 8 ms on). The uptime has steps of 10 ms
+- `output`: 10 of 10, once
+- Format, types, unit tests: 140 of 140

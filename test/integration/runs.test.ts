@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
+import {
+  ComposeProject,
+  noteUptime,
+  UPTIME_ERROR_MS,
+  waitUntil,
+  type Json,
+} from './compose-project.ts';
 
 // The commands write their own ledger: start or end, the time in ms, key and due time.
 const NOTE = 'date +%s%3N) $SCHEDULER_IDEMPOTENCY_KEY $SCHEDULER_DUE_TIME" >> /data/';
@@ -247,12 +253,16 @@ describe('runs', () => {
 
   test('a result is saved after an outage of the database, and the command is not repeated', async () => {
     const { id } = await project.createSchedule({
-      command: `${begin('outage')}; sleep 2; ${end('outage')}; exit 7`,
+      // Its own duration first: once `outage` has its last line, the test goes on.
+      command: `${noteUptime('outage-uptime')}; ${begin('outage')}
+        until [ -e /data/outage-end ]; do sleep 0.05; done
+        ${noteUptime('outage-uptime')}; ${end('outage')}; exit 7`,
       intervalSeconds: 5,
     });
     await waitForEntries(id, 'a running command', (entries) => entries[0]?.state === 'running');
 
     await project.compose('stop', '--timeout', '5', 'db');
+    await project.giveSign('outage-end');
     await waitUntil('the command ends during the outage', async () => {
       return (await project.readLedger('outage')).length === 2;
     });
@@ -265,10 +275,16 @@ describe('runs', () => {
     assert.equal(occurrence.attempts.length, 1);
     assert.equal(occurrence.attempts[0].exitCode, 7);
     const { durationMs } = occurrence.attempts[0];
-    assert.ok(durationMs >= 2_000 && durationMs < 2_000 + TOLERANCE_MS, `${durationMs} ms`);
-    const starts = (await project.readLedger('outage')).filter(
-      ([event, , , dueTime]) => event === 'start' && dueTime === occurrence.dueAt,
+    const lines = (await project.readLedger('outage')).filter(
+      ([, , , dueTime]) => dueTime === occurrence.dueAt,
     );
-    assert.equal(starts.length, 1);
+    assert.deepEqual(
+      lines.map(([event]) => event),
+      ['start', 'end'],
+    );
+    // Both with a clock that nobody corrects.
+    const more = durationMs - (await project.readUptimeBetween('outage-uptime'));
+    const isRight = more > -UPTIME_ERROR_MS && more < TOLERANCE_MS;
+    assert.ok(isRight, `${more} ms more than the command has noted`);
   });
 });

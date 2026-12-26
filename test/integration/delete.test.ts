@@ -253,13 +253,11 @@ describe('delete', { concurrency: true }, () => {
     });
 
     test('a start that could not be launched is never launched', async () => {
-      const { id } = await project.createSchedule({
-        command: NOTE,
-        intervalSeconds: 4,
-        env: { LEDGER: 'short' },
-      });
       await project.limitProcesses(5);
+      let id = '';
       try {
+        const settings = { command: NOTE, intervalSeconds: 4, env: { LEDGER: 'short' } };
+        ({ id } = await project.createSchedule(settings));
         await waitUntil('the reason', async () => {
           return (await findOldest(project, id))?.waiting?.reason === 'cannot_be_started';
         });
@@ -295,11 +293,10 @@ describe('delete', { concurrency: true }, () => {
         intervalSeconds: 1,
         env: { LEDGER: 'removed' },
       });
-      // The proxy holds back the answer to the second start for 2.5 s.
+      // The proxy holds back the answer to the second start for 2.5 s, so only the service is asked.
       await waitUntil('a start that is not confirmed yet', async () => {
-        if ((await countStarts(project, 'removed')) !== 1) return false;
-        const [newest] = await project.history(id);
-        return newest?.waiting?.reason === 'start_not_confirmed';
+        const runs = (await project.history(id)).filter(({ type }) => type === 'occurrence');
+        return runs.length === 2 && runs[0].waiting?.reason === 'start_not_confirmed';
       });
       await requestDeletion(project, id);
 

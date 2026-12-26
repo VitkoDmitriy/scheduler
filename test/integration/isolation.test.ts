@@ -89,7 +89,9 @@ describe('commands are kept apart', () => {
 
   test('a clean-up that cannot be confirmed is shown, and goes on by itself later', async () => {
     const { id } = await project.createSchedule({
-      command: 'echo "$SCHEDULER_DUE_TIME" >> /data/blocked; sleep 1.5',
+      // The first one ends when processes become short, because then it cannot start `sleep` any more.
+      command: `echo "$SCHEDULER_DUE_TIME" >> /data/blocked
+        [ -e /data/blocked-once ] && exit; touch /data/blocked-once; while true; do sleep 0.05; done`,
       intervalSeconds: 1,
     });
     const readBlocked = async () => (await project.get(`/schedules/${id}`)).body.blocked;
@@ -156,11 +158,11 @@ exec /bin/dash "$@"
     const [shownAt] = await Promise.all([seeIt(), project.giveSign('hung-go-on')]);
     const { since, ...others } = await readBlocked();
     const [newest] = await project.history(id);
-    // Both at once, because the next clean-up comes 5 s after the first one.
-    const [shells, [[endedAt = ''] = []]] = await Promise.all([
-      project.readLedger('hung-shells'),
-      project.readLedger('hung-end'),
-    ]);
+    // The next clean-up comes 5 s after the first one, and can already be in the file.
+    const shells = (await project.readLedger('hung-shells')).filter(
+      ([, time]) => Number(time) <= shownAt,
+    );
+    const [[endedAt = ''] = []] = await project.readLedger('hung-end');
     const shownAfter = shownAt - Number(endedAt);
     assert.ok(shownAfter >= 1_000 && shownAfter < 3_000, `shown after ${shownAfter} ms`);
     const detail = 'the clean-up has not ended yet';

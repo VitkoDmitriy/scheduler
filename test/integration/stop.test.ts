@@ -51,8 +51,6 @@ describe('stopping in order', { concurrency: true }, () => {
     waitUntil('the stop is noticed', async () => {
       return (await code(project, 'GET', '/healthz'))[1] === 'stopping';
     });
-  const countStops = async (project: ComposeProject) =>
-    (await project.compose('logs', '--no-color', 'scheduler')).split('"msg":"stopping"').length - 1;
   const code = async (project: ComposeProject, method: string, path: string, body?: unknown) => {
     const answer = await project.request(method, path, body);
     return [answer.status, answer.body?.error?.code];
@@ -80,6 +78,7 @@ describe('stopping in order', { concurrency: true }, () => {
         project.createSchedule({ command: command('others'), intervalSeconds: 1 }),
       ]);
       await waitForLines(project, 'ends', 1);
+      const giveSign = await project.prepareSign('ends-end');
       const stopped = project.compose('stop', 'scheduler');
       await waitForStopping(project);
       for (const [method, path, body] of [
@@ -92,7 +91,7 @@ describe('stopping in order', { concurrency: true }, () => {
       assert.equal((await project.get(`/schedules/${id}`)).body.state, 'active', 'still readable');
       const { nextDueAt } = (await project.get(`/schedules/${short.id}`)).body;
       await sleep(Date.parse(nextDueAt) + 300 - Date.now()); // Now another start would be due.
-      await project.giveSign('ends-end');
+      giveSign();
       await stopped;
       assert.equal(await project.waitForServiceEnd(), 0);
       const others = (await project.readLedger('others')).filter(([event]) => event === 'start');
@@ -125,10 +124,11 @@ describe('stopping in order', { concurrency: true }, () => {
         intervalSeconds: 5,
       });
       await waitForLines(project, 'sigint', 1);
+      const giveSign = await project.prepareSign('sigint-end');
       // Compose itself only ever sends SIGTERM.
       await project.compose('kill', '--signal', 'SIGINT', 'scheduler');
       await waitForStopping(project);
-      await project.giveSign('sigint-end');
+      giveSign();
       assert.equal(await project.waitForServiceEnd(), 0);
 
       await startAgain(project);
@@ -150,6 +150,15 @@ describe('stopping in order', { concurrency: true }, () => {
            when (new.id = '${id}') execute function wait_for_test()`,
       );
       const release = await project.holdTransaction('select pg_advisory_xact_lock(77)');
+      // Followed, because the service answers after 10 s at the latest. Earlier stops are in it too.
+      const service = project.followLog('scheduler');
+      const from = Date.now();
+      const isInLog = async () => {
+        const lines = service.read().split('\n').slice(0, -1);
+        return lines.some((line) => {
+          return line.includes('"msg":"stopping"') && JSON.parse(line).time > from;
+        });
+      };
       let isAnswered = false;
       const pausing = project.post(`/schedules/${id}/pause`, undefined).finally(() => {
         isAnswered = true;
@@ -160,12 +169,9 @@ describe('stopping in order', { concurrency: true }, () => {
           (await project.sql(`select count(*) from pg_stat_activity where ${waiting}`)) === '1'
         );
       });
-      const stopsBefore = await countStops(project);
       const stopped = project.compose('stop', 'scheduler');
       // Nothing runs, so the service takes no new connection any more and only answers this one.
-      await waitUntil('the stop is in the log', async () => {
-        return (await countStops(project)) > stopsBefore;
-      });
+      await waitUntil('the stop is in the log', isInLog).finally(() => service.stop());
       assert.ok(!isAnswered, 'inconclusive: answered before the signal');
       await release();
       const answer = await pausing;
