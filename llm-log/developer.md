@@ -11910,3 +11910,89 @@ Format, types, unit tests 140 of 140. The delay of 3 s was not repeated for this
 
 **The four commits for the push candidate:** `f518ab6adae5e63e05d7000f8f61efade50b68db`, `fedd96ce82138b5b7dbdd18e7d479310f0c845b4`, `9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e` and this one. The complete suite has not run on any of them.
 Next: the longer list. Its corrections are written, format, types and unit tests pass, no container run yet.
+
+## 1011 | 2026-12-26T07:38:30Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All four commits for the push candidate are in.** Only tests, the npm script and `ci.yml` have changed, nothing in `src`:
+
+| Commit | Content | Tests |
+|---|---|---|
+| `f518ab6adae5e63e05d7000f8f61efade50b68db` | `ownership`: the lock is always lost before the launch, however slow Docker is | 17 of 17; the corrected tests also with Docker 3 s late |
+| `fedd96ce82138b5b7dbdd18e7d479310f0c845b4` | `output`: waits for the retry by its key | 10 of 10; the affected group also with Docker 3 s late |
+| `9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e` | Two integration jobs, two files at once | 89 + 71 tests, exactly the same 160 as before |
+| `7e4cca893200e176e165efef73c56e6f93939528` | Your two additions (report T021-developer-28) | 4 of 4 in the affected groups |
+
+- **Both failures were faults of the tests.** I reproduced both with the old tests by delaying every Docker command by 3 s. In `output`, the retry and the next due time started 16 ms apart, so the file went from 1 to 3 lines.
+- **The service did nothing wrong in either case.** In `ownership` it still held the lock when the command started. There was no takeover and no restart, so the open 2 s are not affected.
+- **The new checks notice real defects:** launching without the lock, launching during a stop, noting a stop only once, and launching a retry twice.
+- **One stricter detail in `output`:** the test counts the starts only after the occurrence has ended. Otherwise a second launch could write its line just after the look and still pass.
+
+**Not run yet:** the complete suite on any of these commits, the two halves with real containers, and the new workflow on GitHub. If a GitHub rule requires the job `integration` by name, the lead engineer has to change it: the jobs are now `integration-1` and `integration-2`.
+
+**Next:** the longer list. Corrections for 13 test files are written and pass the format, type and unit checks. Their container run lets your candidate run go first. My comparison with the list from `architect-review` comes with that report.
+
+## 1012 | 2026-12-26T07:51:29Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The slow runs take a few minutes. After them, the three files that I changed again follow, then two sets of deliberate defects, then the report with the comparison of both lists.
+
+## 1013 | 2026-12-26T07:35:45Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 1014 | 2026-12-26T08:07:41Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The split works: `q7a` holds the four places with a count, and `q6` holds everything. I'll write the report once the runs are through; `ownership`, `time-limit`, `stop`, `delete` and `launch` with slow Docker commands come first, then the same files without the delay, then the defects.
+
+## 1015 | 2026-12-26T08:17:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`metrics.test.ts:203` and `slow-database.test.ts:118` hold the save back while the service still owns the database. Those are the candidates for question 2.
+
+## 1016 | 2026-12-26T08:17:07Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Status of the longer list:** nothing is committed yet. One question about the deliberate defects is still open.
+
+| Run | Result |
+|---|---|
+| Old tests of the 13 files, every Docker command 3 s late | 18 of 95 fail |
+| Corrected tests, first version, same delay | 4 of 95 fail |
+| After reworking those 4, the five files changed last, same delay | 47 of 47 pass |
+| The same five files without the delay | 47 of 47 pass |
+
+- **Noticed defects:** 7 of the 9 affected tests failed as they should with the first set of defects. A lost lock that no longer blocks changes was noticed too.
+- **One defect wasn't noticed:** "a result that could not be saved is not tried again" passed both tests with a database outage. In an outage the service also loses its lock and waits for it before saving, so no save fails there. I'm now checking whether the old tests behaved the same, and whether another test notices this defect.
+- **One defect hasn't been judged yet:** "the command is launched twice" was hidden behind another defect. It's now running separately.
+
+If no test notices the missing second attempt to save, I'll report that gap to `architect` first and change nothing.
+
+## 1017 | 2026-12-26T08:20:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The complete suite needs several minutes for each pass. Meanwhile I'm preparing both reports, with the comparison to the reviewer's list.
+
+## 1018 | 2026-12-26T08:20:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both reports are drafted. I'll add the results once the complete suite has finished both passes.
+
+## 1019 | 2026-12-26T08:33:55Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-29 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-29 | Reply to: -
+
+T021 Longer list, first cause: a count that can be jumped over
+Commit: 8ccd6413058aca80b5fc10010723444272c95cef
+Only tests: `cron`, `isolation`, `pause`, `delete`. Same mistake as in `output`: a test waited for exactly n lines, or judged a whole file, although the next line can come between two looks.
+
+| Place | Now |
+|---|---|
+| `cron`, start after a long count | waits for at least one start, then requires that no later line has the same due time |
+| `isolation`, clean-up that hangs | counts only helpers noted up to the moment at which it was shown as blocked |
+| `pause` and `delete`, answer held back for 2.5 s | requires exactly two occurrences, the second one `start_not_confirmed`, and asks only the service. Before, a command of Docker had to fit into the 2.5 s |
+
+Tests: complete suite 160 of 160, none skipped, 383 s with four files at once, on the state after the second commit (tree `466b02e`, 08:20:33 to 08:26:56). This commit alone: format, types, 140 unit tests; not run by itself with containers.
