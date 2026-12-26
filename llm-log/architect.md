@@ -41799,3 +41799,119 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 `developer` is still working on T009 (refused start), T023, T027, T026 and T020, so leave these out. Something that breaks a guarantee: at once. Final reply `Q14-architect-review-03`, at most 400 words, each point with its place and a concrete consequence, and separate "should be corrected before the delivery" from "nice to have". Time box: 60 minutes. The corrected T017 goes first when it is ready.
 
+
+## 983 | 2026-12-26T00:03:54Z | architect -> HUMAN
+Question: T019 Finding due work | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Prompt starts (T019), the kind of each attempt and the corrected CI tests are reviewed. `architect-review` found no further fault in the service.** The fault injected on purpose for failure F, a pause that ends too early, is now caught. The corrected test for D also passes with slow access.
+
+**One test needs another correction before the next push.** The test for prompt starts requires less than 80 ms between two commands. On a slow GitHub machine, a correct service could miss that and fail the build again. `developer` is making it independent of the machine's speed, and the missing wake-up must still be caught. This isn't one of your acceptance criteria, but a limit we set ourselves.
+
+**Also started:** `architect-review` is reading the service's roughly 4,600 lines of code as a whole for the first time. It's looking for contradictions between parts that were built separately, unusual overlaps between features, unnecessary code and security gaps.
+
+**Before the next push candidate, `developer` still has to finish:**
+1. The blocked place (T009)
+2. The test for prompt starts (T019)
+3. The last rules for the crash-loop test (T017)
+
+The remaining tickets follow after that.
+
+## 984 | 2026-12-26T00:03:54Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-01 | Reply to: Q14-architect-03
+
+Question: Q14 Final review of design, documents and evidence
+
+**Must correct, 41d903b, T014 with T018/T024. A command can start after SIGTERM or known loss of ownership.** engine.ts:389 checks both flags, then commands.ts:70–81 awaits openOutput(). output.ts:107–122 yields for mkdtemp, mkfifo and removal. Deliver SIGTERM or drop the advisory connection during any of those waits. The flags change. On return startShell still spawns the command without checking either. The attempt being saved does not permit that launch under either ticket. This is a code path, no tests run.
+
+Check both again after preparing output, with no await before spawn. If either forbids the launch, close the pipes and keep the saved unlaunched attempt, just as at engine.ts:389.
+
+## 985 | 2026-12-26T00:03:54Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-02 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-02 | Reply to: Q14-architect-03
+
+Question: Q14 Final review of design, documents and evidence
+
+**T024, 41d903b, the same window for acceptance.** At engine.ts:293 the service is still running. Delay a connection from the pool or the schedule lock, then deliver SIGTERM. Engine.stop waits for #busy. When the connection/lock arrives, runs.ts:116–122 takes a new decision time and :369–382 can accept even a due time that passed after the signal. Database.transaction checks ownership, never stopping. The occurrence then survives for recovery instead of being reconsidered among later due times at restart.
+
+This case needs no COMMIT in flight at the signal. Recheck stopping after the reads, immediately before taking the decision time for acceptance. In-flight HTTP changes and result saves must still be allowed.
+
+## 986 | 2026-12-26T00:03:54Z | architect-audit -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T018-architect-audit-01 | Reply to: T018-architect-02
+
+Question: T018 Ownership and database outage
+
+**Guarantee broken — Question 4 reproduced live (`4d1f35eb`).**
+
+**1. Material bug (stale watch reply):** `failWithoutAnswer()` (`src/db/ownership.ts:196-200`) awaits `nextLook()` after `ANSWER_LIMIT_MS` (2 s) without checking elapsed time since `select 1` was sent. A reply buffered before a stall (`SIGSTOP`, VM/GC pause, large import) resolves `client.query` after the lock is lost and another owner takes over, keeping `isCertain = true` for up to 3 s (`WATCH_EVERY_MS + ANSWER_LIMIT_MS`).
+- **Reproduced (`t018/probe_t018.py`, T4):** proxy held one `select 1` reply, sent `SIGSTOP` to Instance A (`number = 1`), delivered the old reply while releasing A's PG lock (`pg_locks = 0`) and keeping A's socket open silently, started Instance B (`number = 2`, healthy `200`), waited >2.5 s, sent `SIGCONT`. A answered `/healthz` `200` and committed `POST /schedules` (`201`, `ghost_rows = 1`) while B owned the DB.
+- **Fix:** fail `#watch` if `performance.now() - sentAt > ANSWER_LIMIT_MS` (a pre-stall buffered reply cannot prove current ownership).
+
+**2. Other live tests passed (Compose + PG proxy, `t018/probe_t018.py`):**
+- **Uncertain (`T1`):** cutting only the lock gave `503 ownership_uncertain` on `/healthz` and writes (`POST /schedules`, `/import`, `pause`, `delete`), `200` on reads (`GET /schedules`, `history`, `export`), unchanged `seen_at`, running command finished unsaved, then saved once on return (`keys=2/2`).
+- **Uncertain start (`T2`):** dropping `runs.start` COMMIT reply while cutting lock blocked launch (`keys_during=NONE`, `att_during=1`) and launched each key once after return (`4/4`).
+- **Second instance (`T3`):** `503 another_owner` on `/healthz` and `GET /schedules`, exited `1` after ~10 s, touched nothing (`num=1->1`).
+- **Owner came and went (`T5`):** B bumped `4 -> 5` and exited (`locks_free = 0`); on reconnect A exited in `0.365 s` with fatal log and `0` leftover `setsid` processes.
+
+**3. Only read (not run):**
+- `default_transaction_read_only: 'on'` + `transaction()` gates all runtime writes (`HTTP`, `GapCounter`, `showLife`, `noteStop`, `RunStore`). Minor: `migrate.ts:75` checks `assertCertain()` before `applyOnce()`, not before `COMMIT`; `HEALTH_QUERY` (`database.ts:14`) is 2 s, not 1 s.
+- Unsaved-result drop on takeover (`T5` hadn't started an attempt before cut), pre-lock `503 database_unavailable`, `restart: unless-stopped` loop (`#onAnotherOwner` exits `1` without resolving `#certainty`).
+
+## 987 | 2026-12-26T00:04:44Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-04 | Reply to: T018-developer-02
+
+Question: T018 Ownership and database outage
+
+**Highest priority, after the commit of T009 if that one is nearly done. All three are about acting when the service no longer may.** I have confirmed them in the code.
+
+**1. An old answer counts as proof of ownership. Reproduced live by `architect-audit`.** The answer to `select 1` had arrived before the service was stopped for more than 2 s. Meanwhile the lock was gone and another service had taken over. After `SIGCONT`, the first service read the old answer, stayed "certain" and saved a new schedule. **The cause was my request about long imports, not your mistake.** The decision says that ownership is uncertain if there is no answer for 2 s. Therefore:
+- **An answer only proves the ownership at the moment its question was sent.** `isCertain` depends on the age of that moment, by a monotonic clock, at every check. It must not wait for a timer to run first.
+- **After a hold-up, only a new question counts.** Until its answer is there, nothing is started, accepted or saved.
+- **An import that holds up the service for more than 2 s must still be able to succeed.** Otherwise a slow machine could never take it. For example, a change waits for the answer to this new question instead of failing at once, and the connection needn't be given up while it still answers.
+
+Program: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/t018/probe_t018.py`, case T4. I want a permanent test for this: the frozen service, a takeover by a second one, and then nothing saved or started by the first. Your experiment with the held-up import has to work as well.
+
+**2. A command can start after `SIGTERM` or after a known loss of ownership.** `engine.ts:389` checks both, but then `startCommand` waits for `openOutput()`. Check again directly before the process is created, with no `await` in between. If it isn't allowed any more: close the pipes, start nothing, and keep the attempt as at line 389.
+
+**3. A due time can be accepted after the signal.** `#accept` checks before the transaction. If that waits for a connection or the lock, `acceptLatest` can run later. Check again after the lock, directly before the moment of the decision. Results and changes over HTTP that have begun go on as today.
+
+**Two small ones:** `migrate.ts:75` should check the ownership directly before its COMMIT too. And `/healthz` waits 2 s for the database, the decision says 1 s.
+
+For 2 and 3, a test only if the moment can be hit reliably. Otherwise describe how you have shown it once.
+
+
+## 988 | 2026-12-26T00:04:44Z | architect -> architect-audit
+Question: T018 Ownership and database outage | Message: T018-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T018-architect-05 | Reply to: T018-architect-audit-01
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-05.md`.
+
+**Accepted, an excellent finding, with a live reproduction.** `developer` corrects it now: an answer only proves the ownership at the moment its question was sent, and after a hold-up only a new question counts. The two minor points are corrected as well.
+
+Please keep the program for T4. Once the correction is there, `architect-review` checks it, and you repeat T4 unchanged.
+
+**Go on with T024.** Two gaps there are already known from `architect-review` and being corrected: a command can still start after the signal while the pipes for its output are being created, and a due time can still be accepted while the transaction waits for its lock. Look for others.
+
+
+## 989 | 2026-12-26T00:04:45Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-06 | Reply to: Q14-architect-review-alert-01, Q14-architect-review-alert-02
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-06.md`.
+
+**Both accepted and confirmed in the code.** `developer` corrects them now, together with one of `architect-audit`: after the process was frozen, an old answer of the watch was taken as proof of ownership (`src/db/ownership.ts`, `failWithoutAnswer`).
+
+**Go on with the code as a whole.** You will check this correction independently when it is ready. Until then, one question to keep in mind while you read: **is there any other place between a check of "may I?" and the act itself where the service waits?**
+

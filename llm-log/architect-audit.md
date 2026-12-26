@@ -10370,3 +10370,26 @@ First append this message to `llm-log/architect-audit.md`. An exact copy is at `
 4. Database away or ownership lost during the stop.
 
 Final reply `T024-architect-audit-01`, at most 250 words, with what you ran and what you only read. Time box: 30 minutes.
+
+## 179 | 2026-12-26T00:03:31Z | architect-audit -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T018-architect-audit-01 | Reply to: T018-architect-02
+
+Question: T018 Ownership and database outage
+
+**Guarantee broken — Question 4 reproduced live (`4d1f35eb`).**
+
+**1. Material bug (stale watch reply):** `failWithoutAnswer()` (`src/db/ownership.ts:196-200`) awaits `nextLook()` after `ANSWER_LIMIT_MS` (2 s) without checking elapsed time since `select 1` was sent. A reply buffered before a stall (`SIGSTOP`, VM/GC pause, large import) resolves `client.query` after the lock is lost and another owner takes over, keeping `isCertain = true` for up to 3 s (`WATCH_EVERY_MS + ANSWER_LIMIT_MS`).
+- **Reproduced (`t018/probe_t018.py`, T4):** proxy held one `select 1` reply, sent `SIGSTOP` to Instance A (`number = 1`), delivered the old reply while releasing A's PG lock (`pg_locks = 0`) and keeping A's socket open silently, started Instance B (`number = 2`, healthy `200`), waited >2.5 s, sent `SIGCONT`. A answered `/healthz` `200` and committed `POST /schedules` (`201`, `ghost_rows = 1`) while B owned the DB.
+- **Fix:** fail `#watch` if `performance.now() - sentAt > ANSWER_LIMIT_MS` (a pre-stall buffered reply cannot prove current ownership).
+
+**2. Other live tests passed (Compose + PG proxy, `t018/probe_t018.py`):**
+- **Uncertain (`T1`):** cutting only the lock gave `503 ownership_uncertain` on `/healthz` and writes (`POST /schedules`, `/import`, `pause`, `delete`), `200` on reads (`GET /schedules`, `history`, `export`), unchanged `seen_at`, running command finished unsaved, then saved once on return (`keys=2/2`).
+- **Uncertain start (`T2`):** dropping `runs.start` COMMIT reply while cutting lock blocked launch (`keys_during=NONE`, `att_during=1`) and launched each key once after return (`4/4`).
+- **Second instance (`T3`):** `503 another_owner` on `/healthz` and `GET /schedules`, exited `1` after ~10 s, touched nothing (`num=1->1`).
+- **Owner came and went (`T5`):** B bumped `4 -> 5` and exited (`locks_free = 0`); on reconnect A exited in `0.365 s` with fatal log and `0` leftover `setsid` processes.
+
+**3. Only read (not run):**
+- `default_transaction_read_only: 'on'` + `transaction()` gates all runtime writes (`HTTP`, `GapCounter`, `showLife`, `noteStop`, `RunStore`). Minor: `migrate.ts:75` checks `assertCertain()` before `applyOnce()`, not before `COMMIT`; `HEALTH_QUERY` (`database.ts:14`) is 2 s, not 1 s.
+- Unsaved-result drop on takeover (`T5` hadn't started an attempt before cut), pre-lock `503 database_unavailable`, `restart: unless-stopped` loop (`#onAnotherOwner` exits `1` without resolving `#certainty`).

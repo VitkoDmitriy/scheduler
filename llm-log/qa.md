@@ -1202,3 +1202,13 @@ Question: - | Message: - | Model: GPT-6
 
 QA-18-01 passed on `0918d64`. The waiting instance returned 503 for the unknown address, and the owner returned 404. Cutting only the lock connection also passed on `4d1f35e`. Four existing database connections stayed open, changes returned 503, and no work started or was saved until ownership returned.
 
+## 136 | Sat Dec 26 00:03:42 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The short command finished once under all three Compose operations. For the first stop during result saving, PostgreSQL confirmed a blocked writer while the API reported `stopping`. The scheduler saved the result and exited cleanly after I released the row lock.
+
+## 137 | Sat Dec 26 00:04:44 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All nine stopping cases passed. The long commands were interrupted after 8.166–8.240 seconds from signal to container exit. Each recovery deliberately failed once, then used its remaining retry and succeeded on the same key. All acknowledged pauses persisted, and no confirmed success repeated after resume.
+

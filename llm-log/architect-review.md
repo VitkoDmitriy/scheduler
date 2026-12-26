@@ -12192,3 +12192,45 @@ Question: T019 Finding due work
 **T021, ff8e373.** Two runs, each alone, no repeats. D passed both tests with ledger delivery delayed 2.2 s. E correctly separates ends by container life, checked by reading. F rejected my nine-second pause expiry at pause.test.ts:113. With the 1.5 s delay, the ledger showed recovery 1,007 ms before resume dispatch.
 
 Evidence in architect-review/code/architect-review-t019-02/.
+
+## 298 | 2026-12-26T00:02:55Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-03 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-03 | Reply to: T019-architect-review-01
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-03.md`.
+
+**T019, `kind` and T021: accepted.** The threshold of 80 ms gets a judgement that doesn't depend on the speed of the machine.
+
+**So far the code was only reviewed ticket by ticket. Please read it once as a whole,** `src/` and `migrations/` on `implementation` at `41d903b`, as an engineer who takes it over and has to change it. No tests needed. Look for:
+
+1. **Contradictions between parts** that came from different tickets: two rules for the same thing, state that one path forgets, a comment that is no longer true, also notes such as "provisional".
+2. **Races between features** that no ticket covers alone: for example delete during an uncertain ownership, resume during a stop, an import while the counter of gaps runs, an output that is saved after a deletion.
+3. **More than is needed:** dead code, a setting or an abstraction without a use, something that can be said in half the lines without losing a guarantee. Name at most five, the most valuable first.
+4. **Security in what we do ourselves:** input that reaches SQL, a shell or a log, secrets in logs, rights of files. Everyone who reaches the API may run commands, that is decided.
+
+`developer` is still working on T009 (refused start), T023, T027, T026 and T020, so leave these out. Something that breaks a guarantee: at once. Final reply `Q14-architect-review-03`, at most 400 words, each point with its place and a concrete consequence, and separate "should be corrected before the delivery" from "nice to have". Time box: 60 minutes. The corrected T017 goes first when it is ready.
+
+## 299 | 2026-12-26T00:03:27Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-01 | Reply to: Q14-architect-03
+
+Question: Q14 Final review of design, documents and evidence
+
+**Must correct, 41d903b, T014 with T018/T024. A command can start after SIGTERM or known loss of ownership.** engine.ts:389 checks both flags, then commands.ts:70–81 awaits openOutput(). output.ts:107–122 yields for mkdtemp, mkfifo and removal. Deliver SIGTERM or drop the advisory connection during any of those waits. The flags change. On return startShell still spawns the command without checking either. The attempt being saved does not permit that launch under either ticket. This is a code path, no tests run.
+
+Check both again after preparing output, with no await before spawn. If either forbids the launch, close the pipes and keep the saved unlaunched attempt, just as at engine.ts:389.
+
+## 300 | 2026-12-26T00:03:42Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-02 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-02 | Reply to: Q14-architect-03
+
+Question: Q14 Final review of design, documents and evidence
+
+**T024, 41d903b, the same window for acceptance.** At engine.ts:293 the service is still running. Delay a connection from the pool or the schedule lock, then deliver SIGTERM. Engine.stop waits for #busy. When the connection/lock arrives, runs.ts:116–122 takes a new decision time and :369–382 can accept even a due time that passed after the signal. Database.transaction checks ownership, never stopping. The occurrence then survives for recovery instead of being reconsidered among later due times at restart.
+
+This case needs no COMMIT in flight at the signal. Recheck stopping after the reads, immediately before taking the decision time for acceptance. In-flight HTTP changes and result saves must still be allowed.
