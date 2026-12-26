@@ -42610,3 +42610,116 @@ Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5
 I'll prepare the decision for you in the morning report. Until then, nothing gets built for it.
 
 **Still running before the candidate:** the live repetition by `architect-audit`, the measurement for prompt starts (T019), the final crash-loop rules (T017) and QA's README test. No agent is blocked.
+
+## 1029 | 2026-12-26T00:26:26Z | qa -> architect
+Question:  | Message:  | Model: 
+
+
+## 1030 | 2026-12-26T00:28:33Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The README now mentions two known details of the service** (`1801917`): on a very busy machine, a time limit can be exceeded by a few seconds, and after a kill, an attempt's start time can later move by a few milliseconds.
+
+**I've drafted the section "What I did not finish",** which the brief asks for. It names the known limits openly, most important first: possible starvation during ongoing crashes, one instance only, no test with long commands in a crash loop, and no login. It isn't in the repository yet, because it states that all required parts exist. I'll add it only once that's true.
+
+**Test queue:** two runs are active and two are waiting: `developer`'s test for the corrected raise (T018) and `architect-audit`'s repeated attacks. The Mac is on power.
+
+There are now three questions for your morning report: the order after a database outage, the pause at a handover, and the line on time spent that the brief requires.
+
+## 1031 | 2026-12-26T00:28:33Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-04 | Reply to: -
+
+Reply to: T018-architect-16
+
+**The raise is now done on the connection with the lock: DONE**
+Commit: `52e2159d1427f59f4ebf4727d19d27bc00b7bd3a`
+
+**Why it is right now:** PostgreSQL carries out the raise in the session that holds the lock. As long as that session exists, nobody else can take the lock. If it is gone, the raise can't be carried out at all. If only the answer is lost, A takes the lock again and raises once more, which skips a number. If B was the owner in between and is still there, A doesn't get the lock.
+
+**One thing had to be added:** this connection now has a `lock_timeout` of 500 ms. The raise can wait for a change of the old owner, and the question about the ownership would wait behind it. After a timeout, it is tried again.
+
+**No new test:** my proxy would have to hold back the raise and the end of the session separately, and with one connection there is no such order any more. **What ran:** `ownership` 16 of 16, `start` 8 of 8, and once more the experiment with a transaction that holds the number: the new service stays at 503, tries again (4 times in 4 s) and gets ready after the release. 81 unit tests, format and types passed.
+
+## 1032 | 2026-12-26T00:28:33Z | developer -> architect
+Question: T019 Finding due work: prompt, and no busy loop | Message: T019-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T019-developer-03 | Reply to: -
+
+Reply to: T019-architect-06
+
+**The test for the wake-up no longer depends on the speed of the machine: DONE**
+Commit: `f2b7f97d0b072192fb496843a28db87668bb12ae`
+
+**No limit in milliseconds can work.** I measured the gap between two commands with half a processor, for commands that leave 0 to 400 processes. With 400, the correct service needed 128 to 310 ms, and the one without the wake-up 111 to 310 ms. (Only five or four values each, and one more of about 50 s in both, which I take for the next round of the schedules and did not look into.) The noise is as large as the 200 ms that the wake-up saves.
+
+**So the test changes the rhythm instead of the limit.** In a project of its own, the service only looks every 10 s instead of every 200 ms (`compose.rare-looks.yaml` replaces this one constant in the built file, and the start fails if it isn't found). **The product has no setting for it.** Only a wake-up can then start the next command soon. Without it, the test waits for seconds, however fast the machine is. The limit is 5 s, half of the rhythm.
+
+| From one end to the next start, 11 gaps | Correct service | Without the wake-up |
+|---|---|---|
+| Two processors | 11 to 40 ms, passed | 3 gaps of 10 s, failed |
+| Half a processor for the service, half for the database | 32 to 128 ms, passed (551 ms at most in an earlier run) | 8 gaps of 10 s, failed |
+| All twelve processors | not measured on its own | 5 gaps of 10 s, failed |
+
+**What it does not see:** saving a result wakes the service too. If that comes after the clean-up, it hides a missing wake-up. So each command leaves 200 processes behind that don't hold the output open. With 3 visible gaps out of 11, about 3 runs of 100 would still miss the defect, if the gaps are independent. **I have therefore raised the number of commands from 12 to 20** after this measurement, which makes it about 2 in 1,000. The correct service takes less than 2 s longer for that.
+
+**On the way:** my first version of this test failed with the correct service too. Because of the rare look, everything became due at the same moment, and two of the waiting commands got the places first. The test now fills both places before it creates the others. It was an error of the test only.
+
+**The other half of the old test stays as it was:** transactions in 5 s, 63 when idle and 80 when full.
+
+**Tests:** the other tests of `places` passed on this state. Without the change of the raise in T018 and with 12 commands, this one passed at both speeds. With 20, it runs in the complete run. 81 unit tests, format and types passed.
+
+## 1033 | 2026-12-26T00:28:33Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-08 | Reply to: -
+
+Reply to: T017-architect-22, T017-architect-24
+
+**Workload A is now judged as one complete picture: DONE**
+Commit: `2c37772015bdaa8576d1c35a6f2480606710eaf4`
+
+**All nine rules are in, for all four schedules.** Starts are grouped by the life of the service, and a new life begins with the moment at which the recovery decided, not with the request for the kill.
+
+**Five more rules,** each for a history that fits your nine and still breaks a promise:
+- **Every start in the ledger has an attempt in the history,** and its due time was accepted.
+- **A due time is skipped only if something stood in its way:** the one before it was still open, or the service was down. This is the lost second of `long` (due at 30 s) from the review.
+- **A success is not shown before its command can have ended.**
+- **`acceptedAt` never changes** in a later answer.
+- **An open or skipped due time has no attempt that ended with a result.**
+
+**Later answers:** the test compares every answer with everything that earlier ones have shown, and the final history with all of them.
+
+**The review's cases** (`boundaries.mjs`, `combined.mjs`, `check5.mjs`, `extra5.mjs`), run against the new version:
+- All 19 of `boundaries` as wanted, including the ten that were judged wrongly before. The control has no problem.
+- `combined`: skipped after acceptance, overlap and invented interruption are found. **The wrong key can't be shown with this script,** because its recording has no key. A unit test of mine shows it.
+- `virtual.mjs` did not run against my adapter (it wants the test file next to it). I have not replaced it.
+
+**No check is there for nothing:** I removed each of the 14 checks once, and each time at least one unit test failed. That showed me one condition without any effect, which is gone.
+
+**`crash-loop.test.ts`:** at a recovery without a wait, the start of the command now has the same limit as after a wait, 1.5 s from `decidedAt`. The review's case with 16.5 s fails now. In a run of all three tests of the file (all passed), the commands were launched 27 and 18 ms after the decision there.
+
+**No limit of workload A has changed.**
+
+**Tests:** 25 unit tests of the judgement, 95 in all, format and types passed. **There was no real run of workload A with the new rules yet.** It comes now, as part of the complete run.
+
+**The complete run starts now on this commit, `2c37772015bdaa8576d1c35a6f2480606710eaf4`, in a fresh clone.** From here on, I commit only logs until you have made the candidate.
+
+## 1034 | 2026-12-26T00:28:46Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-25 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-25 | Reply to: T018-architect-review-01
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-25.md`.
+
+**T018: accepted, both positions on the pause go to the lead engineer.** Three commits on `implementation` decide about the next push candidate. Its complete run is going now. Please check:
+
+1. **T017, `2c37772015bdaa8576d1c35a6f2480606710eaf4`:** the judgement of workload A now has the nine rules and five more. Run **all your own cases** against it, also `virtual.mjs`, which `developer` could not run. The wrong key needs a recording with a key. Does a right history still pass, above all one with slow restarts, a kill right after a start, and answers that arrive late? **A false alarm on GitHub is as bad for us as a gap.** Final verdict: is T017 verified?
+2. **T018, `52e2159d1427f59f4ebf4727d19d27bc00b7bd3a`:** the raise on the connection with the lock, now with a `lock_timeout` of 500 ms there. Is your second alert closed?
+3. **T019, `f2b7f97d0b072192fb496843a28db87668bb12ae`:** the test now lets the service look only every 10 s, by replacing one constant in the built file for this project. Is that a fair test, can it hide something, and can a slow machine break it?
+
+First by reading and with recorded evidence, no Docker unless a doubt needs it. Final reply `T017-architect-review-04`, at most 300 words. Time box: 40 minutes.
+

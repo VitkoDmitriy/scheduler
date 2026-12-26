@@ -14,7 +14,7 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T006](T006-recovery-kill-test.md) | Recovery after a kill, and the kill test | T005 | DONE |
 | [T007](T007-launch-failures.md) | Commands that cannot be started | T006 | DONE |
 | [T008](T008-skipped-due-times.md) | Skipped and awaiting due times, explained | T006 | DONE |
-| [T009](T009-places-time-limit.md) | Places, order and time limit | T006 | IN_PROGRESS |
+| [T009](T009-places-time-limit.md) | Places, order and time limit | T006 | DONE |
 | [T010](T010-retries.md) | Retries with backoff | T007, T009 | DONE |
 | [T011](T011-pause-resume.md) | Pause and resume | T010 | DONE |
 | [T012](T012-delete.md) | Delete | T011 | DONE |
