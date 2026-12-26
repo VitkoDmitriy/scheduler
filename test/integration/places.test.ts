@@ -143,9 +143,14 @@ describe('places', { concurrency: true }, () => {
         project.createSchedule(blocker('one')),
         project.createSchedule(blocker('two')),
       ]);
+      const oldest = async (id: string) => (await project.history(id)).at(-1);
+      await waitUntil('both places are taken', async () => {
+        const entries = await Promise.all(blockers.map(({ id }) => oldest(id)));
+        return entries.every((entry) => entry?.state === 'running');
+      });
       const create = (name: string, intervalSeconds: number) =>
         project.createSchedule({
-          command: 'echo "$NAME $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/withdrawn',
+          command: `echo "$NAME $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY $(date +%s%3N)" >> /data/withdrawn`,
           intervalSeconds,
           env: { NAME: name },
         });
@@ -154,7 +159,6 @@ describe('places', { concurrency: true }, () => {
         create('deleted', 2),
         create('other', 3),
       ]);
-      const oldest = async (id: string) => (await project.history(id)).at(-1);
       await waitUntil('all three wait for a place', async () => {
         const entries = await Promise.all([paused, deleted, other].map(({ id }) => oldest(id)));
         return entries.every((entry) => entry?.waiting?.reason === 'no_place');
@@ -180,11 +184,19 @@ describe('places', { concurrency: true }, () => {
       const ended = await oldest(deleted.id);
       assert.deepEqual([ended.state, ended.attempts], ['not_started', []]);
 
+      // Such a due time is skipped by the resume, and that entry says when the resume was decided.
+      await waitUntil('a due time passes during the pause', async () => {
+        return (await project.get(`/schedules/${paused.id}/history`)).body?.awaiting !== null;
+      });
       await project.post(`/schedules/${paused.id}/resume`, undefined);
       const startsOf = async (wanted: string) =>
         (await readStarts()).filter(([name]) => name === wanted);
       await waitUntil('it runs', async () => (await startsOf('paused')).length >= 1);
-      assert.deepEqual((await startsOf('paused'))[0], ['paused', dueAt, `${paused.id}/${dueAt}`]);
+      const [[, dueTime, key, startedAt] = []] = await startsOf('paused');
+      assert.deepEqual([dueTime, key], [dueAt, `${paused.id}/${dueAt}`]);
+      const gap = (await project.history(paused.id)).find((entry) => entry.rule?.resumedAt);
+      const afterMs = Number(startedAt) - Date.parse(gap?.rule.resumedAt);
+      assert.ok(afterMs >= 0, `it started ${-afterMs} ms before the resume`);
       assert.deepEqual(await startsOf('deleted'), []);
 
       const all = [...blockers, paused, other];

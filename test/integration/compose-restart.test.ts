@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
+import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
 
 const INTERVAL_MS = 5_000;
 const LONG_MS = 20_000;
@@ -38,13 +38,13 @@ describe('docker compose down and up', () => {
   /** In small pages, so that a page that is lost or repeated would be noticed. */
   const readHistories = async (ids: string[]) =>
     new Map(await Promise.all(ids.map(async (id) => [id, await project.history(id, 2)] as const)));
-  const isFinal = ({ type, state }: Json) =>
-    type === 'skipped' || !['waiting', 'running'].includes(state);
+  /** The due times of a gap can be counted later. */
+  const isFinal = (entry: Json) =>
+    entry.type === 'skipped' ? entry.dueTimes !== null : hasEnded(entry);
 
   test('everything goes on where it was, with new containers', async () => {
-    const [regular, failed, held] = await Promise.all([
+    const [regular, held] = await Promise.all([
       create('regular', 'true'),
-      create('failed', '[ "$runs" -ge 2 ]', 1),
       create('held', 'exit 1', 1),
     ]);
     const newest = async (id: string) => (await project.history(id))[0];
@@ -53,16 +53,18 @@ describe('docker compose down and up', () => {
     });
     await project.post(`/schedules/${held.id}/pause`, undefined);
     // The long one fails in its second run. That is its first failure, so its retry has to follow.
-    const [short, long] = await Promise.all([
+    // The failed one begins together with them, so that its retry is still far away.
+    const [failed, short, long] = await Promise.all([
+      create('failed', '[ "$runs" -ge 2 ]', 1),
       create('short', 'sleep 3'),
       create('long', `case "$runs" in 1) sleep ${LONG_MS / 1_000};; 2) exit 1;; esac`, 1),
     ]);
     const all = [regular, failed, held, short, long].map(({ id }) => id);
-    await waitUntil('both run', async () => {
+    await waitUntil('both run, and the retry of the failed one is planned', async () => {
       const entries = await Promise.all([newest(short.id), newest(long.id)]);
-      return entries.every((entry) => entry?.state === 'running');
+      const isRetryPlanned = (await newest(failed.id))?.waiting?.for === 'retry';
+      return isRetryPlanned && entries.every((entry) => entry?.state === 'running');
     });
-    assert.equal((await project.history(failed.id)).at(-1).waiting.for, 'retry');
     const container = (await project.compose('ps', '--quiet', 'scheduler')).trim();
     const schedulesBefore = await listSchedules();
     const before = await readHistories(all);
@@ -71,6 +73,10 @@ describe('docker compose down and up', () => {
     const [longBefore] = before.get(long.id) ?? [];
     const left = Date.parse(longBefore.attempts[0].startedAt) + LONG_MS - downAt;
     assert.ok(left > CUT_OFF_MS + 3_000, `inconclusive: it would end by itself after ${left} ms`);
+    const isUndisturbed = before.get(regular.id)?.every(({ type }) => type === 'occurrence');
+    assert.ok(isUndisturbed, 'inconclusive: there is a gap already');
+    const startsBefore = (await readStarts('failed')).length;
+    assert.equal(startsBefore, 1, 'inconclusive: the retry has come already');
     await project.compose('down');
     await sleep(downAt + 3 * INTERVAL_MS - Date.now());
     // The service is there first and has to wait for its database.
@@ -115,6 +121,9 @@ describe('docker compose down and up', () => {
 
     const failedOne = await oldest(failed.id);
     assert.deepEqual(states(failedOne), ['failed', 'succeeded']);
+    const retriedAt = Date.parse(failedOne.attempts[1].startedAt);
+    const isAfterUp = retriedAt > Date.parse(await project.serviceStart());
+    assert.ok(isAfterUp, 'inconclusive: the retry came just before the end of the service');
     const { dueAt: failedDue } = failedOne;
     assert.deepEqual(await startsOf('failed', failedDue), repeated(failed.id, failedDue, 2));
 
