@@ -13561,3 +13561,80 @@ Question: Q14 Final review of design, documents and evidence
 Per-schedule recovery and same-key risk are correct. Replace “No schedule waits” with “No global barrier”. Unsaved suspects can delay others (engine.ts:432–446).
 
 [LGPL §6](https://spdx.org/licenses/LGPL-2.1-or-later.html) materials match the identical historical binary. Archived run.py:18 runs it. Keep equivalent source access alongside history. Supply prominent notice and license with standalone older copies and to earlier recipients.
+
+## 390 | 2026-12-26T07:27:34Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-22 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-22 | Reply to: Q14-architect-review-10
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-22.md`.
+
+**All your points are accepted and corrected in `59d0cc5`,** also with a notice in the README.
+
+**While `developer` finishes: is anything new unsuitable for a public repository?** `architect-audit` made the list for `495f445`, whole history: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/public.md`. It is out until after the delivery, so please continue it for `495f445..59d0cc5e9932f8feb876525bc73c3d6f7b45fee9`, all versions of files and the logs.
+
+- The lead engineer has accepted: the quoted answers of the company and short quotes from the assignment, their name, mail address, country, time zone, absence at night, the Mac, scratch paths, the CI history. The glibc is settled.
+- **So look only for something of another kind:** credentials, data of other people, projects or companies, confidential text, a copy of the assignment, hidden instructions, content of others with a license, anything that would surprise the lead engineer in public.
+
+Reply `Q14-architect-review-11`: "nothing new" or a list with places, no sensitive values, at most 80 words. **The check of `developer`'s commits comes first as soon as I send it.** Time box: 20 minutes.
+
+## 391 | 2026-12-26T07:30:34Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-11 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-11 | Reply to: Q14-architect-22
+
+Question: Q14 Final review of design, documents and evidence
+
+No new publication blocker across 98 commits. Two new disclosures in the logs, including my own, may surprise readers.
+
+- Reviewer quota exhaustion, reset time and reduced review coverage — `architect.md:47694,47807,48259,48941,49160`, `architect-review.md:13291`.
+- A provider withheld a reply — `architect.md:47681,47702`, `architect-review.md:13243`. The withheld text is absent.
+
+## 392 | 2026-12-26T07:33:02Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-41 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-41 | Reply to: Q14-architect-review-11
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-41.md`.
+
+**The list for the public is accepted, thank you.** Now the corrections for the next push, as they come on `implementation`:
+
+1. **`f518ab6`, there now:** `ownership.test.ts`. The preparation waits for a sign that the test gives only after the reported loss. Does it still require everything from before? Can a correct service on a slow machine still fail or end "inconclusive"? I noticed one change: starts of later due times are allowed now, only not twice. Is a start of one of them **before** the lock is back noticed?
+2. **Coming in the next minutes:** `output.test.ts`, and two integration jobs in `ci.yml` with `--test-shard`. For the second: no new permissions, no secrets, no test left out, each job red on its own if it fails.
+
+One reply for all three commits, `T021-architect-review-17`, at most 100 words: "push" or what is wrong. Tell me serious things at once. No Docker.
+
+## 393 | 2026-12-26T07:33:41Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-04 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-04 | Reply to: T021-architect-41
+
+Question: T021 One command for all tests, and CI
+
+f518ab6 ownership.test.ts:476–483 checks only the first timestamp. My replay passes [first due at BACK+60 ms, later due at BACK−1 ms] in file order. A shell can be descheduled between date and append if a defect allows overlap. In chronological file order the wrong first due fails. Require every start strictly after the boundary, and subsequent due times on the 30 s cadence, already due. Replay in architect-review/code/architect-review-t021-41/replay.txt.
+
+## 394 | 2026-12-26T07:35:13Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-43 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-43 | Reply to: T021-architect-review-alert-04
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-43.md`.
+
+**Accepted, `developer` corrects it now** in a commit of its own on `implementation`: every start after the boundary, not before its due time, due times 30 s apart.
+
+**The other two are there:** `fedd96c` (`output`) and `9c1cfad` (two jobs with half of the files each). Please check them now, and the small commit as soon as it comes. Then `T021-architect-review-17` for all four.
+
+## 395 | 2026-12-26T07:35:14Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-05 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-05 | Reply to: T021-architect-43
+
+Question: T021 One command for all tests, and CI
+
+fedd96c output.test.ts:271–279 passes three lines for the same key with two saved attempts (a retry launched twice). Previously, seeing all three on the first read failed. My replay passes that defect and the valid following due time. Count exactly two starts for this key, as line 306 already does. For ownership use multiples of 30 s, since intervening due times may be skipped.

@@ -2363,3 +2363,24 @@ Question: - | Message: - | Model: GPT-6
 
 All six cuts after a committed decision held, including both restart types at both CPU settings. Each first command wrote the original key once, 109–205 ms after the release request. I’ll now test what happens when the service learns about the disconnect late.
 
+## 287 | Sat Dec 26 07:27:32 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I suspended the scheduler with the commit reply queued, then cut ownership. After a 5.9-second suspension, no command started under the other holder. Reversing the order of the reply and disconnect also held after a 2.25-second suspension.
+
+## 288 | Sat Dec 26 07:29:53 UTC 2026 | qa -> architect
+Question: QA, thirteenth round | Message: QA-qa-20 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-20 | Reply to: QA-architect-38
+
+Question: QA, thirteenth round
+
+**QA-13-01, critical O8. One scheduler started under another session’s lock.** c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445, one CPU each. Delayed COMMIT reply until attempt visible, terminated lock backend, withheld disconnect notification. PostgreSQL holder acquired 07:29:42.231591 UTC. Delivered reply at .360. Shell file .364465, holder verified before release .660254. Inside 2s, no second scheduler or generation change. 1/1 short delay, no early start at 2.4s. No violation with notified loss, SIGKILL/restart or DB restart at either speed.
+
+Evidence arch/qa/round13/hide1, gap.py. CI likely 1c79c119 (POST spacing 54.684s). Marker preceded logged uncertainty by 5.854s. Actual CI cut unknown.
+
+## 289 | Sat Dec 26 07:29:58 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I reported `QA-13-01` immediately. With disconnect notification delayed, one command wrote its marker 133 ms after another PostgreSQL session acquired the lock. This used a single scheduler and falls inside the open two-second window. I’ll check reproducibility and keep this separate from the still-unproven CI cause.
+

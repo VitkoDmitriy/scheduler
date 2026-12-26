@@ -105,3 +105,10 @@ There was one service, no takeover and no restart. So the failure doesn't touch 
 **2. `output.test.ts:214`, no retry seen within 60 s.** The test waited until a file had exactly two lines. The first command ran so long that the next due time came before its retry, and both then ran at once. In the replay, two lines existed for 16 ms between two looks, and then there were three. The logs of GitHub don't show the starts themselves, so for that run this is a conclusion.
 
 **The machine was overloaded.** Between 06:59:30 and 07:00:00, 16 test projects ran at once, and a `docker` command took about 3.5 s.
+
+**What has changed since:**
+- The launch in the first test now waits for a sign, which comes only after the service itself has reported the loss (`f518ab6`, `7e4cca8`). Every start is compared with the moment at which the service noted that the lock was back.
+- The second test recognizes the retry by its key and its place in the history, not by the number of lines, and exactly one retry may start (`fedd96c`, `7e4cca8`).
+- GitHub runs the integration tests in two jobs, each with half of the files, and two files at once instead of four (`9c1cfad`). Both halves together are the same 160 tests.
+
+Whether that is enough can only be shown by the next run.

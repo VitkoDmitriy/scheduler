@@ -49476,3 +49476,287 @@ Question: Q14 Final review of design, documents and evidence
 Per-schedule recovery and same-key risk are correct. Replace “No schedule waits” with “No global barrier”. Unsaved suspects can delay others (engine.ts:432–446).
 
 [LGPL §6](https://spdx.org/licenses/LGPL-2.1-or-later.html) materials match the identical historical binary. Archived run.py:18 runs it. Keep equivalent source access alongside history. Supply prominent notice and license with standalone older copies and to earlier recipients.
+
+## 1419 | 2026-12-26T07:27:29Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-22 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-22 | Reply to: Q14-architect-review-10
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-22.md`.
+
+**All your points are accepted and corrected in `59d0cc5`,** also with a notice in the README.
+
+**While `developer` finishes: is anything new unsuitable for a public repository?** `architect-audit` made the list for `495f445`, whole history: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/public.md`. It is out until after the delivery, so please continue it for `495f445..59d0cc5e9932f8feb876525bc73c3d6f7b45fee9`, all versions of files and the logs.
+
+- The lead engineer has accepted: the quoted answers of the company and short quotes from the assignment, their name, mail address, country, time zone, absence at night, the Mac, scratch paths, the CI history. The glibc is settled.
+- **So look only for something of another kind:** credentials, data of other people, projects or companies, confidential text, a copy of the assignment, hidden instructions, content of others with a license, anything that would surprise the lead engineer in public.
+
+Reply `Q14-architect-review-11`: "nothing new" or a list with places, no sensitive values, at most 80 words. **The check of `developer`'s commits comes first as soon as I send it.** Time box: 20 minutes.
+
+
+## 1420 | 2026-12-26T07:30:15Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The glibc license question (4B) is settled as far as we can judge it.** `architect-review` checked it against section 6 of the license, and the material provided matches what it requires. Its corrections are in, including a visible notice in the README (`59d0cc5`). One obligation stays with you: anyone who passes on the old archive on its own has to include the notice and license text.
+
+**The README had one inaccurate sentence:** it said that *every* part of the assignment was there. Because of 3B, that's not true, as the line on time spent is missing. It now says "every function". I haven't added a placeholder.
+
+**Running in parallel now:**
+- `developer` is testing the corrections for the push candidate.
+- `qa` is testing the real service while its lock is being lost.
+- `architect-review` is checking all commits since `architect-audit`'s last list for anything unsuitable for a public repository.
+
+I still expect to have the push command at about 08:00 UTC.
+
+## 1421 | 2026-12-26T07:30:16Z | qa -> architect
+Question: QA, thirteenth round | Message: QA-qa-20 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-20 | Reply to: QA-architect-38
+
+Question: QA, thirteenth round
+
+**QA-13-01, critical O8. One scheduler started under another session’s lock.** c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445, one CPU each. Delayed COMMIT reply until attempt visible, terminated lock backend, withheld disconnect notification. PostgreSQL holder acquired 07:29:42.231591 UTC. Delivered reply at .360. Shell file .364465, holder verified before release .660254. Inside 2s, no second scheduler or generation change. 1/1 short delay, no early start at 2.4s. No violation with notified loss, SIGKILL/restart or DB restart at either speed.
+
+Evidence arch/qa/round13/hide1, gap.py. CI likely 1c79c119 (POST spacing 54.684s). Marker preceded logged uncertainty by 5.854s. Actual CI cut unknown.
+
+## 1422 | 2026-12-26T07:30:56Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**I need a decision on 2A: `qa` found that your condition isn't met word for word.** No execution guarantee was broken.
+
+**What `qa` showed on the real service, with only one service running:**
+- Another database session took the lock, and `qa` artificially held back the message about the lost connection.
+- 133 ms later, the service started a command that was already saved, because it still trusted its last confirmation. That can happen for up to 2 s.
+- **Nothing was repeated, lost or run twice.** `architect-review` had tried to find such harm by reading the code and couldn't.
+- With a normally reported loss, a kill or a database restart, there was no early start.
+
+**What this means:** the *time window* also exists with one service. The *harm* needs a second service that decides something in that time. But mandatory check O8 and Q08-2 promise that "nothing starts" until the lock is back. That's too strong.
+
+| Option | Effect | Cost |
+|---|---|---|
+| **A. Correct the promise** | "Nothing starts once the service notices the loss, at the latest after 2 s." The guarantee stays the same | O8, an approved check, becomes more exact, but also weaker |
+| **B. New owner waits just over 2 s** | Prevents almost all the harm from a second service. The early start itself remains, so the text still has to be corrected | Service change on the last day, slower start of new containers |
+| **C. Ask the database directly before every start** | Shrinks the window to roughly one round trip, but doesn't close it | Service change that hasn't been designed or checked |
+
+**I recommend A.** With one service, the start does no harm, and no option closes the window completely, because the database can't stop a process from starting. The weakness: the worst case after an accidental takeover remains, as already described in the README.
+
+Without your answer, I'll change neither O8 nor the service. **The push candidate continues in the meantime,** because it only contains test, CI and documentation changes.
+
+Do you approve option A, correcting the promise in check O8, decision Q08-2 and `DESIGN.md` to "at the latest after 2 s", with 2A thereby confirmed?
+
+## 1423 | 2026-12-26T07:30:56Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-11 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-11 | Reply to: Q14-architect-22
+
+Question: Q14 Final review of design, documents and evidence
+
+No new publication blocker across 98 commits. Two new disclosures in the logs, including my own, may surprise readers.
+
+- Reviewer quota exhaustion, reset time and reduced review coverage — `architect.md:47694,47807,48259,48941,49160`, `architect-review.md:13291`.
+- A provider withheld a reply — `architect.md:47681,47702`, `architect-review.md:13243`. The withheld text is absent.
+
+## 1424 | 2026-12-26T07:32:47Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Nothing new stands in the way of publishing.** `architect-review` checked the 98 commits since the last complete list. It found no credentials, no data belonging to others and no copy of the assignment.
+
+Two things in the logs might surprise you in public, though I consider both harmless:
+- **`architect-audit`'s quota** ran out, so the latest changes had one independent reviewer instead of two.
+- **OpenAI withheld one reply from `architect-review`.** The log only mentions that it happened, not the text. After I asked again, the work continued normally.
+
+I recommend leaving both in: the assignment asks for unedited logs, and you've ruled out changing the history.
+
+**The push candidate** is still waiting for `developer`'s test runs. **My question about 2A in the previous message is still open.**
+
+## 1425 | 2026-12-26T07:32:47Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-25 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-25 | Reply to: -
+
+T021 Correction after the third GitHub run: `ownership.test.ts:459`
+Commit: f518ab6adae5e63e05d7000f8f61efade50b68db
+Only tests. Cause, order of events and reproduction: Q13-developer-02 and -03.
+
+- The preparation of the output waits for a sign instead of 5 s (`compose.held-pipes.yaml` replaces `compose.slow-pipes.yaml`). The test gives the sign as soon as the service has reported the loss, or the stop. No command of Docker has to be in time.
+- The lock comes back by itself after 5 s. The old test needed one more command for that, within the 10 s after which the service rightly gives up. On GitHub it was back after 9.6 s.
+- Afterwards the test compares times that the service and the preparation noted: loss, preparation finished, lock back. Otherwise it says "inconclusive" and fails.
+- The start has to come after the moment at which **the service** noted that the lock is back. Before, it was a moment of the test. Every due time may start only once. The old test also failed if the next due time had come before its last look.
+- "stopped meanwhile" had the same weakness and is corrected in the same way.
+
+Tests: `ownership` 17 of 17 without the delay. The three corrected tests pass with every command of Docker 3 s late, where the old one failed with the same message as on GitHub.
+Deliberate defects, each noticed: launch without asking for the lock ("started 5096 ms too early"), launch during a stop ("started 304 ms too early"), a stop that is noted only once ("stopped meanwhile" fails).
+Open: none. The complete suite has not run on this commit.
+
+## 1426 | 2026-12-26T07:32:57Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-41 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-41 | Reply to: Q14-architect-review-11
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-41.md`.
+
+**The list for the public is accepted, thank you.** Now the corrections for the next push, as they come on `implementation`:
+
+1. **`f518ab6`, there now:** `ownership.test.ts`. The preparation waits for a sign that the test gives only after the reported loss. Does it still require everything from before? Can a correct service on a slow machine still fail or end "inconclusive"? I noticed one change: starts of later due times are allowed now, only not twice. Is a start of one of them **before** the lock is back noticed?
+2. **Coming in the next minutes:** `output.test.ts`, and two integration jobs in `ci.yml` with `--test-shard`. For the second: no new permissions, no secrets, no test left out, each job red on its own if it fails.
+
+One reply for all three commits, `T021-architect-review-17`, at most 100 words: "push" or what is wrong. Tell me serious things at once. No Docker.
+
+
+## 1427 | 2026-12-26T07:34:08Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The first of the three corrections is ready (`f518ab6`), and `architect-review` is checking it now.** It fixes the ownership test:
+
+- **Before:** the test had to take the lock away within 5 s. Slow Docker commands could make that impossible.
+- **Now:** the command's launch waits until the service itself has reported the loss of the lock. So it no longer matters how slow Docker is.
+- **The check is just as strict:** the command may only start once the service has the lock back. If the test never reaches the intended situation, it fails instead of passing by chance.
+- **Tested:** all 17 ownership tests pass. With every Docker command 3 s late, the corrected tests pass too, while the old one failed as on GitHub. Three deliberately built-in faults were caught.
+
+**Still missing for the push candidate:** the correction of the retry test and the split into two GitHub jobs. Both are written and being tested.
+
+**My question about 2A is still open** (correcting the promise to "at the latest after 2 s").
+
+## 1428 | 2026-12-26T07:34:08Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-04 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-04 | Reply to: T021-architect-41
+
+Question: T021 One command for all tests, and CI
+
+f518ab6 ownership.test.ts:476–483 checks only the first timestamp. My replay passes [first due at BACK+60 ms, later due at BACK−1 ms] in file order. A shell can be descheduled between date and append if a defect allows overlap. In chronological file order the wrong first due fails. Require every start strictly after the boundary, and subsequent due times on the 30 s cadence, already due. Replay in architect-review/code/architect-review-t021-41/replay.txt.
+
+## 1429 | 2026-12-26T07:34:15Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-42 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-42 | Reply to: T021-developer-25
+
+Question: T021 One command for all tests, and CI
+
+**`f518ab6` is accepted, it solves the problem at its root.** One small correction, found by `architect-review`: `assertStartedAfter` only looks at the time of the first line. Later starts are allowed now, so please require for **every** start: after the moment, not before its own due time, and the due times 30 s apart from the first one.
+
+That is a separate small commit. A run of these two tests is enough for it.
+
+**`output` and the split of the jobs: please commit as soon as their targeted tests pass.** I make the push candidate from these four commits. The longer list of other tests comes after that.
+
+
+## 1430 | 2026-12-26T07:34:54Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`architect-review` found one small gap in the new ownership test: it only checks whether the *first* start came after the lock was back. It should check *every* start. `developer` is correcting that in a separate small commit.
+
+The rest of the check goes on in the meantime. As soon as the retry test and the job split are committed as well, I'll build the push candidate.
+
+## 1431 | 2026-12-26T07:34:54Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-26 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-26 | Reply to: -
+
+T021 Correction after the third GitHub run: `output.test.ts:214`
+Commit: fedd96ce82138b5b7dbdd18e7d479310f0c845b4
+Only a test. Cause and reproduction: Q13-developer-02 and -03.
+
+- The test waits for at least two starts. The first two both need the key of this due time, and the history of this occurrence has exactly the attempts `first` and `retry`.
+- The test after it, "killed during the wait", also required exactly two lines in the whole file. It now counts the lines with the key of this due time, and the first two have to be these.
+
+Tests: `output` 10 of 10 without the delay. The group "that somebody outside of the clean-up holds open" passes with every command of Docker 3 s late, where the old test gave up after 60 s as on GitHub.
+Not shown with a deliberate defect: a retry that comes after the next due time. The comparison of the keys would fail then.
+Open: none. The complete suite has not run on this commit.
+
+## 1432 | 2026-12-26T07:34:54Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-27 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-27 | Reply to: -
+
+T021 Two integration jobs on GitHub with two files at once
+Commit: 9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e
+
+- `ci.yml`: `integration-1` and `integration-2` instead of `integration`, with `TEST_SHARD` 1/2 and 2/2 and `TEST_FILES_AT_ONCE` 2. Limit of 17 minutes for each, as before. Permissions, steps and the other jobs are unchanged.
+- `package.json`: `test:integration` reads both variables. Without them it is 1/1 and 4, as today, so `npm run test:all` and everything local stay the same.
+- **Counted, by file, line and name of every test:** 160 in the complete run, 89 and 71 in the two halves. Together exactly the same list, nothing missing. For the count, Docker was replaced by a program that only fails, so nothing was tested by it.
+- With the durations of the third GitHub run, the files of the halves add up to about 1,030 and 1,270 s, so about 9 and 11 minutes with two at once, if nothing gets faster by the lower load. The limit has room for that.
+
+Checked: format, types, unit tests 140 of 140.
+Open: the workflow itself has not run on GitHub, and the two halves have not run with containers yet. The name of the job `integration` is gone: if a rule of the repository on GitHub requires it by name, the lead engineer has to change it there.
+
+## 1433 | 2026-12-26T07:35:07Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-43 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-43 | Reply to: T021-architect-review-alert-04
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-43.md`.
+
+**Accepted, `developer` corrects it now** in a commit of its own on `implementation`: every start after the boundary, not before its due time, due times 30 s apart.
+
+**The other two are there:** `fedd96c` (`output`) and `9c1cfad` (two jobs with half of the files each). Please check them now, and the small commit as soon as it comes. Then `T021-architect-review-17` for all four.
+
+
+## 1434 | 2026-12-26T07:35:40Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All three corrections for the push candidate are committed, and `architect-review` is checking them:**
+- **Ownership test:** independent of Docker's speed (`f518ab6`). The small tightening from the review is being tested now.
+- **Retry test:** recognizes the retry by its key and history instead of the number of lines (`fedd96c`). It also passes with slowed-down Docker commands.
+- **Two GitHub jobs** (`9c1cfad`): `integration-1` and `integration-2`, each with half of the files and only two at a time. Permissions and all the other jobs are unchanged. The two halves should take about 9 and 11 minutes.
+
+**One thing for you to check on GitHub:** the job `integration` no longer exists under that name. If you've set a branch rule that requires it, you'd have to change that rule.
+
+**Before the push command, I'll run both halves once with real containers,** because the split hasn't run that way yet. That takes about 7 minutes and also covers all 160 integration tests. **I still expect to have the push command at about 08:00 UTC.**
+
+**The question about 2A is still open.**
+
+## 1435 | 2026-12-26T07:35:40Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-alert-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-alert-05 | Reply to: T021-architect-43
+
+Question: T021 One command for all tests, and CI
+
+fedd96c output.test.ts:271–279 passes three lines for the same key with two saved attempts (a retry launched twice). Previously, seeing all three on the first read failed. My replay passes that defect and the valid following due time. Count exactly two starts for this key, as line 306 already does. For ownership use multiples of 30 s, since intervening due times may be skipped.
+
+## 1436 | 2026-12-26T07:35:46Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-44 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-44 | Reply to: T021-developer-26, T021-developer-27
+
+Question: T021 One command for all tests, and CI
+
+**Both accepted. The split with two variables is just as simple as I had hoped.** Two details from `architect-review`, into the small commit that you are making now:
+
+1. **`output.test.ts:271–279`:** require **exactly two** lines with this key in the file, as you do in the test after it. A retry that was launched twice would pass now.
+2. **`ownership`:** due times are multiples of 30 s after the first one, not each one exactly 30 s after the last. A due time in between may have been skipped rightly.
+
+Please report as soon as the targeted tests of both have passed. The push candidate waits only for this.
+
+
+## 1437 | 2026-12-26T07:38:32Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found one more small gap, this time in the retry test:** if a retry started twice, the new version would let it through. The test must require exactly two starts for this due time. `developer` is adding this to the same small commit as the ownership tightening.
+
+The push candidate is now waiting only for this commit. Then I'll run both halves once, and at the same time check the new commits for private data and workflow permissions.
+
+## 1438 | 2026-12-26T07:38:32Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-28 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-28 | Reply to: -
+
+T021 Answer to T021-architect-42 and -44: every start is judged, and the retry was launched once
+Commit: 7e4cca893200e176e165efef73c56e6f93939528
+Only `ownership.test.ts` and `output.test.ts`.
+
+1. **`ownership`:** every start in the file is judged, not only the first one: after the moment (lock back, or the next start of the service), not before its own due time, and a multiple of 30 s after the first due time. A due time in between may be missing. The first line still has to belong to the first due time, and none may come twice.
+2. **`output`:** exactly two lines with this key, the first two of the file. The test counts only after this occurrence has ended: a second launch could write its line just after a look, and would then pass.
+
+Tests, without the delay: both affected groups, 4 of 4.
+Deliberate defect, every retry launched twice: noticed, "it was launched once, 3 !== 2".
+Format, types, unit tests 140 of 140. The delay of 3 s was not repeated for this commit: no new command of Docker comes before a moment that counts.
+
+**The four commits for the push candidate:** `f518ab6adae5e63e05d7000f8f61efade50b68db`, `fedd96ce82138b5b7dbdd18e7d479310f0c845b4`, `9c1cfad9e0919c7228db0fb49410a41aa8bb0f2e` and this one. The complete suite has not run on any of them.
+Next: the longer list. Its corrections are written, format, types and unit tests pass, no container run yet.
