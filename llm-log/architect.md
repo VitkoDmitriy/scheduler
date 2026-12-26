@@ -54208,3 +54208,26 @@ Question: QA, seventeenth round
 README “See it recover”, lines 46–87. After waiting 25 seconds I killed the second run. My first output lookup used the first run’s timestamp and got 404. Specify the interrupted entry’s `dueAt`.
 
 **Remark** — README “Tests”. Found in 7 seconds. Kill 4/4 in 270 seconds as advertised, check 2.9 seconds, unlisted `npm test` 140/140 in 2.5 seconds. Quick start, recovery, API and operations examples worked on 3000. `down --volumes` left our image, which I removed. Docker cache retained. Evidence in `qa/round17`.
+
+## 1605 | 2026-12-26T15:27:58Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The fresh installation works, and nothing in it blocks the submission.** `qa` followed the README literally: quick start, recovery after a kill, API, stopping. It found the kill test within 7 seconds, and it took 270 seconds, just as the README says.
+
+**Two stumbling blocks are fixed (`57c84e7`):**
+- **The example with a cron expression** named a script that a new installation doesn't have. It now works without preparation; I tried it in a real installation.
+- **In the recovery example** it was unclear which due time belongs in the address for the output. It's stated now.
+
+**Status at 16:35:**
+
+| | |
+|---|---|
+| Current candidate | `57c84e7` |
+| Code and tests | Unchanged since the full test run on `fbbecc0` |
+| Compared with your last push | 49 commits further, can be pushed without force |
+| Assignment PDF | Was never in the Git history, stays ignored |
+| Uncommitted | Nothing |
+
+**Left from the final audit:** the independent check for secrets, assignment coverage and completeness of the logs. `architect-audit` gets this once it's available again, around 17:30. The assignment is ready. If you can switch it earlier, we'd be done sooner.
+
+**Only you can add one thing:** the assignment asks for a line in the README about the time you spent. Send me the wording if you like, and it goes in before the final commit. Otherwise you'd have to add it later as a separate commit.
