@@ -10,9 +10,9 @@ interface Metric {
 }
 
 const SINCE_START = 'since the start of this service process';
-/** Then the event is saved, but the service does not know that it was this change. */
+/** Then the change is saved, but the service does not know that it was this one. */
 const NOT_EXACT =
-  'One can be missing if the answer of the database to a change was lost. The history is exact.';
+  'If the answer of the database to a change was lost, whatever it saved can be missing here. The history is exact.';
 
 /** Writes the text format of Prometheus. */
 export function renderMetrics(state: {
@@ -30,7 +30,7 @@ export function renderMetrics(state: {
     {
       name: 'scheduler_attempts_total',
       type: 'counter',
-      help: `Ended attempts ${SINCE_START}. Those that reached their time limit are only in timed_out. ${NOT_EXACT}`,
+      help: `Ended attempts ${SINCE_START}. Those that were ended by their time limit are only in timed_out. ${NOT_EXACT}`,
       values: counters.attempts,
     },
     {
@@ -48,7 +48,7 @@ export function renderMetrics(state: {
     {
       name: 'scheduler_skipped_due_times_total',
       type: 'counter',
-      help: `Skipped due times ${SINCE_START}. Only of gaps that are counted, so there can be more. ${NOT_EXACT}`,
+      help: `Skipped due times ${SINCE_START}. Only of gaps that are counted, so there can be more. ${NOT_EXACT} One change can skip a whole range.`,
       values: counters.skippedDueTimes,
     },
     {

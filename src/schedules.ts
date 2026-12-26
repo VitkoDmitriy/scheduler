@@ -141,9 +141,9 @@ export async function createSchedules(
 }
 
 /**
- * The first query of every decision about a schedule and of every result. Its answer has to arrive
- * before anything else is sent: then nothing that an earlier transaction does can still follow
- * (ADR 0004).
+ * The first query of every decision about a schedule and of every result. Only the row of the
+ * ownership is locked before, for share. The answer has to arrive before anything else is sent: then
+ * nothing that an earlier transaction does can still follow (ADR 0004).
  */
 export async function lockSchedule(queries: Queries, id: string): Promise<Schedule | undefined> {
   const [schedule] = await queries.query<Schedule>(

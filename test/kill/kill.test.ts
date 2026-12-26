@@ -347,4 +347,38 @@ describe('kill', () => {
       console.log(`${ledger}: ${starts.length} starts, ${interruptions} interrupted attempts`);
     }
   });
+
+  test('the service answers nothing until the interruption is saved, however long that takes', async () => {
+    const { id } = await project.createSchedule({ command: 'sleep 600', intervalSeconds: 1 });
+    const path = `/schedules/${id}/history`;
+    await waitUntil('it runs', async () => (await project.history(id))[0]?.state === 'running');
+    const countFailures = async () =>
+      (await project.compose('logs', '--no-color', 'scheduler')).split(
+        'cannot record interruptions yet',
+      ).length;
+    const before = await countFailures();
+
+    // Without the lock of the schedule, the new process cannot save what happened to its attempt.
+    let release = () => Promise.resolve();
+    await project.killService(async () => {
+      release = await project.holdTransaction(
+        `select from schedules where id = '${id}' for update`,
+      );
+    });
+    try {
+      await waitUntil('it could not be saved', async () => (await countFailures()) > before);
+      const { status, body } = await project.get(path);
+      assert.equal(status, 503, `it answers already: ${JSON.stringify(body)}`);
+      assert.equal(body.error.code, 'starting');
+    } finally {
+      await release();
+    }
+
+    let answer: Json;
+    await waitUntil('the first answer after the kill', async () => {
+      answer = await project.get(path);
+      return answer.status === 200;
+    });
+    assert.equal(answer.body.entries.at(-1).attempts[0].state, 'interrupted');
+  });
 });

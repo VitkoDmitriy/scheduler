@@ -4,7 +4,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { cleanUp, type Blocked } from './clean-up.ts';
 import type { Counters } from './counters.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
-import { DatabaseUnavailable, LockTimeout } from './db/database.ts';
+import { DatabaseUnavailable, EndedAtLimit } from './db/database.ts';
 import { chooseStarts, isHeld, isSuspect, waitsForOthers } from './crash-loops.ts';
 import type { Ownership } from './db/ownership.ts';
 import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
@@ -29,7 +29,7 @@ const SIGN_OF_LIFE_EVERY_MS = 1_000;
 const KILL_REPORT_MS = 100;
 /** How often a stop looks whether everything has ended. */
 const STOP_LOOK_EVERY_MS = 20;
-/** After a start that did not work, but can work later. Meanwhile, others have a chance. */
+/** After a start that did not work, but can work later. */
 const START_AGAIN_AFTER_MS = 1_000;
 
 /** What keeps an accepted occurrence from starting. */
@@ -105,6 +105,8 @@ export class Engine {
   readonly #launchProblems = new Map<string, LaunchFailure>();
   /** The decision about a schedule that the database refused last. Another one may be saved since. */
   readonly #refusals = new Map<string, Refusal>();
+  /** When a start last failed that can work later, in milliseconds. Until one works. */
+  readonly #failedStarts = new Map<string, number>();
 
   constructor(
     runs: RunStore,
@@ -255,9 +257,19 @@ export class Engine {
     }
   }
 
-  /** Whoever has waited longest is first. Whoever cannot start holds up nobody. */
-  #fillPlaces(owed: readonly Owed[]): void {
-    const free = owed.filter(({ id }) => !this.#busy.has(id) && !this.#cleaning.has(id));
+  /**
+   * Whoever has waited longest is first. Whoever could not start goes to the end, as if it had begun
+   * to wait only then. So it holds up nobody, however long a look takes and however many there are.
+   */
+  #fillPlaces(owed: readonly WaitingStart[]): void {
+    for (const id of this.#failedStarts.keys()) {
+      if (!owed.some((one) => one.id === id)) this.#failedStarts.delete(id);
+    }
+    const waitsSince = ({ id, since }: WaitingStart) =>
+      Math.max(since.getTime(), this.#failedStarts.get(id) ?? 0);
+    const free = owed
+      .filter(({ id }) => !this.#busy.has(id) && !this.#cleaning.has(id))
+      .toSorted((one, other) => waitsSince(one) - waitsSince(other));
     const isSuspectRunning = this.#suspects.size > 0;
     for (const { id, trouble } of chooseStarts(free, { now: Date.now(), isSuspectRunning })) {
       if (this.#places.size >= this.#placeCount) return;
@@ -417,7 +429,7 @@ export class Engine {
       // Nothing was started. The next look decides again.
       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
       // If the database is away, nobody else could start either. Otherwise only this one cannot.
-      const isAway = error instanceof DatabaseUnavailable && !(error instanceof LockTimeout);
+      const isAway = error instanceof DatabaseUnavailable && !(error instanceof EndedAtLimit);
       if (!isAway && this.#places.get(scheduleId) === 'reserved') {
         await this.#letOthersGoFirst(scheduleId);
       }
@@ -460,6 +472,7 @@ export class Engine {
     if (launch.kind === 'recovery') this.#counters.recoveries += 1;
     if (launch.kind === 'retry') this.#counters.retries += 1;
     this.#launchProblems.delete(scheduleId);
+    this.#failedStarts.delete(scheduleId);
     return { launch, command };
   }
 
@@ -484,8 +497,10 @@ export class Engine {
 
   /** Otherwise, whoever has waited longest and cannot start would always be the next one again. */
   async #letOthersGoFirst(scheduleId: string): Promise<void> {
+    this.#failedStarts.set(scheduleId, Date.now());
     this.#suspects.delete(scheduleId);
     this.#leavePlace(scheduleId);
+    // Only so that it is not tried all the time. The order does not depend on it.
     if (!this.#isStopping) await sleep(START_AGAIN_AFTER_MS);
   }
 
