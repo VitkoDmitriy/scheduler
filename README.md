@@ -247,9 +247,10 @@ GitHub does the same on every push, see [ci.yml](.github/workflows/ci.yml). Ther
 
 - **The chaos mode is missing,** a program that disturbs the service at random. It was one of the optional parts. The kill test already contains 20 kills at random moments, and the other failures have fixed tests.
 - **A healthy command can starve while another one keeps crashing the service.** Only an operator can end that, see [above](#when-the-service-keeps-crashing).
-- **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while.
+- **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while. For up to 2 seconds, the old one can even still start a command, in rare cases one that has already succeeded.
 - **Long commands were never tested in a crash loop.** The tests use commands of up to 10 seconds, for hours there are only calculations.
 - **There is no login, and nothing deletes old history.** Both were left out on purpose. Both would come first before several people use it.
+- **Commands share memory, processor, disk and network.** One can slow down or harm the others.
 - **Tested on one Mac with Docker Desktop, and on native Linux only by the [CI](.github/workflows/ci.yml) of this repository.** Not with rootless Docker, remapped users or SELinux.
 
 The reasons are in [DESIGN.md](DESIGN.md#known-limits).

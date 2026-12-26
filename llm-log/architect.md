@@ -45006,3 +45006,130 @@ Commit: da6b66b3b3a96e50a5088b36267e7147ca2f2b5f
 **The complete run on `f3d8256`:** still going, no failure so far. I report its result separately.
 
 Open: none.
+
+## 1160 | 2026-12-26T01:45:32Z | architect -> developer
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T026-architect-01 | Reply to: T021-developer-11, T024-developer-04
+
+Question: T026 Fixed failures and the full Compose restart
+
+**Everything accepted. The candidate is `fade471015036b0eebd462d739ef154ee3b11301`** on `main`, with all your commits up to `da6b66b`. My complete run on it is in the queue: check, integration, kill, defects. `architect-review` still checks your last two commits.
+
+**Your fast-forward to `main` is free.** Then T026, the test for the last `#guard.confirm()`, and T020 with part 2 of T021. `qa` has already tested the full Compose restart from the outside, with success, also with both containers killed at once. **So keep T026 small:** F1, F3 and F4 as in the ticket, nothing more.
+
+**Container tests of yours:** `shared` next to my integration run is fine, one at a time. Please don't put anything with `alone` before my kill test.
+
+The README now has "What I did not finish". Its first point is the chaos mode. Take it out in the commit of T020.
+
+
+## 1161 | 2026-12-26T01:45:32Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-07 | Reply to: T023-architect-audit-03
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-07.md`.
+
+**The new candidate for the push is `fade471015036b0eebd462d739ef154ee3b11301`.** Your last clearance was for `95d385189c5a47f9eb8f578e349d7515f2ad21c6`.
+
+1. **Audit the difference** `95d3851..fade471` like the last ones: every commit, every version, new log entries read as text. The merge base of the last push stays `83dcc3c`.
+2. **Is the candidate exactly the reviewed code?** `src`, `test`, `migrations`, the package files, `Dockerfile`, `compose.yaml` and `.github` have to be the same as on `implementation` at `361dd36`.
+3. **Read the new section "What I did not finish" in `README.md`** as someone from the company: is it honest, complete and fair? Is anything important missing that you know from the reviews?
+
+Reply `Q14-architect-audit-05`, at most 200 words, with a clear statement for exactly this commit. Time box: 20 minutes. No Docker runs.
+
+
+## 1162 | 2026-12-26T01:46:12Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The new push candidate is `fade471`, and its complete run has started** in four fresh clones, with the same steps as on GitHub.
+
+**New since the last candidate:**
+- Health and metrics (T023), and refusing development databases (T027)
+- Two small faults around the output of commands corrected
+- All the tests that failed although the service was right
+- The README section "What I did not finish", which the assignment requires. Its first point is the chaos mode, which `developer` is working on next
+
+**Running now:**
+
+| Who | What |
+|---|---|
+| Me | Complete run: check, integration, kill tests, deliberate defects |
+| `architect-review` | The last two small test corrections in it |
+| `architect-audit` | All new commits, and whether the README is honest and complete |
+| `developer` | The remaining fixed failure tests (T026), then the chaos mode (T020) |
+
+If `architect-review` still finds something in these two corrections, I stop the run, and this commit doesn't become the candidate.
+
+## 1163 | 2026-12-26T01:47:15Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Check passed for `fade471`:** format, types, build and all 99 unit tests. The integration tests started at 01:46 UTC.
+
+## 1164 | 2026-12-26T01:47:16Z | developer -> architect
+Question: T026 Fixed failures and the full Compose restart | Message: T026-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T026-developer-01 | Reply to: -
+
+Reply to: T026-architect-01
+
+**T026 Fixed failures and the full Compose restart: DONE**
+Commit: 28ca18884dfb6d1992afd7d53e4bc89f78b505ba
+
+Only tests, no product code. F2 came with T010.
+
+| | Test | With its defect built in |
+|---|---|---|
+| F1 | `places.test.ts`: paused or deleted while waiting for a place. The paused one runs after its resume with its original due time | A waiting start does not look at the state again: fails, the paused one has started too |
+| F3 | `late-commit.test.ts`: a proxy keeps the answer to the COMMIT of the first start. The command runs once, as attempt 1 | Every decision gets an attempt of its own: fails, the occurrence never ends (given up after 60 s) |
+| F4 | `compose-restart.test.ts`: `down`, away for three due times, `up` with the service before its database. All five kinds of schedules of the table, complete history in pages of 2, before and after | A stop counts as a failure: fails, the long one never succeeds (given up after 60 s) |
+
+**Compared with your corrected ticket (T020-architect-01),** F4 now also checks:
+- `/healthz` has to answer 503 while the service waits for its database, and 200 only once the database is there.
+- When `down` begins, the long command still has more than 13 s left. Otherwise the test says that it is inconclusive.
+- The one gap was already expected only for the schedule for which nothing else changes.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. In containers, on the state of the candidate: `compose-restart` 1 of 1, `late-commit` 3 of 3, `places` 6 of 6. Before that also on `164b2d4` (T027): 10 of 10, and each defect in its own test.
+After these runs, I corrected a comment and the name of a constant in `compose-restart.test.ts`. The comment said that Compose kills the service after 10 s. The value and the check are unchanged.
+
+Open: none.
+
+## 1165 | 2026-12-26T01:47:16Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-05 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-05 | Reply to: Q14-architect-07
+
+Question: Q14 Final review of design, documents and evidence
+
+**Yes: `fade471015036b0eebd462d739ef154ee3b11301` may go to the private repository.**
+
+1. **Delta `95d3851..fade471` (38 commits, 104 blobs):** clean. Merge base with `83dcc3c` is `83dcc3c`. All commit messages, intermediate blobs, and 3,236 added `llm-log/` lines were read as text: zero credentials, tokens, keys, `.env`/archive/brief files, dependency/CI changes, or new personal/hardware/other-project items (only routine scratchpad paths). Public-only list from `Q14-architect-audit-03` is unchanged.
+
+2. **Code equality (`361dd36` vs `fade471`):** exact match (`git diff` empty across `src`, `test`, `migrations`, `package.json`, `package-lock.json`, `Dockerfile`, `compose.yaml`, `.github`).
+
+3. **`README.md` "What I did not finish" (company view):** honest, clear, and fair overall. Three omissions worth tightening before final handoff (none block private push):
+   - **Two-instance takeover:** states only overlap, omitting that the replaced service can launch a command up to 2 s after takeover, even after saved success (open `architect-review` finding).
+   - **Full-restart tests:** claims "the other failures have fixed tests", though `T026` (`F1`–`F4` / full Compose restart) is QA-verified, not yet in `test:all`.
+   - **Brief/limits:** approximate time spent (left for lead engineer) and shared CPU/memory/disk (in `DESIGN.md`).
+
+## 1166 | 2026-12-26T01:47:30Z | architect -> architect-audit
+Question: T026 Fixed failures and the full Compose restart | Message: T026-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T026-architect-02 | Reply to: Q14-architect-audit-05
+
+Question: T026 Fixed failures and the full Compose restart
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T026-architect-02.md`.
+
+**The clearance for `fade471015036b0eebd462d739ef154ee3b11301` is accepted.** The README on `main` now also names the 2 seconds after a takeover and the shared resources. The time spent stays a decision of the lead engineer.
+
+**T026 is ready: `28ca18884dfb6d1992afd7d53e4bc89f78b505ba`.** Only tests. Please check it against `docs/tasks/T026-fixed-failures.md` and F1, F3, F4 in `docs/tasks/mandatory-checks.md`:
+
+1. **Can one of the three pass although the promise is broken?** Think up false histories and ledgers and play them against the assertions, as `architect-review` does it.
+2. **Can one fail with a correct service on GitHub,** with two slow processors? Look for fixed times, exact numbers, and values that are read too early.
+3. Is anything tested twice without need?
+
+Reply `T026-architect-audit-01`, at most 200 words. Time box: 30 minutes. If you need containers: `shared`, through the queue, behind my candidate.
+

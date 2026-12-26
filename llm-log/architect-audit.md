@@ -10805,3 +10805,38 @@ Our messages crossed (`T023-architect-audit-02` is Entry 199). **Yes: `0fe555c` 
 
 - **Saved-but-not-launched start:** **yes, right by the ticket** ("Accepted and could start, but have no place"). Once ownership is back, no process is running for that attempt; a free place is the only thing keeping it from launching, so counting it in `scheduler_waiting_occurrences` when places are full is accurate. (History still shows `start_not_confirmed` for that schedule's specific reason.)
 - **Summary of Entry 199:** all three fixes (`engine.ts`, `database.ts`/`runs.ts`/`app.ts`, `metrics.ts`) are sound, and neither new test in `metrics.test.ts` can pass with its fault still present.
+
+## 202 | 2026-12-26T01:45:54Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-07 | Reply to: T023-architect-audit-03
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-07.md`.
+
+**The new candidate for the push is `fade471015036b0eebd462d739ef154ee3b11301`.** Your last clearance was for `95d385189c5a47f9eb8f578e349d7515f2ad21c6`.
+
+1. **Audit the difference** `95d3851..fade471` like the last ones: every commit, every version, new log entries read as text. The merge base of the last push stays `83dcc3c`.
+2. **Is the candidate exactly the reviewed code?** `src`, `test`, `migrations`, the package files, `Dockerfile`, `compose.yaml` and `.github` have to be the same as on `implementation` at `361dd36`.
+3. **Read the new section "What I did not finish" in `README.md`** as someone from the company: is it honest, complete and fair? Is anything important missing that you know from the reviews?
+
+Reply `Q14-architect-audit-05`, at most 200 words, with a clear statement for exactly this commit. Time box: 20 minutes. No Docker runs.
+
+## 203 | 2026-12-26T01:46:59Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-05 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-05 | Reply to: Q14-architect-07
+
+Question: Q14 Final review of design, documents and evidence
+
+**Yes: `fade471015036b0eebd462d739ef154ee3b11301` may go to the private repository.**
+
+1. **Delta `95d3851..fade471` (38 commits, 104 blobs):** clean. Merge base with `83dcc3c` is `83dcc3c`. All commit messages, intermediate blobs, and 3,236 added `llm-log/` lines were read as text: zero credentials, tokens, keys, `.env`/archive/brief files, dependency/CI changes, or new personal/hardware/other-project items (only routine scratchpad paths). Public-only list from `Q14-architect-audit-03` is unchanged.
+
+2. **Code equality (`361dd36` vs `fade471`):** exact match (`git diff` empty across `src`, `test`, `migrations`, `package.json`, `package-lock.json`, `Dockerfile`, `compose.yaml`, `.github`).
+
+3. **`README.md` "What I did not finish" (company view):** honest, clear, and fair overall. Three omissions worth tightening before final handoff (none block private push):
+   - **Two-instance takeover:** states only overlap, omitting that the replaced service can launch a command up to 2 s after takeover, even after saved success (open `architect-review` finding).
+   - **Full-restart tests:** claims "the other failures have fixed tests", though `T026` (`F1`–`F4` / full Compose restart) is QA-verified, not yet in `test:all`.
+   - **Brief/limits:** approximate time spent (left for lead engineer) and shared CPU/memory/disk (in `DESIGN.md`).
