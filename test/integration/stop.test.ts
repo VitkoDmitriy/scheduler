@@ -105,6 +105,25 @@ describe('stopping in order', { concurrency: true }, () => {
       await project.request('DELETE', `/schedules/${short.id}`);
     });
 
+    test('SIGINT, as Ctrl+C sends it, lets a short command end too', async () => {
+      const { id } = await project.createSchedule({
+        command: commandUntilSign('sigint'),
+        intervalSeconds: 5,
+      });
+      await waitForLines(project, 'sigint', 1);
+      // Compose itself only ever sends SIGTERM.
+      await project.compose('kill', '--signal', 'SIGINT', 'scheduler');
+      await waitForStopping(project);
+      await project.giveSign('sigint-end');
+      assert.equal(await project.waitForServiceEnd(), 0);
+
+      await startAgain(project);
+      const entry = await waitForEnd(project, id);
+      assert.deepEqual(states(entry), ['succeeded']);
+      assert.equal((await startsOf(project, 'sigint', entry)).length, 1);
+      await project.request('DELETE', `/schedules/${id}`);
+    });
+
     test('a pause that was sent just before the signal has a true answer', async (t) => {
       const { id } = await project.createSchedule({ command: 'true', intervalSeconds: 3_600 });
       // Only a preparation: the change waits in the database until the test lets it go on.
