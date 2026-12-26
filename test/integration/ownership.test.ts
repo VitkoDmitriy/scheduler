@@ -438,6 +438,7 @@ describe('one owner of the database', { concurrency: true }, () => {
   });
 
   describe('between the decision to start and the launch', { concurrency: false }, () => {
+    const INTERVAL_MS = 30_000;
     let project: ComposeProject;
     before(async () => {
       project = await ComposeProject.create(OBSERVER, 'test/integration/compose.held-pipes.yaml');
@@ -460,7 +461,7 @@ describe('one owner of the database', { concurrency: true }, () => {
       const goOn = await project.prepareSign('prepared');
       const { id } = await project.createSchedule({
         command: command(ledger, 0),
-        intervalSeconds: 30,
+        intervalSeconds: INTERVAL_MS / 1_000,
       });
       await waitUntil('the start is saved', async () => {
         return (await project.history(id))[0]?.attempts[0]?.state === 'waiting_to_start';
@@ -474,13 +475,17 @@ describe('one owner of the database', { concurrency: true }, () => {
       await waitUntil('the end', async () => hasEnded(await readOldest(project, id)));
       const { dueAt } = await readOldest(project, id);
       const starts = (await readLines(project, ledger)).filter(({ event }) => event === 'start');
-      const [first] = starts;
-      assert.equal(first?.dueTime, dueAt);
-      // The next due time can have come meanwhile.
+      assert.equal(starts[0]?.dueTime, dueAt);
+      // The next due times can have come meanwhile. The same rules hold for them.
       const dueTimes = starts.map(({ dueTime }) => dueTime);
       assert.deepEqual(dueTimes, [...new Set(dueTimes)], 'nothing has started twice');
-      const early = moment - (first?.time ?? NaN);
-      assert.ok(early < 0, `started ${early} ms too early`);
+      for (const { time, dueTime } of starts) {
+        const due = Date.parse(dueTime);
+        const isInTime = time > moment && time >= due;
+        assert.ok(isInTime, `started at ${time}: ${time - moment} and ${time - due} ms after both`);
+        const sinceFirst = due - Date.parse(dueAt);
+        assert.ok(sinceFirst >= 0 && sinceFirst % INTERVAL_MS === 0, `${dueTime} is no due time`);
+      }
     };
 
     test('the lock is lost: the command starts only when it is back', async () => {

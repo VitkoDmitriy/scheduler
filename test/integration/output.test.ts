@@ -267,16 +267,20 @@ describe('output of commands', { concurrency: true }, () => {
       } finally {
         holder.stop();
       }
-      // The next due time can come right after the retry, before anybody has looked.
-      await waitUntil('the retry', async () => (await project.readLedger('held')).length >= 2);
-      const [[, key] = [], [, again] = []] = await project.readLedger('held');
-      assert.equal(key, `${id}/${entry.dueAt}`);
-      assert.equal(again, key, 'the retry comes before the next due time');
-      const { attempts } = (await project.history(id)).find(({ dueAt }) => dueAt === entry.dueAt);
+      let ended: Json;
+      await waitUntil('the end of the retry', async () => {
+        ended = (await project.history(id)).find(({ dueAt }) => dueAt === entry.dueAt);
+        return hasEnded(ended);
+      });
       assert.deepEqual(
-        attempts.map(({ kind }: Json) => kind),
+        ended.attempts.map(({ kind }: Json) => kind),
         ['first', 'retry'],
       );
+      // The next due time can come right after the retry, before anybody has looked.
+      const keys = (await project.readLedger('held')).map(([, key]) => key);
+      const key = `${id}/${entry.dueAt}`;
+      assert.deepEqual(keys.slice(0, 2), [key, key], 'the retry comes before the next due time');
+      assert.equal(keys.filter((other) => other === key).length, 2, 'it was launched once');
     });
 
     test('killed during the wait: interrupted, without output, and run again', async () => {
