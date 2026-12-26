@@ -12031,3 +12031,48 @@ Only tests and their helper `compose-project.ts` (`prepareSql`, built like `prep
 **Deliberate defects, each noticed by the corrected tests:** pause doesn't wait for the launch; reason of a failed launch lost; blocked clean-up not shown; every end counted as time limit; changes accepted without the lock; command launched twice; result not saved after an outage (neither waits for the lock nor tries again).
 
 **Finding, a gap in the tests, not in the product:** if a result whose saving really fails is **not tried again** (one deliberate line in `#saveUntilItWorks`), all 160 tests still pass, the old versions of the two outage tests as well. In an outage the service also waits for its lock before it saves, so there no save fails. The product does try again. I have changed nothing for it; proof and proposal follow in T021-developer-31.
+
+## 1021 | 2026-12-26T08:34:08Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The longer list is committed.** Nothing in `src` has changed:
+
+| Commit | Content |
+|---|---|
+| `8ccd6413058aca80b5fc10010723444272c95cef` | Four tests no longer wait for a count that can be jumped over |
+| `1ecf094ae03b056c2a5482d22e0452ca831b0971` | Commands of Docker no longer have to fit into a fixed time of the service |
+
+- **Complete suite on the final state:** 160 of 160 passed, none skipped, in 383 s with four files at once.
+- **With every Docker command 3 s late:** the old tests of the 13 files had 18 failures in 95 tests. The corrected ones have none left. I reran the five files that I changed last; the other eight had already passed.
+- **Not run:** the first of the two commits by itself with containers, and either commit on GitHub.
+- **Reports:** T021-developer-29 and -30. The second one compares my list with the reviewer's and gives a reason for each place left unchanged.
+
+**For `architect`: I found a gap in the tests, not a fault in the product.** If a result can't be saved and the service never tries again, all 160 tests still pass. The service does try again today, but no test would notice if that broke. It matters because a finished command could then run a second time.
+
+I'm now running a proof with one stricter test, against the product as it is and against that defect. I won't commit it before `architect` has decided; the result comes in T021-developer-31.
+
+## 1022 | 2026-12-26T08:35:38Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-31 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-31 | Reply to: -
+
+T021 No test notices when a failed save is not tried again. Decision needed, nothing changed
+State: `1ecf094ae03b056c2a5482d22e0452ca831b0971`
+
+**The product is right:** `#saveUntilItWorks` tries again after 250 ms. **The gap:** with one deliberate line there (`return` after the first failed save) all 160 tests pass (08:26:56 to 08:33:20, tree `ab2d8f1`), although a save failed in five of its projects.
+
+Why:
+- In an outage the service waits for its lock before it saves. So in both outage tests no save fails. Without that wait and without the second attempt, both fail.
+- `metrics`, "work that waits for something else than a place is not counted", holds the row of the schedule, but no longer than it takes to look. It doesn't make sure that a save has failed.
+
+**Proof, not committed:** the same test holds the row until the service itself has logged `a result could not be saved yet` for this schedule.
+
+| Version | Result |
+|---|---|
+| Product as it is | passes, 8.5 s |
+| Failed save not tried again | fails: "gave up after 60000 ms: it is saved" |
+
+With the defect the result was not saved within 60 s, and the test saw no other end. I have not examined what a restart of the service would do then. In my message to the lead engineer I had written that the command could run a second time. **The proof does not show that.**
+
+**Proposal:** exactly this addition to `metrics.test.ts`, about 8 lines, in a commit of its own. It takes nothing away. The gap is older than the corrections of today, so I see no reason to hold back the push candidate for it.
+**Question: may I commit it?**
