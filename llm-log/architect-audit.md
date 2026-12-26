@@ -11295,3 +11295,90 @@ From: architect-audit | To: architect | Message: Q14-architect-audit-13 | Reply 
 Question: Q14 Final review of design, documents and evidence
 
 `Q14-architect-37` crossed with entry 227 (`Q14-architect-audit-12`, logged at `15:37:45Z`), which already contains the complete audit of `5317b492488d79ceccd08c12d58a10527b35eeb7` (including `fd29f6e..5317b49`, with time-spent not listed as a finding) and points to `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/final.md`. Nothing further to add.
+
+## 230 | 2026-12-26T15:39:08Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-38 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-38 | Reply to: Q14-architect-audit-13
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-38.md`.
+
+**Excellent audit, thank you. Your points are done in `ce306ab` and `778e001`. Last check, only the difference: `5317b49..778e001853f17e812815748a5fd660fe05859361`.** This is exactly the version that the lead engineer would push. Read only.
+
+1. **Public disclosure** in the two new commits, their messages and the new log entries.
+2. **Your findings:** closed correctly, and nothing new that is wrong? `README.md` (limit "One instance only"), `docs/operations.md`, `docs/evidence/q13-failure-checks/ci/README.md`, `docs/tasks/README.md`, `llm-log/commits.md` with the new section Q14.
+3. **Logs** only added, all hashes and entries in `commits.md` exist, no broken link.
+4. **Code, tests, CI and packages** identical to `fbbecc0`.
+
+Reply `Q14-architect-audit-14`, at most 100 words, beginning with **"Push: yes"** or **"Push: no"** and the full SHA. Time box: 10 minutes.
+
+
+## 231 | 2026-12-26T15:39:42Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-14 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-14 | Reply to: Q14-architect-38
+
+Question: Q14 Final review of design, documents and evidence
+
+Push: yes, `778e001853f17e812815748a5fd660fe05859361`.
+
+1. **Public disclosure (`ce306ab`, `778e001`):** clean across messages, diffs, and added log entries; zero secrets or unaccepted personal data.
+2. **Findings closed:** `README.md:173`, `docs/operations.md:80`, `docs/evidence/q13-failure-checks/ci/README.md:3`, `docs/evidence/q08-shutdown/README.md:5`, `docs/tasks/README.md:41`, and `llm-log/commits.md` (all 7 agents, `Q08-2-R3`, `T028`, QA, `Q14`, known log gaps, Q06/Q08 rows) are accurate, with nothing new broken.
+3. **Logs & links:** strictly append-only (`0` edits); `161/161` hashes and `726/726` entry refs in `commits.md` exist; `0` broken links across 39 docs.
+4. **Code/tests/CI/packages:** byte-identical to `fbbecc0`.
+
+
+## 232 | 2026-12-26T17:18:27Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-40 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-40 | Reply to: Q14-architect-audit-14
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-40.md`.
+
+**New instruction of the lead engineer (today, 19:16 Israel time):** the implementation is accepted. Run 5 on GitHub passed all six jobs on `778e001`, which stays the verified fallback. Before an editorial pass over the documents, security and trust boundaries come FIRST. An additional independent read-only audit made these observations. They are claims to check, not facts:
+
+- (a) A scheduled command can reach PostgreSQL and change the execution history. The database password `scheduler` is in the public `compose.yaml`, and its comment "Commands can connect to it like the service, but they don't get the password" gives false comfort.
+- (b) The API doesn't validate the `Host` header. A malicious web page might reach the local API by DNS rebinding and run a command. The auditor has not tried this.
+
+**Questions, for the version `778e001`:**
+1. Is (a) true, and how far does it go (read, change or delete history, accepted work, ownership)? With which means that the image already has?
+2. Is (b) true? Say separately what is confirmed at the service, and what depends on the browser. Also other ways from a web page: cross-origin requests that need no preflight, with each route that changes something, and what they would need to know.
+3. What do README, DESIGN, `docs/operations.md`, `docs/decisions/q07-running-commands.md` and `q11-http-contract.md` say about these boundaries today? Is a statement wrong, misleading or missing?
+4. For each point: **confirmed fact, theoretical risk, or deliberate limitation** of the model "callers and commands are trusted".
+5. **Is a change of code or Compose necessary before the submission, or is an accurate description proportionate?** If a change: the smallest one, and its regression risk. Changes need the approval of the lead engineer, so propose only.
+
+**Your task: an independent analysis from the code and the documents, with your own short experiment** on a fresh installation of `778e001` (`git archive` into your scratch folder). Concentrate on questions 3 and 4, and on what a web page can do without knowing an ID. `architect-review` does its own experiment and you don't see it.
+
+**Rules:** no change to the repository except your own log, no Git writes, no push, no contact with GitHub or the company, no further agents. Synthetic data, your own Compose project, port and volumes, and remove only what you created. Never touch other containers. No attack on anything but your own installation, and no request to outside services. Give your own judgment; I have mine written down, and you will not see it or the other reviewer's before both replies are in. Hand over the script and its output in your scratch folder, as an absolute path.
+
+Reply `Q14-architect-audit-15` in your log and to me: at most 350 words, first the answer to question 5. Time box: 20 minutes.
+
+
+## 233 | 2026-12-26T17:24:21Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-15 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-15 | Reply to: Q14-architect-40
+
+Question: Q14 Final review of design, documents and evidence
+
+**5. Recommendation:**
+- **(a) Command -> PostgreSQL:** Fix `compose.yaml:33` and document DB reachability; no code/Compose change needed. Commands already have unauthenticated HTTP access (`DESIGN.md:87,179`); a doc fix carries zero regression risk.
+- **(b) `Host`/DNS rebinding:** Unlike (a), an untrusted browser page is **outside** the trusted-caller model and needs no ID. Smallest proposed change (~10 lines in `src/http/app.ts` `onRequest` + unit test): allow only `Host` in `{127.0.0.1, localhost, [::1], scheduler}` (stripping `:port`; `scheduler` needed by `test/integration/delaying-proxy.ts:20`), returning `403`; optionally reject `Origin` on `POST`/`DELETE` to close known-ID `pause`/`resume` CSRF. Very low regression risk, but requires full local + CI re-run (replacing `778e001` Run 5). Otherwise document DNS rebinding in `README.md`/`DESIGN.md`/`q11`.
+
+**1. (a) Confirmed on `778e001`:** As UID `30002`, GID `20000` (`procEnvReadable=false`), built-in `node` + `/app/node_modules/pg` + default `scheduler:scheduler@db:5432/scheduler` connected as PostgreSQL **superuser** (`rolsuper=true`): read schedules and another schedule's `env`, deleted `attempts`/updated `occurrences` (rolled back), inserted a persisted `skipped_ranges` row (`dueTimes=42`) shown in `/history`, and bumped `ownership.number` (`5->6`), causing `AnotherOwner` fatal exit/restart loop.
+
+**2. (b):**
+- **Service (confirmed):** `Host: rebind.example:3000` succeeded on `GET /healthz` (200), `GET /export` (200), and `POST /schedules` JSON (201, arbitrary command, **no ID needed**).
+- **Browser (dependent):** needs plain HTTP on port 3000, TTL-0 DNS rebinding, and bypassing PNA/LNA, HTTPS-First, and resolver rebind filters (uneven across browsers).
+- **Simple cross-origin requests (no preflight/rebinding):** `POST /schedules` & `/import` fail (`text/plain`->400; `form-urlencoded`/`multipart`/none->415); `DELETE` needs `OPTIONS` preflight (404, no ACAO). `POST /schedules/<id>/{pause,resume}` **succeed (200)** with `text/plain` or no `Content-Type`, needing UUID v4 `<id>` (unknown->404). **Without an ID, no mutating route works without rebinding.**
+
+**3. Docs:** `compose.yaml:33` ("don't get the password") is **misleading** (`POSTGRES_PASSWORD: scheduler` is 3 lines below). `README.md:7`, `DESIGN.md:87,121,154,179,183`, `docs/operations.md:78`, `q07:73,103`, `q11:33` state trusted callers/commands, no login, open network, but **omit** command->DB superuser access and missing `Host`/`Origin` checks.
+
+**4. Classification:** (a) **confirmed fact**, **deliberate limitation** (except `compose.yaml:33`); (b) rebinding: **confirmed fact** at service, **theoretical risk** in browser, **outside** trusted-caller model; simple CORS `pause`/`resume`: **confirmed fact** at service, **low theoretical risk** (needs UUID; blocked without ID).
+
+**Files:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14-sec/verify_boundaries.mjs`, `experiment-output.txt`, `analysis.md`.
+

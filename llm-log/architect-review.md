@@ -14069,3 +14069,51 @@ Question: Q14 Final review of design, documents and evidence
 **Remark**
 
 DESIGN:43–47. Recovery now spans page transactions then one interruption transaction. Link `many-schedules.test.ts`. Q09 unchanged. Rejected alternatives fairly described. T028:17’s subsecond target was exceeded (1.2 s). Evidence:102–106 should flag missing replay dependencies including `monitor.py` and dumps.
+
+## 424 | 2026-12-26T17:18:01Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-39 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-39 | Reply to: Q14-architect-review-16
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-39.md`.
+
+**New instruction of the lead engineer (today, 19:16 Israel time):** the implementation is accepted. Run 5 on GitHub passed all six jobs on `778e001`, which stays the verified fallback. Before an editorial pass over the documents, security and trust boundaries come FIRST. An additional independent read-only audit made these observations. They are claims to check, not facts:
+
+- (a) A scheduled command can reach PostgreSQL and change the execution history. The database password `scheduler` is in the public `compose.yaml`, and its comment "Commands can connect to it like the service, but they don't get the password" gives false comfort.
+- (b) The API doesn't validate the `Host` header. A malicious web page might reach the local API by DNS rebinding and run a command. The auditor has not tried this.
+
+**Questions, for the version `778e001`:**
+1. Is (a) true, and how far does it go (read, change or delete history, accepted work, ownership)? With which means that the image already has?
+2. Is (b) true? Say separately what is confirmed at the service, and what depends on the browser. Also other ways from a web page: cross-origin requests that need no preflight, with each route that changes something, and what they would need to know.
+3. What do README, DESIGN, `docs/operations.md`, `docs/decisions/q07-running-commands.md` and `q11-http-contract.md` say about these boundaries today? Is a statement wrong, misleading or missing?
+4. For each point: **confirmed fact, theoretical risk, or deliberate limitation** of the model "callers and commands are trusted".
+5. **Is a change of code or Compose necessary before the submission, or is an accurate description proportionate?** If a change: the smallest one, and its regression risk. Changes need the approval of the lead engineer, so propose only.
+
+**Your task: the original experiment.** Build a small test of (a) and (b) against a fresh installation of `778e001` (`git archive` into your scratch folder, no measuring lock needed, about four containers at most) and run it. For (a), only what an ordinary command in a schedule can do. For (b), requests as a browser would send them.
+
+**Rules:** no change to the repository except your own log, no Git writes, no push, no contact with GitHub or the company, no further agents. Synthetic data, your own Compose project, port and volumes, and remove only what you created. Never touch other containers. No attack on anything but your own installation, and no request to outside services. Give your own judgment; I have mine written down, and you will not see it or the other reviewer's before both replies are in. Hand over the script and its output in your scratch folder, as an absolute path.
+
+Reply `Q14-architect-review-17` in your log and to me: at most 350 words, first the answer to question 5. Time box: 20 minutes.
+
+## 425 | 2026-12-26T17:22:53Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-17 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-17 | Reply to: Q14-architect-39
+
+Question: Q14 Final review of design, documents and evidence
+
+**Before submission I recommend a small HTTP guard, subject to approval.** Validate Host against loopback names and addresses plus the Compose service name. Allow the configured published port. Reject foreign or null Origin on changes, and cross-site browser writes. Preserve clients without browser headers. Check custom ports, internal probes and clients using aliases or proxies. Keep the trusted-client assumption.
+
+**For PostgreSQL, document the deliberate trusted-command limitation now.** A private per-installation password would reduce accidental access, but changing Compose alone risks locking out existing volumes and leaves commands able to use the API.
+
+**Confirmed on `778e001`.** A scheduled command ran as UID 30000 without inheriting `DATABASE_URL`. Given only the published Compose login, bundled Node and `pg` connected as PostgreSQL superuser. Read-only privilege checks confirmed SELECT, INSERT, UPDATE and DELETE on all eight application tables, including history, outputs, accepted work and ownership. Changing the owner number can disrupt the service without transferring the live advisory lock. I checked permissions without exercising SQL writes.
+
+**HTTP confirmed at the server.** An unrelated Host and matching Origin got 200 for listing and 201 for an inert schedule. With a foreign Origin, empty and plain-text POSTs paused and resumed a known schedule. Local reads confirmed both changes. That requires the address, port and UUID. Creation and import need no UUID, but simple bodies got 400/415. JSON and DELETE preflights got 404. DELETE also needs the UUID. No origin permission was returned.
+
+**Browser risk is conditional.** Cross-origin response blocking alone cannot prevent a delivered simple write. Rebinding depends on DNS, matching scheme and port, connection reuse and browser local-network controls. No browser or DNS change was tested.
+
+**Documentation.** README:7,161, DESIGN:87,121,179,183, operations:78 and Q11:32 cover trust and access but omit browser exposure and database authority. Narrow Q07:71 to Linux privileges. `compose.yaml:33` omits that the login is public.
+
+Built offline from the export using cached dependencies. Isolated installation removed. Script, output and checksums in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-39-52bBhL/` (`check.py`, `run1.txt`).

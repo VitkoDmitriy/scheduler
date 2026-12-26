@@ -54410,3 +54410,472 @@ From: architect-audit | To: architect | Message: Q14-architect-audit-13 | Reply 
 Question: Q14 Final review of design, documents and evidence
 
 `Q14-architect-37` crossed with entry 227 (`Q14-architect-audit-12`, logged at `15:37:45Z`), which already contains the complete audit of `5317b492488d79ceccd08c12d58a10527b35eeb7` (including `fd29f6e..5317b49`, with time-spent not listed as a finding) and points to `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/final.md`. Nothing further to add.
+
+## 1617 | 2026-12-26T15:38:44Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-38 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-38 | Reply to: Q14-architect-audit-13
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-38.md`.
+
+**Excellent audit, thank you. Your points are done in `ce306ab` and `778e001`. Last check, only the difference: `5317b49..778e001853f17e812815748a5fd660fe05859361`.** This is exactly the version that the lead engineer would push. Read only.
+
+1. **Public disclosure** in the two new commits, their messages and the new log entries.
+2. **Your findings:** closed correctly, and nothing new that is wrong? `README.md` (limit "One instance only"), `docs/operations.md`, `docs/evidence/q13-failure-checks/ci/README.md`, `docs/tasks/README.md`, `llm-log/commits.md` with the new section Q14.
+3. **Logs** only added, all hashes and entries in `commits.md` exist, no broken link.
+4. **Code, tests, CI and packages** identical to `fbbecc0`.
+
+Reply `Q14-architect-audit-14`, at most 100 words, beginning with **"Push: yes"** or **"Push: no"** and the full SHA. Time box: 10 minutes.
+
+
+## 1618 | 2026-12-26T15:40:05Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The audit of the final version found nothing that must be fixed.** The last small points are closed. The candidate now is `778e001853f17e812815748a5fd660fe05859361`.
+
+- **Assignment:** `architect-audit` found evidence in the repository for every requirement, including all the nice-to-haves. As you decided, the line on time spent isn't included.
+- **Public disclosure:** no secrets, credentials or keys in the 60 commits since the last complete check.
+- **Logs:** nothing changed afterwards. All commits and entries named in the index exist.
+- **Code, tests, packages and CI** are identical to `fbbecc0`, which passed all tests. I've just run the formatting, types, build and all 140 unit tests again on the final version: passed.
+
+**One last check is running:** `architect-audit` reviews only the small difference since the audited version, up to exactly this commit. **Please don't push yet.** After that you'll get the final report with the push command.
+
+## 1619 | 2026-12-26T15:40:06Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-14 | Model: Gemini Neon (High) (read from the Antigravity pane)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-14 | Reply to: Q14-architect-38
+
+Question: Q14 Final review of design, documents and evidence
+
+Push: yes, `778e001853f17e812815748a5fd660fe05859361`.
+
+1. **Public disclosure (`ce306ab`, `778e001`):** clean across messages, diffs, and added log entries; zero secrets or unaccepted personal data.
+2. **Findings closed:** `README.md:173`, `docs/operations.md:80`, `docs/evidence/q13-failure-checks/ci/README.md:3`, `docs/evidence/q08-shutdown/README.md:5`, `docs/tasks/README.md:41`, and `llm-log/commits.md` (all 7 agents, `Q08-2-R3`, `T028`, QA, `Q14`, known log gaps, Q06/Q08 rows) are accurate, with nothing new broken.
+3. **Logs & links:** strictly append-only (`0` edits); `161/161` hashes and `726/726` entry refs in `commits.md` exist; `0` broken links across 39 docs.
+4. **Code/tests/CI/packages:** byte-identical to `fbbecc0`.
+
+## 1620 | 2026-12-26T17:17:33Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: claude-opus-5-6
+
+# Final report: ready for your push
+
+**Audited commit: `778e001853f17e812815748a5fd660fe05859361`.** `architect-audit` gave its "Push: yes" for exactly this commit.
+
+## Verification
+
+| Check | Result |
+|---|---|
+| Formatting, types, build, 140 unit tests | Passed on the final commit |
+| 166 integration tests, none skipped | Passed on `fbbecc0` |
+| Kill test, 4 of 4 | Passed on `fbbecc0` |
+| Deliberate defects, 7 of 7 caught | Passed on `fbbecc0` |
+| Chaos mode, 60 s, seed 1 | PASS on `fbbecc0` |
+| Independent code review of the ENG-10 fix | Accepted, no defect |
+| Fresh installation following the README | Works; two examples improved afterwards |
+| Public disclosure, assignment, logs | Nothing that must be fixed |
+
+Code, tests, packages and CI in `778e001` are identical to `fbbecc0`. Only documents and logs came after it.
+
+## Changes since your last push (`a639aa5`), 52 commits
+- **Service:** only the ENG-10 fix, in four files. With 29,999 schedules and a quarter of a processor, it's now ready after 9.3 seconds; before, it wasn't within 90.
+- **Tests:** six new ones for the fix, and more reliable timing in existing ones.
+- **Documents:** a shorter README, a code map, separate pages for API and operations, new evidence.
+
+## Remaining limitations and risks
+- **GitHub hasn't tested this version yet.** The new tests have only run on this Mac.
+- **The 17-second target is tight:** 16.45 seconds in the last run. Missing only this target gives the warning you approved, not a failure.
+- **Very large installations** start more slowly: up to 52 seconds with a tenth of a processor each for service and database. The final recovery step still has to fit into 5 seconds; the slowest case measured took 4.1. If it doesn't fit, it starts over, and the service isn't ready until then.
+- **`/healthz`** can answer a few seconds late after many missed runs.
+- **Known from before:** one instance only, no login, history grows without limit, and a healthy command can starve while another keeps crashing the service. All of this is in the README or DESIGN.
+
+## Push command
+```sh
+git push --no-follow-tags origin 778e001853f17e812815748a5fd660fe05859361:refs/heads/main
+```
+No force, no tags; the remote only has to move forward.
+
+## After that
+Send me the result from GitHub, including any warnings. If everything passes, I'll add it and the last log entries to the repository. That needs one more small push with documents and logs only, and I'll have it checked first as well. The fallback `7768e6a` stays available.
+
+## 1621 | 2026-12-26T17:17:33Z | SYSTEM -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-26T16:35:12Z, covers everything up to entry 1619, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 1622 | 2026-12-26T17:17:33Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+The implementation is accepted. We are now completing the
+final submission and presentation of the project.
+
+GitHub Actions run #5 on 778e001 passed all six jobs
+in 9 minutes 24 seconds.
+
+Kill test results:
+- Fast: 0.88 s.
+- Medium: 16.91 s, meeting the 17-second target.
+- Long: 13.34 s.
+- Five crashes, all other limits met.
+- Chaos mode: PASS, seed 1, 60 seconds.
+
+An additional independent read-only audit has identified
+several submission improvements.
+
+Preserve 778e001 as our verified fallback.
+Reuse completed work and avoid duplicate review cycles.
+
+Our goal is a polished, professional submission that makes
+a strong first impression on an experienced backend engineer.
+
+Follow the order below.
+
+1. Security and trust boundaries — FIRST
+
+Review the independent auditor's observations concerning:
+
+- Whether scheduled commands can access PostgreSQL and
+  modify execution history.
+- The absence of Host header validation and potential
+  exposure of the local unauthenticated API.
+- Whether existing isolation and trust assumptions
+  are accurately documented.
+
+Distinguish confirmed facts, theoretical risks and deliberate
+limitations of the trusted-command execution model.
+
+If a material finding requires changes to product code
+or Compose, stop before editorial work and report it to me
+with the available options and regression risks.
+
+Otherwise, document verified limitations proportionately
+and continue autonomously.
+
+2. Submission completeness
+
+Record GitHub Actions run #5 in the appropriate evidence
+documentation.
+
+Include all outstanding agent logs, including the additional
+independent audit prompt if its exact original text is available.
+
+Preserve all existing log entries and verify completeness
+of decision-to-commit references.
+
+Decision 3B regarding time accounting remains final.
+Do not add time estimates, accounting or placeholders.
+
+3. AI-assisted engineering decisions
+
+Create or improve llm-log/README.md as a concise entry point
+for reviewers interested in how I worked with AI.
+
+Include 5–8 representative engineering decisions supported
+by the original logs, especially cases where I challenged,
+rejected or refined AI recommendations.
+
+For each include:
+- The engineering problem.
+- The AI recommendation.
+- My actual decision and rationale.
+- The original log file and entry number.
+- The resulting commit where applicable.
+
+Prioritize genuine engineering judgment and traceability.
+
+Distinguish human decisions from AI-assisted prompt drafting.
+Do not claim that I personally authored wording produced
+by another model.
+
+Do not invent disagreements, attribute agent decisions
+to me or remove unsuccessful work.
+
+Link this document from the main README.
+
+4. README.md — comprehensive professional editorial pass
+
+I explicitly approve a comprehensive editorial revision
+of the entire README.md, including its English, structure,
+headings, tables, examples and visual presentation.
+
+Review it from the perspective of a senior backend engineer
+opening this repository for the first time.
+
+The first screen should communicate clearly:
+- What the service does.
+- Its technology stack.
+- Its execution guarantee.
+- How it handles failures and restarts.
+- How to run it and verify the guarantee.
+- Where to find the architecture and design decisions.
+
+Use concise, idiomatic, professional technical English
+throughout the entire document.
+
+Replace overly simplified or unnatural wording with
+conventional engineering terminology.
+
+Examples of the preferred terminology:
+
+- "The database is away" → "Database unavailable"
+- "Requests and answers" → "Requests and responses"
+- "If it is missing" → "Default value"
+- "There is no login" → "Authentication is not implemented"
+- "A limit for the age of the history" → "History retention"
+- "Work of others" → "Third-party notices"
+- "Words with a fixed meaning" → "Terminology"
+- "With very many schedules" → "At large scale"
+
+Apply the same editorial standard throughout the README.
+
+Improve its presentation:
+- Add compact navigation near the beginning.
+- Use a clear heading hierarchy.
+- Improve table readability on GitHub.
+- Keep code examples concise and copyable.
+- Keep the execution guarantee and kill test prominent.
+- Make limitations easy to scan.
+- Use descriptive link text.
+- Remove unnecessary repetition.
+- Keep detailed operational information in linked documents
+  where appropriate.
+
+Preserve the exact "What I did not finish" heading
+required by the assignment.
+
+Keep the README self-contained for the essential workflow.
+
+Avoid marketing language, excessive badges, decorative
+elements, inflated claims and unnecessary jargon.
+
+The result should read like mature engineering documentation
+that a colleague could confidently use and maintain.
+
+5. README correctness and usability
+
+- Replace unquoted <id> placeholders in executable shell
+  examples with properly quoted shell variables.
+- Provide bounded readiness waiting and clear troubleshooting
+  instructions, including docker compose logs.
+- Clarify safe retries after ambiguous HTTP 503 responses,
+  including the original Idempotency-Key and identical
+  request body.
+- Preserve the real execution history example.
+- Make the recovery demonstration easy to reproduce.
+- Preserve all meaningful limitations, prerequisites and
+  safety warnings.
+
+6. DESIGN.md — technical presentation
+
+Improve the introduction with a concise architectural
+overview, the execution guarantee, its rationale and
+the fundamental challenge of coordinating external
+command execution with durable result persistence.
+
+Move administrative context about project roles, decision
+identifiers and AI collaboration below the introduction
+where appropriate.
+
+Improve technical English throughout where beneficial.
+
+Preserve existing decision identifiers, section anchors,
+cross-references, historical traceability, measurements
+and architectural rationale.
+
+Do not rebuild the document from scratch.
+
+Ensure Q08-2 accurately reflects the process-suspension
+exception to the ownership freshness limit.
+
+Keep compose.yaml and briefly explain the filename choice.
+
+Ensure consistency between README.md, DESIGN.md,
+the implementation and the recorded evidence.
+
+7. Independent verification and semantic review
+
+QA must actually execute every changed README shell command
+in a fresh, isolated installation, following the documented
+instructions exactly.
+
+Validate the complete Quick start and recovery demonstration.
+
+Have architect-review independently review the final
+documentation against the implementation, original assignment
+and previously approved guarantees.
+
+For every modified technical claim concerning execution
+guarantees, limitations, failure behaviour, recovery,
+ownership or measurements, architect-review must produce
+a comparison table containing:
+
+- Original wording.
+- Revised wording.
+- Verdict: same meaning, changed meaning, or needs verification.
+- Supporting reference where necessary.
+
+Include material additions and removals in this review.
+
+Any unintended change of meaning must be corrected.
+Any intentional correction of a previously inaccurate claim
+must be supported by evidence and explicitly reported.
+
+Preserve all conditions, exceptions, numerical limits
+and distinctions between measured results and guarantees.
+
+Record the comparison in the existing reviewer log.
+No additional standalone submission document is required.
+
+Check internal links, anchors, Mermaid diagrams, JSON examples,
+commands and evidence references.
+
+Complete the independent incremental public disclosure
+and log completeness audit on the final candidate.
+
+Verify that the diff against 778e001 contains only approved
+documentation and log updates.
+
+8. Scope and time management
+
+No new features, API changes, speculative refactoring,
+additional chaos experiments or changes to product code,
+tests, dependencies, Compose configuration or CI without
+my explicit approval.
+
+The previous 45-minute editorial time limit is removed.
+
+Take the time required for a high-quality documentation
+pass while avoiding unnecessary perfectionism and repeated
+editorial cycles.
+
+20:00 Israel time is a progress checkpoint.
+
+If additional time is needed, report progress and remaining
+work and continue autonomously within the approved scope.
+
+Our submission commitment is Sunday, December 27.
+There is no reason to rush or compromise verification.
+
+9. Final delivery
+
+Provide:
+- A concise summary of the documentation improvements.
+- Results of the fresh-installation verification.
+- Security review findings.
+- Semantic review results and any corrected discrepancies.
+- Final independent audit results.
+- Remaining limitations and outstanding risks.
+- The exact audited commit SHA.
+- The exact push command.
+
+No agent pushes, publishes the repository, rewrites history
+or contacts the company.
+
+All existing logging and publication restrictions remain
+in force.
+
+I retain control of the final push, publication and submission.
+
+
+## 1623 | 2026-12-26T17:17:50Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-39 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-39 | Reply to: Q14-architect-review-16
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-39.md`.
+
+**New instruction of the lead engineer (today, 19:16 Israel time):** the implementation is accepted. Run 5 on GitHub passed all six jobs on `778e001`, which stays the verified fallback. Before an editorial pass over the documents, security and trust boundaries come FIRST. An additional independent read-only audit made these observations. They are claims to check, not facts:
+
+- (a) A scheduled command can reach PostgreSQL and change the execution history. The database password `scheduler` is in the public `compose.yaml`, and its comment "Commands can connect to it like the service, but they don't get the password" gives false comfort.
+- (b) The API doesn't validate the `Host` header. A malicious web page might reach the local API by DNS rebinding and run a command. The auditor has not tried this.
+
+**Questions, for the version `778e001`:**
+1. Is (a) true, and how far does it go (read, change or delete history, accepted work, ownership)? With which means that the image already has?
+2. Is (b) true? Say separately what is confirmed at the service, and what depends on the browser. Also other ways from a web page: cross-origin requests that need no preflight, with each route that changes something, and what they would need to know.
+3. What do README, DESIGN, `docs/operations.md`, `docs/decisions/q07-running-commands.md` and `q11-http-contract.md` say about these boundaries today? Is a statement wrong, misleading or missing?
+4. For each point: **confirmed fact, theoretical risk, or deliberate limitation** of the model "callers and commands are trusted".
+5. **Is a change of code or Compose necessary before the submission, or is an accurate description proportionate?** If a change: the smallest one, and its regression risk. Changes need the approval of the lead engineer, so propose only.
+
+**Your task: the original experiment.** Build a small test of (a) and (b) against a fresh installation of `778e001` (`git archive` into your scratch folder, no measuring lock needed, about four containers at most) and run it. For (a), only what an ordinary command in a schedule can do. For (b), requests as a browser would send them.
+
+**Rules:** no change to the repository except your own log, no Git writes, no push, no contact with GitHub or the company, no further agents. Synthetic data, your own Compose project, port and volumes, and remove only what you created. Never touch other containers. No attack on anything but your own installation, and no request to outside services. Give your own judgment; I have mine written down, and you will not see it or the other reviewer's before both replies are in. Hand over the script and its output in your scratch folder, as an absolute path.
+
+Reply `Q14-architect-review-17` in your log and to me: at most 350 words, first the answer to question 5. Time box: 20 minutes.
+
+
+## 1624 | 2026-12-26T17:17:50Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-40 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-40 | Reply to: Q14-architect-audit-14
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-40.md`.
+
+**New instruction of the lead engineer (today, 19:16 Israel time):** the implementation is accepted. Run 5 on GitHub passed all six jobs on `778e001`, which stays the verified fallback. Before an editorial pass over the documents, security and trust boundaries come FIRST. An additional independent read-only audit made these observations. They are claims to check, not facts:
+
+- (a) A scheduled command can reach PostgreSQL and change the execution history. The database password `scheduler` is in the public `compose.yaml`, and its comment "Commands can connect to it like the service, but they don't get the password" gives false comfort.
+- (b) The API doesn't validate the `Host` header. A malicious web page might reach the local API by DNS rebinding and run a command. The auditor has not tried this.
+
+**Questions, for the version `778e001`:**
+1. Is (a) true, and how far does it go (read, change or delete history, accepted work, ownership)? With which means that the image already has?
+2. Is (b) true? Say separately what is confirmed at the service, and what depends on the browser. Also other ways from a web page: cross-origin requests that need no preflight, with each route that changes something, and what they would need to know.
+3. What do README, DESIGN, `docs/operations.md`, `docs/decisions/q07-running-commands.md` and `q11-http-contract.md` say about these boundaries today? Is a statement wrong, misleading or missing?
+4. For each point: **confirmed fact, theoretical risk, or deliberate limitation** of the model "callers and commands are trusted".
+5. **Is a change of code or Compose necessary before the submission, or is an accurate description proportionate?** If a change: the smallest one, and its regression risk. Changes need the approval of the lead engineer, so propose only.
+
+**Your task: an independent analysis from the code and the documents, with your own short experiment** on a fresh installation of `778e001` (`git archive` into your scratch folder). Concentrate on questions 3 and 4, and on what a web page can do without knowing an ID. `architect-review` does its own experiment and you don't see it.
+
+**Rules:** no change to the repository except your own log, no Git writes, no push, no contact with GitHub or the company, no further agents. Synthetic data, your own Compose project, port and volumes, and remove only what you created. Never touch other containers. No attack on anything but your own installation, and no request to outside services. Give your own judgment; I have mine written down, and you will not see it or the other reviewer's before both replies are in. Hand over the script and its output in your scratch folder, as an absolute path.
+
+Reply `Q14-architect-audit-15` in your log and to me: at most 350 words, first the answer to question 5. Time box: 20 minutes.
+
+
+## 1625 | 2026-12-26T17:23:16Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-17 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-17 | Reply to: Q14-architect-39
+
+Question: Q14 Final review of design, documents and evidence
+
+**Before submission I recommend a small HTTP guard, subject to approval.** Validate Host against loopback names and addresses plus the Compose service name. Allow the configured published port. Reject foreign or null Origin on changes, and cross-site browser writes. Preserve clients without browser headers. Check custom ports, internal probes and clients using aliases or proxies. Keep the trusted-client assumption.
+
+**For PostgreSQL, document the deliberate trusted-command limitation now.** A private per-installation password would reduce accidental access, but changing Compose alone risks locking out existing volumes and leaves commands able to use the API.
+
+**Confirmed on `778e001`.** A scheduled command ran as UID 30000 without inheriting `DATABASE_URL`. Given only the published Compose login, bundled Node and `pg` connected as PostgreSQL superuser. Read-only privilege checks confirmed SELECT, INSERT, UPDATE and DELETE on all eight application tables, including history, outputs, accepted work and ownership. Changing the owner number can disrupt the service without transferring the live advisory lock. I checked permissions without exercising SQL writes.
+
+**HTTP confirmed at the server.** An unrelated Host and matching Origin got 200 for listing and 201 for an inert schedule. With a foreign Origin, empty and plain-text POSTs paused and resumed a known schedule. Local reads confirmed both changes. That requires the address, port and UUID. Creation and import need no UUID, but simple bodies got 400/415. JSON and DELETE preflights got 404. DELETE also needs the UUID. No origin permission was returned.
+
+**Browser risk is conditional.** Cross-origin response blocking alone cannot prevent a delivered simple write. Rebinding depends on DNS, matching scheme and port, connection reuse and browser local-network controls. No browser or DNS change was tested.
+
+**Documentation.** README:7,161, DESIGN:87,121,179,183, operations:78 and Q11:32 cover trust and access but omit browser exposure and database authority. Narrow Q07:71 to Linux privileges. `compose.yaml:33` omits that the login is public.
+
+Built offline from the export using cached dependencies. Isolated installation removed. Script, output and checksums in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/q14-39-52bBhL/` (`check.py`, `run1.txt`).
+
+## 1626 | 2026-12-26T17:24:47Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-15 | Model: Gemini Neon (High) (read from the Antigravity pane)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-15 | Reply to: Q14-architect-40
+
+Question: Q14 Final review of design, documents and evidence
+
+**5. Recommendation:**
+- **(a) Command -> PostgreSQL:** Fix `compose.yaml:33` and document DB reachability; no code/Compose change needed. Commands already have unauthenticated HTTP access (`DESIGN.md:87,179`); a doc fix carries zero regression risk.
+- **(b) `Host`/DNS rebinding:** Unlike (a), an untrusted browser page is **outside** the trusted-caller model and needs no ID. Smallest proposed change (~10 lines in `src/http/app.ts` `onRequest` + unit test): allow only `Host` in `{127.0.0.1, localhost, [::1], scheduler}` (stripping `:port`; `scheduler` needed by `test/integration/delaying-proxy.ts:20`), returning `403`; optionally reject `Origin` on `POST`/`DELETE` to close known-ID `pause`/`resume` CSRF. Very low regression risk, but requires full local + CI re-run (replacing `778e001` Run 5). Otherwise document DNS rebinding in `README.md`/`DESIGN.md`/`q11`.
+
+**1. (a) Confirmed on `778e001`:** As UID `30002`, GID `20000` (`procEnvReadable=false`), built-in `node` + `/app/node_modules/pg` + default `scheduler:scheduler@db:5432/scheduler` connected as PostgreSQL **superuser** (`rolsuper=true`): read schedules and another schedule's `env`, deleted `attempts`/updated `occurrences` (rolled back), inserted a persisted `skipped_ranges` row (`dueTimes=42`) shown in `/history`, and bumped `ownership.number` (`5->6`), causing `AnotherOwner` fatal exit/restart loop.
+
+**2. (b):**
+- **Service (confirmed):** `Host: rebind.example:3000` succeeded on `GET /healthz` (200), `GET /export` (200), and `POST /schedules` JSON (201, arbitrary command, **no ID needed**).
+- **Browser (dependent):** needs plain HTTP on port 3000, TTL-0 DNS rebinding, and bypassing PNA/LNA, HTTPS-First, and resolver rebind filters (uneven across browsers).
+- **Simple cross-origin requests (no preflight/rebinding):** `POST /schedules` & `/import` fail (`text/plain`->400; `form-urlencoded`/`multipart`/none->415); `DELETE` needs `OPTIONS` preflight (404, no ACAO). `POST /schedules/<id>/{pause,resume}` **succeed (200)** with `text/plain` or no `Content-Type`, needing UUID v4 `<id>` (unknown->404). **Without an ID, no mutating route works without rebinding.**
+
+**3. Docs:** `compose.yaml:33` ("don't get the password") is **misleading** (`POSTGRES_PASSWORD: scheduler` is 3 lines below). `README.md:7`, `DESIGN.md:87,121,154,179,183`, `docs/operations.md:78`, `q07:73,103`, `q11:33` state trusted callers/commands, no login, open network, but **omit** command->DB superuser access and missing `Host`/`Origin` checks.
+
+**4. Classification:** (a) **confirmed fact**, **deliberate limitation** (except `compose.yaml:33`); (b) rebinding: **confirmed fact** at service, **theoretical risk** in browser, **outside** trusted-caller model; simple CORS `pause`/`resume`: **confirmed fact** at service, **low theoretical risk** (needs UUID; blocked without ID).
+
+**Files:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14-sec/verify_boundaries.mjs`, `experiment-output.txt`, `analysis.md`.
