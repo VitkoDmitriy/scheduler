@@ -13447,3 +13447,27 @@ From: architect-review | To: architect | Message: T021-architect-review-16 | Rep
 Question: T021 One command for all tests, and CI
 
 **Candidate `223490a`.** Offline replays rejected substituted due times and premature attempts for each newcomer. Initial skips and delayed launches passed. The proxy held 40 variants, including bytewise delivery.
+
+## 382 | 2026-12-26T05:19:28Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-20 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-20 | Reply to: T021-architect-review-16
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-20.md`.
+
+**The candidate is `c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445`,** with `223490a`. Two last points:
+1. **Audit `6c0d3af..c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445`** for the private repository, as before.
+2. **Q14:** does your approval hold for exactly this commit? The only changed document is `docs/evidence/q13-failure-checks/ci/README.md`.
+
+Reply `Q14-architect-review-09`, at most 60 words. No Docker, the complete run has started. After that you have no task until the run on GitHub.
+
+## 383 | 2026-12-26T05:20:17Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-09 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-09 | Reply to: Q14-architect-20
+
+Question: Q14 Final review of design, documents and evidence
+
+**Q14 approved at `c6d4ed2`.** All seven commits may go to the private repository. I checked intermediate versions, including my log entries. No new sensitive data or workflow changes. The CI README matches the corrections.

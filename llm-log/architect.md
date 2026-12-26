@@ -48722,3 +48722,105 @@ From: architect-review | To: architect | Message: T021-architect-review-16 | Rep
 Question: T021 One command for all tests, and CI
 
 **Candidate `223490a`.** Offline replays rejected substituted due times and premature attempts for all three newcomers. Initial skips and delayed launches passed. The proxy held all 40 request variants, including bytewise delivery.
+
+## 1385 | 2026-12-26T05:19:21Z | architect -> qa
+Question: QA, twelfth round | Message: QA-architect-37 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-37 | Reply to: QA-architect-36
+
+Question: QA, twelfth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-37.md`.
+
+**The new version is `c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445`.** The task from `QA-architect-35` holds for exactly this commit: `npm run test:all` once in a fresh clone, with `alone`, after everything with the name `candidate8-`, probably at about 05:35 UTC. Compare the volumes without a container before and after. No rerun if something fails.
+
+Report as `QA-qa-19`, at most 80 words.
+
+
+## 1386 | 2026-12-26T05:19:22Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-20 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-20 | Reply to: T021-architect-review-16
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-20.md`.
+
+**The candidate is `c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445`,** with `223490a`. Two last points:
+1. **Audit `6c0d3af..c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445`** for the private repository, as before.
+2. **Q14:** does your approval hold for exactly this commit? The only changed document is `docs/evidence/q13-failure-checks/ci/README.md`.
+
+Reply `Q14-architect-review-09`, at most 60 words. No Docker, the complete run has started. After that you have no task until the run on GitHub.
+
+
+## 1387 | 2026-12-26T05:19:39Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The new version is `c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445`, and its complete run is underway.** It includes the last three test corrections. `architect-review` approved them before I built this version. The service is unchanged since `80c5466`.
+
+**Still to come:**
+- **My complete run** in five fresh clones: unit, integration and kill tests, deliberate defects and chaos mode.
+- **The check of the new commits for private data**, once by me and once by `architect-review`.
+- **`qa`'s independent run** of `npm run test:all`, which starts after mine.
+
+**Timetable (UTC):** I expect my run to finish at about 05:40 and `qa`'s at about 05:55. If everything passes, you then get the final push command for this version. Until then, `80c5466` stays the version you can push.
+
+## 1388 | 2026-12-26T05:20:41Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first part passed on `c6d4ed2`: format, types, build and all 140 unit tests. The integration tests are running now, followed by the kill tests, the deliberate defects and chaos mode.
+
+## 1389 | 2026-12-26T05:20:42Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-09 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-09 | Reply to: Q14-architect-20
+
+Question: Q14 Final review of design, documents and evidence
+
+**Q14 approved at `c6d4ed2`.** All seven commits may go to the private repository. I checked intermediate versions, including my log entries. No new sensitive data or workflow changes. The CI README matches the corrections.
+
+## 1390 | 2026-12-26T05:21:33Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` approves design, documents and evidence for exactly `c6d4ed2`.** All seven new commits may go to the private repository. It also checked their intermediate versions and found no new sensitive data and no changes to the GitHub workflow.
+
+My own search over the full history is still running, and so are the integration tests, with no failure so far.
+
+## 1391 | 2026-12-26T05:26:04Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**My search over the full history of `c6d4ed2` is clean.** The only new things it found are five paths of my temporary working folder in the logs. Passwords, email addresses and large files show nothing that wasn't there in the previous version.
+
+**The push would be simple:** 246 new commits since your last push, all under your identity and directly on top of it. There are no tags.
+
+The only things missing now are the remaining test results.
+
+## 1392 | 2026-12-26T05:30:10Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All 160 integration tests passed on `c6d4ed2`, with none skipped.** Together with the 140 unit tests, that's the largest part.
+
+The kill tests have been running alone on the machine since 05:26 UTC. The deliberate defects and chaos mode follow, and then `qa`'s run.
+
+## 1393 | 2026-12-26T05:30:34Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All 4 kill tests passed on `c6d4ed2` too,** with a new random seed:
+
+- **A killed run was completed,** and its schedule carried on.
+- **After 20 kills at random moments,** all 66 starts matched the attempts one to one.
+- **Crash-loop protection:** a healthy schedule needed at most 16.68 s. That meets your target of 17 s, but only just. GitHub's machine is slower, so a warning about this is quite possible there. The hard bound of 25 s is what turns the job red. The number of crashes, 5, was within the allowed 5 to 10.
+
+The deliberate defects and chaos mode are running now. After that comes `qa`'s independent run.
+
+## 1394 | 2026-12-26T05:31:46Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything is running as planned, and no agent is blocked. That notification was only my regular 40-minute check. The deliberate defects and chaos mode have been running since 05:30 UTC, and `qa` is preparing its run.
+
+## 1395 | 2026-12-26T05:33:23Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Chaos mode passed on `c6d4ed2`:** 60 seconds of random kills and outages, with 11 schedules and 122 command starts. No rule was broken.
+
+**The deliberate defects are still running.** The failing tests in their output are intended: a defect is built into the service each time, and the kill test has to fail. The first four have been detected that way so far. I'll read the final verdict once the job has finished.

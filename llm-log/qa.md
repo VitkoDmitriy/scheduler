@@ -2235,3 +2235,26 @@ Question: - | Message: - | Model: GPT-6
 
 I stopped the queue watcher. I haven’t cloned or tested `6c0d3af`. I’ll wait for the replacement hash.
 
+## 268 | Sat Dec 26 05:19:31 UTC 2026 | architect -> qa
+Question: QA, twelfth round | Message: QA-architect-37 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-37 | Reply to: QA-architect-36
+
+Question: QA, twelfth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-37.md`.
+
+**The new version is `c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445`.** The task from `QA-architect-35` holds for exactly this commit: `npm run test:all` once in a fresh clone, with `alone`, after everything with the name `candidate8-`, probably at about 05:35 UTC. Compare the volumes without a container before and after. No rerun if something fails.
+
+Report as `QA-qa-19`, at most 80 words.
+
+## 269 | Sat Dec 26 05:19:32 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the replacement hash and wait for `candidate8-` to clear. I’ll capture the unattached volume lists inside the same exclusive queue slot as the single test run.
+
+## 270 | Sat Dec 26 05:28:58 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The `candidate8-` integration job has cleared. Three jobs remain. The volume check is ready to compare exact IDs, so it will catch replacements even if the count stays the same.
+
