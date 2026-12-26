@@ -11996,3 +11996,38 @@ Only tests: `cron`, `isolation`, `pause`, `delete`. Same mistake as in `output`:
 | `pause` and `delete`, answer held back for 2.5 s | requires exactly two occurrences, the second one `start_not_confirmed`, and asks only the service. Before, a command of Docker had to fit into the 2.5 s |
 
 Tests: complete suite 160 of 160, none skipped, 383 s with four files at once, on the state after the second commit (tree `466b02e`, 08:20:33 to 08:26:56). This commit alone: format, types, 140 unit tests; not run by itself with containers.
+
+## 1020 | 2026-12-26T08:33:56Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-30 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-30 | Reply to: -
+
+T021 Longer list, second cause: commands of Docker had to fit into a fixed time. Answer to Q13-architect-14
+Commit: 1ecf094ae03b056c2a5482d22e0452ca831b0971
+Only tests and their helper `compose-project.ts` (`prepareSql`, built like `prepareSign`). Nothing in `src`.
+
+**With every command of Docker 3 s late, the same 13 files:** old tests 18 of 95 failed, my first version 4 of 95. After I corrected these four, the five files changed for it: 47 of 47. The other eight files had no failure with the delay and were not repeated with it.
+**Without the delay:** complete suite 160 of 160, none skipped, 383 s with four files at once, on the state after the second commit (tree `466b02e`, 08:20:33 to 08:26:56). Format, types, 140 unit tests.
+
+**Comparison with `windows.md`:** both lists name the same places.
+
+| Corrected | How |
+|---|---|
+| ownership: outage, second service, lost lock | commands end by a sign, signs and the end of the lock's loss are prepared, reads after the window. In the outage the time limit is now 8 s, and that the commands had not ended before the outage is checked |
+| runs, first `gaps` and second `gaps` | end by a sign; first due time after 8 s instead of 4 s. The duration in `runs` is compared with what the command noted, not with 2 s |
+| time-limit | the replaced shell is there before the schedule and finds user and process itself; the last test has 12 s instead of 8 s, and its bound moves with it (14.5 s instead of 10.5 s) |
+| launch, delete | process limit set before the schedule is created |
+| isolation, metrics | the command ends when processes become short, or by a sign; kill prepared |
+| pause (lock), retries (first kill), compose-restart, stop, cron (restarts) | transaction held by the test, prepared kill, no command of Docker in the window, log followed, files read in parallel |
+
+| Left as it is | Why it can't really fail on GitHub (about 3.5 s for each command there) |
+|---|---|
+| pause 193–204 | one command within 11 s |
+| output 245–266 | one command within 10 s, took 2.4 s on GitHub |
+| retries 168–175, stop 288–291 | one command within 10 s and 8 s |
+| request-keys 106–113, late-commit 121–132 | at most two commands within 10 s. The tightest of these places |
+| stop 240–249, crash-loop 135–165 | corrected before; kills are prepared |
+
+**Deliberate defects, each noticed by the corrected tests:** pause doesn't wait for the launch; reason of a failed launch lost; blocked clean-up not shown; every end counted as time limit; changes accepted without the lock; command launched twice; result not saved after an outage (neither waits for the lock nor tries again).
+
+**Finding, a gap in the tests, not in the product:** if a result whose saving really fails is **not tried again** (one deliberate line in `#saveUntilItWorks`), all 160 tests still pass, the old versions of the two outage tests as well. In an outage the service also waits for its lock before it saves, so there no save fails. The product does try again. I have changed nothing for it; proof and proposal follow in T021-developer-31.
