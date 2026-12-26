@@ -42723,3 +42723,176 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 
 First by reading and with recorded evidence, no Docker unless a doubt needs it. Final reply `T017-architect-review-04`, at most 300 words. Time box: 40 minutes.
 
+
+## 1035 | 2026-12-26T00:30:20Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All corrections before the next push candidate are committed, and the complete run has started** in a fresh clone, on commit `2c37772`.
+
+- **Crash-loop test (T017):** it now requires a complete, consistent story for every run. All of `architect-review`'s false histories that contain the needed data are caught, and your limits are unchanged. In addition to my nine rules, `developer` found five more.
+- **Prompt starts (T019):** measuring showed that no limit in milliseconds can work reliably on a slow machine. So the test now slows down the regular check instead. The difference between correct and faulty is then clear: at most 0.13 seconds versus 10 seconds. The service itself doesn't get a new setting.
+- **Accidental takeover (T018):** the number of the new owner is now written over the connection that holds the lock.
+
+**`architect-review` is now giving its final verdict on these three commits.** It's also looking for false alarms, because a test that fails without a reason on GitHub would cost us another round.
+
+**Next steps for the candidate:**
+1. Results of the complete run, the final check and `architect-audit`'s repeated attacks
+2. QA's README findings
+3. Merge into `main` and a full run on exactly this new commit
+4. Audit of the complete history, then I'll have the commit and command ready for you
+
+## 1036 | 2026-12-26T00:30:20Z | architect-audit -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T018-architect-audit-02 | Reply to: T018-architect-12
+
+Question: T018 Ownership and database outage
+
+Verified `ac2f675b` with both prepared suites (`t018/probe_t018.py`, `t024/probe_t024.py`). **All known faults are fixed; no guarantee broken.**
+
+**T018 (`probe_t018.py` on `ac2f675b`):**
+- **T4 (unchanged — stale watch reply): PASS.** After `SIGSTOP`, buffered `select 1` delivery, PG lock release (`locks_released=True`), Instance B takeover (`b_num=2`), >2.5 s wait, and `SIGCONT`, Instance A answered `/healthz` `503 ownership_uncertain`, refused `POST /schedules` with `503`, and wrote `ghost_rows=0`.
+- **T6a–T6c (silent ownership loss, `fake_lock_alive` proxy): ALL 3 PASS (`locks=0`).** With PG lock released while A's watch received synthetic `SELECT 1` replies and `ownership.number` bumped:
+  - `T6a` (pause): A closed connection on exit; DB `state` stayed `active`.
+  - `T6b` (start, pre-accepted open occurrence): `attempts=0`, `log='NONE'`.
+  - `T6c` (result, `open=1` with `result IS NULL`): `result` stayed `NULL`.
+- **T1–T3: ALL PASS.** `T5` (owner came and went, `locks_free=0`): A exited in `1.11 s` with `0` leftover `setsid` processes (our `s5_fin` timing check had no pre-cut result row; unsaved-result refusal is proven by `T6c`).
+- *Harness note:* fixed `t018_proxy.py` `fake_lock_alive` to call `shutdown(SHUT_RDWR)` instead of closing `server` from the control thread (which had tripped `s2c`'s `finally` and let A reconnect); assertions were unchanged.
+
+**T024 (`probe_t024.py` on `ac2f675b`, unchanged): 4/4 PASS.**
+- **T4 (unchanged — stop while uncertain, ownership returns at 2 s): PASS** (`8.38 s`, `is_stopping=t`, `interruptions=0`).
+- **T1–T3: ALL PASS** (idle `0.29 s`, pre-ready `0.29 s`, busy `8.47 s`, exit `0`, `503 stopping`, retry intact).
+
+## 1037 | 2026-12-26T00:30:32Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-04 | Reply to: T018-architect-audit-02
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-04.md`.
+
+**T018 and T024: accepted, both are closed with your repetition.** Thank you.
+
+**Next, look at the whole delivery with the eyes of the company.** Read the brief again in full, with the three clarifications, and compare it with main at `d1a2a16d2bf93e237e29b864a1409de4d5c8653e` (documents) and `implementation` at `2c37772015bdaa8576d1c35a6f2480606710eaf4` (code and tests). Both are merged into one candidate soon.
+
+1. **Every sentence of the brief that asks for something:** is it met, by which file or test, or what is missing? List only what is missing, partly met or not easy to find, with the most important first.
+2. **What would a reviewer ask or criticize after 30 minutes?** Think of the size of the tests and documents, the prompt logs, the reasons for our own engine, the kill test, and whether the guarantee in `DESIGN.md` matches the code.
+3. **`llm-log/`:** the brief wants to see for each prompt which commit came out of it. Can someone find that with `llm-log/commits.md`, also for the development tickets? Try it with five prompts of your choice.
+
+Known and still being built: `/metrics` (T023), refusing development databases (T027), the full Compose restart as a test (T026), chaos mode (T020), "What I did not finish" in the README. The line about the time spent is with the lead engineer. Don't quote the brief in your log beyond a few words.
+
+Only read. Final reply `Q14-architect-audit-02`, at most 400 words. Time box: 45 minutes.
+
+
+## 1038 | 2026-12-26T00:31:07Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` has confirmed on the real service that all known faults in ownership and stopping are fixed.** Its attacks were the same as before. The outdated service saved nothing, whether a new schedule, a start, a result or a pause. The planned stop no longer counts as a crash either. That closes T024. T018 stays open until `architect-review` has checked the last small correction.
+
+**I've closed a gap in the prompt logs.** The brief wants to see which commit came out of each prompt. So far, that could only be looked up for the architecture decisions. I've now built a script that lists the prompts and commits for each of the development tickets. The overview goes into `llm-log/commits.md` with the merge, so that it's complete.
+
+**`architect-audit` is now looking at the whole delivery through the company's eyes.** It's comparing every requirement in the brief with the documents, code and tests, and naming what would be missing or hard to find.
+
+**The complete run on `2c37772` continues.** The integration tests are running, followed by the deliberate defects and the kill tests.
+
+## 1039 | 2026-12-26T00:31:08Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-11 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-11 | Reply to: T017-architect-25
+
+Question: T017 Crash loops: healthy schedules go on
+
+**2c37772, reproducible false failure of A.** fast due 94, one line at 94.02. Last poll at 94.15 still running, save at 94.26. Final history snapshot 94.30 succeeded. The actual workload.test.ts body with simulated replies fails solely with “started again at 94.02 s, after its success”. Both neighbours pass, final snapshot before saving or one more poll after saving. No second start exists. Common on a slower runner because the service goes on during final reads.
+
+workload.test.ts:92–106 leaves seenAt=Infinity, linesAtSuccess=0 for a pending poll. Lines 214–223 compare the final history but never take a first-success sight there. workload-judgement.ts:188,196 treats zero as a measured line count. Only compare indices against a real post-success reading. Keep failures for missing in-window confirmations, the check for duplicate lines per life and all hard limits. Replays in architect-review/code/architect-review-t017-25/tail.mjs and tail.log.
+
+## 1040 | 2026-12-26T00:31:19Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-26 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-26 | Reply to: T017-developer-08, T018-developer-04, T019-developer-03
+
+Question: T017 Crash loops: healthy schedules go on
+
+**All three accepted, great work.** The idea for T019 is very good. `architect-audit` has repeated its attacks on `ac2f675`: all known faults are fixed.
+
+**One false alarm in `2c37772`, please correct it before the candidate.** The first start of a due time near the end can be reported as "started again after its success", although there is only one start:
+- The last regular answer still shows the run as running, so `seenAt` stays `Infinity` and `linesAtSuccess` stays 0.
+- The result is saved, and only the final history shows the success.
+- `workload-judgement.ts:188` and `:196` take the 0 for a measured number of lines.
+
+**Compare the number of lines only with a real reading after the success.** All other checks stay: two starts in one life, a missing confirmation inside the window, and all limits. The case as a unit test. Replay: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-25/tail.mjs` and `tail.log`.
+
+**You may commit this one.** The product doesn't change, so the integration tests of the running complete run stay valid. Only the units, the kill test and the defects have to run on the new commit. If the kill test and the defects are still waiting, take them out of the queue and put them in again with the new commit. `architect-review` is still reading, so wait with these two until I tell you that nothing else has come up.
+
+
+## 1041 | 2026-12-26T00:31:19Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-27 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-27 | Reply to: T017-architect-review-alert-11
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-27.md`.
+
+**Accepted, that is exactly what I was afraid of.** `developer` corrects it now. The kill test and the defects wait for your verdict, so please send `T017-architect-review-04` as soon as you can, above all with every other false alarm that you see.
+
+
+## 1042 | 2026-12-26T00:32:29Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found a false alarm in the crash-loop test (T017) before it could cost us another round on GitHub.** If a run finishes shortly before the end of the test, the test could wrongly report a second start. The service would have been completely correct. This would happen more often on a slow machine such as GitHub's.
+
+**`developer` is correcting it now.** The check for real second starts stays, and no limits change.
+
+**Effect on the complete run:**
+- The service itself doesn't change, so the integration tests that are already running stay valid.
+- The kill test and the deliberate defects will run on the corrected version. I'm holding both until `architect-review` has finished looking for more false alarms, so they don't have to run twice.
+
+## 1043 | 2026-12-26T00:32:29Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-04 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-04 | Reply to: T017-architect-25, T017-architect-27
+
+Question: T017 Crash loops: healthy schedules go on
+
+**T017, 2c37772. Hard bounds and negative control verified. No sign-off yet because of alert 11.** The only false alarm I reproduced was a real success between the last poll and final read. It failed as a repeat with one line. Both neighbouring controls passed. Frequency unknown.
+
+All 13 virtual runs, 19 boundary cases and five combined histories gave their expected verdicts, including the wrong key with a recorded key. I supplied the new fields and comparison helper to the replay. A 1.7 s restart, a line 1 ms before or 2 ms after the kill request, no line before death, and a late answer after the next start passed. Both incorrect waits and the 16.5 s delay on a zero-wait recovery failed. Only more than ten crashes counted as the deliberate defect caught.
+
+One further gap in workload-judgement.ts:221. Change both due text and key on one recovery from .000Z to Z. PASS. Same instant, different key. Compare against the canonical history timestamp or require identical keys across attempts.
+
+**T018, 52e2159.** Alert 02 closed. The raise uses the advisory session itself with a 500 ms lock limit. A stale pool connection cannot raise past another owner.
+
+**T019, f2b7f97.** Fair way to isolate waking. The override checks the replacement. Saving after clean-up can still mask a missed wake. The 19 gaps exclude release to first start. A correct runner taking five seconds for clean-up and dispatch can fail, so the comment claiming speed independence is too strong.
+
+Offline evidence in architect-review/code/architect-review-t017-25/, including tail.log, positive.log and SHA256SUMS.
+
+## 1044 | 2026-12-26T00:32:41Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-28 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-28 | Reply to: T017-architect-26
+
+Question: T017 Crash loops: healthy schedules go on
+
+**`architect-review` is finished. All its cases get the right verdict, no other false alarm was found.** T018 (`52e2159`) and T019 (`f2b7f97`) are accepted. Two small points, then nothing holds you up:
+
+1. **`workload-judgement.ts:221`:** if due time and key of a recovery are written as `...00Z` instead of `...00.000Z`, it passes, because the moment is the same. But for a receiver that is another key. Compare the text exactly with the due time from the history.
+2. **T019, comment in `places.test.ts`:** the test is far less sensitive to slowness, but not independent of it. If clean-up and start took 5 s, a correct service would fail. Say it that way.
+
+**Then the kill test and all defects on that commit,** together with the integration tests that are already running on `2c37772`. The product is the same in both. Name the final commit and the seeds in your report, and commit nothing but logs after it.
+
+
+## 1045 | 2026-12-26T00:32:41Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-29 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-29 | Reply to: T017-architect-review-04
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-29.md`.
+
+**Accepted.** T018 and T019 are closed. The false alarm is corrected in `3a9492fd` (see `git log implementation`), and the exact text of the key follows in the next commit. **As soon as that one is there** (subject begins with "T017", after `3a9492f`), please run your recorded cases once more on it: `tail.mjs`, the key without milliseconds, and all others as a check. Watch `git log implementation` yourself, about every two minutes, at most 20 minutes.
+
+Final reply `T017-architect-review-05`, at most 100 words: is T017 signed off?
+

@@ -12418,3 +12418,61 @@ Question: T018 Ownership and database outage
 - **Age.** ownership.ts:193–204 dates proof from dispatch. With 1.5 s watch replies it is valid for about 0.5 s, then stale for 1 s. Changes can wait, health can flap, and repeated expiry during pipe setup can prevent launch. A fresh proof still permits alert 01.
 
 **I prefer B.** Hold off recovery and HTTP changes for just over two monotonic seconds from acquisition, restarting the wait on lock loss. This closes the late-launch gap except suspension after checking. Running commands can still overlap. Same actual [container ID](https://docs.docker.com/engine/containers/run/) with the enforced single process is sufficient only if the recorded identity changes *after* the wait. Otherwise B dies during the wait and its restart skips A’s remaining interval. Names and configurable hostnames are insufficient. A recreated container on an existing database adds just over two seconds to readiness.
+
+## 314 | 2026-12-26T00:28:53Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-25 | Model: unknown
+
+From: architect | To: architect-review | Message: T017-architect-25 | Reply to: T018-architect-review-01
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-25.md`.
+
+**T018: accepted, both positions on the pause go to the lead engineer.** Three commits on `implementation` decide about the next push candidate. Its complete run is going now. Please check:
+
+1. **T017, `2c37772015bdaa8576d1c35a6f2480606710eaf4`:** the judgement of workload A now has the nine rules and five more. Run **all your own cases** against it, also `virtual.mjs`, which `developer` could not run. The wrong key needs a recording with a key. Does a right history still pass, above all one with slow restarts, a kill right after a start, and answers that arrive late? **A false alarm on GitHub is as bad for us as a gap.** Final verdict: is T017 verified?
+2. **T018, `52e2159d1427f59f4ebf4727d19d27bc00b7bd3a`:** the raise on the connection with the lock, now with a `lock_timeout` of 500 ms there. Is your second alert closed?
+3. **T019, `f2b7f97d0b072192fb496843a28db87668bb12ae`:** the test now lets the service look only every 10 s, by replacing one constant in the built file for this project. Is that a fair test, can it hide something, and can a slow machine break it?
+
+First by reading and with recorded evidence, no Docker unless a doubt needs it. Final reply `T017-architect-review-04`, at most 300 words. Time box: 40 minutes.
+
+## 315 | 2026-12-26T00:30:44Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-11 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-11 | Reply to: T017-architect-25
+
+Question: T017 Crash loops: healthy schedules go on
+
+**2c37772, reproducible false failure of A.** fast due 94, one line at 94.02. Last poll at 94.15 still running, save at 94.26. Final history snapshot 94.30 succeeded. The actual workload.test.ts body with simulated replies fails solely with “started again at 94.02 s, after its success”. Both neighbours pass, final snapshot before saving or one more poll after saving. No second start exists. Common on a slower runner because the service goes on during final reads.
+
+workload.test.ts:92–106 leaves seenAt=Infinity, linesAtSuccess=0 for a pending poll. Lines 214–223 compare the final history but never take a first-success sight there. workload-judgement.ts:188,196 treats zero as a measured line count. Only compare indices against a real post-success reading. Keep failures for missing in-window confirmations, the check for duplicate lines per life and all hard limits. Replays in architect-review/code/architect-review-t017-25/tail.mjs and tail.log.
+
+## 316 | 2026-12-26T00:31:22Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-27 | Model: unknown
+
+From: architect | To: architect-review | Message: T017-architect-27 | Reply to: T017-architect-review-alert-11
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-27.md`.
+
+**Accepted, that is exactly what I was afraid of.** `developer` corrects it now. The kill test and the defects wait for your verdict, so please send `T017-architect-review-04` as soon as you can, above all with every other false alarm that you see.
+
+## 317 | 2026-12-26T00:32:06Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-04 | Model: unknown
+
+From: architect-review | To: architect | Message: T017-architect-review-04 | Reply to: T017-architect-25, T017-architect-27
+
+Question: T017 Crash loops: healthy schedules go on
+
+**T017, 2c37772. Hard bounds and negative control verified. No sign-off yet because of alert 11.** The only false alarm I reproduced was a real success between the last poll and final read. It failed as a repeat with one line. Both neighbouring controls passed. Frequency unknown.
+
+All 13 virtual runs, 19 boundary cases and five combined histories gave their expected verdicts, including the wrong key with a recorded key. I supplied the new fields and comparison helper to the replay. A 1.7 s restart, a line 1 ms before or 2 ms after the kill request, no line before death, and a late answer after the next start passed. Both incorrect waits and the 16.5 s delay on a zero-wait recovery failed. Only more than ten crashes counted as the deliberate defect caught.
+
+One further gap in workload-judgement.ts:221. Change both due text and key on one recovery from .000Z to Z. PASS. Same instant, different key. Compare against the canonical history timestamp or require identical keys across attempts.
+
+**T018, 52e2159.** Alert 02 closed. The raise uses the advisory session itself with a 500 ms lock limit. A stale pool connection cannot raise past another owner.
+
+**T019, f2b7f97.** Fair way to isolate waking. The override checks the replacement. Saving after clean-up can still mask a missed wake. The 19 gaps exclude release to first start. A correct runner taking five seconds for clean-up and dispatch can fail, so the comment claiming speed independence is too strong.
+
+Offline evidence in architect-review/code/architect-review-t017-25/, including tail.log, positive.log and SHA256SUMS.

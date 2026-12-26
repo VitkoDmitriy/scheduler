@@ -10516,3 +10516,46 @@ Please run your prepared programs on exactly this commit: **T018 with T4 and T6a
 How it works now, so that you can judge the results: an answer proves the ownership only for 2 s from the moment its question was sent. Every transaction that changes something first reads the number of the owner with a lock (`for share`). If the number isn't its own, it saves nothing and the service ends.
 
 All runs `shared`. Something that breaks a guarantee: at once. Final reply `T018-architect-audit-02`, at most 250 words. Time box: 45 minutes.
+
+## 187 | 2026-12-26T00:29:53Z | architect-audit -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-audit-02 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T018-architect-audit-02 | Reply to: T018-architect-12
+
+Question: T018 Ownership and database outage
+
+Verified `ac2f675b` with both prepared suites (`t018/probe_t018.py`, `t024/probe_t024.py`). **All known faults are fixed; no guarantee broken.**
+
+**T018 (`probe_t018.py` on `ac2f675b`):**
+- **T4 (unchanged — stale watch reply): PASS.** After `SIGSTOP`, buffered `select 1` delivery, PG lock release (`locks_released=True`), Instance B takeover (`b_num=2`), >2.5 s wait, and `SIGCONT`, Instance A answered `/healthz` `503 ownership_uncertain`, refused `POST /schedules` with `503`, and wrote `ghost_rows=0`.
+- **T6a–T6c (silent ownership loss, `fake_lock_alive` proxy): ALL 3 PASS (`locks=0`).** With PG lock released while A's watch received synthetic `SELECT 1` replies and `ownership.number` bumped:
+  - `T6a` (pause): A closed connection on exit; DB `state` stayed `active`.
+  - `T6b` (start, pre-accepted open occurrence): `attempts=0`, `log='NONE'`.
+  - `T6c` (result, `open=1` with `result IS NULL`): `result` stayed `NULL`.
+- **T1–T3: ALL PASS.** `T5` (owner came and went, `locks_free=0`): A exited in `1.11 s` with `0` leftover `setsid` processes (our `s5_fin` timing check had no pre-cut result row; unsaved-result refusal is proven by `T6c`).
+- *Harness note:* fixed `t018_proxy.py` `fake_lock_alive` to call `shutdown(SHUT_RDWR)` instead of closing `server` from the control thread (which had tripped `s2c`'s `finally` and let A reconnect); assertions were unchanged.
+
+**T024 (`probe_t024.py` on `ac2f675b`, unchanged): 4/4 PASS.**
+- **T4 (unchanged — stop while uncertain, ownership returns at 2 s): PASS** (`8.38 s`, `is_stopping=t`, `interruptions=0`).
+- **T1–T3: ALL PASS** (idle `0.29 s`, pre-ready `0.29 s`, busy `8.47 s`, exit `0`, `503 stopping`, retry intact).
+
+## 188 | 2026-12-26T00:30:45Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-04 | Reply to: T018-architect-audit-02
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-04.md`.
+
+**T018 and T024: accepted, both are closed with your repetition.** Thank you.
+
+**Next, look at the whole delivery with the eyes of the company.** Read the brief again in full, with the three clarifications, and compare it with main at `d1a2a16d2bf93e237e29b864a1409de4d5c8653e` (documents) and `implementation` at `2c37772015bdaa8576d1c35a6f2480606710eaf4` (code and tests). Both are merged into one candidate soon.
+
+1. **Every sentence of the brief that asks for something:** is it met, by which file or test, or what is missing? List only what is missing, partly met or not easy to find, with the most important first.
+2. **What would a reviewer ask or criticize after 30 minutes?** Think of the size of the tests and documents, the prompt logs, the reasons for our own engine, the kill test, and whether the guarantee in `DESIGN.md` matches the code.
+3. **`llm-log/`:** the brief wants to see for each prompt which commit came out of it. Can someone find that with `llm-log/commits.md`, also for the development tickets? Try it with five prompts of your choice.
+
+Known and still being built: `/metrics` (T023), refusing development databases (T027), the full Compose restart as a test (T026), chaos mode (T020), "What I did not finish" in the README. The line about the time spent is with the lead engineer. Don't quote the brief in your log beyond a few words.
+
+Only read. Final reply `Q14-architect-audit-02`, at most 400 words. Time box: 45 minutes.
