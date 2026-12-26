@@ -13,6 +13,7 @@ import {
   judge,
   TARGET,
   WINDOW_S,
+  unseen,
   type AfterCrash,
   type Entry,
   type Recorded,
@@ -89,11 +90,7 @@ describe('healthy schedules next to one that comes with a crash each time', () =
       for (const { type, dueAt, state } of body.entries) {
         if (type !== 'occurrence') continue;
         const due = at(Date.parse(dueAt));
-        const sight = ofLedger?.get(due) ?? {
-          seenAt: Infinity,
-          missingAt: due,
-          linesAtSuccess: 0,
-        };
+        const sight = ofLedger?.get(due) ?? unseen(due);
         if (state !== 'succeeded') sight.missingAt = askedAt;
         else if (sight.seenAt === Infinity) {
           sight.seenAt = seenAt;

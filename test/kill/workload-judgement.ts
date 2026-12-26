@@ -31,10 +31,15 @@ export interface Sight {
   seenAt: number;
   /** When the last question was asked that was answered without it. It was saved later. */
   missingAt: number;
-  /** How many lines the ledger had when it was read after that first answer. */
+  /** How many lines the ledger had when it was read after that first answer. Infinity until then. */
   linesAtSuccess: number;
   /** When a later answer no longer fitted: no such occurrence any more, or another success. */
   changedAt?: number;
+}
+
+/** What is known before any answer has shown the success. */
+export function unseen(due: number): Sight {
+  return { seenAt: Infinity, missingAt: due, linesAtSuccess: Infinity };
 }
 
 /** A line that a command has written at its start. */
@@ -185,7 +190,7 @@ function judgeStories(
     if (state !== 'succeeded') continue;
 
     // Without a sight, it was due after the window, or that is a problem of its own there.
-    const { seenAt = Infinity, linesAtSuccess = Infinity } = sights.get(due) ?? {};
+    const { seenAt, linesAtSuccess } = sights.get(due) ?? unseen(due);
     const last = own.find(({ life }) => life === lives.at(-1));
     check(last !== undefined, `${what}: a success without a start of its own in the file`);
     const ran = seenAt - (last?.at ?? -Infinity);
@@ -249,8 +254,7 @@ function judgeHealthy(
     if (entry.type !== 'occurrence' || entry.due >= WINDOW_S) continue;
     const { due, state } = entry;
     check(state === 'succeeded', `${ledger}, due at ${due} s: ${state}`);
-    const nothing = { seenAt: Infinity, missingAt: due, linesAtSuccess: 0 };
-    const sight = sights.get(due) ?? nothing;
+    const sight = sights.get(due) ?? unseen(due);
     results.set(due, sight);
     const late = describeLate(sight, due, limit);
     check(!late, `${ledger}, due at ${due} s: ${late}`);

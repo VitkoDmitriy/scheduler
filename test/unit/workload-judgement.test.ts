@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   judge,
+  unseen,
   type AfterCrash,
   type Entry,
   type Evidence,
@@ -233,6 +234,25 @@ describe('the judgement of workload A', () => {
       }
     });
 
+    describe('a success that only the final history shows, after the last regular answer', () => {
+      const last = (...lines: number[]) =>
+        withRecord('fast', ({ entries, sights, starts }) => ({
+          entries: [...entries, succeeded(94, [94.01])],
+          sights: new Map([...sights, [94, { ...unseen(94), missingAt: 94.15 }]]),
+          starts: [...starts, ...lines.map((at) => line('fast', at, 94))],
+        }));
+
+      test('its only start is no repetition', () => {
+        assert.deepEqual(problemsOf({ change: last(94.02) }), []);
+      });
+
+      test('a second start is still found', () => {
+        assert.deepEqual(problemsOf({ change: last(94.02, 94.25) }), [
+          'fast, due at 94 s: 2 starts without a kill between them',
+        ]);
+      });
+    });
+
     test('a retry, although none is configured', () => {
       const problems = story('medium', 0, ({ attempts, starts, sight }) => {
         attempts.unshift({ state: 'failed', startedAt: 0.05 });
@@ -283,10 +303,7 @@ describe('the judgement of workload A', () => {
     test('accepted, and skipped after a kill', () => {
       const change = (given: Evidence) =>
         withRecord('medium', ({ sights }) => ({
-          sights: new Map([
-            ...sights,
-            [48, { seenAt: Infinity, missingAt: 48.1, linesAtSuccess: 0 }],
-          ]),
+          sights: new Map([...sights, [48, { ...unseen(48), missingAt: 48.1 }]]),
         }))(given);
       assert.deepEqual(problemsOf({ medium: { 48: undefined }, change }), [
         'medium, due at 48 s: accepted once, but gone at the end',
