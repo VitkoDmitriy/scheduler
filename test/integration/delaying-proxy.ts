@@ -1,12 +1,18 @@
+import { once } from 'node:events';
 import { connect, createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 // Stands for a slow network between service and database. It holds back three messages, once each:
 // the request for the lock of the first decision, the first result, and the answer to the COMMIT of
-// the second start. It also holds back what every request for a history with limit=77 reads.
+// the second start. After SIGUSR2, it holds back that first request until SIGHUP instead of for a
+// fixed time. It also holds back what every request for a history with limit=77 reads.
 const HOLD_MS = 2_500;
 /** The service asks for one more. A parameter arrives as text, after its length in four bytes. */
 const HELD_LIMIT = '\0\0\0\u000278';
+let lockHold = (): Promise<unknown> => sleep(HOLD_MS);
+process.once('SIGUSR2', () => {
+  lockHold = () => once(process, 'SIGHUP');
+});
 let decisions = 0;
 let starts = 0;
 let results = 0;
@@ -23,7 +29,7 @@ createServer((client) => {
       if (decisions === 1) {
         console.log(`lock held back ${Date.now()}`);
         requestsFrom = requestsFrom
-          .then(() => sleep(HOLD_MS))
+          .then(() => lockHold())
           .then(() => {
             console.log(`lock requested ${Date.now()}`);
           });
