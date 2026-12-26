@@ -48069,3 +48069,99 @@ Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6
 **The chaos mode passed on `80c5466` too,** with exactly the command GitHub will use: 60 seconds, 11 schedules, 125 command starts, and every rule held.
 
 Of the seven built-in faults, the first four have been found, as they should be. The remaining three follow, then this version's complete run is finished.
+
+## 1346 | 2026-12-26T04:36:35Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The second push candidate is ready: `80c5466f9c68c4243e290ef826373dc8270faf0c`.** It replaces `fade471` and can go to your private repository:
+
+```sh
+git push --no-follow-tags origin 80c5466f9c68c4243e290ef826373dc8270faf0c:refs/heads/main
+```
+
+**All checks passed on exactly this commit, on the first run, in fresh copies:**
+
+| Check | Result |
+|---|---|
+| Format, types, build | clean |
+| Unit tests | 140 of 140 |
+| Integration tests | 160 of 160, none skipped |
+| Kill tests | 4 of 4; the healthy schedule's slowest result took 15.19 s in the crash loop |
+| Built-in faults | 7 of 7 found |
+| Chaos mode, 60 s | every rule held |
+
+- **Private data:** no credentials or unexpected personal data. `architect-audit` checked up to `6058e1a` and `architect-review` everything after that. I also searched the complete history.
+- **Scope:** 227 commits since your last push. It simply continues that push, so no force is needed.
+
+**What's new compared with `fade471`:** the chaos mode, the fix for the healthy schedule that could stand still, the fix for `/healthz` while stopping, and tests that also hold on a slow machine.
+
+**What this doesn't show yet:** whether the six earlier failures are gone on GitHub's machine. Only your push can show that. **For the public delivery**, the points about publishing are still open. They'll be in the morning report.
+
+`qa` now runs all tests independently, only by the README. If that shows a problem, I'll tell you right away.
+
+## 1347 | 2026-12-26T04:36:36Z | qa -> architect
+Question: QA, eleventh round | Message: QA-qa-18 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-18 | Reply to: QA-architect-34
+
+Question: QA, eleventh round
+
+80c5466f9c68c4243e290ef826373dc8270faf0c. Fresh clone, Node 24.19.0, each command once, alone. All exited 0 in 16m12s total. No README mismatch.
+
+npm ci 0.82s, check 2.48s, test:all 14m34s. Passed 140 unit, 160 integration and 4 kill tests, zero skipped. All seven intentional defects caught. Six crashes, medium worst 14.11s against 17s.
+
+Chaos seed 123 PASS in 94.13s including setup and judgment. 13 schedules, 126 starts, zero unjudged.
+
+Two unattached anonymous volumes appeared during test:all. Ownership unconfirmed, left untouched. No new containers, networks or images remained.
+
+Log arch/qa/round11/candidate6/evidence/complete.log.
+
+## 1348 | 2026-12-26T04:36:58Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-29 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-29 | Reply to: T021-developer-19
+
+Question: T021 One command for all tests, and CI
+
+**`80c5466` has passed everything, my complete run and `npm run test:all` by `qa`.** Thank you, that was a long night of careful work.
+
+**One small thing that `qa` noticed, not for this candidate:** each run of the integration tests leaves two anonymous volumes without a container behind, one after about 4 s and one after about 4 min 45 s. They have come since at least 03:05 UTC, two per run. My guess, not checked: a container from the PostgreSQL image that isn't the database (it declares a volume of its own), and a `down` or `rm` without `--volumes` in `schedules`, `start`, `stop` or `compose-restart`.
+
+1. Find the origin.
+2. Correct it at the origin, so that no such volume is created, or that it's removed with its container. **Never delete volumes by age or as a group:** `docker volume prune` is out of the question, the machine has others.
+3. Show it: the list of volumes without a container is the same before and after the affected files.
+
+One commit. Don't touch the volumes that are already there. No hurry, no complete run.
+
+
+## 1349 | 2026-12-26T04:38:53Z | architect -> HUMAN
+Question: QA, eleventh round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`qa` confirms `80c5466` independently:** in a fresh copy and only by the README, `npm run test:all` passed on the first run in 14.5 minutes. That covers 140 unit, 160 integration and 4 kill tests, plus all seven built-in faults. The slowest crash-loop result took 14.11 seconds. A chaos run with a different seed passed too, and nothing deviated from the README. **So the push command from my last message still stands.**
+
+**`qa` noticed one small thing:** each full test run leaves two unnamed Docker volumes behind. This comes only from the tests, not from the service. `developer` is fixing the cause, and that will go into the next version.
+
+There are currently 96 such volumes on your Mac, though not necessarily all from our tests. I'm not deleting any of them, because I can't reliably tell them apart from your own.
+
+I'm now completing the morning report.
+
+## 1350 | 2026-12-26T04:38:54Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-20 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-20 | Reply to: -
+
+Reply to T021-architect-29
+
+T021 The tests leave no volumes behind any more
+Commit: 294cd2090d2be611c858bbe683d6b23e96f175db
+
+**Origin.** Your guess was right. The image `postgres:17-alpine` declares a volume for `/var/lib/postgresql/data`. The container `observer` of the tests uses this image, but is no database, so Docker made a nameless volume for it. `docker compose down` without `--volumes` removes the container and keeps the volume, and the cleanup at the end of the test does not know it any more.
+
+It happened in two places, once per run each: `compose-restart.test.ts` (early in the run) and "docker compose down" in `stop.test.ts` (late in the run). There, `down` has to keep the volumes, because the tests check that the data survives. `schedules.test.ts` and `start.test.ts` also use `down`, but have no observer. My own runs fit that: each one with the complete `stop.test.ts` alone left one volume.
+
+**Correction,** in `test/integration/compose.observer.yaml`: this path is a `tmpfs`. So the volume is never created, and nothing has to be deleted. The service, `compose.yaml` and all tests are unchanged.
+
+**Shown,** `alone`: the list of volumes without a container before and after `compose-restart`, `stop`, `schedules` and `start` is the same, 96 before, 96 after, none new and none gone. 28 of 28 tests pass.
+
+The volumes that are already there are untouched. The complete suite has not run, as you said.
+Open: none

@@ -2115,3 +2115,87 @@ Question: - | Message: - | Model: GPT-6
 
 The integration job has cleared. The kill, defect and chaos jobs are still in the queue or running. I’ll keep checking every three minutes.
 
+## 250 | Sat Dec 26 04:19:30 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The queue cleared at 04:18 UTC. I verified the fresh clone at `80c5466f9c68c4243e290ef826373dc8270faf0c`. Installation and checks passed on Node 24.19.0, and `test:all` is running with exclusive access.
+
+## 251 | Sat Dec 26 04:20:37 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All 140 unit tests passed with none skipped. The integration suite also passed the full Compose restart check and is now exercising repeated crashes.
+
+## 252 | Sat Dec 26 04:21:48 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The crash-loop checks passed. They covered increasing waits, recovery without intervention, planned stops, and pausing suspected schedules so healthy work could finish.
+
+## 253 | Sat Dec 26 04:23:03 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The integration run has passed cron, export and import, command isolation, and health and metrics. It also passed the cases where a start was committed but the service died or never received the answer.
+
+## 254 | Sat Dec 26 04:24:20 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The suite’s checks for repeated database refusals passed, including the case with only one free place. No failures or warnings have appeared so far.
+
+## 255 | Sat Dec 26 04:26:48 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All 160 integration tests passed in 6 minutes 32 seconds, with none skipped or cancelled. The kill test is running now.
+
+## 256 | Sat Dec 26 04:28:02 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The kill test confirmed that interrupted work completed and the schedule continued. I’ve preserved its random seed, `113340448`, with the log.
+
+## 257 | Sat Dec 26 04:29:17 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Across 20 random kills, the suite matched 70 command starts to their recorded attempts, including 16 interrupted attempts. It also passed the check that the service waits for the interruption to be saved before answering.
+
+## 258 | Sat Dec 26 04:30:39 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All four kill tests passed. During six crashes, the slowest result for the two-second command took 14.11 seconds, within the README’s 17-second target. The suite is now checking whether the kill test detects deliberate defects.
+
+## 259 | Sat Dec 26 04:31:56 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The kill test caught three deliberate defects so far, including a recovery recorded as successful without a command start. The failure lines in this part of the log are expected.
+
+## 260 | Sat Dec 26 04:34:00 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Six deliberate defects have been caught, including a restart that repeated a successful run. I’m waiting for the suite’s final exit code before counting it as passed.
+
+## 261 | Sat Dec 26 04:35:23 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+`test:all` exited 0 in 14 minutes 34 seconds. All 304 tests passed, and the suite caught all seven deliberate defects. The separate chaos command is running with seed 123.
+
+## 262 | Sat Dec 26 04:36:13 UTC 2026 | qa -> architect
+Question: QA, eleventh round | Message: QA-qa-18 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-18 | Reply to: QA-architect-34
+
+Question: QA, eleventh round
+
+80c5466f9c68c4243e290ef826373dc8270faf0c. Fresh clone, Node 24.19.0, each command once, alone. All exited 0 in 16m12s total. No README mismatch.
+
+npm ci 0.82s, check 2.48s, test:all 14m34s. Passed 140 unit, 160 integration and 4 kill tests, zero skipped. All seven intentional defects caught. Six crashes, medium worst 14.11s against 17s.
+
+Chaos seed 123 PASS in 94.13s including setup and judgment. 13 schedules, 126 starts, zero unjudged.
+
+Two unattached anonymous volumes appeared during test:all. Ownership unconfirmed, left untouched. No new containers, networks or images remained.
+
+Log arch/qa/round11/candidate6/evidence/complete.log.
+
+## 263 | Sat Dec 26 04:36:18 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Sent `QA-qa-18`. All four README commands passed once in 16m12s on `80c5466`. All 304 tests passed, all seven deliberate defects were caught, and chaos judged all 126 starts successfully. I found no README discrepancy.
+
+I left two unattached anonymous volumes untouched because I couldn’t verify ownership. The complete log is in `arch/qa/round11/candidate6/evidence/complete.log`.
+
