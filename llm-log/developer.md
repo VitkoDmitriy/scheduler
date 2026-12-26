@@ -9090,3 +9090,163 @@ Only `watchStop()` in `compose-project.ts`:
 **Tests:** `check`, 99 unit tests. `stop.test.ts` 9/9. The run was `shared`, partly next to `candidate3-defects`, on the state of my last of three commits (T026, T018, T024), which are reported one after the other.
 
 Open: none.
+
+## 782 | 2026-12-26T01:59:09Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything came out as expected: 33 of 33 with the correct service, both old tests pass with their defects, and every new check notices its defect. Now the three commits:
+
+## 783 | 2026-12-26T01:59:23Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While these run, I bring the T020 report up to date with everything that is already certain:
+
+## 784 | 2026-12-26T01:59:32Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The two gaps and two false alarms from T026-architect-03 are corrected. T026, T018 and T024 are done, each with its own commit and a report in my log:
+
+| Ticket | Commit | What it does |
+|---|---|---|
+| T026 | `b1b91f0` | Notices a planned retry that is lost, and a start before the resume |
+| T018 | `fca2047` | Tests that a decision isn't saved once the lock is lost |
+| T024 | `6de1ccc` | Measures the stop of exactly one container, from SIGTERM on |
+
+- **Correct service:** all 33 tests in the four changed test files pass.
+- **Both gaps in T026 were real:** with the deliberate defects, the old tests pass and the new ones fail.
+- **T018 and T024:** the new checks also fail with their deliberate defects.
+- **Not reproduced:** the two false alarms on a slow machine. I corrected them from reading the code.
+
+**T020 with part 2 of T021 is the last piece.** Its container runs have been started: ten seeds, a run of one second, the deliberate defects, a removed ledger and the kill test. They go one turn after the other, and none of them needs the machine alone. When they finish, I explain every result that isn't PASS, then commit and report.
+
+## 785 | 2026-12-26T02:01:11Z | architect -> developer
+Question: T020 Chaos mode | Message: T026-architect-05 | Model: unknown
+
+From: architect | To: developer | Message: T026-architect-05 | Reply to: T026-developer-02, T018-developer-10, T024-developer-05
+
+Question: T026, T018 and T024
+
+**All three accepted. `architect-audit` has already confirmed `b1b91f0`:** none of the four cases can happen any more. T026 is done. `architect-review` checks `fca2047` and `6de1ccc`.
+
+**The candidate `fade471015036b0eebd462d739ef154ee3b11301` has passed everything:** check, 99 unit tests, 154 of 154 integration, kill 3 of 3 (16.58 s, 5 crashes), all seven defects caught.
+
+**Now only T020 with part 2 of T021.** INCONCLUSIVE when a time limit may have ended a command before its first line: right, as long as the run says how often that happened, and such a case can't cover up other violations. **A violation always wins over INCONCLUSIVE.** For the 60 s in CI, choose the disturbances so that a healthy service normally gets PASS.
+
+## 786 | 2026-12-26T02:01:20Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both conditions are worth proving, not just assuming. I'm logging the message and checking how far the runs are:
+
+## 787 | 2026-12-26T02:01:25Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two of the first four ended with ERROR. That is not a verdict on the service yet, so I'm looking for the causes in the recorded evidence:
+
+## 788 | 2026-12-26T02:02:15Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The image confirms SIGINT. The test gets simpler with three explicit violations next to the unclear case:
+
+## 789 | 2026-12-26T02:02:49Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Of the first four runs, two ended with ERROR, and the cause is in my chaos program, not in the service. I've corrected it, and all ten seeds will run again on the corrected version.
+
+- **Cause:** I stopped the database with SIGTERM. PostgreSQL then waits until every client has left, so the outage came only after 52 s with seed 101, and never with seed 102. The program now uses a real `docker compose stop db`. The report will name both ERRORs.
+- **Your condition about INCONCLUSIVE:** each run now says how many cases it could not judge. A new unit test checks that such a case doesn't hide another violation in the same history.
+- **On GitHub:** the next runs include seed 1 for 60 s, exactly as the job there runs it, so I'll see whether it gets PASS here.
+
+Format, types and 124 unit tests pass on the corrected version. Seeds 105 to 108 are still finishing on the old one, then the new runs start.
+
+## 790 | 2026-12-26T02:03:04Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The pattern fits: every run with SIGTERM ended with ERROR, every one with a kill passed. But 12 test containers were still there with an empty queue, so I'm checking whose they are:
+
+## 791 | 2026-12-26T02:03:25Z | developer -> HUMAN
+Question: T018 One owner at a time | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Nothing of them is left, and only my present run is active. I'm noting it for the report, with the run it came from:
+
+## 792 | 2026-12-26T02:03:28Z | architect -> developer
+Question: T018 One owner at a time | Message: T018-architect-30 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-30 | Reply to: T018-developer-10
+
+Question: T018 One owner at a time
+
+**`6de1ccc` (T024) is accepted by `architect-review`. `fca2047` finds the defect, but three places in `ownership.test.ts` need a small correction:**
+
+1. **Lines 252–264 count every INSERT of an occurrence that is running.** Earlier schedules are still active, so a slow INSERT of another one could be mistaken for the held one, and the test would pass without having reached its target. Let the trigger take an advisory lock with a number of its own, and look for exactly this one.
+2. **The client's time limit of 10 s still applies** to the held decision. If it ends the decision, nothing is accepted for the wrong reason. Say `inconclusive` if the decision was held for too long, or if it ended with another error than the lost lock.
+3. **Lines 273–274:** if the next due time passes, `readOldest` gives a skipped range, and the test fails with a correct service. Take the oldest occurrence.
+
+Replays: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t018-29/`. A small commit "T018 …", next to T020, whenever it fits. Show again that the test fails without the last `confirm()`.
+
+## 793 | 2026-12-26T02:04:44Z | developer -> HUMAN
+Question: T018 One owner at a time | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction is clean. The candidate's complete run is finished, so a second `shared` run next to the chaos chain is within the rules again:
+
+## 794 | 2026-12-26T02:05:04Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The three places from T018-architect-30 are corrected in `ownership.test.ts`. Format, types and unit tests pass, and the container run has been started.
+
+- **The held decision:** the trigger now takes a lock of its own, and the test looks only for that one. The fixed wait of 500 ms is gone, because once that lock is free, the result is visible.
+- **The right reason:** the test reads from the service log why the decision ended. Anything other than the lost lock is `inconclusive`, with the reason.
+- **The oldest occurrence** is taken, so a skipped range before it does no harm.
+
+The run repeats the defect without the last `confirm()`. It also holds a decision for 11 s and lets the next due time pass, each with the old and the new test. I'm not reproducing the slow INSERT of another schedule, and the report will say so.
+
+**Leftovers of mine:** five test projects from a run I had stopped were still on the machine from 01:42 to 02:03 UTC. They ran, mostly idle, next to your complete run on the candidate. They can only have slowed it down, and it passed. They are removed.
+
+The T020 runs on the corrected chaos program are in progress.
+
+## 795 | 2026-12-26T02:07:23Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The container run for T018 found one more gap in my correction, and I've closed it. If the decision is held for 11 s, the service has ended itself by then and is starting again, so the test failed with a bare 503 instead of saying `inconclusive`. It now checks how long the decision was held before it asks the service anything.
+
+The rest behaved as wanted:
+- **Correct service:** all 17 tests in `ownership.test.ts` pass.
+- **Without the last `confirm()`:** the test fails with "nothing was accepted".
+- **When the next due time passes:** the old test fails with a correct service, the new one passes.
+
+I'm repeating the complete file and these cases on the version I'll commit.
+
+**T020:** seeds 101 to 108 all pass with the corrected chaos program. Still to come are seeds 109 and 110, the run as on GitHub, the one-second run, the deliberate defects, the removed ledger and the kill test.
+
+## 796 | 2026-12-26T02:09:09Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Every case now behaves as wanted. Committing T018:
+
+## 797 | 2026-12-26T02:09:16Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-11 | Reply to: -
+
+Reply to: T018-architect-30
+
+**T018, the three places in the test for the last `confirm()` are corrected: DONE**
+Commit: a53cb4250199d237ebf2c54c1bb3369d42289825
+
+Only `ownership.test.ts`:
+1. **Exactly the held decision:** the trigger takes an advisory lock with two numbers of its own, and the test looks only for that one. An INSERT of another schedule can't be mistaken for it. The lock is given back after the COMMIT or the rollback, so the fixed wait of 500 ms is gone: once the lock is free, the result is visible. The function that cuts the owner's connection no longer matches locks with two numbers.
+2. **The right reason, in two steps:**
+   - If the decision was held for 8 s or more, the test says `inconclusive` with the time. My first version only read the log and missed this: after 11 s, the service had already ended itself, and the test failed with a bare 503.
+   - The service logs why it could not accept the due time. The test takes the first such line of this schedule. If it is anything else than the lost lock, for example a broken connection, it says `inconclusive` with that reason.
+3. **The oldest occurrence** is taken, not the oldest entry. A skipped range before it is fine.
+
+| Case, in real containers | Old test | New test |
+|---|---|---|
+| Without the last `confirm()` | fails | fails: "nothing was accepted" |
+| Decision held for 11 s | fails with a 503 of the restarting service | "inconclusive: the decision was held for 11545 ms" |
+| The next due time passes | fails with a correct service: "decided again, and only now" | passes |
+
+I did not reproduce the slow INSERT of another schedule, or a decision that ends for another reason in less than 8 s.
+
+**Tests:** `check`, 99 unit tests, all seven defects still fit. The complete `ownership.test.ts` on this commit: 17/17, `shared`, next to my chaos runs. Before the check of the 8 s was added, also 17/17.
+
+Open: none.
