@@ -173,12 +173,13 @@ exec /bin/dash "$@"
     const waited = Number(startedAt) - Number(endedAt);
     assert.ok(waited >= 5_000 && waited < 8_000, `started again after ${waited} ms`);
     assert.equal(await readBlocked(), null);
+    // The second clean-up ends the one that hangs. If that one is not quite gone yet, a third one is
+    // right, so there is no upper limit.
+    const all = (await project.readLedger('hung-shells')).flat();
+    const first = all.indexOf('command');
+    assert.ok(first >= 2, `nothing starts before a second clean-up has worked: ${all.join(', ')}`);
     // A command needs two shells: the first one sets its limit of processes.
-    assert.deepEqual(
-      (await project.readLedger('hung-shells')).flat().slice(0, 4),
-      ['clean-up', 'clean-up', 'command', 'command'],
-      'nothing was started before a second clean-up had worked',
-    );
+    assert.deepEqual(all.slice(first, first + 2), ['command', 'command']);
 
     await waitForLines('hung-neighbour', 8);
     const starts = await project.readLedger('hung-neighbour');
