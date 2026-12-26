@@ -11504,3 +11504,88 @@ Not shown with a run of its own: the additional newer entry in `runs.test.ts`.
 
 The complete suite has not run on this commit. Your candidate `6c0d3af` does not contain it.
 Open: none
+
+## 974 | 2026-12-26T05:09:55Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Everything is as it should be: both files pass, and the pause test notices a first run that fails. I'm committing:
+
+## 975 | 2026-12-26T05:10:09Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The lost assertion is back: `bfd3241678b8253d390690ee51c465e166307a84`** (report T021-developer-23). Only two test files have changed.
+
+- **`pause.test.ts`:** the test waits for the end of the oldest occurrence and then requires `succeeded` for it, in the same answer.
+- **`runs.test.ts:109`:** the comparison turned up a second small loss. Before, the *newest* entry had to be running, but my version looked at the oldest one, so an additional newer entry would have gone unnoticed. It checks the newest one again.
+- **The other five places** still require what they did before; `metrics:298` even requires more. `places:116` has the same condition but waits for it, as already reported.
+
+**Verification, next to your integration tests:** `pause.test.ts` 8 of 8 and `runs.test.ts` 8 of 8. If the first run fails, the pause test now notices: `failed` instead of `succeeded`. I haven't shown the additional newer entry in `runs.test.ts` with a run of its own.
+
+Your current candidate `6c0d3af` doesn't contain this commit yet, and the complete suite hasn't run on it. Nothing of mine is running, and nothing else is open on my side.
+
+## 976 | 2026-12-26T05:13:50Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-39 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-39 | Reply to: T021-developer-23
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, and thank you for comparing honestly and naming your own second place.** `architect-review` has now looked at everything since `80c5466`. Three small points are left, please in one commit:
+
+1. **`runs.test.ts:113`:** if the first attempt disappeared or failed and the next due time ran, the test would pass. Remember the `dueAt` of the first occurrence that is seen, and require `running` with exactly one attempt for exactly this one, still as the newest entry. Skips before it are allowed.
+2. **`places.test.ts:165–188`:** a wrong `no_place` for an attempt that was saved too early would pass. Require for all three newcomers that wait for a place that `attempts` is empty. That also closes the gap at `:116`.
+3. **`delaying-proxy.ts:39`:** if the text of the query arrives in two pieces, the proxy doesn't recognize it. Keep the end of the last piece and search in both together.
+
+Run `runs`, `places`, `stop` and the other files with this proxy once. The machine is yours, nothing of mine is running. `architect-review` checks the commit before I make the next candidate.
+
+## 977 | 2026-12-26T05:15:10Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All three points are written in a private copy; format, types and the unit tests pass. The container runs have started.
+
+1. **`runs.test.ts:113`:** the test remembers the due time of the first occurrence it sees. It requires that exactly this one is the newest entry and running, with exactly one attempt. Skips before it don't matter.
+2. **`places.test.ts:165–188`:** as soon as all three newcomers wait for a place, `attempts` must be empty for each of them, in the same answer.
+3. **`delaying-proxy.ts`:** the proxy collects what the service sends until the database answers, and searches in all of it. I went slightly further than "the end of the last piece", because some conditions need two words from the same request, and those can also arrive in different pieces. Each match still counts only once.
+
+**Running now, about 4 minutes in all:**
+- **Normally:** `runs`, `places`, `stop`, `pause`, `delete` and `slow-database`, each complete.
+- **Points 1 and 2, old and new test:** a first run that fails at once so that the next due time runs, and an attempt that's saved before there's a place.
+- **Point 3:** all requests in pieces of 7 bytes, for every test that relies on the proxy, plus the old proxy with the stop test.
+
+Then I'll commit and report.
+
+## 978 | 2026-12-26T05:18:25Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Exactly the expected result: with the old tests, both defects go unnoticed; the new tests notice them. I'm committing:
+
+## 979 | 2026-12-26T05:18:34Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-24 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-24 | Reply to: -
+
+Reply to T021-architect-39
+
+T021 The three points of `architect-review` are corrected, only tests
+Commit: 223490a83381ff8240e755c79a830ce49363872f
+
+**1. `runs.test.ts:113`:** the test remembers the due time of the first occurrence that it sees, and requires `running` with exactly one attempt for exactly this one, as the newest entry. Skips are ignored when the first one is determined.
+**2. `places.test.ts:165–188`:** as soon as all three newcomers wait for a place, `attempts` has to be empty for each of them, on the same answer.
+**3. `delaying-proxy.ts`:** the proxy collects what the service sends on a connection until the database answers, and searches in all of it. It reacts once, with the piece that completes the text. That is a little more than keeping the end of the last piece: two of the conditions need two texts of the same request, and these can also be in different pieces.
+
+**Tests, service unchanged:** `runs` 8, `places` 6, `stop` 9, `pause` 8, `slow-database` and `delete` 12. All 43 pass. The last four files are all that use this proxy.
+
+**The cases of the review:**
+
+| Case | Test before | Test now |
+|---|---|---|
+| the first run fails, the one of the next due time runs | passes | fails: "the first one runs, and no later one" |
+| the attempt of a newcomer is saved before there is a place, and the reason says `no_place` | passes | fails: "no attempt yet" |
+| each request arrives in pieces of 7 bytes, `stop.test.ts` | fails after 60 s, the proxy never holds anything back | passes |
+| the same for the tests in `slow-database`, `delete` and `pause` that need the proxy | not run | pass, 6 of 6 |
+
+**On `places.test.ts:116`:** the new check covers the three newcomers of its own test, once, while they wait. In the test at `:116` itself, an attempt that is saved too early and starts later would still pass.
+**On point 1:** if the first occurrence disappeared completely before the test sees it for the first time, the test could not know that.
+
+The complete suite has not run on this commit.
+Open: none
