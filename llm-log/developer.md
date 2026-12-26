@@ -7498,3 +7498,59 @@ The history entry now also carries `dueAt` exactly as the API writes it. For eve
 Between the two commits, only files under `test/kill` and `test/unit` differ, and the comments of `places.test.ts` and `compose.rare-looks.yaml`. The product is the same.
 
 I'll report the results with the seeds. **From here on, I commit only logs.**
+
+## 655 | 2026-12-26T00:36:46Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The final commit is `23fcbe3`.** From now on, I'm committing only logs.
+
+- **Your two points are done:** workload A now compares the due time that a command got with the exact text of the history (`23fcbe3`). The comments of the T019 test now say that it still depends on speed a little (`fe5f3b0`).
+- **The extra kill test on `2c37772` failed**, because of the false alarm that `architect-review` found: "medium, due at 90 s: started again". The ledger has only one start for that due time, so nothing was repeated. `3a9492f` corrects the check. The two other kill tests passed (seed 107454134).
+- **The same run missed the 17 s target:** the slowest `medium` result took about 18.1 s. That is only a warning, because the limit is 25 s.
+
+**The complete run isn't finished yet:**
+
+| Part | Commit | State |
+|---|---|---|
+| Check, unit and integration tests | `2c37772` | running |
+| Kill tests with workload A | `23fcbe3` | waiting |
+| Check, unit tests and all seven defects | `23fcbe3` | waiting |
+
+The product is the same in both commits. I'll report the results with the seeds as soon as the three parts are done. The next round and T023, T027, T026 and T020 are prepared on top of this state, and their format, types and unit tests pass.
+
+## 656 | 2026-12-26T00:40:07Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Two real failures in `late-commit`, and probably only one cause: the second follows from the first. This one touches T018, so I'm looking into the service log:
+
+## 657 | 2026-12-26T00:40:59Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction is ready and checks clean. The four runs go into the queue with nobody else running, starting with the unchanged test, as the rule about repeats requires:
+
+## 658 | 2026-12-26T00:41:11Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-05 | Reply to: -
+
+Reply to: T017-architect-28
+
+**The complete run is not green: `late-commit.test.ts` has FAILED on `2c37772`. Please don't make the candidate yet.** From the log, the test is wrong and not the product.
+
+**Result:** check passed, 95 unit tests passed, integration 140 of 142. Both failures are in this file:
+1. "the recovery sees it, also if the database reads old states by default": after the restart, the service didn't get ready within 60 s.
+2. "a COMMIT that never arrives …": fails only because the first test never created its schedule entries as expected and the service wasn't ready.
+
+**Cause, seen in the service log and in the code:**
+- Since `ac2f675`, every change holds the owner's row until its end (`for share`), and the next owner has to wait for that before it raises the number.
+- The proxy of the test holds back a COMMIT, and it only releases it when it sees the query of the recovery. But the recovery now comes after the raise. So the raise waits for the COMMIT, and the COMMIT waits for the recovery. The service tried 59 times, each time with a lock timeout.
+- In production, this can't last: the database ends such a transaction after 5 s. The proxy switches off exactly this limit for this one transaction, so that a slow restart doesn't decide the test.
+- **The order that the product now has is at least as strict as before:** a late COMMIT has to be finished before the new owner may do anything at all.
+
+**This was my omission:** the test has been wrong since `ac2f675`. I didn't run `late-commit` again for T018, and I didn't tell you that.
+
+**Correction, prepared and not committed:** the proxy releases the COMMIT when the next owner asks for the raise. No assertion and no limit changes, only this one query text and the comments in `late-commit-proxy.ts`. Format, types and 98 unit tests passed.
+
+**Waiting in the queue, with nobody else running:** the unchanged test once more, the corrected one, and the corrected one with two deliberate defects (a change doesn't hold the owner's row, and in addition the recovery doesn't wait for the schedules). I'll report all four.
+
+**Question:** may I commit this correction after these runs, as an exception to "nothing but logs"? The kill test and the defects are still waiting on `23fcbe3`. The product and their files don't change, so I would leave them there.
