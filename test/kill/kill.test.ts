@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, hasEnded, waitUntil, type Json } from '../integration/compose-project.ts';
+import { randomNumbers } from '../random-numbers.ts';
 
 // The most important test of the assignment. It trusts its own clock, the schedule that it created,
 // and the ledger that only the commands write to and that it reads from a container of its own.
@@ -347,14 +348,3 @@ describe('kill', () => {
     }
   });
 });
-
-/** Mulberry32: the same seed gives the same numbers from 0 to 1. */
-function randomNumbers(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
