@@ -1,0 +1,29 @@
+import { connect, createServer } from 'node:net';
+
+// Stands for a network that fails at the worst moment. The database saves the first start, but the
+// answer to that COMMIT never arrives, and the connection stays open. Everything else gets through.
+let isFirstStart = true;
+
+createServer((client) => {
+  const database = connect({ host: 'db', port: 5432 });
+  let isSavingFirstStart = false;
+  let isLosing = false;
+  client.on('data', (data) => {
+    if (isFirstStart && data.includes('insert into attempts')) {
+      isFirstStart = false;
+      isSavingFirstStart = true;
+    } else if (isSavingFirstStart && data.includes('commit')) {
+      isSavingFirstStart = false;
+      isLosing = true;
+      console.log('withholding the answer to the commit');
+    }
+    database.write(data);
+  });
+  database.on('data', (data) => {
+    if (!isLosing) client.write(data);
+  });
+  client.on('close', () => database.destroy());
+  database.on('close', () => client.destroy());
+  client.on('error', () => undefined);
+  database.on('error', () => undefined);
+}).listen(5432);
