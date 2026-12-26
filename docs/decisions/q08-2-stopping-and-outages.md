@@ -45,6 +45,8 @@ The owner holds one advisory lock of PostgreSQL, on a connection of its own.
 
 **How the service proves it.** An answer on the connection with the lock counts for 2 s from the moment its question was sent, because it may be read much later, for example after the machine was asleep. In addition, every transaction that changes something first reads the number of the owner and keeps it locked until its end. **So the database itself refuses every change of an owner that has been replaced.** Added on 26 December 2026, after the reviews had shown that an old answer was taken as proof and that a replaced service could still save something. The decision has not changed.
 
+**Open, for the lead engineer to decide:** the database can refuse changes, but it can't stop a launch. If a second instance takes over by mistake and the old one learns of it late, the old one can still launch a command for up to 2 s. In the worst order, that is a run whose success the new one has already saved. It would carry the same key. Found by `architect-review` by reading, never observed.
+
 **What Docker does then:** `restart: unless-stopped` starts a service that has ended again. A second one therefore keeps trying, and takes over when the first one is gone. Measured by `developer` on `4d1f35e`, on a Mac with Docker Desktop: Docker started the second one again every 10.6 to 10.7 s. Meanwhile, `/healthz` answered 503 `another_owner`. It was ready 0.3 s after the first one had stopped.
 
 **This protects against a second start by mistake, not more.** Several instances on purpose are not supported.

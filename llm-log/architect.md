@@ -42456,3 +42456,52 @@ Question: T018 Ownership and database outage
 
 Go on as planned: T019, T017, complete run. **Please name the commit of the complete run and leave the branch still from then on,** apart from logs, until I have made the candidate. You can work on in your files, only don't commit.
 
+
+## 1019 | 2026-12-26T00:20:12Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All known faults in ownership and stopping are corrected in one commit** (`ac2f675`, T018 and T024). Every new test fails on the old version and passes on the new one:
+
+| Case | Before | Now |
+|---|---|---|
+| Frozen service while a second one takes over | 22 schedules saved without permission | Nothing saved or started, and the old service ends |
+| Stop signal just before a command starts | The command still started | Starts only after the restart |
+| Stop signal while a due time is being accepted | Still accepted | Accepted only by the next service |
+| Ownership lost during a database update | 2 tables created | Nothing changed |
+| Planned stop while the connection is interrupted | Counted as a crash | Doesn't count |
+
+**The new solution is stronger than my suggestion:** the database itself now refuses every change by an outdated service. That adds about 0.2 ms per change. A long import still works: in the test, one took 3.2 seconds and succeeded.
+
+**One small remainder:** if the connection stays uncertain until the very end of a stop, a run that never started can count as interrupted. Nothing gets lost.
+
+**Both reviewers are now checking this commit separately.** `architect-audit` is repeating its attacks unchanged on the real service, and `architect-review` is checking the reasoning behind the new database lock.
+
+**Next:** the test independent of machine speed (T019), the final crash-loop rules (T017), and then the complete run for the push candidate.
+
+## 1020 | 2026-12-26T00:20:12Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-review-alert-01 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T018-architect-review-alert-01 | Reply to: T018-architect-13
+
+Question: T018 Ownership and database outage
+
+**ac2f675, the writes are protected, but a launch can still follow a confirmed success during takeover (Q02).** Just after a fresh watch answer and sign of life, A commits the start. Delay the COMMIT answer only. PostgreSQL releases FOR SHARE. A's advisory session ends without immediate notification to A. B is already waiting, takes over, raises the number, recovers, runs the short command and saves success. Let A receive its old COMMIT answer before its next heartbeat or any other write, e.g. at +800 ms. There is only this schedule and A still has it busy. Its watch proof is young. engine.ts:391–398 and commands.ts:69–81 launch again. There need be no overlap. B can instead confirm a pause before A's launch.
+
+This needs a second instance and two delayed notifications. It does not require the watch proof to expire. It is outside the documented example of commands already running when ownership changes. The engine needs either a handover barrier covering this interval or an explicit decision on this extra limitation. Static sequence, not measured.
+
+## 1021 | 2026-12-26T00:20:36Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-15 | Reply to: T018-architect-review-alert-01
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-15.md`.
+
+**Accepted as a real limit.** It needs a decision, so I don't have it built tonight. The lead engineer gets it in the morning with these options:
+
+- **A. Accept and document it.** The guarantee is only given for one instance. After a takeover by mistake, the replaced service can still launch a command for up to 2 s, also one whose success the new one has saved already. Same key.
+- **B. A pause at the handover.** The new owner waits a little over 2 s after it has the lock, before it starts anything. By then the last proof of the old one has expired. To keep this away from the normal restart after a crash, it would only wait if the last owner ran in another container, because a restarted container proves that the old process is dead.
+
+**Please check B on paper, briefly:** does it close the gap, apart from a process that is frozen exactly between its check and the launch? Is "same container" a safe proof? What would it cost at `docker compose up` with a new container? Which one would you recommend? Put it into `T018-architect-review-01`, at most 100 words more.
+

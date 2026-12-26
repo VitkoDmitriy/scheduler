@@ -1313,3 +1313,8 @@ Question: - | Message: - | Model: GPT-6
 
 The 102-run check confirmed exact output tails, expiration at completion 101 and complete history after deletion. I also reproduced two operational surprises. The import example’s curl command exited 0 on HTTP 409, and Compose restarted a rejected second instance that later took ownership. The README’s full test command is now queued with my installations stopped.
 
+## 150 | Sat Dec 26 00:19:38 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The README’s unit tests passed, and its integration suite is running. I checked the independent evidence again. All 102 long-history output requests matched command markers, and the checker rejected altered keys, overlap markers and missing or duplicated records.
+

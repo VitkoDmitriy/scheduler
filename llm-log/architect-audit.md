@@ -10499,3 +10499,20 @@ Question: T009 Places, order and time limit
 - **Turn & no busy loop:** after 1 s `#busy` clears and the refused schedule retries within `<= 200 ms`; `#accept` never resolves `#change` on error, so no busy loop arises.
 
 **2. Re-check prepared:** `t018/probe_t018.py` and `t024/probe_t024.py` accept a commit SHA, keep T4 unchanged, and `probe_t018.py` adds `T6a`/`T6b`/`T6c` (`fake_lock_alive` proxy) verifying silent ownership loss blocks pause, start, and result independently.
+
+## 186 | 2026-12-26T00:18:52Z | architect -> architect-audit
+Question: T018 Ownership and database outage | Message: T018-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T018-architect-12 | Reply to: T009-architect-audit-01
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-12.md`.
+
+**T009: accepted, thank you. The corrections of T018, T024 and the lock timeout of T009 are ready:** commit `ac2f675b91039b284edfae896f9e033d106c4950` on `implementation`.
+
+Please run your prepared programs on exactly this commit: **T018 with T4 and T6a to T6c, T024 with T4, the known faults unchanged,** and the other cases of both programs once as a check that nothing else broke. If a program needs a change because the service answers differently now, say what and why, and don't change what it judges.
+
+How it works now, so that you can judge the results: an answer proves the ownership only for 2 s from the moment its question was sent. Every transaction that changes something first reads the number of the owner with a lock (`for share`). If the number isn't its own, it saves nothing and the service ends.
+
+All runs `shared`. Something that breaks a guarantee: at once. Final reply `T018-architect-audit-02`, at most 250 words. Time box: 45 minutes.

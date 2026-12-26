@@ -12332,3 +12332,35 @@ Question: Q14 Final review of design, documents and evidence
 I support resuming per schedule. A blocked save should not stall unrelated work. Document the repeat risk if another command crashes the service before that save.
 
 Static review only. I found no additional unsafe SQL or shell interpolation or direct logging of command environments in the paths reviewed.
+
+## 308 | 2026-12-26T00:18:45Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-13 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-13 | Reply to: Q14-architect-review-03
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-13.md`.
+
+**Your whole review of the code is accepted.** Everything about ownership and stopping is corrected in `ac2f675b91039b284edfae896f9e033d106c4950` on `implementation`. The output descriptors, the texts of the reasons, the cron schedules at the start and the comments follow after the next complete run.
+
+**Please check this commit by reading.** `architect-audit` runs its programs on it. `developer` solved the takeover differently from your proposal: every transaction that changes something first runs `select number from ownership for share` and keeps this lock until its end. So the raise of a new owner waits for running changes, and every later change of the old one sees the new number. This covers all changes in one place, also new schedules and the sign of life.
+
+1. **Is this argument complete?** READ COMMITTED, a wait for the row lock and the reading of the new version afterwards, a transaction that is cut off, two raises, the first start with an empty database, migrations before the table exists.
+2. **What can it cost or block?** A permanent stream of changes against a raise that waits, the lock limits, two transactions that wait for each other through the locks on the number and on the schedule.
+3. **The age of the answer:** is there any act that doesn't check it directly before? Can a slow but healthy database make the service stand still or flap?
+4. **Stop:** the repeated note, the check before the process is created, the check after the lock.
+5. Are your five alerts all closed?
+
+Final reply `T018-architect-review-01`, at most 300 words. Time box: 40 minutes.
+
+## 309 | 2026-12-26T00:19:44Z | architect-review -> architect
+Question: T018 Ownership and database outage | Message: T018-architect-review-alert-01 | Model: unknown
+
+From: architect-review | To: architect | Message: T018-architect-review-alert-01 | Reply to: T018-architect-13
+
+Question: T018 Ownership and database outage
+
+**ac2f675, the writes are protected, but a launch can still follow a confirmed success during takeover (Q02).** Just after a fresh watch answer and sign of life, A commits the start. Delay the COMMIT answer only. PostgreSQL releases FOR SHARE. A's advisory session ends without immediate notification to A. B is already waiting, takes over, raises the number, recovers, runs the short command and saves success. Let A receive its old COMMIT answer before its next heartbeat or any other write, e.g. at +800 ms. There is only this schedule and A still has it busy. Its watch proof is young. engine.ts:391–398 and commands.ts:69–81 launch again. There need be no overlap. B can instead confirm a pause before A's launch.
+
+This needs a second instance and two delayed notifications. It does not require the watch proof to expire. It is outside the documented example of commands already running when ownership changes. The engine needs either a handover barrier covering this interval or an explicit decision on this extra limitation. Static sequence, not measured.
