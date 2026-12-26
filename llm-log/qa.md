@@ -1247,3 +1247,29 @@ The unprotected control produced a real duplicate launch. During a prolonged tak
 
 I corrected a request-header error and repeated the affected checks. Separate SIGINT handling and indefinite outages remain untested. Cleanup is complete. I’ll wait for the next assignment.
 
+## 140 | Sat Dec 26 00:05:56 UTC 2026 | architect -> qa
+Question: QA, seventh round | Message: QA-architect-20 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-20 | Reply to: QA-qa-07
+
+Question: QA, seventh round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-20.md`.
+
+**Round six: accepted, very good work,** above all the control with the overlap and the open account of your own failed requests. The reviews have meanwhile found rare orders in T018 and T024 (a frozen service, a signal at one exact moment). They are being corrected, you don't need to look for them.
+
+**Next: be the engineer who gets this repository tomorrow and has only the README.** Use `README.md` of main at `60f9d74d00a62f73e17b682503687166244aeda3` with the code of `implementation` at `41d903ba3ebc6c510122793560c9313ac2d29d4a`.
+
+1. **Follow every instruction literally,** in an isolated copy with a port and a project name of its own: first steps, creation with a key, history and output, pause, resume, delete, export and import, the steps to move schedules to another environment, stop and update. Copy the commands as they stand. Note each place where you had to guess.
+2. **Compare the section "The API" with the answers of the service:** each request, each field with its limits just inside and just outside, each status and code that you can cause, and the paging with `nextCursor`.
+3. **Does the README promise something that the service doesn't do,** or hide something that would surprise you?
+
+Leave out: `/metrics` (T023 is not there yet), the chaos mode, the section about crash loops (you have tested it), and performance. All runs `shared`.
+
+Report `QA-qa-08`, at most 500 words: first what is wrong, then what is unclear, then what held. Time box: 60 minutes.
+
+## 141 | Sat Dec 26 00:05:57 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment first, then verify both revisions and record the README’s expected behavior before testing the service. I’ll keep literal command failures separate from any adjustments needed for isolation.
+

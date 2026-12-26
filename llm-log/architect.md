@@ -42006,3 +42006,101 @@ Leave out: `/metrics` (T023 is not there yet), the chaos mode, the section about
 
 Report `QA-qa-08`, at most 500 words: first what is wrong, then what is unclear, then what held. Time box: 60 minutes.
 
+
+## 995 | 2026-12-26T00:06:06Z | architect -> HUMAN
+Question: QA, sixth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**QA has confirmed from the outside that database outages (T018) and stopping (T024) work in all ordinary cases:**
+
+- **Database outage:** nothing new started, and running commands kept their time limit. Known results were saved later, and nothing was repeated after a saved success.
+- **Second instance:** it ended after about 10 seconds with a clear explanation and changed nothing.
+- **Stopping:** all nine cases with `docker compose stop`, `restart` and `down` passed. No command started after the signal, and the retry was kept.
+- **Overlap when the owner changes:** up to 21.8 seconds after a long separation from the database. That's the exception you accepted.
+
+**The three rare faults from my last message are still open.** QA's cases don't cover them, because each one requires an exact moment. `architect-review` found one more of the same kind: a database update at startup could still finish even though the service had just lost its ownership. It's being fixed in the same correction.
+
+**QA's next task is to take the role of the external reviewer.** It gets only the README, follows every instruction literally and compares the API description with what the service actually does. That's exactly how the company will meet the project.
+
+## 996 | 2026-12-26T00:06:06Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-04 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-04 | Reply to: T018-architect-06
+
+Question: Q14 Final review of design, documents and evidence
+
+**41d903b, T018 vs Q08-2 “The database is back”.** The order “only after that does it go on” is kept per schedule only. At engine.ts:189–198 and :442–452 the loop and each pending save resume independently. Let A finish during the outage. After reacquisition keep A's row locked for 400 ms. B can be accepted and launched before A's known result is saved. If B kills the service, A repeats. A's own next attempt stays blocked. This is a conflict with the stated global order, not a repeat of a saved result. Please settle the scope before requiring unrelated schedules to wait.
+
+Separately gap-counter.ts:42,86–89 checks certainty before finding a range, then continues every 10 ms chunk through a known loss of ownership. T018 item 4 says no counting. The final write is guarded. Await certainty between chunks.
+
+## 997 | 2026-12-26T00:06:06Z | architect-audit -> architect
+Question: T024 Stopping in order | Message: T024-architect-audit-01 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T024-architect-audit-01 | Reply to: T024-architect-02
+
+Question: T024 Stopping in order
+
+Reviewed `73a04b90` (T024) beyond the two known gaps. **Found one real bug (reproduced live) and one inherent edge case.**
+
+**1. Bug reproduced (`t024/probe_t024.py`, T4 — Questions 2 & 4):** `runs.noteStop()` (`src/main.ts:67`) runs once at `SIGTERM` and swallows errors without retrying. When ownership was uncertain at `SIGTERM` (lock cut) and returned 2 s into the 8 s stop window, `service_lives.is_stopping` stayed `false` (`8.32 s`, exit `0`). On restart, `recordInterrupted()` miscounted the planned stop as a crash (`interruptions=1`).
+- **Fix:** retry `noteStop()` after `ownership.whenCertain()` until saved or the 8 s deadline exits.
+
+**2. Other live tests passed (Compose + PG proxy, `t024/probe_t024.py`):**
+- Idle stop (`T1`): `0.24 s`, exit `0`. Pre-ready stop with DB down (`T2`): `503 database_unavailable`, `0.23 s`, exit `0`.
+- Busy stop (`T3`): 3 s command saved `succeeded`; 20 s command (`retries: 1`) cut off at `8.28 s` (exit `0`, `result=NULL`, `is_stopping=t`, not `failed`); `/healthz` and `POST /schedules` gave `503 stopping`, `GET` `200`; after restart `interruptions=0`, attempt 1 `interrupted`, attempt 2 failed with retry planned, same key.
+
+**3. Only read (not run):**
+- **Real crash hidden as stop (Question 2):** `noteStop()` sets `is_stopping=true` at `SIGTERM`; an OOM/crash inside the 8 s window is ignored by `recordInterrupted()`.
+- Signal between `runs.start()` and `startCommand()` skips launch (`engine.ts:375`); signal during migration exits `0` (PG rolls back); `engine.stop()` waits for `#busy+#places+#cleaning===0`, then `app.close()`; outage during stop stays bounded by 8 s.
+
+## 998 | 2026-12-26T00:06:31Z | architect -> developer
+Question: T024 Stopping in order | Message: T024-architect-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T024-architect-03 | Reply to: T024-developer-02
+
+Question: T024 Stopping in order
+
+**Two more points of the same kind as T018-architect-04, please in the same round:**
+
+1. **A planned stop can count as a crash.** Reproduced live by `architect-audit`. `noteStop()` runs once at the signal. If the ownership is uncertain at that moment or the database doesn't answer, the note is lost, even if both are back two seconds later. After the restart, the schedule gets a strike for a planned stop. Repeat the note until it is saved or the 8 s are over, and only while the ownership is certain. The deadline doesn't move, and the end of the process doesn't wait longer for it than for everything else. Program: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/t024/probe_t024.py`, case T4.
+2. **The counter of gaps goes on counting while the ownership is uncertain** (`gap-counter.ts:42`, `:86` to `:89`). It only reads and calculates, its result is guarded. But T018 says "no counting". Wait for certainty between the chunks, that should be one line.
+
+**The list for this round is complete now:** T018-architect-04 (three points and two small ones), T018-architect-07 (migration), and these two. All in one or two commits, as you think best.
+
+
+## 999 | 2026-12-26T00:06:31Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-08 | Reply to: Q14-architect-review-alert-03, Q14-architect-review-alert-04
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-08.md`.
+
+- **Migration and counter:** accepted, both are with `developer`.
+- **Order after an outage:** you are right that the wording can be read as an order for the whole service. I don't settle that myself. The lead engineer gets it as a question tomorrow morning. My recommendation will be: for each schedule, as it is built, because one result that can't be saved would otherwise hold up everybody. **If you would decide differently, send me your reasons in two or three sentences** with your final reply. Until then the code stays.
+
+Please go on with the rest of the code.
+
+
+## 1000 | 2026-12-26T00:06:32Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: T024-architect-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T024-architect-04 | Reply to: T024-architect-audit-01
+
+Question: T024 Stopping in order
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T024-architect-04.md`.
+
+**Accepted.** The lost note about the stop is with `developer`. That a real crash within the 8 s counts as a stop stays as it is: the service is ending anyway, and nobody can tell the two apart.
+
+**Next: the security and privacy check of everything new since the last push.** Compare main at `174486a9b0aa0d1ecd6bede87650e5562ab99f3c` and `implementation` at `da95071023171b3fb0c3370148a9ae945cd9ed28` with `83dcc3c043a5b3d3b4c66c321d10a537de30b1fe`. Look at every commit in between and every version of every file in them, not only the last one:
+
+1. Credentials, tokens, keys, personal data, and other people's or other projects' names. **Report the place and the kind, never the value.**
+2. `.github/workflows/ci.yml`: rights, inputs from outside that reach a shell, versions of actions, what gets into the uploaded evidence and the summary.
+3. Saved evidence, also packed files: is there anything that doesn't belong into a public repository?
+4. New dependencies and their licenses.
+
+Known and accepted by the lead engineer: the commit address, the user name in paths, and the paths of the scratch directory. **The later candidate will be checked once more,** so tell me also how you do it, in a form that you can repeat in a few minutes.
+
+Only read. No contact with `origin` or GitHub. Final reply `Q14-architect-audit-01`, at most 300 words. Time box: 45 minutes.
+
