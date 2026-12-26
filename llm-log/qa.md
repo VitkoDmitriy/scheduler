@@ -2004,3 +2004,13 @@ First append this message to your log. An exact copy is at `/private/tmp/claude-
 
 **Please don't start `npm run test:all` on `4394c06`.** `developer` is still correcting two things in the service, so it would test the wrong version. On the second candidate you follow the section "Tests" as written, `test:all` included. I send you the hash. Until then you have no task.
 
+## 236 | Sat Dec 26 02:47:43 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I canceled the queued `test:all` job before it started. I’ll finish removing the two stopped QA installations and wait for the second candidate’s hash.
+
+## 237 | Sat Dec 26 02:47:55 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+`test:all` never started on `4394c06`. I verified that both QA projects’ containers, networks, volumes and image tags were removed. I’ll wait for the second candidate’s hash before running the README’s Tests section.
+

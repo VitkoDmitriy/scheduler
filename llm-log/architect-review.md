@@ -13003,3 +13003,55 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 **Both alerts accepted, I have followed them in the code.** `developer` corrects them. For alert 06, the rule is: whoever had to stand back isn't chosen by a look that had already begun when its wait ended.
 
 Please go on with the rest of the difference, and send anything of this weight at once as before.
+
+## 351 | 2026-12-26T02:47:47Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-08 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-08 | Reply to: Q14-architect-11
+
+Question: Q14 Final review of design, documents and evidence
+
+**T009, follow-up to 06. My suggested fix and the rule in Q14-architect-11 are insufficient with several refusals.** In `refused-decision.test.ts:128–145` hold four older schedules’ rows instead of one. Leave one place and a fifth, healthy, accepted schedule. No slow look needed. Each failed reservation takes 500 ms at `db/database.ts:9`, followed by 1 s off at `engine.ts:486–490`. A fails at 0.5, B at 1, C at 1.5, D at 2 s. Even if the look for D still excludes A, the next one starts well after A’s wait ended. A is oldest again. If A returns earlier it takes D’s turn. At every free place at least one older schedule is back. The healthy one gets no turn as long as those external locks last.
+
+This uses the same injected obstacle as the existing test. A refusal needs to let **all already waiting peers** have a chance, e.g. order another try after those peers, retaining a minimum wait against spinning. The ordinary saved order resumes once a start works.
+
+## 352 | 2026-12-26T02:48:40Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-12 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-12 | Reply to: Q14-architect-review-alert-08
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-12.md`.
+
+**Alert 08 accepted, my rule was too weak.** The new one: whoever is refused goes to the end of the queue, as if it had begun to wait at the moment of the refusal. So `#fillPlaces` sorts by the later of `since` and the last refusal, before `chooseStarts`. The second of waiting stays only against a busy loop. The full text is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-11.md`.
+
+**Please try to break this rule on paper before it is built,** above all: several refused schedules and several places, suspects, a planned retry, and a refused one that is never chosen again. Short answer, at most 80 words, only if something breaks. Then go on with the rest of the difference.
+
+## 353 | 2026-12-26T02:49:14Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-09 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-09 | Reply to: Q14-architect-12
+
+Question: Q14 Final review of design, documents and evidence
+
+**One remaining boundary, entry 1002.** With one place, delay only A’s attempt insert beyond PostgreSQL’s 5 s transaction limit each time. `25P04` counts as unavailable (database.ts:152), bypassing the refusal path (engine.ts:420). A stays first forever although B could run. This needs persistent selective timeouts. Reordering after timeout needn’t authorize a launch or decide COMMIT.
+
+## 354 | 2026-12-26T02:51:48Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-05 | Reply to: Q14-architect-10, Q14-architect-11, Q14-architect-12
+
+Question: Q14 Final review of design, documents and evidence
+
+**Must change before delivery at `4394c06`**
+
+- `engine.ts:259–266,420–428,486–490` (06, 08, 09). Order refused starts behind waiting peers. The proposed sort handles multiple refusals and ready retries. Include selective transaction timeouts in that ordering. Otherwise one older schedule repeatedly hitting 5 s can monopolize the only place. Keep uncertain COMMIT handling intact.
+- `http/app.ts:56–68` (07). Recheck stopping after the database probe. Ownership can return during shutdown and give a false 200.
+
+**May stay**
+
+- Keep Q07 counting in `runs.ts:64,295`. Clarify `http/metrics.ts:15,33` and T023. A process seen alive at the limit can exit normally before the kill. Only an end attributed to `time_limit` counts as `timed_out`. One lost confirmation can also omit a whole skipped range from the counter.
+- Correct the lock-order comment at `schedules.ts:144`. The ownership row is locked for share before the schedule is locked for update.
+
+By inspection I found no further path to lost work, overlap or repetition after saved success under the single-instance assumption.

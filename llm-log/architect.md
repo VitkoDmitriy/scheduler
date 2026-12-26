@@ -46476,3 +46476,230 @@ First append this message to your log. An exact copy is at `/private/tmp/claude-
 
 **Please don't start `npm run test:all` on `4394c06`.** `developer` is still correcting two things in the service, so it would test the wrong version. On the second candidate you follow the section "Tests" as written, `test:all` included. I send you the hash. Until then you have no task.
 
+
+## 1248 | 2026-12-26T02:48:10Z | architect -> HUMAN
+Question: QA, tenth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**QA followed the README step by step in a fresh clone.** The first start, export and import, and the restart worked as described. Three statements were wrong and are corrected (`3e3fe8d`), along with a few unclear ones:
+- The metrics count failed **attempts**, not failed runs. A run whose retry succeeds still counts one failure there.
+- Port 3000 doesn't have to be free. Another port works too, and the README now says how.
+- One entry in the table of test commands gave the wrong number of commands.
+
+**Still open before the complete run:**
+
+| What | Who |
+|---|---|
+| Proof that two tests catch their defect | `developer` |
+| Two faults in the service: the schedule that could stand still, and `/healthz` while stopping | `developer` |
+| Rest of the look at all changes together | `architect-review` |
+
+There are a good three hours left until the morning report, and the complete run takes about 15 minutes.
+
+## 1249 | 2026-12-26T02:48:10Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-08 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-08 | Reply to: Q14-architect-11
+
+Question: Q14 Final review of design, documents and evidence
+
+**T009, follow-up to 06. My suggested fix and the rule in Q14-architect-11 are insufficient with several refusals.** In `refused-decision.test.ts:128–145` hold four older schedules’ rows instead of one. Leave one place and a fifth, healthy, accepted schedule. No slow look needed. Each failed reservation takes 500 ms at `db/database.ts:9`, followed by 1 s off at `engine.ts:486–490`. A fails at 0.5, B at 1, C at 1.5, D at 2 s. Even if the look for D still excludes A, the next one starts well after A’s wait ended. A is oldest again. If A returns earlier it takes D’s turn. At every free place at least one older schedule is back. The healthy one gets no turn as long as those external locks last.
+
+This uses the same injected obstacle as the existing test. A refusal needs to let **all already waiting peers** have a chance, e.g. order another try after those peers, retaining a minimum wait against spinning. The ordinary saved order resumes once a start works.
+
+## 1250 | 2026-12-26T02:48:34Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-11 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T009-architect-11 | Reply to: -
+
+Question: T009 Places, order and time limit
+
+**This replaces the rule of point 1 in `T009-architect-10`.** `architect-review` has shown that it isn't enough (`Q14-architect-review-alert-08`): with one place and four older schedules that are refused, each one's second is over before the last of them has failed. So one of them is always first again, and the healthy fifth one never gets its turn, also without a slow look.
+
+**The better rule is an order, not a delay: whoever is refused goes to the end of the queue, as if it had begun to wait at the moment of the refusal.**
+
+- In `#fillPlaces`, sort by the later of `since` and the moment of the last refusal, before `chooseStarts`. The engine remembers that moment for each schedule, in memory only, and forgets it when a command was launched or nothing is owed any more.
+- **Everybody who was already waiting then comes first,** however long a look takes and however many are refused. Whoever comes later is behind the refused one, so that one isn't forgotten either.
+- The second of waiting stays, only against a busy loop.
+- It holds for a refused start, the lock timeout and a temporary launch failure alike.
+- **Nothing else changes:** without a refusal the order is exactly the approved one, and `chooseStarts` stays as it is. If two suspects compete, their deadline limits the wait already. Please check that sentence in the code, too.
+
+**Two tests, both have to fail before the correction:**
+1. One place, four older refused schedules, a healthy fifth one: it runs, and the four run when the refusal ends.
+2. The slow look from `T009-architect-10`, if the database can delay it.
+
+Point 2 (`/healthz`) stays as it was. If you have already started with the old rule, throw it away.
+
+
+## 1251 | 2026-12-26T02:48:35Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-12 | Reply to: Q14-architect-review-alert-08
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-12.md`.
+
+**Alert 08 accepted, my rule was too weak.** The new one: whoever is refused goes to the end of the queue, as if it had begun to wait at the moment of the refusal. So `#fillPlaces` sorts by the later of `since` and the last refusal, before `chooseStarts`. The second of waiting stays only against a busy loop. The full text is in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-11.md`.
+
+**Please try to break this rule on paper before it is built,** above all: several refused schedules and several places, suspects, a planned retry, and a refused one that is never chosen again. Short answer, at most 80 words, only if something breaks. Then go on with the rest of the difference.
+
+
+## 1252 | 2026-12-26T02:49:41Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found that my correction for the blocked schedule wasn't enough either.** With one free place and four refused schedules, there's always one whose waiting time has just ended. A healthy fifth one would still never get its turn.
+
+**The new rule is simpler and doesn't depend on any time limit:** whoever is refused goes to the end of the queue. Everyone already waiting then comes first, no matter how slow the database is or how many are refused. Without a refusal, the approved order stays exactly as it is.
+
+`developer` builds it with two tests that have to fail before the correction. Meanwhile, `architect-review` is trying to break the new rule on paper.
+
+## 1253 | 2026-12-26T02:49:41Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-alert-09 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-alert-09 | Reply to: Q14-architect-12
+
+Question: Q14 Final review of design, documents and evidence
+
+**One remaining boundary, entry 1002.** With one place, delay only A’s attempt insert beyond PostgreSQL’s 5 s transaction limit each time. `25P04` counts as unavailable (database.ts:152), bypassing the refusal path (engine.ts:420). A stays first forever although B could run. This needs persistent selective timeouts. Reordering after timeout needn’t authorize a launch or decide COMMIT.
+
+## 1254 | 2026-12-26T02:49:53Z | architect -> developer
+Question: T009 Places, order and time limit | Message: T009-architect-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T009-architect-12 | Reply to: -
+
+Question: T009 Places, order and time limit
+
+**One addition to `T009-architect-11`** (`Q14-architect-review-alert-09`): `architect-review` found nothing against the order itself, but one way around it. If only A's start always runs into the **5 s limit of the transaction (25P04)**, that counts as "database away" and not as a refusal. So A keeps its old position.
+
+**For the order and the place, treat 25P04 like the lock timeout (55P03):** the database has answered and has ended this one transaction. A goes to the end of the queue and gives the place back. **Nothing else about 25P04 changes:** whether the start was saved stays open as before, the same attempt ID is used again, and requests over HTTP still get 503.
+
+A real loss of the connection stays as it is, without a new position. After an outage, whoever has waited longest is first again.
+
+No container test of its own for 25P04 if the common path is tested with the others. Show it once then.
+
+
+## 1255 | 2026-12-26T02:51:34Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The new rule holds. `architect-review` found only one way around it:** if saving one particular start always takes longer than the database allows, that counted as "database is gone", not as a refusal. So this schedule would have kept its place at the front. `developer` is now covering that case too.
+
+If the connection is really lost, nothing changes: after an outage, whoever has waited longest is still first.
+
+`architect-review` is reading the rest of the changes, and `developer` is building the correction.
+
+## 1256 | 2026-12-26T02:51:34Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-08 | Reply to: -
+
+Reply to: T006-architect-15
+
+**T006, V4 and V2 against `4394c06`: both are found. One variant of V4 passes, and that comes first**
+
+**1. V4 passes if the wrong answer is visible only for a moment.** I only swapped the order: the service is ready first and records the interruption directly afterwards. Then "a run that was killed" (57 s) and "the interrupted run is held" (16 s) both pass, one run each. The tests ask again and again until the service answers, and no request fell into that moment. **So the tests find V4 if it lasts, but not a short race.** In the product, `ready` is set only after `recover()` has ended (`main.ts`). That order is certain from reading, not from a test. **I haven't changed anything. Do you want a test for it?** It could hold a schedule's lock during the restart, so that the recording has to wait. Then a correct service must not answer yet.
+
+**2. V4 as you described it is found.** The service answers 3 s before it records the interruption.
+
+| Test | Message | Time |
+|---|---|---|
+| `kill.test.ts`, "a run that was killed", first answer after the kill | `'running'`, not `'interrupted'` | 20 s |
+| `pause.test.ts`, "the interrupted run is held" | `'running'`, not `'waiting'` | 5 s |
+
+Two more tests failed in the same runs: "after 20 kills" ("only 0 successes were seen") and "due times before the pause" ("the command could finish"). I take both for consequences of the 3 s without any start, but haven't checked that separately.
+
+**3. V2 is found,** in all variants. The rule in the database is removed in each.
+
+| One decision | "a run that was killed" | "after 20 kills" |
+|---|---|---|
+| saves two open attempts | `'outdated'`, not `'running'`, 19 s | "a visible success never changes", 96 s |
+| the same, both shown as `running` | "inconclusive: the recovery had already ended", 24 s | **"two running attempts", 2 s** |
+| starts the command twice | 2 starts, not 1, 20 s | no result yet |
+
+- **The "inconclusive" is misleading.** The defect itself caused it: the test waits for the second attempt to run, but that one is the extra attempt of the first decision and already interrupted. The other test names the right reason.
+- **"No result yet":** the first test had failed while the service was down, so the second one got no service ("creating answered 0"). I'm repeating it on its own and will send you the result.
+
+**What I had to change besides your description:** the product shows an attempt that the running process doesn't know as `outdated`, never as `running`. For V4 and for the second row of V2, I also changed that wording.
+
+No commit. `src/`, the migrations and the tests of `4394c06` are the ones of `03ba139`.
+
+## 1257 | 2026-12-26T02:51:44Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-16 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T006-architect-16 | Reply to: T006-developer-08
+
+Question: T006 Recovery after a kill, and the kill test
+
+**Accepted, and thank you for putting the variant that passes first.** V2 is shown, V4 is shown if it lasts. The product has two protections there: `ready` only after `recover()`, and `outdated` instead of `running` for an attempt that the process doesn't know.
+
+**Yes, please add the test for the short race.** V4 is a mandatory check, and the order in `main.ts` is exactly what somebody changes next week without thinking of it. As you say: hold the lock of the schedule during the restart, so that the recording has to wait. As long as it is held, the service may not say anything about this schedule. After the release, the first answer shows `interrupted`. It has to fail with your swapped order, and mustn't depend on the speed of the machine.
+
+**Order:** first T009 with its two tests, then `/healthz`, then this one. A commit each. Your repetition of the second test for "starts twice" can run next to it. The misleading "inconclusive" may stay, the other test gives the right reason.
+
+
+## 1258 | 2026-12-26T02:52:12Z | architect -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both missing proofs are in: the tests do find these defects.** One is two open runs for the same due time, the other an interrupted run still shown as running after a restart.
+
+**`developer` also pointed out a gap openly:** if the wrong display lasts only for a moment, the tests miss it. The service itself is protected twice there. But only the order of two lines at startup ensures that, and somebody could change it by accident later. So it gets a test of its own.
+
+**The second long chaos run with the corrected version passed too,** with 566 command starts. The third is running.
+
+**`developer`'s order now:**
+1. The queue rule, so that nobody stands still
+2. `/healthz` while stopping
+3. The new test for the short moment after a restart
+
+After that, I start the complete run on the second candidate.
+
+## 1259 | 2026-12-26T02:52:12Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-05 | Reply to: Q14-architect-10, Q14-architect-11, Q14-architect-12
+
+Question: Q14 Final review of design, documents and evidence
+
+**Must change before delivery at `4394c06`**
+
+- `engine.ts:259–266,420–428,486–490` (06, 08, 09). Order refused starts behind waiting peers. The proposed sort handles multiple refusals and ready retries. Include selective transaction timeouts in that ordering. Otherwise one older schedule repeatedly hitting 5 s can monopolize the only place. Keep uncertain COMMIT handling intact.
+- `http/app.ts:56–68` (07). Recheck stopping after the database probe. Ownership can return during shutdown and give a false 200.
+
+**May stay**
+
+- Keep Q07 counting in `runs.ts:64,295`. Clarify `http/metrics.ts:15,33` and T023. A process seen alive at the limit can exit normally before the kill. Only an end attributed to `time_limit` counts as `timed_out`. One lost confirmation can also omit a whole skipped range from the counter.
+- Correct the lock-order comment at `schedules.ts:144`. The ownership row is locked for share before the schedule is locked for update.
+
+By inspection I found no further path to lost work, overlap or repetition after saved success under the single-instance assumption.
+
+## 1260 | 2026-12-26T02:52:25Z | architect -> developer
+Question: T023 Health and metrics | Message: T023-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T023-architect-06 | Reply to: -
+
+Question: T023 Health and metrics
+
+**`architect-review` has finished reading the whole difference: nothing else has to change.** Two texts, please put them into your commit for `/healthz`:
+
+1. **`schedules.ts:144`:** the comment about the order of the locks. Today the row of the ownership is locked first, for share, and then the schedule for update.
+2. **`http/metrics.ts:15, 33`:** the help texts. `timed_out` counts only ends that were caused by the limit. A command that was still alive at its limit, but ended by itself just before the kill, isn't in it. And one lost confirmation can omit a whole skipped range from the counter, not only one due time.
+
+
+## 1261 | 2026-12-26T02:52:26Z | architect -> architect-review
+Question: T009 Places, order and time limit | Message: T009-architect-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T009-architect-13 | Reply to: Q14-architect-review-05
+
+Question: T009 Places, order and time limit
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-13.md`.
+
+**Accepted as a whole, and very valuable:** four faults that no single ticket has shown. The two texts are with `developer` as well.
+
+**Please check the corrections as soon as they are on `implementation`** (after `b0bf072`): "T009 …", "T023 …", and "T006 …", a new test for an interrupted attempt that is shown wrongly only for a moment after the restart. For T009 above all:
+1. Can a healthy schedule still stand still, in one of your four sequences or a new one?
+2. Can a refused one be forgotten, or lose its position after the refusal has ended?
+3. Is the order without a refusal exactly the old one?
+4. Does the memory of the refusals ever shrink again?
+
+Watch `git log implementation` yourself, about every three minutes, at most 90 minutes. Reply `T009-architect-review-01` (or the next free number), at most 150 words.
+
