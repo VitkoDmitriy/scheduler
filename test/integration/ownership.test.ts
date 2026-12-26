@@ -529,8 +529,8 @@ describe('one owner of the database', { concurrency: true }, () => {
         return (await project.serviceStart()) !== before;
       });
       t.diagnostic(`answers to changes: ${answers.join(', ')}`);
-      assert.ok(answers.includes(503), 'inconclusive: it has answered nothing');
       assert.ok(!answers.includes(201), 'nothing was accepted');
+      assert.ok(answers.includes(503), 'inconclusive: it has answered nothing');
       const after = await askSecond(project, '/schedules');
       assert.equal(after.schedules.length, schedules.length, 'nothing was saved');
       assert.match(await readLog(project), /has taken over this database/);
