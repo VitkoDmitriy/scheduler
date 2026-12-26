@@ -3,6 +3,12 @@ import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 
+const TIMED_OUT = {
+  reason: 'decision_timed_out',
+  detail:
+    'the last decision was not saved in time. An earlier transaction still held the schedule, or its own took too long',
+};
+
 describe('a decision that the database refuses again and again', () => {
   let project: ComposeProject;
   before(async () => {
@@ -140,10 +146,17 @@ describe('refused decisions while only one place is free', () => {
       );
     await waitUntil('all are refused', async () => !(await readRefusals()).includes(null));
     const refusals = await readRefusals();
-    // The database does not even get to the refusal of this one: somebody else has locked it.
+    // The database does not even get to the refusal of these two: somebody else has locked them. One
+    // waits for its start, the other one for the acceptance of its due time.
     const release = await project.holdTransaction(
-      `select from schedules where id = '${ids.at(-1)}' for update`,
+      `select from schedules where id in ('${ids.at(-1)}', '${unaccepted.id}') for update`,
     );
+    const lockedToo = refusals.map((refusal, index) =>
+      index < 3 ? refusal : { ...refusal, ...TIMED_OUT },
+    );
+    const showIt = async () =>
+      (await readRefusals()).slice(3).every(({ reason }) => reason === TIMED_OUT.reason);
+    await waitUntil('the locked ones show it', showIt, 20_000);
 
     const healthy = await create(`${NOTE}healthy`, 1);
     const countSuccesses = async () =>
@@ -158,7 +171,12 @@ describe('refused decisions while only one place is free', () => {
     const [seconds, tries] = [(Date.now() - from) / 1_000, (await countTries()) - triesBefore];
     assert.ok(tries >= 3, 'each of them keeps its chance');
     assert.ok(tries <= ids.length * (seconds + 1), `${tries} tries in ${seconds} s`);
-    assert.deepEqual(await readRefusals(), refusals, 'refused all the time');
+    assert.deepEqual(await readRefusals(), lockedToo, 'none could be decided all the time');
+    const [locked] = await project.history(ids.at(-1) ?? '');
+    assert.deepEqual([locked?.state, locked?.waiting.reason], ['waiting', TIMED_OUT.reason]);
+    const { body: late } = await project.get(`/schedules/${unaccepted.id}/history`);
+    assert.deepEqual([late.entries, late.awaiting.refusedDecision], [[], lockedToo.at(-1)]);
+    assert.equal((await project.get(`/schedules/${healthy.id}`)).body.refusedDecision, null);
     assert.ok(await isRunning(), 'the other place was taken all the time');
 
     await release();
@@ -174,7 +192,10 @@ describe('refused decisions while only one place is free', () => {
       await waitUntil(`the run of ${name}`, async () => {
         return (await project.history(id)).some(({ state }) => state === 'succeeded');
       });
-      const [start] = await project.readLedger(name);
+      assert.equal((await project.get(`/schedules/${id}`)).body.refusedDecision, null);
+      const starts = await project.readLedger(name);
+      const [start] = starts;
+      assert.equal(starts.filter(([due]) => due === start?.[0]).length, 1, `${name} ran once`);
       // What was accepted before is still owed. Of the others, only the latest one runs.
       if (id !== unaccepted.id) assert.deepEqual(start, [first, `${id}/${first}`]);
     }
@@ -226,8 +247,22 @@ describe('whoever cannot start goes to the end of the queue', () => {
     );
     try {
       await freePlace();
+      const readStandstills = () =>
+        Promise.all(
+          refused.map(
+            async ({ id }) => (await project.get(`/schedules/${id}`)).body.refusedDecision,
+          ),
+        );
+      const showIt = async () => !(await readStandstills()).includes(null);
+      await waitUntil('all four show it', showIt, 20_000);
+      const standstills = await readStandstills();
       await waitUntil('a healthy run', () => is(healthy, 'succeeded'), 20_000);
       for (const one of refused) assert.equal(await is(one, 'succeeded'), false, 'still locked');
+      for (const { since, ...shown } of standstills) {
+        assert.deepEqual(shown, TIMED_OUT);
+        assert.ok(Date.parse(since) <= Date.now(), since);
+      }
+      assert.deepEqual(await readStandstills(), standstills, 'since the first one');
       assert.ok(await is(blocker, 'running'), 'the other place was taken all the time');
     } finally {
       await release();

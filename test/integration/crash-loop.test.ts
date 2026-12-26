@@ -108,6 +108,9 @@ describe('crash loop', { concurrency: true }, () => {
           [200, 'deleted'],
         ],
       );
+      // Each kill is prepared before it is needed: every command of Docker takes its time, and the
+      // command of the schedule has only 15 s. A longer limit would change the longest wait.
+      let kill = await project.prepareQuickKill();
       const { id, createdAt } = await project.createSchedule({
         command: workUntil('repaired'),
         intervalSeconds: INTERVAL_MS / 1_000,
@@ -129,20 +132,40 @@ describe('crash loop', { concurrency: true }, () => {
         const sum = 'coalesce(sum(extract(epoch from seen_at - began_at)), 0) * 1000';
         return Number(await project.sql(`select ${sum} from service_lives where ${between}`));
       };
+      const waitForStart = async (count: number): Promise<number> => {
+        let starts: { time: number }[] = [];
+        await waitUntil(`start ${count} of loop`, async () => {
+          starts = await readStarts(project, 'loop');
+          return starts.length >= count;
+        });
+        return starts[count - 1]?.time ?? NaN;
+      };
+      let startedAt = await waitForStart(1);
       for (const [index, waitMs] of [0, 0, 5_000, 10_000, 20_000, 25_000].entries()) {
         const interruptions = index + 1;
-        await waitForStarts(project, 'loop', interruptions);
-        await sleep(RUN_MS);
-        // The shortest wait is 5 s, so the answer has to be read soon after the restart.
-        const kill = await project.prepareQuickKill();
+        await sleep(Math.max(0, startedAt + RUN_MS - Date.now()));
         await kill();
         await project.waitForHealth(200);
+        // The shortest wait is 5 s, so the answer has to be read soon after the restart.
         const schedule = await read(project, `/schedules/${id}`);
         const oldest = await readFirst();
-        const serviceStart = Date.parse(await project.serviceStart());
+        // Without a wait, the next command is running already.
+        const [start, { listening, decided, saved }, nextKill] = await Promise.all([
+          project.serviceStart(),
+          readLastStart(project),
+          project.prepareQuickKill(),
+        ]);
+        kill = nextKill;
+        const serviceStart = Date.parse(start);
+        const killed = oldest.attempts[index];
+        assert.equal(
+          killed.endedAt,
+          null,
+          `inconclusive: the command ran from ${killed.startedAt} to ${killed.endedAt}, so it had ` +
+            `ended before the kill. The service started again at ${start}`,
+        );
         assert.equal(schedule.interruptions, interruptions);
         assert.equal(schedule.isSuspect, interruptions >= 2);
-        const { listening, decided, saved } = await readLastStart(project);
         const since = (moment: number) => `${moment - serviceStart} ms`;
         console.log(
           `start ${interruptions} of the service: it listens after ${since(listening)}, the ` +
@@ -174,12 +197,11 @@ describe('crash loop', { concurrency: true }, () => {
             `it waits after interruptions: ${interruptions} interrupted attempts. The cause is unknown`,
           );
         }
-        await waitForStarts(project, 'loop', interruptions + 1);
-        const next = (await readStarts(project, 'loop')).at(-1)?.time ?? 0;
-        const late = next - until;
+        startedAt = await waitForStart(interruptions + 1);
+        const late = startedAt - until;
         // The first line of the command comes a little after its launch, so it could hide an early one.
-        const started = (await readFirst()).attempts[interruptions];
-        const launched = Date.parse(started?.startedAt) - until;
+        const next = (await readFirst()).attempts[interruptions];
+        const launched = Date.parse(next?.startedAt) - until;
         console.log(
           `the next command is launched ${launched} ms and writes ${late} ms after the wait of ${waitMs} ms`,
         );

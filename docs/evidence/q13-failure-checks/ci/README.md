@@ -53,3 +53,24 @@ Reported by the lead engineer, who pushes and reads the results. No agent has se
 - **QA** repeated kill, deletion and pause on the service with programs of its own, each while the command ran and right after its end, at normal speed and with 0.2 processors each for service and database. All 12 cases held. After the deletion, no retry started.
 
 **All six block the delivery** until they are resolved. That needs a run on GitHub.
+
+## A slow machine, simulated before the next run
+
+Many tests were added or changed after run 2. So `developer` ran all integration tests and `kill.test.ts` once on `d26789f` like in the simulation above: every `docker` command 1.5 s late, two processors.
+
+**150 of 163 passed, and no fault of the service was found.** The 13 failures had eight causes, all in the tests:
+
+| Test | Why it failed | Correction |
+|---|---|---|
+| `kill.test.ts`, the first kill | The command of 3 s was over before the kill. The two tests after it then met a stopped service | `8e077a4` |
+| `crash-loop.test.ts` | The kill came after the time limit of 15 s | `32e8471` |
+| `ownership.test.ts`, the lock is lost | The command had ended before. The lock stayed away and let three more tests fail | `74c536f` |
+| The same, an old answer | The pause never hit the moment with a question on its way | `8ba2a93`, `bf9eaee` |
+| The same, a second service | The command of 25 s was over before its starts were counted | `c0008a7` |
+| The same, the database restarts | A newer history was compared with an older ledger | `42e90ab` |
+| `places.test.ts` | The planned time of the retry had passed before the reason was read | `adbcf6c` |
+| `stop.test.ts` | The request was held for a fixed time, not until the stop | `2586e14` |
+
+**Now commands and requests wait for a sign from the test instead of for a fixed time.** No limit of the service and no expected wait was changed. After the corrections, the five files passed with the delay, 38 of 38, and without it. Each corrected test also noticed a defect that was built into the service for it. In the crash loop, two other defects make no difference to any of the six waits, so the test can't notice them.
+
+**This is a simulation on a Mac.** It replaces no run on GitHub.

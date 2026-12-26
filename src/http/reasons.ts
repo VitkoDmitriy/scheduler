@@ -67,6 +67,8 @@ const WAITING = {
   waits_after_interruptions: 'it waits after interruptions',
   decision_refused:
     'the database refuses to save the next decision. The log of the service says why',
+  decision_timed_out:
+    'the last decision was not saved in time. An earlier transaction still held the schedule, or its own took too long',
   no_place: 'all places are taken by other commands',
   cannot_be_started: 'the last try to start the command failed',
   start_not_confirmed: 'the launch is not confirmed',

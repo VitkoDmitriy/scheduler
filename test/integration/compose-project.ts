@@ -195,6 +195,18 @@ export class ComposeProject {
     await this.compose('exec', '-T', 'scheduler', 'touch', `/data/${file}`);
   }
 
+  /** The same, prepared: the returned function needs no further command of Docker. */
+  async prepareSign(file: string): Promise<() => void> {
+    const give = `echo ready; read -r go && touch /data/${file}`;
+    const helper = spawn(
+      'docker',
+      this.#arguments(['exec', '-T', 'scheduler', '/bin/sh', '-c', give]),
+      { env: this.#env(), stdio: ['pipe', 'pipe', 'inherit'] },
+    );
+    await once(helper.stdout, 'data');
+    return () => helper.stdin.end('go\n');
+  }
+
   async waitForHealth(expected: number): Promise<void> {
     await waitUntil(`GET /healthz answers ${expected}`, async () => {
       return (await this.get('/healthz')).status === expected;
@@ -233,8 +245,12 @@ export class ComposeProject {
   async killService(whileItIsDown?: () => Promise<void>): Promise<void> {
     const before = await this.serviceStart();
     await this.kill();
-    await whileItIsDown?.();
-    await this.compose('start', 'scheduler');
+    try {
+      await whileItIsDown?.();
+    } finally {
+      // Also after a failure: the next test needs the service.
+      await this.compose('start', 'scheduler');
+    }
     await this.#waitForNewStart(before);
   }
 

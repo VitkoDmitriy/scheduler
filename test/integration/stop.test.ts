@@ -229,16 +229,26 @@ describe('stopping in order', { concurrency: true }, () => {
     after(() => project.remove());
 
     test('a due time is not accepted if the signal came before its lock', async () => {
+      const signalProxy = (signal: string) => project.compose('kill', '--signal', signal, 'proxy');
+      await signalProxy('SIGUSR2');
       const { id } = await project.createSchedule({ command: 'true', intervalSeconds: 1 });
       const readProxy = () => project.compose('logs', '--no-color', '--no-log-prefix', 'proxy');
-      // The proxy delays the request for the lock of the first decision by 2.5 s.
+      // The proxy holds back the request for the lock of the first decision until SIGHUP.
       await waitUntil('the decision waits', async () => {
         return (await readProxy()).includes('lock held back');
       });
       const stopped = project.compose('stop', 'scheduler');
       await waitForStopping(project);
-      const isStillWaiting = !(await readProxy()).includes('lock requested');
-      assert.ok(isStillWaiting, 'inconclusive: the lock was requested before the signal');
+      await signalProxy('SIGHUP');
+      let requested: string | undefined;
+      await waitUntil('the lock is requested', async () => {
+        requested = /lock requested (\d+)/.exec(await readProxy())?.[1];
+        return requested !== undefined;
+      });
+      const heldBack = /lock held back (\d+)/.exec(await readProxy())?.[1];
+      const heldMs = Number(requested) - Number(heldBack);
+      // After 10 s without an answer, the service gives up, and nothing is accepted anyway.
+      assert.ok(heldMs < 9_000, `inconclusive: too late, the request was held for ${heldMs} ms`);
       await stopped;
       await startAgain(project);
       const startedAt = await project.serviceStart();

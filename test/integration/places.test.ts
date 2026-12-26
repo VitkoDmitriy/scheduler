@@ -338,7 +338,7 @@ describe('places', { concurrency: true }, () => {
         project.createSchedule({ command: 'sleep 600', intervalSeconds: 3 }),
       ]);
       await sleep(Math.max(...dueTimes) + 500 - Date.now());
-      const whenFull = await countTransactions();
+      // Before the count, because the planned time comes 10 s after the failure.
       const reasons = await Promise.all(
         [failed, ...waiting].map(async ({ id }) => {
           return (await project.history(id)).find(({ state }) => state === 'waiting')?.waiting
@@ -346,6 +346,9 @@ describe('places', { concurrency: true }, () => {
         }),
       );
       assert.deepEqual(reasons, ['planned_time_not_reached', ...waiting.map(() => 'no_place')]);
+      // PostgreSQL counts late, so these requests must not be a part of it.
+      await sleep(1_500);
+      const whenFull = await countTransactions();
       context.diagnostic(`transactions in 5 s: ${whenIdle} when idle, ${whenFull} when full`);
       assert.ok(whenIdle > 0 && whenFull <= 2 * whenIdle, `${whenFull} instead of ${whenIdle}`);
     });

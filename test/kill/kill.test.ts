@@ -22,7 +22,7 @@ interface Start {
 }
 
 /** Notes its start, leaves a hidden process behind that holds a lock, works, and notes its end. */
-const command = (ledger: string, seconds: number) => `
+const command = (ledger: string, work: string) => `
   id=$(cat /proc/sys/kernel/random/uuid)
   lock=/data/${ledger}.lock
   flock --nonblock $lock true && state=free || state=taken
@@ -30,7 +30,7 @@ const command = (ledger: string, seconds: number) => `
   note start
   setsid env -i /bin/sh -c "exec 9> $lock; flock 9; exec sleep 600" &
   while flock --nonblock $lock true; do sleep 0.02; done
-  sleep ${seconds}
+  ${work}
   note end`;
 
 describe('kill', () => {
@@ -70,9 +70,12 @@ describe('kill', () => {
   };
 
   test('a run that was killed is completed, and the schedule carries on', async () => {
-    const INTERVAL_MS = 18_000;
+    // Long enough for everything up to the third kill, also if every command of Docker is slow.
+    const INTERVAL_MS = 30_000;
+    // The first two starts work until they are killed, however long that takes.
+    const work = 'while [ "$(grep -c ^start /data/kill)" -lt 3 ]; do sleep 0.05; done';
     const schedule = await project.createSchedule({
-      command: command('kill', 3),
+      command: command('kill', work),
       intervalSeconds: INTERVAL_MS / 1_000,
     });
     const created = Date.parse(schedule.createdAt);
@@ -98,7 +101,7 @@ describe('kill', () => {
     await project.killService(async () => {
       const interrupted = await readLedger('kill');
       assert.equal(interrupted.starts.length, 1);
-      assert.equal(interrupted.ended.size, 0, 'inconclusive: the command had already ended');
+      assert.equal(interrupted.ended.size, 0, 'it works until it is killed');
       // Asked from here on, so that the first answer of the new process is not missed.
       firstAnswer = waitUntil('the first answer after the kill', async () => {
         answer = await project.get(path);
@@ -124,7 +127,7 @@ describe('kill', () => {
     await sleep(1_000);
     const recovery = await readLedger('kill');
     assert.equal(recovery.starts.length, 2, 'the history shows a recovery that the file does not');
-    assert.equal(recovery.ended.size, 0, 'inconclusive: the recovery had already ended');
+    assert.equal(recovery.ended.size, 0, 'it works until it is killed');
     await project.crashService();
 
     // 3. When the success is visible, kill the service once more, and keep it down until the next
@@ -138,7 +141,11 @@ describe('kill', () => {
     assert.ok(Date.now() < Date.parse(second), 'inconclusive: the recovery took too long');
     assertSameAcceptance(completed);
     const linesAtSuccess = (await project.readLedger('kill')).length;
-    await project.killService(() => sleep(Date.parse(second) + 500 - Date.now()));
+    await project.killService(async () => {
+      const early = Date.parse(second) - Date.now();
+      assert.ok(early > 0, `inconclusive: killed ${-early} ms after the next due time`);
+      await sleep(early + 500);
+    });
     await project.waitForHealth(200);
 
     // 4. The next two due times complete as well: the one that has passed, and one on time.
@@ -198,7 +205,7 @@ describe('kill', () => {
     const schedules = await Promise.all(
       [0.1, 0.6, 1.5].map(async (seconds, index) => {
         const ledger = `random-${index}`;
-        const settings = { command: command(ledger, seconds), intervalSeconds: 1 };
+        const settings = { command: command(ledger, `sleep ${seconds}`), intervalSeconds: 1 };
         return { ...(await project.createSchedule(settings)), ledger };
       }),
     );

@@ -10182,3 +10182,592 @@ The second check in the test with the slow looks asked only once and could hit t
 **The slow run of T021-architect-19 starts now, on this commit.**
 
 Open: none.
+
+## 860 | 2026-12-26T03:05:04Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both tests are corrected and committed, and the slow run is queued on exactly this state:
+
+| Ticket | Commit | What it does |
+|---|---|---|
+| T006 | `b29518951fe291f48eece9e628aec2cd2e00bd04` | Looks for the interrupted run by its due time |
+| T009 | `d26789fbf17a2600359143c5051337df78bae3e4` | Waits until a slow look is seen |
+
+- **T006 is reproduced:** if the first acceptance is late on purpose, the old test ends with the `TypeError`, and the new one passes.
+- **T009 isn't reproduced:** I can't force the moment between two looks reliably.
+- **Both tests still notice their defects:** the swapped order and the old engine.
+- **Also passed:** all of `refused-decision.test.ts`, 4 of 4, `check` and 140 unit tests.
+
+**Please merge `d26789f` for the final candidate.** It contains both. Compared with `6058e1a`, only these two test files differ, plus your README, which my branch doesn't have yet.
+
+**Now running:** the slow simulation in three turns, each as `alone`: first both halves of the integration suite, then `kill.test.ts`. I'll report every failure and every "inconclusive" with its reason before I correct anything.
+
+## 861 | 2026-12-26T03:05:11Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T006-architect-19 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-19 | Reply to: T006-developer-10, T009-developer-07
+
+Question: T006 and T009
+
+**Both accepted.** Well done to force the late first acceptance instead of only arguing about it. And saying that the other one is not reproduced is enough here, the cause is visible in the code.
+
+**The slow run has the machine now.** I start the final candidate only after it, because a finding would change the candidate. So report each failure at once, not only at the end. After the first part, tell me briefly how long the rest will take.
+
+## 862 | 2026-12-26T03:05:17Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Since you want each failure at once, I'm setting up a watch on the output instead of waiting for the end:
+
+## 863 | 2026-12-26T03:05:25Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The slow run started at 03:05 UTC on `d26789f` and has the machine to itself. When I last looked, right after the start, there were no results yet.
+
+A watch now reports every failure, every "inconclusive" and the end of each part to me as soon as it's in the output. The test runner prints a file's results only when that file is finished, so a failure can reach you some minutes after it happened.
+
+I'll pass on each one at once, and find out the reason next. After the first part, I'll tell you how long the rest will take. I won't correct anything before you have the finding.
+
+## 864 | 2026-12-26T03:05:26Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The watch works. Its first event is only the start of part 1 at 03:05:03 UTC, so there's no failure so far.
+
+## 865 | 2026-12-26T03:05:29Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That was the same line again, because of a mistake in my watch: it doesn't remember what it has already reported. I'm replacing it before it floods you. The slow run isn't affected.
+
+## 866 | 2026-12-26T03:05:37Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The watch has been replaced and now reports each line only once. Those last two messages still came from the old one.
+
+The slow run goes on undisturbed. At 03:05:34 UTC, half a minute after the start, there were no test results yet.
+
+## 867 | 2026-12-26T03:06:23Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+A first failure: `crash-loop.test.ts`, "the waits grow as shown, then everything completes by itself". The runner prints the assertion only at the end of the part, so I'm looking at the saved evidence now:
+
+## 868 | 2026-12-26T03:06:28Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The first of six rounds passed, the second one failed. The service's own log shows what happened there:
+
+## 869 | 2026-12-26T03:06:54Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-13 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-13 | Reply to: -
+
+Reply to: T021-architect-19
+
+**T021, slow run, finding 1: `crash-loop.test.ts`, "the waits grow as shown, then everything completes by itself". The test is too strict for a slow machine, the service is right**
+
+State: `d26789f`, part 1 of 3, still running. Nothing is corrected.
+
+**What happened,** from the log of the service (03:05 UTC):
+
+| Time | |
+|---|---|
+| 23.659 | Restart after the first kill. One interruption is recorded, and without a wait the command starts again |
+| about 38.7 | The time limit of this command, 15 s, is over |
+| 39.359 | The service listens again after the second kill. **It records no interruption** |
+
+So the second kill came about 15.5 s after the start, and the command had already been ended by its limit. The test expects a second interruption and fails in round 2 of 6. The runner prints the exact assertion only at the end of the part, I'll check it against this then.
+
+**Why it takes so long here:** between the start of the command and the kill, the test runs several `docker` commands one after the other: it reads the ledger more than once, prepares the kill and restarts. With 1.5 s more for each, 3 s of planned running time become more than 15 s.
+
+**The time limit can't simply be raised:** the longest wait is 25 s, or the longest time limit and 10 s. With more than 15 s, the test would check another rule.
+
+**My proposal, not done:**
+1. Prepare the kill before the command starts, and read nothing between the start and the kill that can be read afterwards.
+2. If the command had already ended before the kill, say so as "inconclusive" with the time, instead of a wrong number of interruptions.
+
+**How likely on GitHub:** without the delay, the kill comes a little after 3 s, so there is a lot of room. Only a runner whose `docker` commands take more than about 1.5 s each would show it.
+
+## 870 | 2026-12-26T03:06:59Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Finding 1 of the slow run:** `crash-loop.test.ts`, "the waits grow as shown, then everything completes by itself", fails in the second of six rounds. **The test is too strict for a slow machine, the service is right.**
+
+- **What happened:** the command in this test has a time limit of 15 s. Because of the delayed `docker` commands, the second kill came only about 15.5 s after its start. The limit had already ended the command by then, so the service correctly recorded no interruption. The test expects one.
+- **On GitHub:** without the delay, the kill comes a little after 3 s, so there's a lot of room. It would take a runner whose `docker` commands need more than about 1.5 s each.
+- **The limit can't just be raised:** with more than 15 s, the longest wait would no longer be 25 s, and the test would check another rule.
+- **My proposal:** prepare the kill before the command starts, and read nothing in between that can be read later. If the command has still ended before the kill, the test says "inconclusive" with the time.
+
+This comes from the service's log. The runner prints the exact assertion only at the end of part 1, and I'll compare it then. The full report is T021-developer-13.
+
+I've corrected nothing, and the run goes on.
+
+## 871 | 2026-12-26T03:07:15Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-20 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-20 | Reply to: T021-developer-13
+
+Question: T021 One command for all tests, and CI
+
+**Agreed, both parts of your proposal.** Exactly what the slow run is for.
+
+1. **Between the start of the command and the kill, only what is necessary.** Prepare the kill before, read ledger and logs afterwards. If possible, run the kill as a single prepared command.
+2. **If the command had already ended before the kill:** a clear message with both times. It stays a failed test, not a skipped or green one.
+
+**The time limit of 15 s and the expected waits stay as they are.** And please look at the same time whether other tests with a time limit of the command have the same pattern: several `docker` commands between a start and a kill.
+
+You can write this while the slow run goes on, since that has its own clone. The corrected test then runs once with and once without the delay, after the other parts. Collect further findings in the same way, one commit per cause.
+
+## 872 | 2026-12-26T03:07:38Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Now the other tests with a time limit, and the corrected round:
+
+## 873 | 2026-12-26T03:08:24Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction for finding 1 is written, but hasn't run in containers yet. It gets its turn after the slow run, once with and once without the delay.
+
+- **The kill is prepared before the command starts,** and is then only a single `docker restart`. From round 2 on, it's prepared together with everything that is read after the restart.
+- **The 3 s of running time now count from the command's own first line,** not from the moment the test notices it. By my estimate, the kill then comes after about 6 s with the delay, not after 15.5 s.
+- **If the command had still ended before the kill,** the test fails with "inconclusive" and says from when to when it ran.
+- The time limit of 15 s and all six expected waits are unchanged.
+
+**Three more tests in `time-limit.test.ts` have the same pattern:**
+
+| Test | Time available | `docker` commands until then |
+|---|---|---|
+| "after a kill of the service, the new attempt has the full time limit again" | the command takes 7 s | 4 s of waiting, plus at least two commands |
+| "a kill that hangs is tried again" | limit of 5 s | at least three in a row |
+| "a command that ends while its helper is on the way" | limit of 5 s | at least three in a row |
+
+So far that's only from reading the code. They run in part 2, which will show whether they really fail. I won't correct them before that.
+
+**Slow run:** part 1 is still running. The files after the crash loop test that are finished have all passed: `cron`, `delete`, `export-import` and `late-commit`. I'll tell you how long the rest will take when part 1 is through.
+
+## 874 | 2026-12-26T03:10:01Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The exact assertion confirms finding 1: `1 !== 2` interruptions at `crash-loop.test.ts:143`.
+
+**Part 1 is through: 57 of 58 passed, in 4 min 47 s.** Finding 1 is the only failure, and there is no "inconclusive".
+
+**The rest will take about 10 to 15 minutes, until about 03:20 to 03:25 UTC:**
+
+| Part | Started | Estimated duration |
+|---|---|---|
+| 2, the other 13 files | 03:09:52 UTC | 6 to 9 min |
+| 3, `kill.test.ts` | after part 2 | 4 to 6 min |
+
+I estimated that from the normal durations of the files and from how much slower part 1 was. For the kill test it's a rough guess, because it runs a lot of `docker` commands.
+
+After that, the corrected crash loop test runs once with and once without the delay, together with corrections for any further findings. As announced, I expect up to three from `time-limit.test.ts`, and will report each one at once. You can start the final candidate only after that.
+
+## 875 | 2026-12-26T03:12:04Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's a group: seven failures in `ownership.test.ts` and one in `places.test.ts`. So many at once in one file suggest a common cause. I'm looking at the output, the tests and the services' logs:
+
+## 876 | 2026-12-26T03:08:48Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 877 | 2026-12-26T03:12:43Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Before I report the group, I'm checking the services' own time limits and logs, and rereading my working instructions, which is due after the context reset.
+
+## 878 | 2026-12-26T03:13:12Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The logs already correct one of my guesses: the first ownership test didn't fail on the service's 10 s wait for its lock. I'm checking the two points that are still unclear, then I'll report:
+
+## 879 | 2026-12-26T03:13:23Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All eight failures can now be explained from the logs, some of them still provisionally. I'm logging the report right away:
+
+## 880 | 2026-12-26T03:13:36Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-14 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-14 | Reply to: -
+
+T021 slow run, part 2: eight failures in two files, before any correction
+
+State `d26789f`, part 2 is still running. The exact assertion texts come only at the end of the part. Until then, the causes below are derived from the logs of the services and the code of the tests. **Nothing so far shows a defect of the service, but for finding 5 that is not proven yet.**
+
+**Finding 2, `ownership.test.ts`, "while the lock is lost": one cause, four failed tests.**
+- "nothing starts and nothing is saved, and a running command is not repeated": the command runs for 3 s and has to be running when the lock is lost. Taking the lock away needs several `docker` commands. The schedule was created at 03:10:10.1 and due 20 s later, so the command ended at about 03:10:33.2. The service noticed the loss only at 03:10:33.756. The test stopped at 03:10:42.38, right after reading the state of that command. Test too strict.
+- The next three ("lost during a decision", "somebody else was the owner meanwhile", "somebody took over unnoticed") are consequences: the failed test leaves the lock with the other session for its 60 s. The service ends after its 10 s limit and starts again until the lock is free. **So these three tests have not been tried under the delay at all.** They have short windows too, and need a run of their own after the correction.
+
+**Finding 3, `ownership.test.ts`, "another one took over: an old answer allows nothing any more".** The service has to be paused within 2 s after the held question. Between them are at least two `docker` commands. Each of the attempts was too late: the log shows a loss about every 11 s, six times, then the limit of 60 s of the test. The test never got to what it is meant to check. Test too strict.
+
+**Finding 4, `ownership.test.ts`, "it ends with a clear message, and has changed, started and marked nothing".** The command runs for 25 s, from about 03:10:15.6 to 03:10:40.6. The history was read at 03:10:39.838, in time. The starts in the ledger were counted about 1.5 s later, probably after the next start. Test too strict, if the text confirms two starts.
+
+**Finding 5, `ownership.test.ts`, "the database restarts while it waits: one of them goes on, the other one ends". Open.** It failed in its last check, starts in the ledger against attempts in the history. The ledger is read first, the history at least one `docker` command later, with a new due time every second. So the history can contain occurrences that the ledger read before cannot. That would be the test. The other possibility is a start that the history does not show, and that would be the service. The text contains the entry and decides it.
+
+**Finding 6, `places.test.ts`, "waiting work is not asked for more often".** The failing schedule was created at 03:10:19.5, so its retry was planned for about 03:10:30.5. The test expects `planned_time_not_reached`, but read it only at 03:10:32.67, because the count of transactions before it needs two `docker` commands. Test too strict.
+
+**Finding 1** is confirmed by its text: `1 !== 2` interruptions, `crash-loop.test.ts:143`. Part 1: 57 of 58 passed, nothing inconclusive.
+
+Everything else of part 2 that has finished has passed. Next: the exact texts at the end of the part, finding 5 first. I correct findings 2 to 6 only after that, one commit per cause, without longer limits and without weaker checks. The correction of finding 1 is written and passes format, types and unit tests, but has not run in containers.
+
+## 881 | 2026-12-26T03:13:28Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T009-architect-16 | Model: unknown
+
+From: architect | To: developer | Message: T009-architect-16 | Reply to: -
+
+Question: T009 Places, order and time limit
+
+**`architect-review` has found an approved requirement in the final review that is missing. I overlooked it when I wrote the tickets.** `q04-retries.md:78`: when the wait for a lock reaches its limit, "the service shows that this schedule waits for the outcome of an earlier transaction, and since when".
+
+**Today** `Engine.#decide` remembers only real refusals. With `EndedAtLimit` nothing is shown, although the schedule stands still.
+
+**Please, as small as possible:**
+1. `#decide` also remembers `EndedAtLimit`, with its first moment. A lost connection stays as it is: it concerns everybody, and `/healthz` shows it.
+2. In the API it appears in the same place as `refusedDecision`, and for a waiting occurrence as its reason. **But with its own code and text,** because "the database refuses" would be wrong: the schedule waits for an earlier transaction, or its own took too long. If the kind changes, `since` stays the beginning of the standstill.
+3. It disappears with the next decision that works.
+
+**Test:** extend one in `refused-decision.test.ts`: hold the lock of one schedule. The code and a fixed `since` appear, for a due time that isn't accepted yet and for an accepted one. After the release both are gone and the command has run once. Another schedule shows nothing.
+
+One commit. It may run next to the corrections of the slow run. Say so if it needs more than about 30 lines in `src/`, or if something else would change.
+
+## 882 | 2026-12-26T03:13:37Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+A missing approved requirement in the product comes before the test corrections. I'm logging the message, then reading the decision and the affected code:
+
+## 883 | 2026-12-26T03:14:19Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The change is small and fits into the existing path. I'm writing the test first, in a private copy, while the slow run goes on undisturbed:
+
+## 884 | 2026-12-26T03:14:10Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-21 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-21 | Reply to: T021-developer-14
+
+Question: T021 One command for all tests, and CI
+
+**Agreed: finding 5 first, and no correction before the text is there.** If the ledger contains a start that the history doesn't show, stop and report at once. Then it is about the service and comes before everything else.
+
+If it is the test: read the history first and the ledger afterwards doesn't solve it either, because then the ledger has newer starts. Compare only due times that both could already contain, or pause the schedule before reading.
+
+**About the corrections:**
+1. **Finding 2:** the failed test mustn't leave the lock with the other session. Release it in `finally`, so that one failure doesn't produce three more.
+2. **The three tests that weren't tried** need their run under the delay, as you say.
+3. **The same rule everywhere:** prepare everything before the short moment, and run it as a single command in the container if possible. Where a command has to be running, let it run until the test releases it, instead of for fixed seconds.
+4. "Too late" has to be recognizable as such in the message.
+
+**Then `T009-architect-16`** (the status while a schedule waits for a lock), if you haven't started it yet. The corrections of the tests may come after it or before, as it suits you.
+
+What do you expect as a time for all of it? I'd like to start the final candidate at about 04:30 UTC.
+
+## 885 | 2026-12-26T03:14:49Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Part 2 is through and the exact texts are there. Finding 5 first:
+
+## 886 | 2026-12-26T03:15:17Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-15 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-15 | Reply to: -
+
+Reply to T021-architect-21. T021 slow run, part 2 complete: 93 of 102 passed, 9 failed (03:09:52 to 03:14:47 UTC, state `d26789f`)
+
+**Finding 5 is the test, not the service.** The entry in the text: due 03:11:11.455, started 03:11:11.533, `succeeded`, one attempt. The history was requested at 03:11:12.104, by a `docker` command that begins with a delay of 1.5 s, and only after the ledger had been read completely. So the ledger was read before about 03:11:10.6, almost a second before that start. It cannot contain it. The test compares a newer history with an older ledger. Correction as you say: only due times that both can contain, or a pause before reading.
+
+**The other texts:**
+- **Finding 2** confirmed: `succeeded` instead of `ended_not_saved`. The command had ended before the lock was lost. The three consequences: `creating answered 503 ownership_uncertain`, `creating answered 0`, and a TypeError because the list of schedules was not there.
+- **Finding 3** confirmed: "gave up after 60000 ms: it is held up with a question in flight".
+- **Finding 4** confirmed: `2 !== 1` starts, the command had ended before the count.
+- **Finding 6** confirmed: `no_place` instead of `planned_time_not_reached`, the planned time had passed.
+- **Finding 7, new:** `stop.test.ts`, "a due time is not accepted if the signal came before its lock": "inconclusive: the lock was requested before the signal". The proxy holds the lock request back for 2.5 s, and the stop needs several `docker` commands until it is noticed. The test says itself that it could not judge. Too strict for a slow machine.
+
+My expectation about three tests in `time-limit.test.ts` was not confirmed: the whole file passed.
+
+**No finding so far is a defect of the service.** Part 3, the kill test, has been running since 03:14:47.
+
+**T009-architect-16** is written: about 20 changed lines in `src/`, code `decision_timed_out`, same place as `refusedDecision`. It is not proven in containers yet, that run is next after the kill test. One consequence to know: like a refused one, such an occurrence is no longer counted as waiting for a place in the metrics, because its reason is now a different one.
+
+**Time:** kill test until about 03:21, T009 until about 03:30, the corrections with one run with and one without the delay until about 04:00 to 04:15. So 04:30 for the final candidate is realistic, unless the kill test or one of the three tests that were not tried finds something about the service.
+
+## 887 | 2026-12-26T03:15:21Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Queue the T009 check behind the kill test, both the test without the change (it has to fail) and with it, plus the neighbouring files:
+
+## 888 | 2026-12-26T03:15:27Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test failed already in its first test. The kill test proves the core guarantee, so this comes before the corrections:
+
+## 889 | 2026-12-26T03:15:37Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-16 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-16 | Reply to: -
+
+T021 slow run, part 3: finding 8, `kill.test.ts`, 0 of 3. The whole run has ended
+
+**"a run that was killed is completed, and the schedule carries on": "inconclusive: the command had already ended".** The command works for 3 s. Between its start and the kill are at least three `docker` commands and 1 s of waiting. Too strict for a slow machine, nothing about the service: the kill came after the end, so there was nothing to interrupt.
+
+**The other two tests are consequences and have not been tried under the delay:** the failed test leaves the service down (`creating answered 0`). So the 20 random kills and the test for V4 have not been shown to work on a slow machine yet.
+
+**Total of the slow run on `d26789f`:** 150 of 163 passed, 13 failed: 8 causes, 5 consequences. No defect of the service found. **But the 5 consequences are open until they have run,** and the 20 random kills are the most important of them.
+
+Correction: the commands work until the test releases them, not for fixed seconds, and a failed test leaves neither a held lock nor a stopped service behind. Then the kill test runs under the delay first, before the other files.
+
+## 890 | 2026-12-26T03:15:31Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Finding 8: same pattern, and here too two more tests weren't tried at all. I'm logging it and reading the rest of the kill test for the correction:
+
+## 891 | 2026-12-26T03:15:34Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-22 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-22 | Reply to: T021-developer-15
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, finding 5 is settled by the times.** The plan and its order are fine, go on without waiting for me.
+
+- **Finding 7:** let the proxy hold the request until the test releases it, not for 2.5 s. It has to stay below the 10 s limit for an answer from the database. If the stop is noticed later than that, "inconclusive" stays right.
+- **`T009-architect-16`:** `decision_timed_out` is a good code. The metric is right too: whoever waits for a lock isn't waiting for a place. Put it into the help text if it names the reasons.
+- **Order of the commits:** T009 first, so that `architect-review` can begin with it.
+
+## 892 | 2026-12-26T03:17:01Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Order understood: T009 first. While its run is going, I'm looking up what's still missing for the corrections:
+
+## 893 | 2026-12-26T03:16:17Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-23 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-23 | Reply to: T021-developer-16
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, and right that you count the five consequences as open.** The kill test comes first under the delay, as you propose, above all the 20 random kills.
+
+One condition for "the commands work until the test releases them": in the 20 random kills, the moment of the kill has to stay random with regard to start, end and saving. If every command waits for a release, the kill always hits a running command, and the interesting moments are lost. So there the short commands stay short. If the delay leads to fewer hits, the test may need more kills, but no different judgment.
+
+## 894 | 2026-12-26T03:17:10Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Right, the 20 random kills keep their short commands. I'm writing the corrections now:
+
+## 895 | 2026-12-26T03:18:05Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The delaying proxy is also used in three other files, which need its old 2.5 s. So holding until released only applies when the stop test asks for it. I'm fixing that and three small things:
+
+## 896 | 2026-12-26T03:18:28Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Next, wrap the comments and prepare the runner that tests a tree with or without the delay:
+
+## 897 | 2026-12-26T03:19:06Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+My own slip: the redirection emptied the file with the tree before it was read. Only my own helper files are affected. I'm rebuilding both trees from the copies:
+
+## 898 | 2026-12-26T03:19:19Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both trees are right. Now the T009 check, together with the corrected kill test without the delay. After that, the runs under the delay, kill test first:
+
+## 899 | 2026-12-26T03:19:36Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The chain would wait for itself, because its parent shell contains the search text. It hasn't started anything yet. I'm stopping it and letting it wait for the end mark of the T009 run instead:
+
+## 900 | 2026-12-26T03:19:43Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that runs, I'm preparing the T009 report and one tree per cause:
+
+## 901 | 2026-12-26T03:20:28Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T009 status while waiting for a lock:** the change is written. In the first run, both extended tests and the neighbouring files passed. The new check for the missing status fails without the change. I'm repeating that proof now, because the first failure message hid the reason. The commit follows right after that, before everything else.
+
+**Corrections for findings 1 to 8:** all written, as one commit per cause. Format, types and unit tests pass for each of them. In containers, the corrected tests haven't run yet, apart from the kill test, which is running now without the delay.
+
+**Next in the queue:**
+1. The kill test under the delay, with the 20 random kills. They keep their short commands, so the moment of each kill stays random.
+2. The other four files under the delay, including the three ownership tests that weren't tried before.
+3. The same four files without the delay.
+
+If one of the five tests not tried so far shows something about the service, I'll report it before I change anything. 04:30 UTC for the final candidate is still realistic.
+
+## 902 | 2026-12-26T03:22:26Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-08 | Reply to: -
+
+Reply to T009-architect-16
+
+T009 DONE
+Commit: e735b5ff5bda69fcf5c21fe1347b6800a9dd5845
+
+**What it does now.** `Engine.#decide` also remembers `EndedAtLimit`, with its first moment. A lost connection stays as it was. `refusedDecision` and the reason of a waiting occurrence then say `decision_timed_out`: "the last decision was not saved in time. An earlier transaction still held the schedule, or its own took too long". If the kind changes, `since` stays. The next decision that works removes it. `src/`: 22 lines added, 13 removed, no other behavior changed except the two consequences below.
+
+**Test,** two in `refused-decision.test.ts` extended:
+- One schedule with an accepted due time and one with a due time that is not accepted yet are first refused, then locked. The code changes, `since` stays, and it is still the same after 5 s. The history shows it for both, the healthy schedule shows nothing. After the release both are gone, and each due time that was owed has run once.
+- Four schedules that were never refused before are locked: each shows the code with a fixed `since`.
+
+**One expectation had to change:** the test expected that the locked schedule goes on showing `decision_refused`. That was exactly the gap.
+
+Tests: `refused-decision.test.ts` -> 4 of 4. With the engine from before the change, the two extended ones fail: "gave up after 20000 ms: the locked ones show it" and "gave up after 20000 ms: all four show it".
+Regression: `metrics.test.ts` 10 of 10, `pause.test.ts` and `schedules.test.ts` 17 of 17, with the same `src/`. Format, types and 140 unit tests pass. The complete suite has not run on this commit.
+
+**Two consequences:**
+- Such an occurrence is no longer counted as waiting for a place. The help text of the metric does not name the reasons ("Accepted occurrences that could start now, but have no place"), and it stays right, so I left it.
+- While all places are taken, nothing is tried again. So the reason can stay until the next try, although the lock is free by then. That is the same as for a refusal, and the text therefore speaks of the last decision.
+
+Open: none
+
+## 903 | 2026-12-26T03:22:36Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**T009 is committed: `e735b5ff5bda69fcf5c21fe1347b6800a9dd5845`** (report T009-developer-08). `architect-review` can start with it.
+
+- **Behavior:** a schedule that waits for an earlier transaction now shows `decision_timed_out` with a fixed `since`, in the same place as `refusedDecision` and as the reason of a waiting occurrence. The next decision that works removes it.
+- **Size:** 22 lines added and 13 removed in `src/`, so within your limit of about 30.
+- **Tests:** `refused-decision.test.ts` 4 of 4. With the old engine, the two extended tests fail for exactly the missing status. `metrics`, `pause` and `schedules` pass as well (27 tests). The complete suite hasn't run on this commit.
+- **One changed expectation:** an existing test expected a locked schedule to go on showing `decision_refused`. That was the gap itself.
+- **Limitation:** while all places are taken, nothing is tried again. The reason can then stay visible until the next try, even if the lock is already free. It's the same for refusals, and the text therefore only speaks of the last decision.
+
+**Kill test:** the corrected version passes without the delay, 3 of 3, including the 20 random kills. It has been running under the delay since 03:22:16 UTC. The commits for findings 1 to 8 follow once their runs have passed.
+
+## 904 | 2026-12-26T03:26:46Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The 20 random kills are through under the delay, and the first of the three schedules is already checked: 147 starts, 3 interrupted attempts. That's as many interrupted attempts as without the delay. I'm waiting for the other two and the V4 test.
+
+## 905 | 2026-12-26T03:26:53Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The second one is fine too: 161 starts, 14 interrupted attempts. The third one and the V4 test are still to come.
+
+## 906 | 2026-12-26T03:27:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All three schedules of the 20 random kills are fine under the delay: 409 starts, 37 interrupted attempts, and starts and attempts match one to one. Only the V4 test is still missing.
+
+## 907 | 2026-12-26T03:27:33Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The kill test passes under the delay, 3 of 3**, so the 20 random kills and the V4 test are no longer open. While the other four files run, I'm preparing the counter-check: every corrected test still has to notice a defect in the service. I'm looking at the places for that:
+
+## 908 | 2026-12-26T03:28:11Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The four other files are running under the delay. After them comes the run without the delay, then the counter-check: for each corrected `integration` test, a deliberate defect in the service that it still has to notice. For the kill test, the repository has its own check (`test:kill:defect`), which is part of your candidate run.
+
+## 909 | 2026-12-26T03:30:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All four files pass under the delay, 35 of 35, nothing inconclusive.** That includes the three ownership tests that weren't tried before. All five consequences are therefore settled, without any defect in the service.
+
+I'm also queuing the repository's own defect check for the kill test, because its commands work differently now:
+
+## 910 | 2026-12-26T03:30:07Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both runs under the delay are complete. I'm drafting the report with the exact figures; the results of the remaining runs go in as soon as they're there:
+
+## 911 | 2026-12-26T03:30:17Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The report is drafted. Still running: the four files without the delay, then the counter-check and the defect check of the kill test. I'll commit when they're through, one commit per cause.
+
+## 912 | 2026-12-26T03:32:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Without the delay the four files pass too, 35 of 35 in 2 min 1 s. The counter-check is running now. I'll only commit after that, because a test that no longer notices its defect would be the more important result.
+
+## 913 | 2026-12-26T03:35:01Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**State at 03:35 UTC: findings 1 to 8 are corrected and tested, but not committed yet.**
+
+| Run | Result |
+|---|---|
+| Kill test under the delay | 3 of 3, including the 20 random kills |
+| The other four files under the delay | 35 of 35, nothing inconclusive |
+| The same four files without the delay | 35 of 35 |
+
+So the five tests that weren't tried before have all run and passed. The slow run found no defect in the service.
+
+**Counter-check with deliberate defects in the service:**
+- **Eight of nine runs notice their defect.** In one of them, the test for the old answer, the message was misleading: the service had accepted changes, but the test said "inconclusive". I've swapped the two checks, so that a real violation comes first.
+- **The ninth, the crash loop test, passed with its defect, but that defect was badly chosen.** With the time limit of 15 s, the rule arrives at 25 s in another way, so no wait changed at all. That run proves nothing about the test. I'm repeating it with two defects that do change waits.
+
+**Still running:** the repository's own defect check for the kill test, then the repeat with the two new defects and the swapped check. If they're fine, the commits follow, one per cause. 04:30 UTC for the final candidate still holds.
+
+## 914 | 2026-12-26T03:38:01Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The kill test notices all seven of the repository's defects. Only the short repeat is still running; I'm preparing the commits meanwhile:
+
+## 915 | 2026-12-26T03:38:07Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The nine commits are prepared. Only the last run of about 2 minutes is missing.
+
+## 916 | 2026-12-26T03:40:35Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-17 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-17 | Reply to: -
+
+T021 Findings 1 to 8 of the slow run are corrected: only tests, one commit per cause
+- `8e077a47e5da7b5a37af428cb852c14de430b13c` Let the killed commands work until they are killed
+- `32e8471c43b57a119f6fc1924200b87b8b011177` Prepare each kill of the crash loop before it is needed
+- `74c536f920a879871b19f5cdb5eb767cb7ded458` Take the lock away with a single command, and give it back after each test
+- `8ba2a93a21c5217d4801db00a8d58be1c84ef2e4` Pause the service while its question is on the way
+- `c0008a7425e0032dc65c4638fabe6e2466adc512` Let the command next to a second service work until its release
+- `42e90ab1ccce7c562d36720e6c46bd0c004a78ec` Compare only due times that ledger and history can both contain
+- `adbcf6c1821bb3d69dbb713da74f37fc7becb14a` Read the reasons for waiting before counting transactions
+- `2586e14604964bb67764e116e7d58ad2afb00c24` Hold the request for the lock until the stop is noticed
+- `bf9eaeeb939a80f32ca5efca5be24946f30c3aad` Name an accepted change before an inconclusive result
+
+The runs with and without the delay used the state of the eighth commit (`2586e14`), which contains T009 (`e735b5f`). The ninth only swaps two checks. That test ran once more by itself and passed.
+
+**With the delay** (each `docker` command 1.5 s late, containers on two processors, `alone`):
+- `kill.test.ts`: 3 of 3 in 5 min 8 s. The 20 random kills: 409 starts, 37 interrupted attempts, seed 432095860. Their commands stay short, as you asked.
+- `crash-loop`, `ownership`, `places`, `stop`: 35 of 35 in 2 min 29 s. Nothing inconclusive.
+- **All five tests that had not been tried have run and passed.** The slow run has found no defect of the service.
+
+**Without the delay:** `crash-loop`, `ownership`, `places`, `stop`: 35 of 35 in 2 min 1 s. `kill.test.ts`: 3 of 3, next to another run.
+
+**What was changed:**
+1. `kill.test.ts`: the first two starts work until they are killed, not for 3 s. The third ends by itself. The interval is 30 s instead of 18 s, so that three kills fit in before the next due time. That makes the test about 36 s longer. If it is still too late, it says so. `killService` starts the service again even if a check fails while it is down.
+2. `crash-loop.test.ts`: each kill is prepared before it is needed. The running time counts from the first line of the command. If the command had ended before the kill: "inconclusive" with both times. The limit of 15 s and all expected waits are unchanged.
+3. `ownership.test.ts`, loss of the lock: the other session waits before the test begins, one command takes the lock away, and the command works until a prepared sign. After each test, a session that still holds the lock is ended (`afterEach` instead of `finally`, so that it applies to every test of the part). What comes too late says so.
+4. `ownership.test.ts`, old answer: the signal to the proxy and the pause are on their way at the same time, one second apart. Then it is checked whether a question was held in between.
+5. `ownership.test.ts`, second service: the command works until the test releases it.
+6. `ownership.test.ts`, restart of the database: only due times up to the last line of the file are compared, at least three.
+7. `places.test.ts`: the reasons are read before the count, because the planned time comes 10 s after the failure. A pause of 1.5 s keeps these requests out of the count.
+8. `stop.test.ts`: the proxy holds the request until the test releases it. Over 9 s it is "inconclusive", with the time. The other tests with this proxy keep their 2.5 s.
+
+9. `ownership.test.ts`, old answer: if the service has accepted a change, the test says so first. Before, it could call this "inconclusive: it has answered nothing". Found by the counter-check.
+
+No check of the service was removed, no limit of the service and no expected time was changed, nothing is repeated or skipped.
+
+**Counter-check:** each corrected test ran with a deliberate defect in the service.
+
+| Test | Defect | Noticed as |
+|---|---|---|
+| Kill test | the seven of `test:kill:defect` | 7 of 7 caught |
+| Loss of the lock, running command | changes are allowed without the lock | `POST /schedules` answered 201 instead of 503 |
+| Loss during a decision | the same | "nothing was accepted" |
+| Somebody else was the owner | the number is not compared | "gave up after 60000 ms: it has ended" |
+| Old answer | both | "nothing was accepted" |
+| Second service | it does not wait for the lock | the message about the other service is missing |
+| Restart of the database | each launch starts twice | starts and attempts do not match |
+| Waiting work | looks all the time | "411 instead of 81" |
+| Stop during a decision | accepted after the signal | "accepted at …" |
+| Crash loop | first wait 4 s instead of 5 s | `4000 !== 5000` |
+
+**Two more defects for the crash loop were not noticed, and rightly so:** a longest wait of 15 s, and a cap of 35 s. Calculated with the rule of the product, the second one leaves all six waits the same, because the deadline also gives 25 s there. With the first one, the cap from the time limit (15 s and 10 s) gives 25 s as well. So these two rules back each other up in this course, and the test cannot tell them apart. That is a limit of the test, not a consequence of the correction.
+
+Open: one run of the counter-check, in which only the sixth wait is a second shorter. I report its result separately. The complete suite has not run on the last commit, that is your candidate run.
