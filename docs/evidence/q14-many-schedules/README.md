@@ -2,7 +2,7 @@
 
 **Before the correction, a service with very many cron schedules outside UTC could stay unavailable after a restart, if it got too little processor time.** Nothing was lost, and it came back as soon as it got more.
 
-**Since [Q08-2-R3](../../decisions/q08-2-stopping-and-outages.md#the-start-with-many-schedules) it gets ready at the first try in all cases measured,** also with 29,999 schedules, the maximum. [Before and after](#before-and-after-the-correction).
+**Since [Q08-2-R3](../../decisions/q08-2-stopping-and-outages.md#the-start-with-many-schedules) the recovery works at the first try in all eight starts that were allowed to finish,** also with 29,999 schedules, the maximum. [Before and after](#before-and-after-the-correction).
 
 | | |
 |---|---|
@@ -13,7 +13,7 @@
 
 ## Result before the correction
 
-Time until `/healthz` answered with 200, by the share of one processor that the service got. The database was not limited.
+Time until `/healthz` was first seen answering with 200, by the share of one processor that the service got. The database was not limited.
 
 | Schedules | Unlimited | Half | Quarter | Tenth |
 |---|---|---|---|---|
@@ -27,8 +27,8 @@ One run for each value, so these are examples and no limits.
 
 - **Why:** at the start, one transaction locks all schedules, calculates the next due times again and records the interruptions. PostgreSQL ends it after 5 s (`src/db/database.ts`), and that includes the calculation in Node.js. The service then tries the same again from the beginning (`recover()` in `src/engine.ts`).
 - **No progress between tries:** ten failed tries read all rows 20 times.
-- **Locking alone is not the problem:** at most 1.2 s, with a tenth of a processor for the database. The calculation took about 6 s with a quarter of a processor.
-- **Saving can be one:** when all 29,999 due times had changed and the database had a tenth of a processor, the update alone ran into the limit again and again for 42 s, although the service was not limited.
+- **Locking alone is not the problem:** 0.6 to 1.9 s, with a tenth of a processor for the database. With a quarter of a processor for the service, about 6 s passed between reading the rows and the message about the end. That is the calculation, with the transfer of the rows and the handling of the error.
+- **Saving can be one:** when all 29,999 due times had changed and the database had a tenth of a processor, the update used up what was left of the 5 s again and again for 42 s, although the service was not limited. How long it takes on its own was not measured.
 - **Nothing was lost:** 8 interrupted and 1,000 missed runs were completed after the return, with the right keys. All schedules were unchanged.
 
 ## The transaction that records the interruptions, on its own
@@ -47,7 +47,7 @@ Measured by `qa` before the correction, on `7768e6a` with the same `src/`. Sched
 | 6,000 | Quarter / unlimited | 1,723 ms | 0 |
 | 10,000 | Quarter / unlimited | 2,666 ms | 0 |
 | 29,999 | Unlimited / unlimited | 4,957 ms | 0 |
-| 29,999 | Quarter / unlimited | Over 5 s | 3 of 3 tries |
+| 29,999 | Quarter / unlimited | Over 5 s | 3 tries, a fourth was not awaited |
 | 29,999, without logging of statements | Quarter / unlimited | Third try succeeded, ready after 16.4 s | 2 |
 
 The lines from 100 attempts on were measured with logging of each statement in PostgreSQL, which costs time, except the last one.
@@ -76,20 +76,20 @@ How much of the 5 s is left:
 |---|---|---|---|---|---|
 | A | 0.29 s | 4.7 s | 0.03 s | 5.0 s | Timed out |
 | B | 0.89 s | 4.1 s | 0.92 s | 4.1 s | Timed out |
-| C1 to C3 | 0.01 s | 5.0 s | 1.9 to 2.1 s | 2.9 to 3.1 s | 4.4 to 4.9 s at the third try |
-| D | 0.01 s | 5.0 s | 0.73 s | 4.3 s | 4.4 s |
+| C1 to C3 | At most 0.01 s | 5.0 s | 1.9 to 2.1 s | 2.9 to 3.1 s | 4.4 to 4.9 s at the third try |
+| D | At most 0.01 s | 5.0 s | 0.73 s | 4.3 s | 4.4 s |
 | E | 0.19 s | 4.8 s | 0.08 s | 4.9 s | – |
 
-- **The same content:** in C and D, the saved state of all 29,999 schedules was identical in both versions.
+- **The same content:** in C and D, the saved state of all 29,999 schedules was identical in both versions. Moments were compared relative to the start of the recovery.
 - **The due times are right:** in A, B and E, `qa` calculated all 29,999 with another library.
-- **Killed twice in the middle:** in start A, in page 68 and after page 195. Nothing was recorded by halves and no command started. The next start was ready after 13.4 s. All 1,008 owed runs succeeded, the 8 interrupted ones with a second attempt, and no success was repeated. The first command wrote its line 0.2 s after `/healthz` had answered.
-- **`/healthz` was late sometimes:** the client of `qa` waits 1 s for an answer. That was too short once each in C2 and C3, and three times each in E and in the start after the two kills.
+- **Killed twice in the middle:** in start A, in page 68 and after page 195. Nothing was recorded by halves and no command started. The next start was ready after 13.4 s. All 1,008 owed runs succeeded, the 8 interrupted ones with a second attempt, and no success was repeated. Before the kills there was no success yet, so this start doesn't test whether an earlier one stays. The kill test does. The first command wrote its line 0.2 s after `/healthz` had answered.
+- **`/healthz` was late sometimes:** the client of `qa` waits 1 s for an answer. That was too short once each in C2 and C3, and three times each in E and in the start after the two kills. PostgreSQL ended no transaction.
 
 `reviewer-correctness` checked the change independently and found no defect:
 
 - Old and new version saved identical rows in 46 random states, with up to 29,999 schedules.
 - Its slowest page took 1.2 s, with a tenth of a processor for service and database.
-- **The case closest to the limit:** schedules that are deleted while their commands run, right before a crash, are still finished one by one. With 1,000, the most that `PLACES` allows, and a tenth of a processor for both, that transaction took up to 4.1 s. With the default of 8 there are at most 8.
+- **The case closest to the limit:** schedules that are deleted while their commands run, right before a crash, are still finished one by one. With 1,000, the most that `PLACES` allows, and a tenth of a processor for both, that transaction took up to 4.1 s. If it ever takes longer than 5 s, it begins again, and the service isn't ready until it succeeds. With the default of 8 places, there are normally about 8 such schedules. More are possible while results can't be saved, because a command gives its place back before that.
 
 ## Known: `/healthz` after many missed due times
 
@@ -104,3 +104,5 @@ With 1,000 missed due times and a quarter of a processor, the recovery was saved
 - [shared-transaction/](shared-transaction/): notes, values and programs for the transaction on its own.
 - [after-the-correction/](after-the-correction/): the same for the comparison. [before.csv](after-the-correction/before.csv) and [after.csv](after-the-correction/after.csv) have every start.
 - [scripts/](scripts/): the programs of `qa`. They expect the exported project next to them.
+
+The programs show how it was measured. They don't run from here alone: the prepared databases, and helpers like `monitor.py`, were not kept because of their size or because they only watch.

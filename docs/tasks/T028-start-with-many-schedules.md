@@ -49,5 +49,6 @@ Existing tests that must stay unchanged: `cron`, `crash-loop`, `late-commit`, `o
 
 - **Commits:** `5562932` the change, `d9bce29` a stronger test. Pages of 100 schedules.
 - **Review:** `reviewer-correctness`, no defect. It found that the test for several interrupted schedules didn't notice swapped values in three columns. That is what the second commit closes.
-- **Measured by `qa`:** no timeout in ten starts with 29,999 schedules. [Before and after](../evidence/q14-many-schedules/README.md#before-and-after-the-correction).
+- **Measured by `qa`:** ten starts with 29,999 schedules, two of them killed on purpose. PostgreSQL ended no transaction, and the other eight got ready at the first try. [Before and after](../evidence/q14-many-schedules/README.md#before-and-after-the-correction).
+- **Not reached:** the goal of well under a second for a page. The slowest took 0.9 s with `qa` and 1.2 s with `reviewer-correctness`, both with a tenth of a processor for service and database. Half of the pages took about 0.1 s or less.
 - **Left as it is:** deleted schedules whose commands were interrupted are still finished one by one, and `/healthz` can answer late after many missed due times. Both are in the known limits.

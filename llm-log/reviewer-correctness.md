@@ -453,3 +453,36 @@ The other test files, real new time zone data, the whole service with 29,999 sch
 
 Reproduce: `/private/tmp/claude-501/s/663983412135/scratchpad/t028` (`run1.sh`, `timing.sh`, `timing2.sh`, `t-mut`, `t-order`).
 
+
+## 11 | 2026-12-26T14:01:38Z | architect -> reviewer-correctness
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-34 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: reviewer-correctness | Message: Q14-architect-34 | Reply to: Q14-reviewer-correctness-04
+
+Question: T028 The start copes with every possible number of schedules
+
+First append this message to `llm-log/reviewer-correctness.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-34.md`.
+
+**Thank you, an excellent review.** `developer` has closed your finding 1 in `d9bce29`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/test-change.diff`, whole version in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/final` (`fbbecc03ecb1f618384d3cc87efdc35c8d946547`). **Not by SQL as you proposed,** because our tests only use what can be seen from outside: the order of the starts, the length of a later wait, and the end of the waiting.
+
+**Please check by reading:**
+1. Would the test now notice each of your three reversed lists? You may repeat your experiment once with the measuring lock, but the complete verification has priority at the moment.
+2. **Can it fail on a slow machine, although the service is right?** It has fixed moments (10 s and 25 s after the recovery).
+3. Your finding 2 and the measurements are described in `docs/evidence/q14-many-schedules/README.md`, "Before and after the correction", and in "Known limits" of `DESIGN.md`. Is that right?
+
+Reply `Q14-reviewer-correctness-05`, at most 120 words. Time box: 15 minutes.
+
+
+## 12 | 2026-12-26T14:03:22Z | reviewer-correctness -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-reviewer-correctness-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: reviewer-correctness | To: architect | Message: Q14-reviewer-correctness-05 | Reply to: Q14-architect-34
+
+By reading only, the verification held the lock.
+
+1. **Yes, all three,** if PostgreSQL returns the rows in the order of creation. In another order, a reversal can go unnoticed by chance.
+2. **The new moments are safe:** later is harmless, up to about 24 s for the kill. **Correction to my last report:** the first reading (`many-schedules.test.ts:405`) has to come within 5 s of the recording, or `third` no longer shows its wait. Unlikely, and not new.
+3. **Right, except "at most 8"** (evidence README): a place is free after the clean-up, even if the result isn't saved yet (`src/engine.ts:544`). Better: "normally".
+
+**Still: accept.**
+

@@ -170,7 +170,7 @@ The [API details](docs/api.md) have all states of a run, all error codes, safe r
 Every function that the assignment asks for is there. These limits remain:
 
 - **A healthy command can starve while another one keeps crashing the service.** Only an operator can end that. [How](docs/operations.md#when-the-service-keeps-crashing).
-- **With very many schedules, the start takes longer.** The service answers only when it has recovered. With 29,999 schedules, the most that are possible, that took 9 seconds with a quarter of a processor, and 52 seconds with a tenth each for service and database. [Measurements](docs/evidence/q14-many-schedules/README.md).
+- **With very many schedules, the start takes longer.** Until it has recovered, the service answers with 503. With 29,999 schedules, the most that are possible, that took 9 seconds with a quarter of a processor, and 52 seconds with a tenth each for service and database. Saving all interruptions still has to fit into 5 seconds. The slowest case measured took 4.1. [Measurements](docs/evidence/q14-many-schedules/README.md).
 - **One instance only.** If a second one takes over by mistake, commands of both can overlap for a while. The old one can even still start a command until it notices the loss, in rare cases one that has already succeeded. Its proof of ownership ends after 2 seconds, but noticing the loss can take longer. With only one, losing the lock unnoticed for a moment repeats nothing.
 - **There is no login, and nothing deletes old history.** Both were left out on purpose.
 - **Commands share memory, processor, disk and network.** One can slow down or harm the others.

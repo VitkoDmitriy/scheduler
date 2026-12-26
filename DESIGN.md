@@ -34,7 +34,7 @@ flowchart LR
 1. **Accept.** One loop looks every 200 ms, or at once after a change, for active schedules that are free and have a due time behind them. It saves the latest one as accepted and the older ones as one skipped range, in one transaction.
 2. **Start.** When a place is free and nothing of the last run is left, it saves an attempt, commits, and only then launches the command.
 3. **Finish.** The command ends. Result and the end of its output are saved in one transaction. At the same time, everything it left behind is ended.
-4. **Recover.** After a restart, every attempt without a saved result is marked as interrupted, and the same due time gets a new attempt with the same key.
+4. **Recover.** After a restart, every attempt without a saved result is marked as interrupted, and the same due time gets a new attempt with the same key. Before that, the next due times are calculated again, a limited number in each transaction.
 
 **PostgreSQL holds the only truth.** The service keeps nothing in memory that a restart would need, except results that it can't save because the database is away. Every decision about a schedule is one short transaction. It first makes sure that this service is still the owner, then locks the schedule, and only then reads its state. That settles what a lost answer or a COMMIT in doubt has left open.
 
@@ -44,7 +44,7 @@ About 5,000 lines of TypeScript in `src/`. Begin with `engine.ts`, which has the
 
 | Part | Code in `src/` | Decided in | Tests |
 |---|---|---|---|
-| **The loop:** which run starts next, recovery | `engine.ts`, `turns.ts`, `waiting-order.ts` | Q03, Q07, Q15 | `runs`, `places`, [`kill`](test/kill/kill.test.ts) |
+| **The loop:** which run starts next, recovery | `engine.ts`, `turns.ts`, `waiting-order.ts` | Q03, Q07, Q08-2, Q15 | `runs`, `places`, `many-schedules`, [`kill`](test/kill/kill.test.ts) |
 | **Changes of state,** each in one transaction | `runs.ts`, `schedules.ts`, `skipped.ts`, `retries.ts` | Q02 to Q05 | `kill`, `pause`, `delete`, `retries`, `late-commit` |
 | **When something is due** | `cron.ts`, `due-times.ts`, `gaps.ts`, `gap-counter.ts` | Q09 | `cron`, `due-times`, `gaps` |
 | **Processes:** launch, time limit, clean-up | `commands.ts`, `time-limit.ts`, `clean-up.ts`, `killer.ts`, `launch-failures.ts`, `start-check.ts` | Q07 | `launch`, `time-limit`, `isolation` |
@@ -152,7 +152,7 @@ One loop asks every 200 ms and at once after a change. Sleeping until the next k
 - **Results that aren't saved yet are lost if the service dies during a database outage, or right after it.** The commands then run again with the same key.
 - **A healthy command can starve** during a crash loop that nobody ends.
 - **Memory, processor, disk and network are shared.** One command can slow down or harm the others.
-- **With very many schedules, the start takes longer,** and the service answers only when it has recovered. With 29,999, the most that are possible, that took 9.3 s with a quarter of a processor, and 51.7 s with a tenth each for service and database. All interruptions are recorded in one transaction, which PostgreSQL ends after 5 s. It took 2.1 s in the largest case, 29,999 at once with a quarter of a processor. The closest to the limit was 4.1 s: 1,000 schedules deleted while their commands ran, then a crash, with a tenth of a processor each. After many missed due times, `/healthz` can answer some seconds late. [Measurements](docs/evidence/q14-many-schedules/README.md)
+- **With very many schedules, the start takes longer,** and until it has recovered, the service answers with 503. With 29,999, the most that are possible, that took 9.3 s with a quarter of a processor, and 51.7 s with a tenth each for service and database. All interruptions are recorded in one transaction, which PostgreSQL ends after 5 s. It took 2.1 s in the largest case, 29,999 at once with a quarter of a processor. The closest to the limit was 4.1 s: 1,000 schedules deleted while their commands ran, then a crash, with a tenth of a processor each. If it ever takes longer, it begins again, and the service isn't ready until it succeeds. After many missed due times, `/healthz` can answer some seconds late. [Measurements](docs/evidence/q14-many-schedules/README.md)
 - **A clock that jumps ahead and is corrected later can leave out due times,** because what is decided meanwhile stays. [Details](docs/decisions/q09-cron.md#what-we-will-do)
 - **The history only grows.** Somebody has to watch the disk.
 - **Tested** on one Mac with Docker Desktop, and on native Linux in CI as far as [its record](docs/evidence/q13-failure-checks/ci/README.md) says. Not tested: rootless Docker, remapped users, SELinux.

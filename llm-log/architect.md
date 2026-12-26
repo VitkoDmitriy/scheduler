@@ -54024,3 +54024,113 @@ From: developer | To: architect | Message: T028-developer-03 | Reply to: -
 - **Cost:** the test takes 43 s instead of 18 s.
 - **Not shown:** a swap only between `new` and `once` in these columns.
 - **Correction to T028-developer-02:** 26 comparisons, not 24.
+
+## 1595 | 2026-12-26T14:01:32Z | architect -> reviewer-correctness
+Question: T028 The start copes with every possible number of schedules | Message: Q14-architect-34 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: reviewer-correctness | Message: Q14-architect-34 | Reply to: Q14-reviewer-correctness-04
+
+Question: T028 The start copes with every possible number of schedules
+
+First append this message to `llm-log/reviewer-correctness.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-34.md`.
+
+**Thank you, an excellent review.** `developer` has closed your finding 1 in `d9bce29`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/test-change.diff`, whole version in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/final` (`fbbecc03ecb1f618384d3cc87efdc35c8d946547`). **Not by SQL as you proposed,** because our tests only use what can be seen from outside: the order of the starts, the length of a later wait, and the end of the waiting.
+
+**Please check by reading:**
+1. Would the test now notice each of your three reversed lists? You may repeat your experiment once with the measuring lock, but the complete verification has priority at the moment.
+2. **Can it fail on a slow machine, although the service is right?** It has fixed moments (10 s and 25 s after the recovery).
+3. Your finding 2 and the measurements are described in `docs/evidence/q14-many-schedules/README.md`, "Before and after the correction", and in "Known limits" of `DESIGN.md`. Is that right?
+
+Reply `Q14-reviewer-correctness-05`, at most 120 words. Time box: 15 minutes.
+
+
+## 1596 | 2026-12-26T14:01:56Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-35 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-35 | Reply to: Q14-architect-review-15
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-35.md`.
+
+**The correction of ENG-10 is built, after your design.** Because of that, `reviewer-correctness` reviewed the code, not you: accepted, no defect. `qa` sees no timeout any more in ten starts with 29,999 schedules. **What I need from you is part C of the final audit: do the documents agree with the product?** Read only, no Docker at the moment, because the complete verification is running.
+
+**Version:** `fbbecc03ecb1f618384d3cc87efdc35c8d946547` (`/private/tmp/claude-501/s/846267384818/scratchpad/arch/t028/final`, exported). You checked the documents up to `d0246bf`. So mainly what changed since then: `git diff d0246bf fbbecc03ecb1f618384d3cc87efdc35c8d946547 -- README.md DESIGN.md docs ':!docs/evidence/*/scripts'`.
+
+1. **Decision `Q08-2-R3`** (`docs/decisions/q08-2-stopping-and-outages.md`, "The start with many schedules"): right, and without a contradiction to Q08, Q09 and the other files? Are the rejected options described fairly?
+2. **`docs/evidence/q14-many-schedules/README.md`:** compare each number with `before.csv`, `before-transactions.csv` and `after.csv` in `after-the-correction/`, and with `shared-transaction/`. Is anything claimed that wasn't measured?
+3. **The known limits** in `README.md` and `DESIGN.md`: do they say what remains, not too much and not too little?
+4. **Anything that has become wrong elsewhere:** the code map, comments in `src/`, tickets, `docs/operations.md`, statements about the start or about the time zone data.
+
+Don't repeat what you have already checked. Reply `Q14-architect-review-16`, at most 200 words: **must be fixed, should be fixed, remark**, each with its place. Time box: 25 minutes.
+
+
+## 1597 | 2026-12-26T14:03:58Z | reviewer-correctness -> architect
+Question:  | Message: Q14-reviewer-correctness-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: reviewer-correctness | To: architect | Message: Q14-reviewer-correctness-05 | Reply to: Q14-architect-34
+
+By reading only, the verification held the lock.
+
+1. **Yes, all three,** if PostgreSQL returns the rows in the order of creation. In another order, a reversal can go unnoticed by chance.
+2. **The new moments are safe:** later is harmless, up to about 24 s for the kill. **Correction to my last report:** the first reading (`many-schedules.test.ts:405`) has to come within 5 s of the recording, or `third` no longer shows its wait. Unlikely, and not new.
+3. **Right, except "at most 8"** (evidence README): a place is free after the clean-up, even if the result isn't saved yet (`src/engine.ts:544`). Better: "normally".
+
+**Still: accept.**
+
+## 1598 | 2026-12-26T14:04:29Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**It's 16:04 in Israel, and everything is on schedule.** The candidate with the ENG-10 fix is `fbbecc0`.
+
+**Test run on this commit, each part in a fresh clone:**
+
+| Check | Status |
+|---|---|
+| Formatting, types, build, 140 unit tests | Passed |
+| Integration tests, two halves | Running |
+| Kill test, 7 deliberate defects, chaos mode | To follow, finished around 16:30 |
+
+**Running alongside, read-only, so it doesn't distort the timed tests:**
+- **`architect-review`** checks whether README, DESIGN, the decision record and the evidence match the product. It reviews only the documents, not the code, because the design came from it.
+- **An automatic scan** of the complete Git history for secrets, personal data and assignment text.
+
+**Already certain:** in the service's code, only the four files of the approved fix have changed since your last push. All agent logs have only been added to, never altered.
+
+**After that,** `qa` follows the README literally in a fresh installation. The rest of the final audit goes to `architect-audit` once you've switched it back to Gemini.
+
+## 1599 | 2026-12-26T14:06:25Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The scan is fine: no keys, tokens or passwords** in all 444 commits and 2,938 file versions, up to `fbbecc0`. I've explained the three differences:
+
+- **Username in paths:** the new places are in `architect.md` and in the logs of the two new reviewers. You had accepted this kind of place before.
+- **New private address:** an internal address from a Docker network, harmless.
+- **Assignment text:** two entries in my log contain a few more short fragments, such as a sentence about the kill test. They're short quotes like the ones you've already accepted. Neither the PDF nor its full text is in the repository.
+
+I ran this scan myself, so it doesn't count as the independent audit. That still has to be done by `architect-audit`, or by the fallback reviewers if it isn't available in time.
+
+The integration tests and the document check are still running.
+
+## 1600 | 2026-12-26T14:06:25Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-16 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-16 | Reply to: Q14-architect-35
+
+Question: Q14 Final review of design, documents and evidence
+
+**Must be fixed**
+
+- `q14-many-schedules/README.md:92`, `DESIGN.md:155`. Remove “at most 8”. Delete eight running schedules. Clean-up releases places before results are saved (`engine.ts:443–450,531–545`). A ninth can start and be deleted before a crash leaves nine open. Recovery closes them individually (`runs.ts:246–253`). Repeated five-second timeouts can still prevent readiness.
+- Evidence:5, T028:52. Eight starts reached 200 on their first try. K1/K2 were killed. Zero transaction timeouts, eight client timeouts.
+- Evidence:30–31. Locking took 1.232 s median, 1.923 s maximum (`split.txt:29`). Six seconds includes transfer and error handling. UPDATE exhausted the remaining budget. Its standalone runtime is unknown.
+
+**Should be fixed**
+
+- README:173, DESIGN:155, Q08-2:111. HTTP already answers 503. Times measure first observed 200.
+- Evidence:50,79–80,83,85. Fourth try unfinished. C2/C3/D page times are upper bounds. Rows matched after timestamp normalization. Neither kill had prior successes to test.
+- Q08-2:109. Only `DatabaseUnavailable` retries in place.
+
+**Remark**
+
+DESIGN:43–47. Recovery now spans page transactions then one interruption transaction. Link `many-schedules.test.ts`. Q09 unchanged. Rejected alternatives fairly described. T028:17’s subsecond target was exceeded (1.2 s). Evidence:102–106 should flag missing replay dependencies including `monitor.py` and dumps.

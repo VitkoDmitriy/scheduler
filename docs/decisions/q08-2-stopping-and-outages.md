@@ -106,9 +106,9 @@ The last case needs a second instance and a broken network at the same time. We 
 | Record the interruptions in small transactions too | Rejected. They have to be judged together: of two suspects, the one that ran longer is spared |
 | **Renew the due times in small transactions, then record all interruptions in one** (chosen) | What takes long is saved step by step |
 
-1. **First the next due times, a limited number of schedules in each transaction.** Each one locks its schedules, and only then calculates from what it reads. A success or a pause that an earlier process was still saving is therefore seen. A transaction that fails is repeated, the ones before it are not.
+1. **First the next due times, a limited number of schedules in each transaction.** Each one locks its schedules, and only then calculates from what it reads. A success or a pause that an earlier process was still saving is therefore seen. If the database doesn't answer or ends a transaction, only that one is repeated, not the ones before it. Any other error ends the service, as before.
 2. **Then the interruptions, all in one transaction,** with the lock on all schedules, as before. The new state of all interrupted schedules is saved with one statement instead of one for each.
-3. **Only then does the service answer and start anything.**
+3. **Only then does the service start anything and answer requests.** Until then it answers with 503.
 
 If the service dies in between, the next start begins with step 1 again. That is harmless: calculating a due time again from the same data gives the same answer. The interruptions are saved completely or not at all.
 
