@@ -214,11 +214,15 @@ test('a path that cannot be decoded answers 400 in the same error format', async
   assert.equal(body.error.code, 'invalid_request');
 });
 
+/** Everything that comes back on one connection, until the service closes it. */
+const exchange = (lines: string[]): Promise<string> => {
+  const socket = connect(Number(new URL(baseUrl).port), '127.0.0.1');
+  socket.write(lines.join('\r\n'));
+  return text(socket);
+};
 /** With exactly these header lines. `fetch` always sets a Host of its own. */
 const sendLines = async (lines: string[], target = 'GET /healthz', body = '') => {
-  const socket = connect(Number(new URL(baseUrl).port), '127.0.0.1');
-  socket.write([`${target} HTTP/1.1`, 'Connection: close', ...lines, '', body].join('\r\n'));
-  const answer = await text(socket);
+  const answer = await exchange([`${target} HTTP/1.1`, 'Connection: close', ...lines, '', body]);
   const [, status] = /^HTTP\/1\.1 (\d+) /.exec(answer) ?? [];
   const content = answer.slice(answer.indexOf('\r\n\r\n') + 4);
   return { status: Number(status), content };
@@ -279,6 +283,9 @@ test('a Host that is missing or cannot be read answers 400', async () => {
   await assertRefused(INVALID, ['Host: localhost', 'Host: example.com']);
   // Node.js refuses this one itself, and answers without a body.
   assert.equal((await sendLines([])).status, 400);
+  // But not with the older version, where a Host is not required.
+  const answer = await exchange(['GET /healthz HTTP/1.0', '', '']);
+  assert.match(answer, /^HTTP\/1\.1 400 .*"code":"invalid_request"/s);
 });
 
 test('only Host counts, not what a proxy says about it', async () => {
@@ -379,5 +386,27 @@ test('a foreign request is refused before anything else, whatever it asks for', 
     await refuseAll();
   } finally {
     isReady = true;
+  }
+  isStopping = true;
+  try {
+    await refuseAll();
+  } finally {
+    isStopping = false;
+  }
+});
+
+// Browsers reuse a connection, and after DNS rebinding the first request can have been a good one.
+test('a foreign request is also refused on a connection that was used before', async () => {
+  const foreign = [
+    [['Host: example.com'], 'host_not_allowed'],
+    [['Host: localhost', 'Origin: http://example.com'], 'origin_not_allowed'],
+  ] as const;
+  for (const [lines, code] of foreign) {
+    const good = ['GET /healthz HTTP/1.1', 'Host: localhost', ''];
+    const last = ['GET /healthz HTTP/1.1', 'Connection: close', ...lines, '', ''];
+    const answers = await exchange([...good, ...last]);
+    const statuses = [...answers.matchAll(/HTTP\/1\.1 (\d+) /g)].map(([, status]) => status);
+    assert.deepEqual(statuses, ['200', '403'], lines.join(' | '));
+    assert.match(answers, new RegExp(`"code":"${code}"`));
   }
 });
