@@ -103,6 +103,8 @@ describe('stopping in order', { concurrency: true }, () => {
       // The service notes both times itself. When the first line of a command comes says nothing.
       const history = await project.history(short.id);
       assert.ok(others.length > 0, 'inconclusive: nothing has started before the stop');
+      const dueTimes = others.map(([, dueTime]) => dueTime);
+      assert.deepEqual(dueTimes, [...new Set(dueTimes)], 'nothing has started twice');
       for (const [, dueTime] of others) {
         const startedAt = history.find(({ dueAt }) => dueAt === dueTime)?.attempts[0].startedAt;
         const afterMs = Date.parse(startedAt) - stoppedAt;

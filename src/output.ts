@@ -157,7 +157,8 @@ async function finish(stdout: TailReader, stderr: TailReader): Promise<Output> {
   await Promise.race([bothClosed, limit]);
   clearTimeout(timer);
   // If the service itself was held up, what has arrived meanwhile is read before giving up. One look
-  // finds the last data, and only the next one the end after it.
+  // often finds the last data, and only the next one the end after it. If that is not enough, a
+  // complete output is marked as possibly incomplete. That is careful, not wrong.
   for (let look = 0; look < 2; look += 1) await Promise.race([bothClosed, nextLook()]);
   return { stdout: stdout.finish(), stderr: stderr.finish() };
 }

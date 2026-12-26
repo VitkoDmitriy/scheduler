@@ -250,6 +250,11 @@ describe('output of commands', { concurrency: true }, () => {
           [attempt.endedAt, attempt.durationMs],
           [duringWait.endedAt, duringWait.durationMs],
         );
+        // Measured with two clocks of the service, so a slow machine makes both longer. The end was
+        // about 100 ms before the result, so a duration that contains the wait does not fit to it.
+        const fromStartToEnd = Date.parse(attempt.endedAt) - Date.parse(attempt.startedAt);
+        const differenceMs = attempt.durationMs - fromStartToEnd;
+        assert.ok(Math.abs(differenceMs) < 50, `${differenceMs} ms more than between both times`);
         const output = await readOutput(project, id, entry);
         const incomplete = { empty: false, truncated: false, incomplete: true };
         assert.equal(output.state, 'available');

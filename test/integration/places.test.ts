@@ -211,10 +211,19 @@ describe('places', { concurrency: true }, () => {
       await waitUntil('all have started', async () => {
         return (await project.readLedger('order')).length >= 7;
       });
-      const names = (await project.readLedger('order')).map(([, name]) => name);
+      const starts = await project.readLedger('order');
+      const names = starts.map(([, name]) => name);
       assert.deepEqual(names.slice(0, 2).sort(), ['long1', 'long2']);
       assert.deepEqual(names.slice(2, 4).sort(), ['long1', 'long2'], 'the recoveries first');
-      assert.deepEqual(names.slice(4), ['a', 'b', 'c'], 'then by due time');
+      // The machine can be slow between two creations, so only the service knows the due times.
+      const others = starts.slice(4, 7).map(([, name, , dueTime = '']) => ({ name, dueTime }));
+      assert.deepEqual(others.map(({ name }) => name).sort(), ['a', 'b', 'c']);
+      const inOrder = others.toSorted(
+        (one, other) => Date.parse(one.dueTime) - Date.parse(other.dueTime),
+      );
+      const isAsCreated = inOrder.map(({ name }) => name).join() === 'c,b,a';
+      assert.ok(!isAsCreated, 'inconclusive: they became due in the order of their creation');
+      assert.deepEqual(others, inOrder, 'then by due time');
     });
   });
 
