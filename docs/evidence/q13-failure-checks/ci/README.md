@@ -130,3 +130,23 @@ There was one service, no takeover and no restart. So the failure doesn't touch 
 The chaos mode passed with 60 s and seed 1.
 
 **This commit is the verified baseline.** The independent final reviews look at exactly this state.
+
+## Run 5: passed
+
+| | |
+|---|---|
+| Commit | `778e001853f17e812815748a5fd660fe05859361` |
+| Result | **All six jobs passed,** in 9 minutes 24 seconds |
+| Source | The lead engineer read the results on GitHub (`llm-log/architect.md`, entry 1622). A successful run leaves no evidence archive, so `architect` has not seen its logs |
+
+This is the first run with the [start with many schedules](../../../tasks/T028-start-with-many-schedules.md) and its tests.
+
+**Crash loop on native Linux,** the longest time until a result, with 5 crashes:
+
+| Command | Result after | Limit |
+|---|---|---|
+| Fast | 0.88 s | |
+| Medium | 16.91 s | Target 17 s, hard limit 25 s |
+| Long | 13.34 s | |
+
+All other limits were met, so there was no warning. The margin to the target was 0.09 s, and a later run can miss it without a change of the service. The chaos mode passed with 60 s and seed 1.
