@@ -8336,3 +8336,27 @@ On Linux, the readers of a failed launch did close by themselves, a little later
 - The failed run was on the state before the correction: 79 of 80 passed. Repeated `alone`, also without the correction, `output.test.ts` passed 10 of 10. So it only fails next to other work.
 
 The reader whose creation fails halfway stays as it is, as you allowed.
+
+## 719 | 2026-12-26T01:25:07Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-12 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-12 | Reply to: -
+
+Reply to: T018-architect-28
+
+**The sixth wait no longer depends on how fast the machine is: DONE**
+Commit: c29b13c8c0dfeaf29e19db6666ef77e33176078c
+
+`architect-review` is right: the 25 s need at least 30 s of recorded running time.
+
+- **The command now runs for 3 s before each kill,** so no life is too short to be recorded.
+- **The precondition is visible.** The test adds up the lives after the first kill, minus 2 s each for the last sign of life. If that gives less than 35 s, it fails as `inconclusive`.
+- **Correct and defective are clearly apart:** the correct wait is exactly 25 s. If the limits of the paused and the deleted schedule counted, it would be the recorded time minus 5 s, so at least 30 s.
+- **The answers to the pause and the deletion are checked:** 200, `paused` and `deleted`.
+
+| Service | Result |
+|---|---|
+| Correct | `crash-loop.test.ts` passed, sixth wait 25,000 ms |
+| Counts the limits of all schedules | Fails: 40,000 ms instead of 25,000 ms |
+
+In the run with the defect, the service also still had the deliberate defect of the pause from the test before it, by a mistake in my script. It delays each launch by 0.6 s and has no influence on the calculated wait.
