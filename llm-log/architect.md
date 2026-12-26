@@ -47000,3 +47000,86 @@ Question: T021 One command for all tests, and CI | Message: - | Model: Claude Op
 4. I merge and start the complete run on the final second candidate.
 
 The Mac is on AC power, with the battery at 87 %, and no agent is blocked.
+
+## 1281 | 2026-12-26T03:05:02Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The first draft of the morning report is ready.** It has your decisions with my recommendations, the six GitHub failures and the faults corrected overnight. The final candidate's hash and results are still missing.
+
+**One thing from it now, so that it doesn't surprise you later:** all six failures are corrected, but failure E (`launch.test.ts`) never reproduced here on the Mac. Its cause is clear from the GitHub logs. Still, only a new run on GitHub can show that all six are really gone, so they stay blocking until then.
+
+I continue as soon as `developer` reports the two corrected tests.
+
+## 1282 | 2026-12-26T03:05:02Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-10 | Reply to: -
+
+Reply to: T006-architect-18 (point 1)
+
+**T006, the test for the short race also holds if the first acceptance is late: DONE**
+Commit: b29518951fe291f48eece9e628aec2cd2e00bd04
+
+The test remembers the due time of the run that it saw running, and looks for exactly that occurrence in the first answer.
+
+**Reproduced:** in a private copy, the lock of the schedule was held for 2.5 s after its creation. The history then had an occurrence and, before it, a skipped range.
+
+| | Normal | First acceptance late | Order swapped |
+|---|---|---|---|
+| Old test | passes (T006-developer-09) | `TypeError: Cannot read properties of undefined (reading '0')` | fails (T006-developer-09) |
+| New test | passes | passes | fails: "it answers already" |
+
+**Tests:** `check`, 140 unit tests, the seven defects still fit. Only `kill.test.ts` is changed.
+
+Open: none.
+
+## 1283 | 2026-12-26T03:05:02Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-07 | Reply to: -
+
+Reply to: T006-architect-18 (point 2)
+
+**T009, the test waits until it sees a slow look: DONE**
+Commit: d26789fbf17a2600359143c5051337df78bae3e4
+
+The second check in the test with the slow looks asked only once and could hit the moment between two looks. Now it waits for a slow look, like the first one. **I haven't reproduced the failure:** I can't force that moment reliably. The cause is clear from the code.
+
+**Tests:** all of `refused-decision.test.ts` (4 of 4). With the engine from before `64ff733`, the test still fails: "gave up after 20000 ms: a healthy run". `check`, 140 unit tests. Only this file is changed.
+
+**The slow run of T021-architect-19 starts now, on this commit.**
+
+Open: none.
+
+## 1284 | 2026-12-26T03:05:10Z | architect -> developer
+Question: T006 and T009 | Message: T006-architect-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T006-architect-19 | Reply to: T006-developer-10, T009-developer-07
+
+Question: T006 and T009
+
+**Both accepted.** Well done to force the late first acceptance instead of only arguing about it. And saying that the other one is not reproduced is enough here, the cause is visible in the code.
+
+**The slow run has the machine now.** I start the final candidate only after it, because a finding would change the candidate. So report each failure at once, not only at the end. After the first part, tell me briefly how long the rest will take.
+
+
+## 1285 | 2026-12-26T03:05:39Z | architect -> HUMAN
+Question: T006 and T009 | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both tests are corrected, and the slow run is in progress.**
+
+- **Test after a kill:** `developer` forced the unlucky case. The old version of the test crashes there with a correct service, and the new one passes. It still finds the built-in fault.
+- **Test of the queue:** it now waits until it sees the slow query instead of looking only once. `developer` couldn't reproduce the unlucky moment here and says so. The cause is clear from the code.
+
+**I'm deliberately starting the final candidate only after the slow run.** If that run shows a problem, the candidate would change, and the complete check would have been for nothing.
+
+`architect-review` is checking the two corrections in the meantime.
+
+## 1286 | 2026-12-26T03:05:40Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T009-architect-review-05 | Reply to: T009-architect-15
+
+Question: T009 Places, order and time limit
+
+**Include both commits.** Offline replays passed the skipped range (`b295189`) and the gap between slow queries (`d26789f`). Premature 200, missing or misreported interruption, absent slow query and starvation all failed. A missing occurrence still raises TypeError.

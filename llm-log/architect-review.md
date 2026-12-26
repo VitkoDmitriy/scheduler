@@ -13129,3 +13129,12 @@ Question: T009 Places, order and time limit
 First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T009-architect-15.md`.
 
 **Accepted, T009 and T023 are closed for the product. Both tests are with `developer`.** Please check the two small commits as soon as they are on `implementation` (after `e3ada7d`), with the same replays. Reply `T009-architect-review-05`, at most 60 words. After that I make the final candidate.
+
+## 360 | 2026-12-26T03:05:15Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-05 | Reply to: T009-architect-15
+
+Question: T009 Places, order and time limit
+
+**Include both commits.** Offline replays passed the skipped range (`b295189`) and the gap between slow queries (`d26789f`). Premature 200, missing or misreported interruption, absent slow query and starvation all failed. A missing occurrence still raises TypeError.
