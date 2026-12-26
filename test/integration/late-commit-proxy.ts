@@ -25,6 +25,7 @@ createServer({ allowHalfOpen: true }, (client) => {
   let heldSince: number | undefined;
   let reason = 'no reason given';
   let isHolding = false;
+  let isTakingOver = false;
   let isReleased = false;
 
   client.on('data', (data) => {
@@ -50,6 +51,7 @@ createServer({ allowHalfOpen: true }, (client) => {
       database.write(simpleQuery('set local transaction_timeout = 0'));
       return;
     }
+    if (data.includes(TAKEOVER)) isTakingOver = true;
     if (releaseCommit && data.includes(TAKEOVER)) {
       setTimeout(releaseCommit, 100);
       releaseCommit = undefined;
@@ -71,6 +73,10 @@ createServer({ allowHalfOpen: true }, (client) => {
     // The last message of the database before it closes a connection says why.
     if (heldSince)
       reason = /terminating connection due to [ \w]+/.exec(String(data))?.[0] ?? reason;
+    if (isTakingOver && data.includes('UPDATE 1')) {
+      isTakingOver = false;
+      console.log('taken over');
+    }
     if (!isHolding) client.write(data);
   });
   database.on('close', () => {
