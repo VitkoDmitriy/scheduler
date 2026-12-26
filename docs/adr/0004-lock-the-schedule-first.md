@@ -14,4 +14,4 @@ After a crash or a lost connection, the last transaction may still be running in
 - Every decision costs a lock and a round trip, and a stuck transaction delays its own schedule until the server ends it.
 - No transaction is held while a command runs, and no lock on a schedule. Only the lock of the owner stays, on a connection of its own.
 - A saved start whose reply was lost is launched only after a new look at the state under the lock, so never after a confirmed pause or deletion (Q04-R1, see [ADR 0005](0005-pause-holds-owed-work-delete-ends-it.md)).
-- It relies on a single service instance. A second one would not corrupt the history, but could run a command twice at the same time.
+- It relies on a single service instance. The lock of the owner keeps a second one from changing anything, but while the owner changes, a command can still run twice at the same time ([Q08-2](../decisions/q08-2-stopping-and-outages.md#only-one-instance-owns-the-installation)).
