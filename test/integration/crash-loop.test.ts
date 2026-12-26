@@ -8,6 +8,13 @@ const TOLERANCE_MS = 1_500;
 /** From the start of the container until the interruption is saved. The same as in workload A. */
 const START_LIMIT_MS = 15_000;
 
+/**
+ * How long the command runs before each kill. The service only counts its lives up to their last sign
+ * of life, which comes every second. So a short life may not count at all.
+ */
+const RUN_MS = 3_000;
+const UNCOUNTED_MS = 2_000;
+
 /** Notes its start and its end, and works until the file exists. */
 const workUntil = (file: string) => `
   note() { echo "$1 $(date +%s%3N) $SCHEDULER_DUE_TIME $SCHEDULER_IDEMPOTENCY_KEY" >> /data/$LEDGER; }
@@ -91,8 +98,17 @@ describe('crash loop', { concurrency: true }, () => {
           }),
         ),
       );
-      await project.post(`/schedules/${paused?.id}/pause`, undefined);
-      await project.request('DELETE', `/schedules/${deleted?.id}`);
+      const changes = [
+        await project.post(`/schedules/${paused?.id}/pause`, undefined),
+        await project.request('DELETE', `/schedules/${deleted?.id}`),
+      ];
+      assert.deepEqual(
+        changes.map(({ status, body }) => [status, body?.state]),
+        [
+          [200, 'paused'],
+          [200, 'deleted'],
+        ],
+      );
       const { id, createdAt } = await project.createSchedule({
         command: workUntil('repaired'),
         intervalSeconds: INTERVAL_MS / 1_000,
@@ -104,19 +120,28 @@ describe('crash loop', { concurrency: true }, () => {
       const readFirst = async () =>
         (await project.history(id)).find(({ dueAt }: Json) => dueAt === first);
 
+      // The sixth wait is 25 s if the trouble has lasted for at least 30 s of the lives. If the other
+      // limits counted, it would then be as long as the trouble minus 5 s.
+      let troubleMs = 0;
+      let lifeBegan = NaN;
       for (const [index, waitMs] of [0, 0, 5_000, 10_000, 20_000, 25_000].entries()) {
         const interruptions = index + 1;
         await waitForStarts(project, 'loop', interruptions);
+        await sleep(RUN_MS);
         // The shortest wait is 5 s, so the answer has to be read soon after the restart.
         const kill = await project.prepareQuickKill();
+        const killedAt = Date.now();
         await kill();
         await project.waitForHealth(200);
+        // The trouble begins with the first kill.
+        if (index > 0) troubleMs += Math.max(0, killedAt - lifeBegan - UNCOUNTED_MS);
         const schedule = await read(project, `/schedules/${id}`);
         const oldest = await readFirst();
         const serviceStart = Date.parse(await project.serviceStart());
         assert.equal(schedule.interruptions, interruptions);
         assert.equal(schedule.isSuspect, interruptions >= 2);
         const { listening, decided, saved } = await readLastStart(project);
+        lifeBegan = decided;
         const since = (moment: number) => `${moment - serviceStart} ms`;
         console.log(
           `start ${interruptions} of the service: it listens after ${since(listening)}, the ` +
@@ -125,6 +150,8 @@ describe('crash loop', { concurrency: true }, () => {
         // The service says itself when it decided. The clock of Docker shows that it is this start.
         assert.ok(decided >= serviceStart && decided <= saved, `decided after ${since(decided)}`);
         assert.ok(saved - serviceStart < START_LIMIT_MS, `the start took ${since(saved)}`);
+        const isLongEnough = waitMs < 25_000 || troubleMs >= 35_000;
+        assert.ok(isLongEnough, `inconclusive: only ${troubleMs} ms of the lives are certain`);
         const until = decided + waitMs;
         const shown = schedule.waitsAfterInterruptions;
         if (waitMs === 0) {
