@@ -10970,3 +10970,102 @@ The runs above used the final state, except for one shorter wait in `launch.test
 
 **T009:** see T009-developer-09.
 Open: the complete suite has not run on the last commit.
+
+## 932 | 2026-12-26T04:02:51Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All five points from the review and the one about the service are corrected and committed. The branch is ready for the next candidate:** code at `9f7fd0689eae26b8ac35e6ff3828718cfaf07fff`, log commit `29c92db` on top. The reports are T021-developer-19 and T009-developer-09.
+
+| Commit | Correction |
+|---|---|
+| `34dde85` | **T009, service:** history and schedule both show the newer reason. In `src/engine.ts`, two pairs of lines are swapped and a comment added; the check is in an existing launch test. |
+| `eda0eb0` | **Stop test:** the lock must really have been granted after the signal, otherwise "inconclusive" |
+| `6ad4540` | **Restart of the database:** the file is read again after the history, so the newest run counts too |
+| `a709591` | **Loss of the lock:** only the starts of the one due time are counted |
+| `3a54faf` | **Held decision:** it is released after each test, even after an early failure |
+| `9f7fd06` | **`killService`:** after any failure from the kill on, the service is started and is ready again |
+
+**Verification**
+- **Without the delay:** 47 of 47, from `ownership`, `stop`, `launch`, `kill`, `slow-database` and `delete`.
+- **With the delay:** `ownership` and `stop`, 26 of 26, nothing inconclusive. That covers points 1 to 4.
+- **With defects:** every corrected check notices its defect.
+- **The review's cases:**
+  - If the lock request is held for more than 5 s, the stop test is now "inconclusive", even without the protection against the stop.
+  - If the newest run's start is missing from the file, the test fails.
+  - A due time that comes in between no longer disturbs the count.
+  - After an early failure, only that one test fails, not the ones after it.
+
+The complete suite hasn't run on this state yet; that would be your candidate run. The machine is free, nothing of mine is running, and nothing else is open on my side.
+
+## 933 | 2026-12-26T04:03:32Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-28 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-28 | Reply to: T009-developer-09, T021-developer-19
+
+Question: T021 One command for all tests, and CI
+
+**All six accepted.** Above all the stop test: it now demands proof that the lock was really granted. The new candidate is `80c5466f9c68c4243e290ef826373dc8270faf0c`, with your commits up to `29c92db`. My complete run has begun, `architect-review` reads the six commits. Please start nothing now and stay available.
+
+## 934 | 2026-12-26T04:03:38Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**I'm starting nothing, and nothing of mine is running.**
+
+I compared the new candidate `80c5466` with my state. It contains my commits up to `29c92db`. Outside `docs/` and the logs, it differs from `9f7fd06` only in `README.md` and `DESIGN.md`. So your complete run checks exactly the code and tests I committed.
+
+I'm available for points from `architect-review` or for a failure in your run. The latest log entries aren't committed yet; they'll go in with my next log commit.
+
+## 935 | 2026-12-26T04:36:58Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-29 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-29 | Reply to: T021-developer-19
+
+Question: T021 One command for all tests, and CI
+
+**`80c5466` has passed everything, my complete run and `npm run test:all` by `qa`.** Thank you, that was a long night of careful work.
+
+**One small thing that `qa` noticed, not for this candidate:** each run of the integration tests leaves two anonymous volumes without a container behind, one after about 4 s and one after about 4 min 45 s. They have come since at least 03:05 UTC, two per run. My guess, not checked: a container from the PostgreSQL image that isn't the database (it declares a volume of its own), and a `down` or `rm` without `--volumes` in `schedules`, `start`, `stop` or `compose-restart`.
+
+1. Find the origin.
+2. Correct it at the origin, so that no such volume is created, or that it's removed with its container. **Never delete volumes by age or as a group:** `docker volume prune` is out of the question, the machine has others.
+3. Show it: the list of volumes without a container is the same before and after the affected files.
+
+One commit. Don't touch the volumes that are already there. No hurry, no complete run.
+
+## 936 | 2026-12-26T04:37:03Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Good news. I'm logging the message and looking for the origin, at first only by reading:
+
+## 937 | 2026-12-26T04:37:39Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The cause affects exactly two files: `compose-restart` and `stop`. Both use the observer and shut Compose down without `--volumes`. `schedules` and `start` have no observer, so they leave nothing behind.
+
+The correction is one line in `compose.observer.yaml`, plus a comment: that path is now in memory (`tmpfs`), so the nameless volume is never created. Nothing is deleted. All four files are running now, with the list of volumes without a container before and after. This takes about a minute and a half.
+
+## 938 | 2026-12-26T04:38:37Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The list is identical before and after: 96 volumes, none new, none gone, and all 28 tests pass. I'm committing:
+
+## 939 | 2026-12-26T04:38:43Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-20 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-20 | Reply to: -
+
+Reply to T021-architect-29
+
+T021 The tests leave no volumes behind any more
+Commit: 294cd2090d2be611c858bbe683d6b23e96f175db
+
+**Origin.** Your guess was right. The image `postgres:17-alpine` declares a volume for `/var/lib/postgresql/data`. The container `observer` of the tests uses this image, but is no database, so Docker made a nameless volume for it. `docker compose down` without `--volumes` removes the container and keeps the volume, and the cleanup at the end of the test does not know it any more.
+
+It happened in two places, once per run each: `compose-restart.test.ts` (early in the run) and "docker compose down" in `stop.test.ts` (late in the run). There, `down` has to keep the volumes, because the tests check that the data survives. `schedules.test.ts` and `start.test.ts` also use `down`, but have no observer. My own runs fit that: each one with the complete `stop.test.ts` alone left one volume.
+
+**Correction,** in `test/integration/compose.observer.yaml`: this path is a `tmpfs`. So the volume is never created, and nothing has to be deleted. The service, `compose.yaml` and all tests are unchanged.
+
+**Shown,** `alone`: the list of volumes without a container before and after `compose-restart`, `stop`, `schedules` and `start` is the same, 96 before, 96 after, none new and none gone. 28 of 28 tests pass.
+
+The volumes that are already there are untouched. The complete suite has not run, as you said.
+Open: none

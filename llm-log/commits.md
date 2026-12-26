@@ -725,7 +725,7 @@ Each commit begins with the number of its ticket. The numbers are entries of the
 | T018 | 641, 954, 987, 993, 1005, 1010, 1018, 1024, 1059, 1063, 1066, 1078, 1088, 1110, 1191 | 158, 532 to 533, 573 to 579, 604 to 608, 615 to 636, 655 to 658, 663 to 669, 672 to 682, 698 to 699, 705 to 708, 780, 791 to 797 | `4d1f35e`, `0918d64`, `ac2f675`, `52e2159`, `c8396e5`, `348bb9e`, `3215328`, `81fe71b`, `fca2047`, `a53cb42` |
 | T019 | 669, 960, 981 | 191, 568, 583, 592, 602 to 603, 637, 649 to 653 | `0231cfe`, `41d903b`, `f2b7f97`, `fe5f3b0` |
 | T020 | 1075, 1201, 1213, 1221, 1224, 1231 | 562 to 566, 586 to 588, 593, 670 to 671, 782 to 784, 786 to 790, 798 to 823 | `1408dd5`, `51f2793`, `03ba139` |
-| T021 | 784, 792, 861, 863, 891, 904, 911, 921, 1057, 1132, 1152, 1273, 1291, 1298, 1303, 1308, 1313, 1324 | 272 to 273, 275 to 277, 322, 324 to 330, 332 to 342, 346 to 349, 354 to 357, 445, 447 to 451, 453, 458, 460 to 462, 464 to 465, 467 to 484, 501 to 508, 524 to 531, 534 to 537, 555 to 558, 659 to 662, 702 to 704, 720, 731 to 742, 744, 750 to 751, 754 to 756, 762 to 765, 850 to 852, 860, 862 to 880, 882 to 901, 903 to 929, 931 | `af65b71`, `8424af0`, `257d5d0`, `2d95b0e`, `0ba7ef2`, `3291761`, `50b491a`, `ff8e373`, `69a8a28`, `f3d8256`, `da6b66b`, `8e077a4`, `32e8471`, `74c536f`, `8ba2a93`, `c0008a7`, `42e90ab`, `adbcf6c`, `2586e14`, `bf9eaee`, `eda0eb0`, `6ad4540`, `a709591`, `3a54faf`, `9f7fd06` |
+| T021 | 784, 792, 861, 863, 891, 904, 911, 921, 1057, 1132, 1152, 1273, 1291, 1298, 1303, 1308, 1313, 1324, 1336, 1348 | 272 to 273, 275 to 277, 322, 324 to 330, 332 to 342, 346 to 349, 354 to 357, 445, 447 to 451, 453, 458, 460 to 462, 464 to 465, 467 to 484, 501 to 508, 524 to 531, 534 to 537, 555 to 558, 659 to 662, 702 to 704, 720, 731 to 742, 744, 750 to 751, 754 to 756, 762 to 765, 850 to 852, 860, 862 to 880, 882 to 901, 903 to 929, 931 to 939 | `af65b71`, `8424af0`, `257d5d0`, `2d95b0e`, `0ba7ef2`, `3291761`, `50b491a`, `ff8e373`, `69a8a28`, `f3d8256`, `da6b66b`, `8e077a4`, `32e8471`, `74c536f`, `8ba2a93`, `c0008a7`, `42e90ab`, `adbcf6c`, `2586e14`, `bf9eaee`, `eda0eb0`, `6ad4540`, `a709591`, `3a54faf`, `9f7fd06`, `294cd20` |
 | T023 | 1123, 1127, 1260 | 584 to 585, 721 to 725, 729 to 730, 743, 839, 842, 846, 849 | `c8d494b`, `0fe555c`, `bad1ca8` |
 | T024 | 998, 1146 to 1147, 1170 | 559 to 561, 567, 611 to 612, 614, 700, 745 to 749, 752 to 753, 766 to 768, 781 | `73a04b9`, `1579992`, `34dec46`, `6de1ccc` |
 | T025 | 787 | 297 to 302, 304 to 307, 331, 388 | `e1ecf57`, `7d62b16` |
@@ -745,8 +745,9 @@ Each commit begins with the number of its ticket. The numbers are entries of the
 | 1050 | The README had several gaps when followed literally. The worst: a failed import looked like a success | `f63449b` |
 | 1223 | The chaos mode found all five services that QA had broken on purpose. A wrong option ended with the exit code of a broken rule | `03ba139` |
 | 1246 | Following the README: one metric explained wrongly, the other port missing where it is needed, and commands that don't show the answer the text speaks of | `3e3fe8d` |
+| 1347 | Each run of all tests left two volumes without a name behind | `294cd20` |
 
-The reports 694, 726 and 992 found nothing to correct.
+The reports 694, 726, 992 and 1330 found nothing to correct.
 
 ## Cumulative complexity
 
