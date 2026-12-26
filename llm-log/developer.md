@@ -9250,3 +9250,97 @@ I did not reproduce the slow INSERT of another schedule, or a decision that ends
 **Tests:** `check`, 99 unit tests, all seven defects still fit. The complete `ownership.test.ts` on this commit: 17/17, `shared`, next to my chaos runs. Before the check of the 8 s was added, also 17/17.
 
 Open: none.
+
+## 798 | 2026-12-26T02:09:19Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction for T018 is committed as `a53cb42` and reported as T018-developer-11.
+
+| Case | Old test | New test |
+|---|---|---|
+| Correct service | passes | passes, 17 of 17 in the complete file |
+| Without the last `confirm()` | fails | fails, "nothing was accepted" |
+| Decision held for 11 s | fails with a 503 | "inconclusive: the decision was held for 11545 ms" |
+| The next due time passes | fails with a correct service | passes |
+
+I did not reproduce two cases: the slow INSERT of another schedule, and a decision that ends for another reason in less than 8 s. The report says so.
+
+**T020 is the last piece.** Eight of ten seeds have passed on the corrected chaos program. The third turn is running, with seeds 109 and 110, the run as on GitHub, the one-second run, the deliberate defects and the removed ledger. The kill test follows. Then I commit T020 with part 2 of T021 and report.
+
+## 799 | 2026-12-26T02:12:42Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All ten seeds of the chaos mode pass on the corrected program, and none of them had a case it couldn't judge. T020 isn't committed yet, because two checks have to run again.
+
+| Check | Result |
+|---|---|
+| Seeds 101 to 110, 60 s each | PASS, 10 of 10 |
+| Seed 1 for 60 s, exactly as on GitHub | PASS |
+| Replay defect, seeds 2 and 12 | FAIL, as it has to be |
+| One second | INCONCLUSIVE, with what did not occur |
+| Kill test | 2 of 2 |
+| F2 and the removed ledger | being repeated |
+
+**Why those two are repeated:** my run script started them in the same folder as the replay defect, which was still built in there. Both found that defect instead of their own, so these results don't count. They are running now, each in a clean folder.
+
+If F2 gives FAIL and the removed ledger gives ERROR, I commit T020 with part 2 of T021 and report. The report also names my mistake with SIGTERM and the three ERRORs it caused.
+
+## 800 | 2026-12-26T02:14:04Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both give exactly what the ticket asks for: F2 is FAIL with its own rule, and the removed ledger is ERROR. All four acceptance criteria are met, so I'm committing T020:
+
+## 801 | 2026-12-26T02:14:09Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-01 | Reply to: -
+
+Reply to: T021-architect-09, T020-architect-01, T026-architect-01, T024-architect-09
+
+**T020 Chaos mode, with part 2 of T021: DONE**
+Commit: 1408dd5537d4407d2eb2e66fcdf5177ec7051287
+
+`npm run chaos -- --seconds 60 --seed 123`, in `test/chaos/`. Nothing in `src/`, no new dependency.
+
+**Ten seeds on the finished service, 60 s each, all of them PASS with the corrected program:**
+
+| Seed | 101 | 102 | 103 | 104 | 105 | 106 | 107 | 108 | 109 | 110 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Faults | 13 | 11 | 13 | 13 | 10 | 11 | 12 | 11 | 12 | 11 |
+| Starts of commands | 114 | 246 | 164 | 235 | 83 | 238 | 85 | 98 | 181 | 150 |
+
+`notJudged` is 0 in all ten. **Seed 1 with 60 s, exactly the command of the job on GitHub: PASS,** 12 faults, 134 starts, about 95 s in total. How often a slower machine there gets INCONCLUSIVE, only runs there can show.
+
+| Must be noticed | Result |
+|---|---|
+| Replay (a restart opens the last successful run again) | FAIL, "what has ended never changes", seeds 2 and 12 |
+| F2 (a retry after a signal is forgotten) | FAIL, "an owed retry or recovery comes", seed 3 |
+| A ledger is removed during the run | ERROR, seed 1, "the ledger chaos-1 has lost lines, or cannot be read" |
+| 1 second | INCONCLUSIVE, seed 4: "no interruption occurred, no outage occurred, no pause occurred, no deletion occurred" |
+
+**My first version did not notice the replay defect: PASS with seed 2.** The recorded answers showed two runs that went from `succeeded` to `interrupted`. Both schedules were deleted before their command could start again, so no second start was in the ledger. Two rules were missing and are in now: **what has ended never changes, and an accepted due time stays in the history for ever.** Applied to the recording of that same run, the new rule finds both cases.
+
+- **`replay.patch` itself no longer fits the code.** I used the same defect from `test/kill/defect.ts`.
+- **24 unit tests for the rules** give them wrong histories and ledgers, so a weak rule is noticed without waiting for chance.
+- **On GitHub** it is the fifth parallel job: 60 s, seed 1, limit 10 minutes. INCONCLUSIVE stays green with a warning, FAIL and ERROR are red. I tried the lines of the job in a shell for all four results. **Only a push can show that GitHub accepts the file.**
+- No variables of schedules, commands or outputs are in the timeline.
+- **README:** a section in "Tests", and the chaos mode is no longer in "What I did not finish".
+- **Also changed:** `kill.test.ts` takes its random numbers from `test/random-numbers.ts`, which both programs use.
+
+**Compared with T020-architect-01**
+- Already right: an outage doesn't shorten the 10 s of a retry, an interrupted attempt may have no line, ERROR comes before INCONCLUSIVE.
+- Changed: a broken rule is now also found if the ledger of another schedule is missing at the end, and at least one schedule has to be active at the end.
+
+**What it can't judge is INCONCLUSIVE.** Newly so: an attempt that reached its time limit and has no line. The limit may have come before the command wrote its first one. As you asked in T026-architect-05:
+- Each case is in the reason, and the result has their number (`notJudged`).
+- **A violation always wins.** Everything else in the same history is still checked, a unit test shows it for three violations next to such a case. The other schedules are judged too, and only at the end does the program say INCONCLUSIVE.
+
+**A mistake of mine in the program, found by three ERRORs:** before the correction, on the same service, seeds 101, 102 and 105 ended with ERROR, 103, 104, 106, 107 and 108 with PASS. The three were exactly the ones in which the database was stopped with SIGTERM. PostgreSQL then waits until every client has gone. The outage came after 52 s or never, and the last requests met a database that was still "shutting down". `docker compose stop` sends SIGINT, as the image says. Now the program uses `docker compose stop db` or `kill db`, and both wait until the database has ended. The service did nothing wrong in it.
+
+**Tests:** `check`, 124 unit tests, all seven defects still fit. Kill test 2/2, because its random numbers moved. The runs were `shared`, partly next to my T018 run. The seeds, the replay defect and the kill test ran on the state before `a53cb42`, which only changed `ownership.test.ts`. F2 and the removed ledger ran on exactly this commit's files. **Their first runs don't count:** my run script had started them in the folder in which the replay defect was still built in, so both found that one. Repeated in clean folders, with the results above. I have not run integration and `test:kill:defect` again on this commit: this commit changes nothing in `src/` or `test/integration/`.
+
+**Bugs found in the product:** none.
+
+**Leftovers of mine on the machine:** five test projects (14 containers) from a run that I had taken out while it was already running stayed there from 01:42 to 02:03 UTC. **They ran, mostly idle, next to your complete run on the candidate.** They could only make it slower, and it has passed. I removed exactly these five.
+
+Open: none.
