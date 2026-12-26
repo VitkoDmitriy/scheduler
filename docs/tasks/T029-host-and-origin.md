@@ -1,6 +1,6 @@
 # T029 The API refuses foreign hosts and origins
 
-**Status:** READY. Approved by the lead engineer on 26 December 2026 (`llm-log/architect.md`, entry 1628), decision [Q11-R1](../decisions/q11-http-contract.md#host-and-origin-q11-r1)
+**Status:** DONE. Approved by the lead engineer on 26 December 2026 (`llm-log/architect.md`, entry 1628), decision [Q11-R1](../decisions/q11-http-contract.md#host-and-origin-q11-r1)
 
 **Finding:** the API has no authentication and accepts every `Host`. A website open in a browser on the same machine could get around the same-origin rule with DNS rebinding, and then create schedules and read the export. Confirmed at the service by `architect-review` and `architect-audit` (entries 1625 and 1626). Nobody tried it with a browser.
 
@@ -44,3 +44,10 @@ On a real server, over HTTP. `fetch` sets its own `Host`, so use `node:http` or 
 **Deliberate defects,** shown once, not committed: the check of `Host` is missing, the check of `Origin` is missing, the check runs only for `POST`, a comparison by the beginning or the end of the name.
 
 All existing tests stay unchanged.
+
+## Result
+
+- **Commits:** `f1d649e` the change, `a8461d1` more tests, `cf4f76a` the merge.
+- **Review:** `reviewer-correctness`, accepted. No bypass with about 60 raw requests. Its one gap in the tests, a connection that stays open, is closed by the second commit (`llm-log/architect.md`, entries 1632 and 1636).
+- **Complete run** by `architect` on `0fc8abb`, each part in a fresh clone, first run: check, 147 unit tests, 168 integration tests, 4 of 4 kill tests, 7 of 7 deliberate defects caught, chaos mode 60 s with seed 1. The healthy command next to a crash loop took 18.01 s instead of 17, which is the [approved warning](../evidence/q08-crash-loop/integrated/README.md#why-run-2-missed-the-limit). With `a8461d1`, which changes only unit tests, there are 148.
+- **Refused now:** the name or ID of a container as `Host`, and a domain of its own on a reverse proxy.

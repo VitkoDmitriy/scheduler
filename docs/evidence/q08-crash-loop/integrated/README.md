@@ -1,6 +1,6 @@
 # Workload A with the rules in the product (T017)
 
-[Workload A](../criterion-v7.1.md#workloads) as `test/kill/workload.test.ts`, on the real service. Measured on 2026-12-25 and 26 on an Apple M2 Pro with 12 cores, macOS 27.2.1 and Docker Desktop. **These are all runs of the test so far,** also the failed ones and the one without a result.
+[Workload A](../criterion-v7.1.md#workloads) as `test/kill/workload.test.ts`, on the real service. Measured on 2026-12-25 and 26 on an Apple M2 Pro with 12 cores, macOS 27.2.1 and Docker Desktop. **Runs 1 to 6 are all runs up to the decision about the limit,** also the failed ones and the one without a result. Afterwards the test ran with every candidate. Run 7 is one of those, added because it missed the target.
 
 | Run | Other load | Crashes at (s) | Restarts (s) | *medium*, 17 s | *long*, limit 25 s | Result |
 |---|---|---|---|---|---|---|
@@ -10,6 +10,7 @@
 | [4](run-4-with-other-load.txt) | Integration tests and other container runs | 1.2, 2.9, 4.4, 18.7, 30.4, 52.2 | 0.55 to 1.18 | **17.65 s** | 15.63 s | **Failed** |
 | [5](run-5-not-evaluated.txt) | None | 1.2, 2.6, 18.1, 24.6, 41.2 | Not known | Not known | Not known | **No result,** the test could not read the log of the service, because it was longer than 1 MB |
 | [6](run-6-alone.txt), the repetition of 5 | None | 1.1, 2.6, 4.1, 17.6, 29.1, 50.8 | 0.46 to 0.48 | 14.07 s | 16.59 s | Passed |
+| [7](run-7-alone.txt), on `0fc8abb`, 26 December, 17:51 UTC | None | 1.2, 2.6, 4.1, 15.5, 27.1, 48.8 | 0.41 to 0.52 | **18.01 s** | 14.56 s | Passed with the visible warning |
 
 **In runs 1 to 4, 17 s was a hard limit. Since run 5 it is a target:** missing it gives a visible warning. The hard limit for each due time of *medium* is 25 s, and the test also requires 5 to 10 crashes and waits that grow as decided. The times of runs 2 and 4 are within the hard limit.
 
@@ -18,6 +19,8 @@ Nothing was lost, nothing overlapped, and the owed run completed in every run th
 ## Why run 2 missed the limit
 
 The restarts were slow, and chance chose an unlucky order. After the third crash, *medium* and *long* were both suspects with the same last run. *long* went first and took 10 s. Then the crashing schedule had its turn again before *medium*. So *medium* came after four crashes and all of *long*: `4 × (1 s + restart) + 10 s + 2 s`. The rules leave this tie open, in the product as in the measured version.
+
+**Run 7 had the same order with fast restarts.** The files of the commands show it: *long* at 4.5 s, the crashing schedule at 14.5 s, and *medium* only at 16.0 s. So the target can also be missed on a quiet machine, by about a second. The change before this run (T029) concerns only the headers of HTTP requests.
 
 ## Calculated: how often this happens
 

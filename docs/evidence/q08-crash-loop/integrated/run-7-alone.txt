@@ -1,0 +1,15 @@
+6 crashes at 1.2 s, 2.6 s, 4.1 s, 15.5 s, 27.1 s, 48.8 s
+| Schedule | Results | Slowest, from the due time to the saved result | Limit |
+|---|---|---|---|
+| fast | 30 | 0.78 s | 15.2 s |
+| medium | 8 | 18.01 s | 17, at most 25 s |
+| long | 2 | 14.56 s | 25 s |
+
+- 6 crashes at 1.2 s, 2.6 s, 4.1 s, 15.5 s, 27.1 s, 48.8 s
+- Restarts: 0.41, 0.43, 0.43, 0.46, 0.52, 0.48 s
+- Waits of the crashing schedule: 0 s; 0 s; 5 s; 10 s; 20 s; until 89.2 s
+- Load of the machine: 3.1 before, 2.6 after, with 12 processors
+- Target of 17 s: MISSED, due at 0 s: saved between 17.95 and 18.01 s after it, the limit is 17 s
+- Everything else: met
+
+::warning title=Workload A::medium had its slowest result after 18.01 s. The target is 17 s, the limit 25 s.
