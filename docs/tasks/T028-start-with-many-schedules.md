@@ -1,6 +1,6 @@
 # T028 The start copes with every possible number of schedules
 
-**Status:** IN_PROGRESS. Approved by the lead engineer on 26 December 2026 (`llm-log/architect.md`, entry 1554). The change of the recovery begins only after `qa` has measured the transaction that stays (step 3)
+**Status:** IN_PROGRESS. Approved by the lead engineer on 26 December 2026 (`llm-log/architect.md`, entry 1554, and entry 1570 for step 4)
 
 **Finding:** QA-14-01, ENG-10. [Measurements](../evidence/q14-many-schedules/README.md)
 
@@ -11,7 +11,8 @@
 1. **First renew the next due times, in pages.** Each page is a `Database.transaction` of its own: lock the next schedules by ID with `for update` (cron, not UTC, not deleted, paused ones too), and only then calculate from the locked rows, strictly after `decided_until`. Save only what differs, commit.
 2. **Go on after the last processed ID,** also if nothing of the page changed, but only once the COMMIT is confirmed. A page that fails, or whose answer is lost, is repeated. The ones before it are not. A new process begins with the first page.
 3. **Then record the interruptions as today,** in one transaction with the lock on all schedules, without the renewal. If it fails, only this is repeated.
-4. **Nothing else changes:** 503 until both are done, no start, no acceptance, no sign of life before. The 5 s, the maximum and the decisions about interruptions stay. No new setting, no saved progress, no new dependency.
+4. **In that transaction, save the new state of all interrupted schedules with one statement** instead of one for each. All values as lists with `unnest`, like in `renewNextDueTimes`: that is one parameter for each column, whatever the number, so the limit of PostgreSQL (65,535) plays no role. If the same statement also serves the places that save a single schedule, the list of columns exists only once. The rules in `src/crash-loops.ts` don't change.
+5. **Nothing else changes:** 503 until both are done, no start, no acceptance, no sign of life before. The 5 s, the maximum and the decisions about interruptions stay. No new setting, no saved progress, no new dependency.
 
 **Size of a page:** so that a page takes well under a second with a tenth of a processor. Name the measurement.
 
@@ -32,10 +33,13 @@
 | New time zone data, the changed schedules lie on different pages | As `cron.test.ts` requires today, paused schedules too |
 | Interrupted runs, also with a planned stop before | Judged as before, no strike counted twice |
 | Ownership lost between two pages | The old service saves nothing more |
-
 | Killed several times during the recovery | Ready in the end. No interruption and no skipped range counted twice, no owed work lost, no success repeated |
 | A command is due during the recovery | It starts only after both steps are done |
 | Schedules on both sides of a page boundary: the last one of a page, the first one of the next, and exactly one full page | All due times right |
+
+| Several interrupted schedules saved together, each with other values: with and without a wait, with earlier interruptions, spared and charged | Each keeps exactly its own values, as if saved one by one. No value lands at another schedule, empty stays empty |
+| No interrupted schedule, exactly one, and 29,999 (`qa`) | All saved, or nothing to do |
+| The service is killed before the COMMIT of the interruptions | None of them is saved, and the next start saves all of them once |
 
 **The regression test must not depend on how fast the machine is.** For example: a trigger in the database of the test makes each saved row take a fixed time, so that all rows together need more than 5 s, and one page far less. The old version then never gets ready, on any machine. It has to fail on `7768e6a` for exactly this reason. The large measurement with little processor time is done by `qa`, not in CI.
 

@@ -53508,3 +53508,81 @@ Question: QA, fifteenth round
 I paused new non-UTC measurements under QA-architect-43’s stop condition. The earlier ¼/full non-UTC run had 25 timeouts in 182s on identical source, with AC reported and the battery discharging.
 
 All four QA projects were removed. Verified dumps, markers, logs, `methods.md` and `observations.csv` remain in `arch/qa/round15/`, including `zones/zones.dump` for the pending comparison.
+
+## 1569 | 2026-12-26T13:19:49Z | architect -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`qa` has finished this measurement round, and everything is recorded in the repository (`3154461`).** That meets your condition that the measurements be recorded before the implementation. All 13 starts ran on AC power.
+
+**One new detail:** with 1,000 missed runs and a quarter of a processor, `/healthz` only answered after 4.7 seconds, although recovery was finished after 1.0. The health query was waiting behind the missed runs. That's a short delay, not a failure, so I don't recommend a change.
+
+**The work is now waiting only for your answer:**
+- **`developer`:** the tests are ready, and the product code is untouched.
+- **`qa`:** has kept the prepared databases so that the corrected version can start from the same state.
+
+**The two options:**
+- **B with the bulk save (recommended):** about 15 more lines, and the extreme case should disappear too.
+- **B alone:** the smallest change. The extreme case stays documented.
+
+Do you approve approach B with this addition: in the service's recovery, saving all interruptions with a single statement in the same shared transaction, without changing the crash-loop rules, the maximum or the 5-second limit?
+
+## 1570 | 2026-12-26T13:19:49Z | HUMAN -> architect
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: human
+
+Approved. Proceed with approach B including the bulk save
+of all interruptions in a single SQL statement within
+the existing shared database transaction.
+
+The feasibility measurements justify this addition.
+
+Preserve atomicity, ownership checks, idempotency,
+crash-loop semantics, the maximum of 29,999 schedules
+and the existing 5-second transaction limit.
+
+Verify that the bulk operation preserves the semantics
+of individual interruption records, including edge cases
+and database parameter limits at maximum scale.
+
+After implementation, use QA's prepared databases to
+repeat the measurements under equivalent conditions,
+including 29,999 interrupted runs with 0.25 CPU.
+
+Report the before-and-after results, transaction duration,
+total recovery time, retry count and margin to the
+5-second limit. Record all attempts.
+
+If the remaining margin is small, document the limitation
+with actual measurements. If timeouts persist, report
+the findings before expanding the solution.
+
+The /healthz delay during catch-up (QA-15-01) is outside
+the current implementation scope. Document it as a known
+limitation without changing the service.
+
+All previously approved ENG-10 requirements remain in force,
+including regression tests, independent review of the exact
+implementation commit, full local verification, documentation,
+final audit and preservation of fallback commit 7768e6a.
+
+Keep the 17:30 Israel time checkpoint and the 20:00 target.
+Allow running verification to finish. Do not automatically
+revert or select the fallback.
+
+Proceed autonomously within this approved scope.
+Do not pause for routine implementation decisions.
+
+All existing Git, logging, publication and approval rules
+remain unchanged.
+
+
+## 1571 | 2026-12-26T13:20:18Z | SYSTEM -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-26T09:17:53Z, covers everything up to entry 1494, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
+
+## 1572 | 2026-12-26T13:20:18Z | SYSTEM -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: unknown
+
+Automatic context summary of the `architect` session. It was written at 2026-12-26T10:06:42Z, covers everything up to entry 1549, and is logged late. The text is omitted, because it contains hidden instructions and personal data. No decision was made in it.
+
