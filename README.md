@@ -66,6 +66,8 @@ All requests and answers are JSON, except `/metrics`, which is text for Promethe
 
 Each attempt has its own `state`, and `kind` says why it exists: `first`, `retry` after a failure, or `recovery` after an interruption.
 
+If the service is killed while a command starts, the `startedAt` of that attempt can later move by some milliseconds.
+
 **Errors** look like `{"error":{"code":"invalid_request","message":"...","field":"cron"}}`. Programs should use `code`, not the text.
 
 | Status | `code` | Was a schedule changed? |
@@ -87,7 +89,7 @@ A command runs in a shell, as its own operating system user without special righ
 | `SCHEDULER_IDEMPOTENCY_KEY` | `<schedule id>/2026-12-24T11:00:00.000Z` |
 
 - **Use the due time, not the clock.** A command can start much later than planned, after downtime, a pause or when all places are taken. The due time stays the same for every attempt, so a report for 11:00 covers the right hour even at 13:10. If the work is no longer useful, the command can end with exit code 0.
-- **Time limit:** 1 hour, or 1 second to 24 hours if the schedule says so. After that the command is killed at once, without a warning. It can leave half-done work behind. This counts as a failure.
+- **Time limit:** 1 hour, or 1 second to 24 hours if the schedule says so. After that the command is killed at once, without a warning. On a very busy machine that can take some seconds longer. It can leave half-done work behind. This counts as a failure.
 - **Background processes are ended when the command ends.** If the service cannot confirm that all are gone, it shows the schedule as blocked and does not start its next run.
 - **Working directory:** `/data`, a folder that all schedules share, or an absolute path of your choice. The service enters it with its own rights before it switches to the user of the schedule. So a folder that only this user or the group of the commands may enter doesn't work, and the command can find itself in a folder that it may not enter on its own.
 - **Up to 8 commands run at the same time,** and one can have up to 512 processes and threads. The operator can change both.

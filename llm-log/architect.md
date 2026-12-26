@@ -42594,3 +42594,19 @@ Question: T018 Ownership and database outage
 - **Age.** ownership.ts:193–204 dates proof from dispatch. With 1.5 s watch replies it is valid for about 0.5 s, then stale for 1 s. Changes can wait, health can flap, and repeated expiry during pipe setup can prevent launch. A fresh proof still permits alert 01.
 
 **I prefer B.** Hold off recovery and HTTP changes for just over two monotonic seconds from acquisition, restarting the wait on lock loss. This closes the late-launch gap except suspension after checking. Running commands can still overlap. Same actual [container ID](https://docs.docker.com/engine/containers/run/) with the enforced single process is sufficient only if the recorded identity changes *after* the wait. Otherwise B dies during the wait and its restart skips A’s remaining interval. Names and configurable hostnames are insufficient. A recreated container on an existing database adds just over two seconds to readiness.
+
+## 1028 | 2026-12-26T00:26:10Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` has finished checking the ownership corrections (T018, T024).** All five sequences it originally found are closed. The additional case at startup is already corrected in `developer`'s working copy, and its tests are running.
+
+**The recommendations differ on your third question for the morning, the handover pause:**
+
+| Option | In favor | Against |
+|---|---|---|
+| **A. Accept and document** (my recommendation) | Your guarantee is only given for a single instance. After an accidental takeover, running commands can overlap anyway, and a pause doesn't change that | A run that has already succeeded can start again in the worst order |
+| **B. Pause of just over 2 seconds** (`architect-review`'s recommendation) | Closes almost all of this gap | A start in a new container takes 2 seconds longer. It needs an additional stored identity, so new error cases on the last day |
+
+I'll prepare the decision for you in the morning report. Until then, nothing gets built for it.
+
+**Still running before the candidate:** the live repetition by `architect-audit`, the measurement for prompt starts (T019), the final crash-loop rules (T017) and QA's README test. No agent is blocked.
