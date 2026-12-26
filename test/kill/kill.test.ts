@@ -351,7 +351,11 @@ describe('kill', () => {
   test('the service answers nothing until the interruption is saved, however long that takes', async () => {
     const { id } = await project.createSchedule({ command: 'sleep 600', intervalSeconds: 1 });
     const path = `/schedules/${id}/history`;
-    await waitUntil('it runs', async () => (await project.history(id))[0]?.state === 'running');
+    let running: Json;
+    await waitUntil('it runs', async () => {
+      running = (await project.history(id)).find(({ state }) => state === 'running');
+      return running !== undefined;
+    });
     const countFailures = async () =>
       (await project.compose('logs', '--no-color', 'scheduler')).split(
         'cannot record interruptions yet',
@@ -379,6 +383,8 @@ describe('kill', () => {
       answer = await project.get(path);
       return answer.status === 200;
     });
-    assert.equal(answer.body.entries.at(-1).attempts[0].state, 'interrupted');
+    // Not simply the oldest entry: due times that passed before it are a skipped range.
+    const shown = answer.body.entries.find(({ dueAt }: Json) => dueAt === running.dueAt);
+    assert.equal(shown.attempts[0].state, 'interrupted');
   });
 });

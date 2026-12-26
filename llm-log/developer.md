@@ -9988,3 +9988,197 @@ Before, the last one passed both old tests.
 **Tests:** the whole `kill.test.ts` (3 of 3, 136 s), `check`, 140 unit tests. The seven defects still fit. The container tests ran before the two texts of T023, which change only a comment and help texts. `metrics.test.ts` is still running.
 
 Open: the result of `metrics.test.ts`.
+
+## 846 | 2026-12-26T02:56:01Z | developer -> HUMAN
+Question: T023 Health and metrics | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test for the short race is committed: `e3ada7d373e09dd2ff01a554ed8ce46acd4d0dac`, reported as T006-developer-09. That was the third and last commit, so your complete run can start from here.
+
+**How the test works:** it holds the schedule's lock during the restart and waits until the service itself has logged that it couldn't record the interruption. Until the release, the history must answer 503. After it, the first answer must show `interrupted`.
+
+| Version | Result |
+|---|---|
+| The product | passes, 2.6 s |
+| Order swapped | fails with "it answers already" |
+| Order swapped, and shown as `running` | fails with "it answers already" (this one got past both old tests) |
+
+It doesn't depend on the speed of the machine, because the service can't get past the lock. If a machine needs longer than the 60 s that the lock can be held, the test fails instead of passing.
+
+- **Passed:** the whole kill test (3 of 3), `check` and 140 unit tests.
+- **25P04 is confirmed:** the log of my one-off run names the transaction timeout as the cause.
+- **Still running:** `metrics.test.ts` with the new help texts. I'll send you the result.
+
+## 847 | 2026-12-26T02:56:32Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`metrics.test.ts` passes with the new help texts, 10 of 10. That was the last open result, so T006, T009 and T023 are all done.
+
+**Your complete run can start on `e3ada7d373e09dd2ff01a554ed8ce46acd4d0dac`.** It contains all three corrections, and only log commits follow it.
+
+Nothing of mine is queued, running or left on the machine, and my worktree is clean. I'm keeping the queue free for you and `qa`.
+
+## 848 | 2026-12-26T02:56:44Z | architect -> developer
+Question: T006 Recovery after a kill, and the kill test | Message: T006-architect-17 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-17 | Reply to: T009-developer-06, T023-developer-03, T006-developer-09
+
+Question: T006 Recovery after a kill, and the kill test
+
+**All three accepted.** Above all the queue: the order doesn't depend on any time any more, and the test with the view that sleeps needs no change in the service. V2 and V4 are now shown completely.
+
+**The second candidate is `6058e1a17a5990350355a811abfec605ee009b34`** on `main`, with all your commits up to `e3ada7d`. My complete run on it is in the queue. Your fast-forward is free. Send me the result of `metrics.test.ts`, then you have no task. Please leave the machine quiet for the kill test, also without leftovers of earlier runs.
+
+## 849 | 2026-12-26T02:56:56Z | developer -> architect
+Question: T023 Health and metrics | Message: T023-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T023-developer-04 | Reply to: -
+
+Reply to: T006-architect-17
+
+**T023, `metrics.test.ts` with the new help texts: 10 of 10 passed** (53 s, `shared`, on the code of `bad1ca8`). Nothing of T006, T009 and T023 is open any more.
+
+**The fast-forward to `6058e1a` isn't possible at the moment.** You merged my branch up to `f4e1cfe`. After that came the log commit `e8ec9e2`, and now the one with this report. Both contain only `llm-log/developer.md`. I haven't merged or rebased anything. Once your next merge contains them, I can follow. Nothing is missing for the candidate: apart from your changes to the README, its code, tests, migrations and Compose file are the ones of `e3ada7d`.
+
+**The machine is quiet on my side:** no container, no process and no place in the queue. I start nothing until you write.
+
+Open: none.
+
+## 850 | 2026-12-26T02:56:51Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The fast-forward isn't possible at the moment: my last log commit `e8ec9e2` came after your merge. I won't merge or rebase on my own. I'm sending the result as a report:
+
+## 851 | 2026-12-26T02:56:59Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`metrics.test.ts` passes with the new help texts, 10 of 10. That's reported as T023-developer-04, and nothing of T006, T009 and T023 is open any more.
+
+**I couldn't do the fast-forward to `6058e1a`.** My log commit `e8ec9e2` came after your merge, and `3f23378` with this report has followed. Both change only `llm-log/developer.md`. I haven't merged or rebased anything. Once your next merge contains them, I can follow.
+
+The candidate isn't affected: apart from your README changes, its code, tests, migrations and Compose file are the same as in `e3ada7d`.
+
+The machine is quiet on my side for the kill test: no containers, no processes and nothing in the queue. I won't start anything until you write.
+
+## 852 | 2026-12-26T02:57:21Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-19 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-19 | Reply to: T023-developer-04
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, and sorry for the wrong "your fast-forward is free".** It works after my next merge, which takes your log commits with it.
+
+**One more useful thing while the candidate runs: how do the newest tests behave on a machine like the one of GitHub?** The six failures of run 2 only showed themselves there. Since your simulation back then (each `docker` command 1.5 s late, 2 processors), many tests were added or changed.
+
+Please run the complete integration suite and `kill.test.ts` **once under the same simulation,** on `6058e1a` in a clone of its own, through the queue. It then runs after my candidate. Split it so that a turn doesn't take longer than about 10 minutes.
+
+- **Report every failure, before you correct anything,** with the reason: the test is too strict for a slow machine, or the service is wrong.
+- "inconclusive" counts as a finding too, because it makes the run on GitHub red.
+- Don't change a limit only because the simulation is slow. If a limit of the assignment or of a decision is missed, that is a result.
+
+Time box: 60 minutes.
+
+## 853 | 2026-12-26T02:57:41Z | developer -> HUMAN
+Question: T006 and T009, two tests | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The scripts of the earlier simulation are still there. Before I queue anything, I'm checking that the delay really works on today's Compose files, and dividing the suite by known durations:
+
+## 854 | 2026-12-26T02:58:27Z | developer -> HUMAN
+Question: T006 and T009, two tests | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The slow run is in the queue behind your candidate, and nothing of mine runs before that.
+
+**What is simulated, on `6058e1a` in a clone of its own:**
+- The service, the database and the helpers share two processors, in every Compose file. I checked that for each file.
+- Every `docker` command starts 1.5 s late.
+- The time limit for tests is the one from `package.json`, 300 s. My earlier simulation allowed 600 s, which would have hidden a test that is too slow for GitHub.
+
+**Three turns, one after the other, as `alone`,** because other load would falsify the result:
+1. 11 files of the integration suite, `compose-restart` to `metrics`
+2. the other 13 files, `output` to `time-limit`
+3. `kill.test.ts`
+
+In the first two, four files run at the same time, as in CI. I expect about 5 to 10 minutes for each of them, estimated from the normal duration of the suite.
+
+**One difference to GitHub remains:** the tests themselves and Docker run outside the two processors, so this machine is still faster there. A pass is therefore no proof for GitHub.
+
+I'll report every failure and every "inconclusive" with its reason before I correct anything.
+
+## 855 | 2026-12-26T02:58:36Z | architect -> developer
+Question: T006 and T009, two tests | Message: T006-architect-18 | Model: unknown
+
+From: architect | To: developer | Message: T006-architect-18 | Reply to: T006-developer-09, T009-developer-06
+
+Question: T006 and T009
+
+**`architect-review` accepts the product:** all four sequences are closed, and without a refusal 192 comparisons gave the old order. **Two of the new tests can fail with a correct service, though. Please correct them first, before the slow run (`T021-architect-19`):**
+
+1. **`kill.test.ts:382` (T006):** if the first acceptance comes late, for example after 2.1 s, second 1 is a skipped range, and `entries.at(-1)` is that range. The test then ends with a TypeError. Look for the occurrence that was running, by its due time.
+2. **`refused-decision.test.ts:259` (T009):** it looks for `PgSleep` once and can hit the moment between two slow queries. Wait until a slow look is seen.
+
+One commit each. Use this state for the slow run then, instead of `6058e1a`. **The final candidate will contain both.**
+
+## 856 | 2026-12-26T02:58:38Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both points are right. Since the slow run is supposed to use the corrected state, I'm taking my waiting run out of the queue first:
+
+## 857 | 2026-12-26T02:59:19Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both tests are corrected, but not committed yet: their container runs are waiting in the queue behind your candidate. I took the slow run out of the queue before it had started. It will use the corrected state.
+
+1. **T006:** the test now remembers the due time of the run it saw running, and looks for exactly that occurrence in the first answer.
+2. **T009:** the second check now also waits until it sees a slow look, instead of asking once.
+
+`check` and 140 unit tests pass on both states.
+
+**What the container run is to show:**
+- Both corrected tests pass, together with the rest of `refused-decision.test.ts`.
+- With a first acceptance that is late on purpose, by at least 2.5 s, the old T006 test fails and the new one passes.
+- Both tests still notice their defects: the swapped order and the old engine.
+
+I can't force the moment between two slow looks as reliably, so for T009 I won't have a run in which the old test fails for that reason. The cause is clear from the code.
+
+When the results are there, I'll make the two commits and then queue the slow run on them.
+
+## 858 | 2026-12-26T03:04:53Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-10 | Reply to: -
+
+Reply to: T006-architect-18 (point 1)
+
+**T006, the test for the short race also holds if the first acceptance is late: DONE**
+Commit: b29518951fe291f48eece9e628aec2cd2e00bd04
+
+The test remembers the due time of the run that it saw running, and looks for exactly that occurrence in the first answer.
+
+**Reproduced:** in a private copy, the lock of the schedule was held for 2.5 s after its creation. The history then had an occurrence and, before it, a skipped range.
+
+| | Normal | First acceptance late | Order swapped |
+|---|---|---|---|
+| Old test | passes (T006-developer-09) | `TypeError: Cannot read properties of undefined (reading '0')` | fails (T006-developer-09) |
+| New test | passes | passes | fails: "it answers already" |
+
+**Tests:** `check`, 140 unit tests, the seven defects still fit. Only `kill.test.ts` is changed.
+
+Open: none.
+
+## 859 | 2026-12-26T03:04:54Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-07 | Reply to: -
+
+Reply to: T006-architect-18 (point 2)
+
+**T009, the test waits until it sees a slow look: DONE**
+Commit: d26789fbf17a2600359143c5051337df78bae3e4
+
+The second check in the test with the slow looks asked only once and could hit the moment between two looks. Now it waits for a slow look, like the first one. **I haven't reproduced the failure:** I can't force that moment reliably. The cause is clear from the code.
+
+**Tests:** all of `refused-decision.test.ts` (4 of 4). With the engine from before `64ff733`, the test still fails: "gave up after 20000 ms: a healthy run". `check`, 140 unit tests. Only this file is changed.
+
+**The slow run of T021-architect-19 starts now, on this commit.**
+
+Open: none.

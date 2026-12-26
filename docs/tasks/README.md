@@ -33,11 +33,11 @@ Written and updated only by `architect`. Rules for working on them: [developer.m
 | [T026](T026-fixed-failures.md) | Fixed failures and the full Compose restart | T011, T012, T014, T018, T024 | DONE |
 | [T020](T020-chaos.md) | Chaos mode | T012, T014, T018, T026 | DONE |
 
-**Planned, waiting for a decision.** These get a ticket as soon as the question is decided.
+**Without a ticket of its own:** written by `architect`, and followed step by step by `qa` in a fresh clone (entry 1246).
 
-| ID | Ticket | Waits for |
+| ID | Work | Still open |
 |---|---|---|
-| T022 | README: run, test, API, "What I did not finish", time spent. Known details to mention: `startedAt` can move 1 to 5 ms earlier after a kill. A time limit can be exceeded by some seconds if the kill itself hangs. Stop a running installation before the tests | All |
+| T022 | [README](../../README.md): run, test, API, "What I did not finish" | The line on time spent, written by the lead engineer |
 
 **Order** (entries 668 and 741): the points about the history (T012-architect-01, -02, T008-architect-04), T025, T017, T016, T015, T014, T018, T024, T019, T023, T027, T026, T020 with part 2 of T021. If something is blocked, the next one that isn't.
 
