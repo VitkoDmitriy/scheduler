@@ -109,7 +109,7 @@ describe('runs', () => {
       let occurrence: Json;
       // Its start is saved a moment before the launch, so an attempt alone does not say that it runs.
       await waitForEntries(id, 'a running command', (entries) => {
-        occurrence = entries.at(-1);
+        occurrence = entries[0];
         return occurrence?.state === 'running';
       });
       assert.equal(occurrence.attempts.length, 1);

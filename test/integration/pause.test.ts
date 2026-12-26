@@ -361,7 +361,12 @@ describe('pause and resume', { concurrency: true }, () => {
         intervalSeconds: 3,
       });
       const due = (number: number) => Date.parse(createdAt) + number * 3_000;
-      await waitUntil('the first result', async () => hasEnded((await project.history(id)).at(-1)));
+      let run: Json;
+      await waitUntil('the first result', async () => {
+        run = (await project.history(id)).at(-1);
+        return hasEnded(run);
+      });
+      assert.equal(run.state, 'succeeded');
       await request(project, id, 'pause');
       assert.ok(
         Date.now() < due(2),
