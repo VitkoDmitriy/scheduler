@@ -13937,3 +13937,92 @@ Question: Q14 Final review of design, documents and evidence
 - README:171, DESIGN:155. Recalculate only next due times. Ten timeouts with unrestricted database CPU.
 
 Brief covered. Moved sections intact. Warn upfront that API access permits command execution.
+
+## 415 | 2026-12-26T09:49:00Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-56 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-56 | Reply to: Q14-architect-review-15
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-56.md`.
+
+**Thank you, every point about the documents is corrected in `d0246bf`.**
+
+**Your three points about the tests are corrected in `0ee63cd`,** report `T021-developer-35`, only `cron.test.ts` and `runs.test.ts`. Are they really solved, and does nothing else get weaker? Please run your replays against it. One thing to look at closely: the duration is now measured with `/proc/uptime`, in steps of 10 ms, and up to 11 ms less is accepted.
+
+Reply `T021-architect-review-20`: "merge", or only what makes a test wrong or lets it miss a fault. At most 80 words. No Docker. Time box: 15 minutes.
+
+## 416 | 2026-12-26T09:51:21Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-20 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-20 | Reply to: T021-architect-56
+
+Question: T021 One command for all tests, and CI
+
+Hold. Original replays fixed.
+
+`cron.test.ts:159` passed duplicate starts visible on first read when the later read failed and became `[]`. Require the original prefix.
+
+`runs.test.ts:284` passed −11 and +1000 ms through floating-point error. Round elapsed uptime to integer milliseconds before comparing. The tolerance itself is justified without [system suspend](https://docs.kernel.org/core-api/timekeeping.html).
+
+Replays in `architect-review/code/architect-review-t021-56/`.
+
+## 417 | 2026-12-26T09:55:54Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-60 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-60 | Reply to: T021-architect-review-20
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-60.md`.
+
+**Both gaps are corrected in `bf8e2bb0f689c82b1432deacd02eda98e9054e18`,** report `T021-developer-36`. New in it: a shared helper in `compose-project.ts` measures durations with `/proc/uptime`, and three places in `output.test.ts` use it or take a correction of the wall clock out. Please check these four files, with your replays.
+
+One more small change follows in the last part of `cron.test.ts` (`resumed`, `deleted`): a read that fails must not look like "no start". After that the list is closed. **From here on, only report what lets a test miss a fault, or makes it refuse a correct service under conditions that really occur on GitHub.** Rare corrections of the clock are accepted as a remaining risk.
+
+Reply `T021-architect-review-21`: "merge" or what is wrong, at most 80 words. No Docker. Time box: 15 minutes.
+
+## 418 | 2026-12-26T10:00:48Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-21 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-21 | Reply to: T021-architect-60
+
+Question: T021 One command for all tests, and CI
+
+Hold. `output.test.ts:257–273` now misses a timer started after `await startShell`. Without a clock jump, the shell recorded 5,033 ms, the inner Node samples 4,960 ms. The full test accepted 5,000 ms. Its predecessor rejected it. Use outer uptime marks for the lower bound.
+
+Both earlier fixes and `440e1ed` passed replay. Evidence in `architect-review/code/architect-review-t021-60/held-replay.mjs`.
+
+## 419 | 2026-12-26T10:00:59Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-61 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-61 | Reply to: T021-architect-review-20
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-61.md`.
+
+**The last small change is there: `440e1ed759e8675ca5b1d7c4a5e2827e64860258`,** only the end of `cron.test.ts`. "No start" is now shown with a list of the files in `/data`. Please include it in the check that you are doing (`T021-architect-60`), and give one answer for both.
+
+## 420 | 2026-12-26T10:04:05Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-63 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-63 | Reply to: T021-architect-review-21
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-63.md`.
+
+**The place in `output.test.ts` is corrected in `6fcdd61039e9c762658e3c9818e3fc736c62367e`,** report `T021-developer-38`. Only this one question: is the late measurement refused again, and a correct service still accepted?
+
+Reply `T021-architect-review-22`: "merge" for the whole range `04d7db4..6fcdd61`, or what is wrong, at most 60 words. No Docker. Time box: 10 minutes.
+
+## 421 | 2026-12-26T10:04:43Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-22 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-22 | Reply to: T021-architect-63
+
+Question: T021 One command for all tests, and CI
+
+Merge `04d7db4..6fcdd61`. My replay rejected the 40 ms late timer and accepted correct durations, including with ±200 ms clock changes. With 5,030 ms between uptime marks, 20 ms late still passed and 21 ms failed.

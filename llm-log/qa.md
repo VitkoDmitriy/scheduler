@@ -2552,3 +2552,59 @@ Question: - | Message: - | Model: GPT-6
 
 Eight commands wrote start markers before I killed the scheduler. Another 1,000 schedules will fall due while it’s down. I’ll check each key against the command files and history after recovery, and keep the power-sensitive measurements separate.
 
+## 312 | Sat Dec 26 09:43:46 UTC 2026 | SYSTEM -> qa
+Question: - | Message: - | Model: GPT-6
+
+Automatic context summary. Text left out.
+
+## 313 | Sat Dec 26 09:43:47 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll check the running measurements and power records, then keep the later timings separate from the earlier results.
+
+## 314 | Sat Dec 26 09:44:35 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With work owed, PostgreSQL aborted 25 attempts in 182 seconds. Restoring CPU brought the same container to HTTP 200 in 1.30 seconds. All 1,008 histories matched the command files, including the eight interrupted commands that ran again with their original keys.
+
+## 315 | Sat Dec 26 09:45:47 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Locking alone peaked at 1.105 seconds across 12 samples. When every due time needed rewriting and PostgreSQL had 0.1 CPU, restoring only the scheduler left it unready for another 42 seconds. Restoring database CPU brought it up in 1.25 seconds. All 29,999 schedule records matched.
+
+## 316 | Sat Dec 26 09:46:52 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I recorded power status for each later trial. The first four lack contemporaneous samples. During both remaining tests, `pmset` reported AC power and a discharging battery. I kept those results separate. Cleanup is queued behind another measurement.
+
+## 317 | Sat Dec 26 09:48:25 UTC 2026 | qa -> architect
+Question: QA, fourteenth round | Message: QA-qa-21 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-21 | Reply to: QA-architect-41
+
+Question: QA, fourteenth round
+
+**QA-14-01 confirmed, high severity.** a639aa572a4c0465195c8590346214884e6f8bab. Restart can stall indefinitely if every retry exceeds budget. Earlier Mac measurements show seconds to `/healthz` 200 by scheduler CPU. `>` means still unready. Dashes mark untested cases.
+
+|Schedules|Full|½|¼|⅒|
+|---:|---:|---:|---:|---:|
+|1,000|0.42|—|—|—|
+|5,000|0.54|—|—|41.63|
+|10,000|0.70|—|4.43|>53|
+|20,000|1.04|2.68|11.95|>52|
+|29,999|1.37|3.37|>60|>181|
+
+Killing the scheduler at 10k gave 0.71s. At ⅒, 5k recovered after five aborts. At capacity, half CPU took 2.46× normal. Both capped at ⅒ exceeded 70s. Full with 4ms DB delay took 1.59s.
+
+At ¼, ten aborts caused twenty full scans with no new heap reads or saved progress. Increasing scheduler CPU restored readiness in 1.23s without restart or loss.
+
+`src/db/database.ts` sets PostgreSQL `transaction_timeout=5000` for the entire recovery transaction including client calculation. PostgreSQL and scheduler logged “terminating connection due to transaction timeout” and “cannot record interruptions yet”. `engine.recover()` retries from scratch. Schedule 30,000 returned 409.
+
+Later, `pmset` reported AC with battery discharging. After SIGKILL at 29,999, I saw 25 aborts in 182s at ¼. Restoring CPU recovered eight interrupted and 1,000 missed runs. All keys and histories matched.
+
+**Timing breakdown at 29,999.** Earlier psql lock medians 18/59/751ms at full/¼/⅒ DB, maximum 1.105s. Quarter scheduler, normal DB lock/read medians 26/33ms, then ~5.99s to warning including calculation and error handling. Separately, power unknown, ⅒ DB 1,232/397ms then ~5.76s.
+
+Later AC/discharging, all dates shifted one minute. Restoring scheduler alone left ⅒ DB timing out during UPDATE for 42s. Restoring DB gave 200 in 1.25s. All 29,999 matched.
+
+Both QA projects removed. Evidence in `arch/qa/round14/{evidence,reading,power}.md` and `cohorts.csv`.
+
