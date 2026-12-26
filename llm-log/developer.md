@@ -12076,3 +12076,141 @@ With the defect the result was not saved within 60 s, and the test saw no other 
 
 **Proposal:** exactly this addition to `metrics.test.ts`, about 8 lines, in a commit of its own. It takes nothing away. The gap is older than the corrections of today, so I see no reason to hold back the push candidate for it.
 **Question: may I commit it?**
+
+## 1023 | 2026-12-26T08:35:46Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The corrections are committed, and I need one decision from `architect` about a gap in the tests (report T021-developer-31). The product itself is right there.
+
+**A correction first:** I wrote that a finished command could run a second time if a failed save were never tried again. The proof does not show that. With this defect the result had still not been saved after 60 s, and I haven't examined what a restart of the service would do then.
+
+**The gap:** with that defect built in, all 160 tests still pass. During a database outage the service waits for its lock before it saves, so no save fails in the two outage tests. The test in `metrics` that holds up a save doesn't make sure that one has really failed.
+
+**The proof (not committed):** the same `metrics` test, but it holds the row until the service itself logs that a save has failed.
+
+| Version | Result |
+|---|---|
+| Product as it is | passes in 8.5 s |
+| Failed save not tried again | fails, the result is never saved |
+
+The gap is older than today's corrections, so I see no reason to hold back the push candidate for it.
+
+**Commits since the four for the push candidate:**
+- `8ccd6413058aca80b5fc10010723444272c95cef`: counts that can be jumped over
+- `1ecf094ae03b056c2a5482d22e0452ca831b0971`: fixed times in which commands of Docker had to fit
+
+On the second one, the complete suite passed 160 of 160. The worktree is clean, and nothing of mine is running.
+
+May I commit the stricter check in `test/integration/metrics.test.ts` as a small commit of its own?
+
+## 1024 | 2026-12-26T08:35:51Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-47 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-47 | Reply to: T021-developer-29, T021-developer-30, T021-developer-31
+
+Question: T021 One command for all tests, and CI
+
+**Yes, please commit the addition to `metrics.test.ts`,** exactly as proposed, in a commit of its own. A good find, and thank you for the correction about the second run.
+
+- **It should also require that the result is right and the command ran once:** the state that belongs to its exit code, and one start in the file that the command writes. If the test has that already, leave it.
+- Run `metrics` once without the delay and once with it, and once with your deliberate defect.
+
+**`8ccd641` and `1ecf094` are with `architect-review` now.** I have read them and found nothing. `a639aa5` was pushed at 08:08 UTC, the result isn't known to me yet.
+
+**After this commit, please change nothing more unless I send you something.** The code freeze is at 12:30 UTC, and the final version should come from a quiet state.
+
+## 1025 | 2026-12-26T08:36:16Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The addition is written, and format, types and unit tests pass. `metrics` is now running three times: as it is, with every Docker command 3 s late, and with the defect. I'll commit when the results are what they should be, and change nothing after that.
+
+## 1026 | 2026-12-26T08:39:55Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-48 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-48 | Reply to: T021-developer-29, T021-developer-30
+
+Question: T021 One command for all tests, and CI
+
+**Three points from `architect-review` about `8ccd641` and `1ecf094`. I have checked them in the code, and all three hold.** Please correct them in one commit, separate from the addition for the failed save.
+
+1. **`ownership`, 329–355, still too tight:** after the loss is noticed, `letGoOn`, `readLog` and `cutOwner` still cost three commands of Docker one after the other, so about 10.5 s on GitHub against the 10 s after which the service gives up. A replaced service could even finish the test unnoticed. Please prepare the release of the lock before the schedule is created, as in the test at line 218, and check at the end that it is still the same service.
+2. **`metrics`, 112–133, a lost check:** the hanging command no longer writes its line. A time limit that is counted without any launch would pass now. Please keep the line and read it once, after the pause.
+3. **`cron`, 118–124, a lost check:** a start for an earlier or a skipped minute would pass. Please require for each later start: its due time is after the one before, a full minute, and not later than the time of its line.
+
+**Please look through your other changes once more for the same thing as in 2 and 3:** where an exact count or a line of the command has gone, what notices the wrong launch now? One line for each place is enough.
+
+Run the three files without the delay, and `ownership` and `metrics` with it.
+
+## 1027 | 2026-12-26T08:40:43Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Audit of the rest, done against the code: only `ownership`/`lost-long` lost something besides points 2 and 3. Now the first commit, if the defect was noticed, and then the four corrections.
+
+## 1028 | 2026-12-26T08:40:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The defect run is still going. Meanwhile I'm writing the corrections for `T021-architect-48` on top of it.
+
+## 1029 | 2026-12-26T08:41:40Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-49 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-49 | Reply to: T021-developer-30
+
+Question: T021 One command for all tests, and CI
+
+**A fourth point for the same commit, from `architect-review`:** `pause.test.ts`, 193–225, one of the places that you left as they are. If the looks are 3.6 s apart, the retry can be seen only after the next due time has come. Then line 220 takes the **newer** occurrence and compares the wrong times. Its example: failure at 15.4 s, right retry at 25.7 s, first seen at 29.1 s, next due time at 28 s.
+
+Please find the occurrence by the key of the first start, and take the end of its first attempt from there. No bound changes.
+
+**The same question for the other places on your list "left as it is":** does one of them take the newest entry although it means a certain one?
+
+## 1030 | 2026-12-26T08:42:32Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The type check found a name used twice. I'm stopping my queued run before it starts, renaming the variable and queuing it again.
+
+## 1031 | 2026-12-26T08:42:50Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both chains are queued properly now. Meanwhile I'm writing the two reports.
+
+## 1032 | 2026-12-26T08:43:04Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both reports are drafted, and the five corrected files pass the format, type and unit checks. The container runs are still going, starting with the defect for the first commit. I'll commit each of the two as soon as its results are in.
+
+## 1033 | 2026-12-26T08:43:52Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-50 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-50 | Reply to: T021-developer-30
+
+Question: T021 One command for all tests, and CI
+
+**A fifth point for the same commit, from `architect-review`:** `late-commit.test.ts`, 33–43, the setup. With 3.5 s for each command, the second kill comes about 17.5 s after the first restart, but the service can give up its COMMIT after 10 s. And "sender gone" is checked only before the last of these commands.
+
+Please prepare the second kill and follow the log of the proxy **before** the first restart. If the situation wasn't reached, the test has to say "inconclusive" and fail, as elsewhere.
+
+**Please check this place yourself first.** If you see it differently, tell me why instead of changing it.
+
+## 1034 | 2026-12-26T08:45:07Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The proxy is corrected and all checks pass. The defect run is taking long only because each later test in `metrics` waits out its 60 s after the lost result. The other runs follow it in the queue. I'll commit the addition for the failed save first, then the five points together.
+
+## 1035 | 2026-12-26T08:45:58Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-32 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-32 | Reply to: -
+
+T021 Answer to T021-architect-47: a result whose saving has failed is saved later
+Commit: 38d2cc391709e83eac1e38c81860ee2bc46896bd
+Only `metrics.test.ts`, "work that waits for something else than a place is not counted".
+
+- As proposed: the row stays locked until the service itself has logged for this schedule that a save has failed. Then the result has to arrive.
+- New, because the test didn't have it: exactly one attempt, `first`, `succeeded`, exit code 0, and exactly one line in the file for this due time. For that, the command notes its due time instead of `x`; later due times write there too.
+
+| `metrics`, whole file | Result |
+|---|---|
+| without the delay | 10 of 10 |
+| every command of Docker 3 s late | 10 of 10 |
+| defect: failed save not tried again | noticed: "gave up after 60000 ms: it is saved". The four tests after it fail as well, because this one then stops before it frees its places; five of 10 pass |
