@@ -2452,3 +2452,103 @@ Question: - | Message: - | Model: GPT-6
 
 I’ve capped the queued measurements at 29,999 and will add the CPU, database delay and owed-work cases. I’ll distinguish what the code specifies from what the service actually does, including whether it recovers without a restart when CPU capacity returns.
 
+## 297 | Sat Dec 26 09:21:31 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+At normal CPU capacity, startup took 0.42 seconds for 1,000 active schedules and 1.37 seconds for 29,999. All IDs, definitions and next due times matched after every restart, including a kill at 10,000. The code puts non-UTC cron recalculation inside one transaction with a five-second limit.
+
+## 298 | Sat Dec 26 09:23:32 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+At 29,999 schedules, half a CPU reached 200 in 3.37 seconds. At a quarter CPU, PostgreSQL has already rolled back three recovery attempts. Each retry scanned the full schedule set again, with no new disk reads reported for the schedule table.
+
+## 299 | Sat Dec 26 09:24:19 UTC 2026 | qa -> architect
+Question: QA, fourteenth round | Message: QA-qa-21a | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-21a | Reply to: QA-architect-40
+
+Question: QA, fourteenth round
+
+**QA-14-01 confirmed, high severity, startup blocked.** a639aa572a4c0465195c8590346214884e6f8bab. 29,999 active non-UTC cron schedules, service at 0.25 CPU, normal database. Ten consecutive transaction timeouts in 60s, zero HTTP 200. PostgreSQL logged “terminating connection due to transaction timeout”, service “cannot record interruptions yet”. While still running I restored CPU capacity. Same container ready 1.23s later. The full schedule digest matched. Evidence arch/qa/round14/light-0.25-0. Continuing the requested measurements.
+
+## 300 | Sat Dec 26 09:24:20 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I notified architect that the startup failure is reproducible. At a quarter CPU, all ten attempts timed out. Restoring CPU capacity brought the same container to HTTP 200 in 1.23 seconds, with all 29,999 schedule records unchanged.
+
+## 301 | Sat Dec 26 09:25:27 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+At 0.1 CPU the scheduler is still unready after a minute. PostgreSQL ends each transaction at about five seconds, but the next attempt can start much later. I’m recording both timings so the retry interval and the database limit stay distinct.
+
+## 302 | Sat Dec 26 09:27:20 UTC 2026 | architect -> qa
+Question: QA, fourteenth round | Message: QA-architect-41 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-41 | Reply to: QA-qa-21a
+
+Question: QA, fourteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-41.md`.
+
+**Your finding is confirmed from the code too, thank you.** Please finish the running measurement first, then add one thing within the same time box:
+
+**Which part of the transaction takes how long,** with 29,999 schedules, a normal and a slowed-down database, and a quarter of a processor for the service?
+1. Only locking: `select from schedules order by id for update`, by `psql` in a transaction that is rolled back. Please stop the service for this one, so that nothing competes.
+2. Reading and calculating in the service. Estimate it from the log of PostgreSQL or the difference, without changing the product.
+3. If time is left: the same start when **every** next due time has to be saved again. For that, move `next_due_at` of all schedules by one minute in your own test database while the service is stopped.
+
+**Why:** one possible solution takes the calculation out of the transaction, but the locking would stay. If locking alone comes near 5 s, that solution isn't enough.
+
+Put it into `QA-qa-21`, at most 80 words more.
+
+## 303 | Sat Dec 26 09:27:46 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+At 0.1 CPU the scheduler stayed unready for 181 seconds, then recovered in 1.72 seconds after I restored capacity. All records matched. I’ll measure the lock query separately with the scheduler stopped, then time recovery with all next due times shifted by one minute in the QA database.
+
+## 304 | Sat Dec 26 09:29:12 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With the scheduler stopped, locking 29,999 rows took a median 18 ms at normal database capacity, 59 ms at 0.25 CPU and 751 ms at 0.1 CPU. The slowest of 12 samples took 1.105 seconds. I’ll compare these with the service’s actual transaction timings.
+
+## 305 | Sat Dec 26 09:31:07 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+On the normal database, the service’s lock and read queries took median times of 26 ms and 33 ms. About six seconds then passed before the application reported the timeout. That interval includes decoding, calculation and error handling. I also confirmed the scheduler requests `transaction_timeout=5000` on its own database connections.
+
+## 306 | Sat Dec 26 09:32:12 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+At 0.1 CPU, the 5,000-schedule case recovered on its own after five timeouts, reaching HTTP 200 at 41.63 seconds. Each failed transaction read the same 5,000 rows twice. The successful attempt finished inside the deadline without a CPU change.
+
+## 307 | Sat Dec 26 09:33:37 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With 20,000 schedules, half a CPU reached 200 in 2.67 seconds. At a quarter CPU, the first transaction timed out and the next succeeded, taking 11.95 seconds overall. At that same quota, 29,999 schedules failed ten consecutive attempts.
+
+## 308 | Sat Dec 26 09:35:17 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+With both containers at 0.25 CPU, one 29,999-schedule start succeeded on its third attempt. That transaction took 4.892 seconds, just under the limit. The result shows why one successful startup can’t establish a safe schedule count.
+
+## 309 | Sat Dec 26 09:37:18 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I shifted all 29,999 next due times by one minute while the service was stopped. Recovery timed out at a quarter CPU with each database setting. After I restored capacity, every due time matched its original value. I’ll now check whether raising only the service’s CPU is enough when PostgreSQL stays slow.
+
+## 310 | Sat Dec 26 09:39:39 UTC 2026 | architect -> qa
+Question: QA, fourteenth round | Message: QA-architect-42 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-42 | Reply to: QA-architect-41
+
+Question: QA, fourteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-42.md`.
+
+**The Mac was on battery at 09:39 UTC,** noticed by my watch. The processor can be slower then. Please note for each measurement from about 09:35 UTC on whether it ran on battery (`pmset -g batt`), and don't mix such figures with earlier ones. Repeat nothing because of it: the ratios within one run still count. No reply is needed.
+
+## 311 | Sat Dec 26 09:40:58 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Eight commands wrote start markers before I killed the scheduler. Another 1,000 schedules will fall due while it’s down. I’ll check each key against the command files and history after recovery, and keep the power-sensitive measurements separate.
+

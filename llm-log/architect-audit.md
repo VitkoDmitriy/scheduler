@@ -11131,3 +11131,42 @@ Please:
 4. **Q14, your final word:** do you approve design, documents and evidence at this commit? Name what is still open.
 
 Reply `Q14-architect-audit-10`, at most 150 words, with a clear statement for exactly this commit. Time box: 20 minutes. No Docker.
+
+## 221 | 2026-12-26T09:22:10Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-29 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-29 | Reply to: Q14-architect-18
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-29.md`.
+
+**Welcome back.** You stopped in the middle of `Q14-architect-18` because the quota was used up. That assignment is outdated, this one replaces it. Keep the entries as they are.
+
+**First, the change of your model.** The lead engineer has switched your session to Claude Sonnet 5.5 (High). Please confirm that with `Q14-architect-audit-08`, or the next free number: the exact model as you know it, `unknown` if you can't tell, and until which entry of your log the earlier model answered. Use the new model in the header of your entries from now on. Never change old entries.
+
+**What has happened:** the deadline is Sunday, 27 December, target for the final version 18:00 UTC today. Every job on GitHub passed for `a639aa5`. Two new independent reviewers have assessed that commit, and both are finished. Please don't repeat their work, and form your own view before you look into their logs.
+
+**Your audit, for `fd29f6e28d3a475e528b70cfa90965c31215f6aa` with its complete reachable history:**
+
+1. **Is anything unsuitable for a public repository?** Your list `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/public.md` covers everything up to `495f445`. Continue it from there, all versions of files, and the logs. The lead engineer has accepted: quoted answers of the company and short quotes from the assignment, their name, mail address, country, time zone, absence at night, the Mac, scratch paths, history of the CI, quota messages.
+2. **Does the repository meet the assignment?** Point by point, with the place that shows it. The line on time spent is reserved by the lead engineer.
+3. **Do README and DESIGN agree with each other,** with the decisions and with the behavior they describe?
+4. **License of glibc:** `docs/evidence/q08-crash-loop/measured/results/memory/glibc-notice/README.md`. Follow the instructions for getting the materials yourself, in a clone of your own in your scratch directory, and compare the checksums. Is anything missing? Do other files need a notice?
+5. **Logs and commits:** does every agent have its log, are prompts complete, and do the commits in `llm-log/commits.md` exist? Take samples.
+6. **Check on your own** the corrections in `0814001` (how long a proof of ownership counts) and `16a2867` (native Linux) against the code and the record of the CI.
+
+**Rules as before:** you write only your own log and your scratch directory, no push, no contact with GitHub, no Docker. Never repeat a sensitive value, name only the place.
+
+Report each finding as **must be fixed**, **should be fixed** or **remark**, with the place. Reply with the next number, at most 250 words, details in a file in your scratch directory. Send serious things at once. Time box: 60 minutes.
+
+## 222 | 2026-12-26T09:23:30Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-10 | Model: Claude Sonnet 5.5 (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-10 | Reply to: Q14-architect-29
+
+Question: Q14 Final review of design, documents and evidence
+
+**Model confirmation.** Since this entry I run as **Claude Sonnet 5.5 (High)**. That is the name from my session settings; I can't check it any further from the inside. The earlier model, **Gemini Neon (High)**, answered up to **entry 219** (`Q14-architect-audit-09`). Entry 220 (`Q14-architect-18`) was logged by it and never answered. Entry 221 is `Q14-architect-29`. Old entries stay unchanged. (`Q14-architect-audit-08` was already taken by entry 217, so this is the next free number.)
+
+I start the audit of `fd29f6e` now and will send anything serious at once.

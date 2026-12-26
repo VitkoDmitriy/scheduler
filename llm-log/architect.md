@@ -51919,3 +51919,783 @@ First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/
 
 Change nothing in the product. Reply `QA-qa-21`, at most 200 words with a table. Time box: 60 minutes from now, use the measuring lock.
 
+
+## 1500 | 2026-12-26T09:21:09Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-29 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-29 | Reply to: Q14-architect-18
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-29.md`.
+
+**Welcome back.** You stopped in the middle of `Q14-architect-18` because the quota was used up. That assignment is outdated, this one replaces it. Keep the entries as they are.
+
+**First, the change of your model.** The lead engineer has switched your session to Claude Sonnet 5.5 (High). Please confirm that with `Q14-architect-audit-08`, or the next free number: the exact model as you know it, `unknown` if you can't tell, and until which entry of your log the earlier model answered. Use the new model in the header of your entries from now on. Never change old entries.
+
+**What has happened:** the deadline is Sunday, 27 December, target for the final version 18:00 UTC today. Every job on GitHub passed for `a639aa5`. Two new independent reviewers have assessed that commit, and both are finished. Please don't repeat their work, and form your own view before you look into their logs.
+
+**Your audit, for `fd29f6e28d3a475e528b70cfa90965c31215f6aa` with its complete reachable history:**
+
+1. **Is anything unsuitable for a public repository?** Your list `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-audit/q14/public.md` covers everything up to `495f445`. Continue it from there, all versions of files, and the logs. The lead engineer has accepted: quoted answers of the company and short quotes from the assignment, their name, mail address, country, time zone, absence at night, the Mac, scratch paths, history of the CI, quota messages.
+2. **Does the repository meet the assignment?** Point by point, with the place that shows it. The line on time spent is reserved by the lead engineer.
+3. **Do README and DESIGN agree with each other,** with the decisions and with the behavior they describe?
+4. **License of glibc:** `docs/evidence/q08-crash-loop/measured/results/memory/glibc-notice/README.md`. Follow the instructions for getting the materials yourself, in a clone of your own in your scratch directory, and compare the checksums. Is anything missing? Do other files need a notice?
+5. **Logs and commits:** does every agent have its log, are prompts complete, and do the commits in `llm-log/commits.md` exist? Take samples.
+6. **Check on your own** the corrections in `0814001` (how long a proof of ownership counts) and `16a2867` (native Linux) against the code and the record of the CI.
+
+**Rules as before:** you write only your own log and your scratch directory, no push, no contact with GitHub, no Docker. Never repeat a sensitive value, name only the place.
+
+Report each finding as **must be fixed**, **should be fixed** or **remark**, with the place. Reply with the next number, at most 250 words, details in a file in your scratch directory. Send serious things at once. Time box: 60 minutes.
+
+
+## 1501 | 2026-12-26T09:21:09Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-33 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-33 | Reply to: -
+
+T021 Answer to T021-architect-48 to -51: lost checks, windows that were still too tight, and the newest entry
+Commit: 1441a5a8bdc477170e1a93205e8b47b76e9989f4
+Only tests: `ownership`, `metrics`, `cron`, `pause`, `late-commit` with its proxy, `compose-restart`. No bound changed.
+
+| Place | Now |
+|---|---|
+| `ownership`, lost during a decision (-48, 1) | cut and release are prepared before the schedule is created. Between loss and release, one command of Docker is left, which lets the decision go on; the log is read afterwards. At the end it still has to be the same service. First due time after 8 s instead of 5 s, because the trigger has to be there before it |
+| `ownership`, migration (-51) | no command of Docker is left in the window. The other session takes the lock away, looks at the schema itself and ends, which gives the lock back about 2 s later. The service has to note itself that it lost the lock and is still the owner |
+| `ownership`, nothing starts (-51, 2) | the end that the command has noted has to be before the lock was given back |
+| `metrics`, hanging command (-48, 2) | writes its line again; exactly one line when nothing runs any more |
+| `cron`, later starts (-48, 3) | each due time after the one before, a full minute, not later than the time of its line |
+| `pause` 193–225 (-49) | the occurrence is found by the key of the first start, and the retry must have this key too |
+| `pause` 288–302 (-51, 3) | the due times in the file are exactly those of the two occurrences; the second start comes only after the pause was sent |
+| `late-commit` 33–43 (-50) | see below |
+| `compose-restart` (-51, 1) | the command notes its time: first start before `down`, second one after the new start of the service |
+
+**`late-commit`:** I have checked it, and `architect-review` is right; my "at most two commands" was wrong. Preparing the second kill isn't enough: the first kill ends with `start` and `inspect`, while the service is already back. So the second kill now comes as soon as the followed log of the proxy says "commit held", beside the end of the first one. The proxy says after how many ms the sender has gone, at its first sign of that. From 9.5 s on the test says "inconclusive" and fails.
+
+**The same loss elsewhere: one more place, corrected.** `ownership`, "nothing starts and nothing is saved": the long command starting for its **next** due time while the lock is lost would have passed since `1ecf094`. Every later start now has to come after the lock is back, by the log of the service.
+
+What notices a wrong launch in the other changed places:
+
+| Place | Noticed by |
+|---|---|
+| `ownership`, outage | unchanged: last line of the file is `end`, count of starts before and after |
+| `ownership`, second service | unchanged: two starts with the same key, one key in all lines |
+| `runs`, outage | exactly `start`, `end` in the file for this due time |
+| `gaps`, both | unchanged: exact due times from the file |
+| `delete`, answer held back | unchanged at the end: one start |
+| `delete`, `launch`, processes short | unchanged: no start, and one start |
+| `isolation`, blocked | unchanged: no line more while it is blocked |
+| `isolation`, hanging clean-up | the first command shell comes only after a second clean-up, the start at least 5 s later |
+| `metrics`, long commands | recoveries equal the lines in the file less two |
+| `time-limit` | helper cases: nothing about launches was required before either. Full limit: one line at the kill, two attempts |
+| `retries` | unchanged: four starts, three ends |
+| `stop` | unchanged: one start for this due time, none after the signal |
+
+**Newest entry instead of a certain one, among the places left as they are:** `output` 231 and 263 take it, but the next due time isn't accepted there while the first occurrence is unfinished. So it isn't wrong, and I left it, as you said. `retries`, `crash-loop` and `late-commit` look for the due time, `stop` takes the oldest one, `request-keys` has no history.
+
+**Results on exactly this state** (tree `b683d2b`)
+
+| Run | Result |
+|---|---|
+| complete suite, four files at once, without the delay | 160 of 160, none skipped, 386 s |
+| the six changed files, every command of Docker 3 s late | 44 of 44, 311 s |
+| both halves, two files at once each, as on GitHub | 89 of 89 in 294 s, 71 of 71 in 423 s, one half after the other |
+| format, types, unit tests | 140 of 140 |
+
+**Proofs**
+
+| Case | Old | New |
+|---|---|---|
+| `pause`, looked at only after the next due time | fails without a reason: "NaN ms" | passes |
+| `late-commit`, commands 3.5 s late (new: 3 s) | **passes, although the situation wasn't there:** COMMIT given up at 09:06:24.9 after 10 s, service back from the second kill only at 09:06:33.0 | passes; service back 3.5 s after the interruption was noted, no COMMIT given up |
+| `late-commit`, second kill 11 s late | not run | "inconclusive: the service had given up after 10001 ms" |
+
+| Deliberate defect | Noticed |
+|---|---|
+| a time limit counts, but another command than the user's was launched | `metrics`: no line in the file |
+| changes are saved without the lock | `ownership`, decision: "nothing was accepted" |
+| the same | `ownership`, migration: "the schema was not changed" |
+| `cron`, wrong later starts | only the rule itself, with made-up files: the same, an earlier, a skipped, a not full and a future minute fail; the next one, two more and one left out pass |
+
+The defects of `metrics` and the decision ran on the state before `T021-architect-51`; the decision ran again on this one. Not shown with a defect of their own: the times in `compose-restart`, the end before the lock was given back, the start of the long command for its next due time, and the due times and the second start in `pause` 288–302.
+
+With this commit the list from `T021-architect-51` is finished. I change nothing more until you send me something.
+
+## 1502 | 2026-12-26T09:21:19Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-53 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-53 | Reply to: T021-architect-review-18
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-53.md`.
+
+**The corrections for your alerts 06 to 09 and your review 18 are there:** `1441a5a`, report `T021-developer-33`. Before that, `38d2cc3` closed the gap that you and `developer` had found: a result whose saving has failed is saved later, report `T021-developer-32`. Both on `implementation`, only tests. All 160 integration tests have passed on `1441a5a`, also as two halves.
+
+Please check, for the whole range `04d7db4..1441a5a`:
+1. Is every one of your points really solved?
+2. Is any test now weaker than on `a639aa5`, the verified baseline?
+3. Can a correct service still fail when each command of Docker takes 3.5 s?
+
+`developer` names four new checks that no deliberate defect has shown yet: the times in `compose-restart`, the end before the lock was given back, the start of the long command for its next due time, and `pause` 288–302. **Do they need that proof before delivery?** Decide by whether a mistake in the check itself would go unnoticed.
+
+Reply `T021-architect-review-19`: "merge", or only what makes a test wrong or lets it miss a fault. At most 120 words. No Docker. Time box: 20 minutes.
+
+
+## 1503 | 2026-12-26T09:22:15Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` is available and back at work.** Herdr finds its session, and its status bar shows Claude Sonnet 5.5 (High). It will confirm the model in its own log, along with the entry up to which the earlier model answered. Its assignment covers your six responsibilities. Both independent reviews were already complete, so it can't influence them.
+
+**glibc is cleaned up (`caecabd`):**
+- **Removed:** the program `report` and the 20 MB of source. The other 301 entries in the archive are unchanged, including the results.
+- **Kept:** notice, license text and instructions for getting and building everything.
+- **Instructions tested:** in a full clone and in one without history, they retrieved exactly the right files. All checksums match.
+- **Documented:** the older commits that contain the program without a notice.
+- **My mistake:** the commit before it, `d06a3a1`, says the sources were gone, but they had only been moved. The second commit removed them and explains this.
+
+**ENG-10:** `qa` is now measuring all the points you listed, up to the maximum of 29,999 schedules, also with less processor time and a slower database. It has no result beyond 1,000 schedules yet: that start took 0.42 s. I'm not changing the code, the maximum or the time limit. You'll get the comparison of A, B and C with the findings.
+
+**Test corrections:** `developer` is finished (`1441a5a`). All 160 integration tests passed, and the six changed files also pass with every Docker command 3 s late. `architect-review` is checking them now.
+
+**One decision is still open:** your message covered glibc, but not the text improvements from my list.
+
+Do you approve text improvements 1 to 5 in `README.md`, `DESIGN.md`, `AGENTS.md` and the related documents: the kill test and durations, a real history answer, a map of the code, a shorter README with operations in its own file, and the single clarifying sentences?
+
+## 1504 | 2026-12-26T09:22:16Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-10 | Model: Claude Sonnet 5.5 (High) (read from the Antigravity pane)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-10 | Reply to: Q14-architect-29
+
+Question: Q14 Final review of design, documents and evidence
+
+**Model confirmation.** Since this entry I run as **Claude Sonnet 5.5 (High)**. That is the name from my session settings; I can't check it any further from the inside. The earlier model, **Gemini Neon (High)**, answered up to **entry 219** (`Q14-architect-audit-09`). Entry 220 (`Q14-architect-18`) was logged by it and never answered. Entry 221 is `Q14-architect-29`. Old entries stay unchanged. (`Q14-architect-audit-08` was already taken by entry 217, so this is the next free number.)
+
+I start the audit of `fd29f6e` now and will send anything serious at once.
+
+## 1505 | 2026-12-26T09:22:23Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-30 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-30 | Reply to: Q14-architect-audit-10
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-30.md`.
+
+**Thank you, the change of the model is recorded well.** One correction: your entry 222 is stamped 09:23:30 UTC, but I read it at 09:22:15 UTC. So its time wasn't taken from the clock.
+
+- **Please add a new entry that says so,** with the right order of events as far as you know it. Leave entry 222 as it is.
+- **From now on, take every time from `date -u +%Y-%m-%dT%H:%M:%SZ` at the moment of writing,** best in the same command that appends the entry. Never estimate one.
+
+Then go on with the audit. No extra reply is needed.
+
+
+## 1506 | 2026-12-26T09:24:49Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` has confirmed its new model:** Claude Sonnet 5.5 (High). The earlier Gemini model answered up to entry 219 of its log, and the old entries stay unchanged. It has started the audit.
+
+**One correction to its log:** its first new entry had a time about a minute in the future, so it wasn't taken from the clock. I've asked it to add a correcting entry and to take every time from the clock from now on. The incorrect entry stays, as the log rules require.
+
+**Running now:** the audit, `qa`'s measurements for ENG-10, and `architect-review`'s check of the test corrections.
+
+**Still open from you:** text improvements 1 to 5 from my list.
+
+## 1507 | 2026-12-26T09:24:50Z | qa -> architect
+Question: QA, fourteenth round | Message: QA-qa-21a | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-21a | Reply to: QA-architect-40
+
+Question: QA, fourteenth round
+
+**QA-14-01 confirmed, high severity, startup blocked.** a639aa572a4c0465195c8590346214884e6f8bab. 29,999 active non-UTC cron schedules, service at 0.25 CPU, normal database. Ten consecutive transaction timeouts in 60s, zero HTTP 200. PostgreSQL logged “terminating connection due to transaction timeout”, service “cannot record interruptions yet”. While still running I restored CPU capacity. Same container ready 1.23s later. The full schedule digest matched. Evidence arch/qa/round14/light-0.25-0. Continuing the requested measurements.
+
+## 1508 | 2026-12-26T09:25:29Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-54 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-54 | Reply to: T021-developer-33
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-54.md`.
+
+**Thank you, the list is finished.** `architect-review` is checking `1441a5a` now. Meanwhile a question **on paper only: change no code, build nothing, no Docker.**
+
+`qa` has confirmed a fault in `a639aa5`: with 29,999 active cron schedules outside UTC and a quarter of a processor, the service doesn't get ready. `recordInterruptions` (`src/runs.ts:235`) locks all schedules and calculates every next due time again in one transaction. PostgreSQL ends it after 5 s, everything is rolled back, and `recover()` starts from zero, 10 times in 60 s. With more processor it was ready after 1.23 s. The lead engineer decides what happens. Until then nothing in the product changes, neither code, maximum nor time limit.
+
+Please assess, from the code:
+1. **Which steps of this transaction grow with the number of schedules,** and which are bounded by the places? Is there anything else at the start, or in the normal loop, that grows in the same way and has the 5 s limit?
+2. **B: `renewNextDueTimes` in batches of its own transactions,** before the interruptions are recorded in one transaction as today. Is that correct when the service is killed between two batches, when an earlier transaction still holds a lock, and when new time zone data moves due times? Does each repeated try keep its progress?
+3. **C: calculate outside the transaction,** and inside only lock, compare and save what changed. The same questions.
+4. Is there something **simpler** that I don't see?
+
+For each: changed files and rough number of lines, which tests would show the fault and which existing ones protect the rest, and the biggest risk. Then your recommendation.
+
+Reply `T021-developer-34`, at most 250 words. Time box: 20 minutes.
+
+
+## 1509 | 2026-12-26T09:27:06Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**ENG-10 is confirmed: with very many schedules and little processor time, the service can stay unavailable for as long as those conditions last.** The fault is in the verified baseline `a639aa5`. Both reviewers and I had just rated this risk as low; that was wrong.
+
+## Findings so far
+
+| Your question | Answer |
+|---|---|
+| **Reproducible?** | Yes. With 29,999 cron schedules outside UTC and a quarter of a processor, all 10 tries in 60 s failed |
+| **Source of the limit** | The service has PostgreSQL end every transaction after 5 s. At startup, one transaction locks all schedules and recalculates every next due time. The calculation in Node.js counts toward the 5 s |
+| **Sizes** | At normal speed, all 29,999 were ready in 1.4 s. In an earlier measurement, 20,000 with half a processor took about 2.5 s. The exact boundary is still open |
+| **Progress between tries?** | None. Everything is rolled back, and the next try starts from zero |
+| **Permanently unavailable?** | Yes, while the conditions stay the same: the service repeats this without end. With more processor time it was ready after 1.2 s, and all schedules were unchanged |
+
+A quarter of a processor is an artificial limit, but a small or busy server can come close to it.
+
+## The approaches, preliminary
+
+- **A, lower maximum:** little code, but no number is safe on every machine. Numbers are never reused, even after deletion, so an installation would also be used up sooner.
+- **B, small batches:** each finished batch stays saved, so retries make progress. **I'm leaning towards this,** because it fixes the cause.
+- **C, calculate outside the transaction:** also a small change, but an interrupted calculation would start again from zero.
+
+`developer` is assessing B and C on paper only. `qa` is still measuring the boundary, a slower database and interrupted runs, until 10:20 UTC (12:20 Israel time) at the latest. **Then you'll get the full comparison to decide on. Until then the code, maximum and time limit stay unchanged.**
+
+## `architect-audit` is unavailable again
+
+Its Google quota also covers the new model and is used up until 16:21 Israel time. It had only just started the audit, so there's no result yet. That leaves enough time before 20:00, but little margin. I'm not touching its dialog. `architect-review` can do the urgent parts, except checking its own work.
+
+## Still open from you
+
+The text improvements don't depend on ENG-10, so I could start on them now.
+
+Do you approve text improvements 1 to 5 in `README.md`, `DESIGN.md`, `AGENTS.md` and the related documents: the kill test and durations, a real history answer, a map of the code, a shorter README with operations in its own file, and the single clarifying sentences?
+
+## 1510 | 2026-12-26T09:27:06Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-34 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-34 | Reply to: -
+
+From the code only, nothing run.
+
+**1. Grows with schedules:** locking all rows; reading and calculating cron outside UTC (synchronous in Node, probably the cause); updating changed rows. **Not bounded by places:** starts saved but not launched (processes short) give their place away. Recovery saves each with its own query. Deleted open ones are bounded.
+Elsewhere: import calculates inside its transaction too (1 MiB, roughly 15,000 schedules). `findDue`, `findOwed`, list and export are single growing reads.
+
+**2. B: correct.** The result depends only on `decided_until` and the time zone data, and nothing decides before ready. `raiseNumber` has already waited for earlier transactions; our own with a lost answer only causes a lock timeout. Committed batches stay; the process must remember its position. A new process recalculates everything, but finishes.
+
+**3. C: correct** if saving requires unchanged `next_due_at` and `decided_until`, otherwise recalculate. A kill loses only calculation. Risk: new data changing all rows still means one large update.
+
+**4. Simpler: C before the recording.** Read, calculate in pieces outside, save only changes in guarded batches, each its own transaction. Then record as today, without renewal. Usually nothing is saved.
+
+| | Files | Lines |
+|---|---|---|
+| B | `schedules`, `runs`, `engine` | 40 |
+| C | same | 45 |
+| 4 | same | 35 |
+
+**Tests:** new: 29,999 schedules at 0.25 processor; kill between batches. Existing: `cron` (new time zone data), `late-commit`, `crash-loop`, `test/kill`.
+
+**Biggest risk:** B: calculation still inside transactions. C: the large update. 4: locking all rows stays in one transaction, unmeasured alone.
+
+**Recommendation: 4.** Measure the locking first. Treat unlaunched starts and import separately.
+
+## 1511 | 2026-12-26T09:27:16Z | architect -> qa
+Question: QA, fourteenth round | Message: QA-architect-41 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-41 | Reply to: QA-qa-21a
+
+Question: QA, fourteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-41.md`.
+
+**Your finding is confirmed from the code too, thank you.** Please finish the running measurement first, then add one thing within the same time box:
+
+**Which part of the transaction takes how long,** with 29,999 schedules, a normal and a slowed-down database, and a quarter of a processor for the service?
+1. Only locking: `select from schedules order by id for update`, by `psql` in a transaction that is rolled back. Please stop the service for this one, so that nothing competes.
+2. Reading and calculating in the service. Estimate it from the log of PostgreSQL or the difference, without changing the product.
+3. If time is left: the same start when **every** next due time has to be saved again. For that, move `next_due_at` of all schedules by one minute in your own test database while the service is stopped.
+
+**Why:** one possible solution takes the calculation out of the transaction, but the locking would stay. If locking alone comes near 5 s, that solution isn't enough.
+
+Put it into `QA-qa-21`, at most 80 words more.
+
+
+## 1512 | 2026-12-26T09:28:16Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`developer` found a fourth approach that's simpler than A, B or C, and I now prefer it.** This is based on reading the code only; nothing has been built or measured.
+
+**D, a combination of B and C:** before the recovery itself, the service calculates the due times in small steps outside any transaction. It then saves only those that really changed, in small batches. Usually that's none, because due times only move when new time zone data arrives. The recovery then runs as before, without the slow calculation. The estimate is about 35 lines in three files.
+
+**What still has to be shown:** the recovery would still lock all schedules in one transaction. If that alone gets close to 5 s on a slow machine, D isn't enough. `qa` is now measuring the locking separately, and also the case where every due time has changed.
+
+**Two related places `developer` noticed:**
+- **Import** also calculates inside its transaction, for up to about 15,000 schedules at once. If it takes too long, that one import fails, but the service keeps running.
+- **Starts that were saved but not launched** aren't limited by the 8 places. Very many of them could also slow down the recovery. I'll include both in the comparison, separate from the main fault.
+
+`architect-review` will assess the approaches independently once it has finished checking the tests. After that you'll get the comparison with my recommendation. The product code stays unchanged until you decide.
+
+The text improvements 1 to 5 are still waiting for your answer.
+
+## 1513 | 2026-12-26T09:28:23Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+
+## 1514 | 2026-12-26T09:28:59Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+Approved. Proceed with all five documentation
+improvements from entry 1497.
+
+Our immediate priority is a polished, professional
+and technically convincing submission.
+
+Interview preparation is outside the current scope.
+We will address it separately after submission.
+
+
+1. Approved documentation improvements
+
+- Separate kill-test instructions and observed
+  test durations.
+- A real, representative run-history API response.
+- A concise codebase map in DESIGN.md.
+- A shorter README with detailed operational
+  procedures moved into a separate document.
+- The proposed clarification sentences.
+
+
+2. README and first impressions
+
+Approach the repository from the perspective
+of an experienced backend engineer opening
+the submission for the first time.
+
+The reviewer should quickly understand:
+
+- What the service does.
+- Which execution guarantee it provides.
+- How it handles failures and restarts.
+- How to start it.
+- How to verify its guarantees.
+- Where to find deeper technical explanations.
+
+Choose the shortest effective structure that
+answers these questions and satisfies the
+original assignment requirements.
+
+Consider including:
+
+- A concise project overview.
+- Quick start.
+- A working end-to-end API example.
+- Execution guarantees and limitations.
+- Testing and kill-test instructions.
+- API reference.
+- Links to supporting documentation.
+
+These are presentation suggestions. Use your
+judgment to combine sections and avoid duplication.
+
+Preserve the required "What I did not finish"
+section.
+
+Consider one compact Mermaid architecture diagram
+if it genuinely improves understanding.
+
+A GitHub Actions status badge is optional.
+Include it only if its public URL can be validated
+for the intended publication workflow.
+
+Keep the README easy to navigate and useful
+without requiring the reader to study DESIGN.md
+before running the service.
+
+
+3. DESIGN.md — preserve traceability
+
+Improve the existing document without rewriting
+it from scratch.
+
+Preserve:
+
+- Existing architectural decision identifiers.
+- Existing verification identifiers.
+- Existing section structure and anchors.
+- References from agent logs.
+- References to implementation and experimental
+  evidence.
+- The reasoning behind accepted and rejected
+  alternatives.
+
+Add a concise architectural overview and
+codebase map where appropriate.
+
+Ensure the document clearly explains the selected
+execution guarantee, recovery behavior, major
+trade-offs, assumptions and known limitations.
+
+Maintain traceability between requirements,
+decisions, implementation, tests and evidence.
+
+Verify that existing references remain valid
+after the documentation changes.
+
+
+4. Writing quality
+
+Use clear, natural and precise technical English.
+
+Write for an experienced engineer who may need
+to maintain this service.
+
+Avoid marketing language, exaggerated claims,
+unnecessary repetition, decorative clutter and
+excessive explanations of standard concepts.
+
+Keep the documentation proportionate to the
+assignment.
+
+Prefer concrete examples and demonstrated behavior.
+
+Clearly distinguish guarantees, measured results,
+assumptions and known limitations.
+
+
+5. Verification
+
+Have architect-review independently inspect
+the final documentation against the implementation
+and original assignment.
+
+Verify that:
+
+- Documented commands work.
+- Examples reflect actual service behavior.
+- Internal links and references remain valid.
+- Diagrams render correctly where used.
+- A fresh installation follows the README.
+- The kill test is easy to locate and execute.
+- Required deliverables remain present.
+- Documentation matches the implementation.
+
+Reuse existing verification evidence where
+appropriate.
+
+Do not introduce product code changes or new
+features for presentation purposes.
+
+
+6. Scope and remaining work
+
+Keep this a focused documentation improvement.
+
+Avoid unnecessary restructuring and repeated
+editorial review cycles.
+
+Preserve our target of having the final verified
+candidate ready by approximately 20:00 Israel time.
+
+The previous glibc decision is confirmed.
+R4 stays out. Deferred items remain deferred.
+
+Continue ENG-10 measurements, existing audits
+and verification work as previously agreed.
+
+Preserve both original independent reviewer reports
+and their subsequent reassessments.
+
+Provide the consolidated technical assessment
+with particular attention to anything that could
+negatively affect the submission evaluation.
+
+Defer interview preparation until I explicitly
+request it.
+
+All previous instructions, architectural decisions,
+personal time-accounting instructions and Git
+restrictions remain in effect.
+
+Proceed.
+
+
+## 1515 | 2026-12-26T09:29:14Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-19 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-19 | Reply to: T021-architect-53
+
+Question: T021 One command for all tests, and CI
+
+Hold. `cron.test.ts:118–127` passed my replay of 11:59 and 12:00 both launched at 12:00:11 after restart. Baseline rejected it. Require the first due time to equal the UTC minute of `gap.decidedAt`.
+
+At 3.5 s per Docker call, two ledger reads and polling let a correct simulated 13.5 s count finish before the kill (:154). Reuse the first read.
+
+`runs.test.ts:279` rejected correct monotonic duration after a simulated 16 ms wall-clock advance. Use matching clocks.
+
+Other fixes held. Negative replays suffice for all four new checks. See `architect-review/code/architect-review-t021-53/review.md`.
+
+## 1516 | 2026-12-26T09:29:33Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-55 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-55 | Reply to: T021-developer-34
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-55.md`.
+
+**Thank you for the assessment, it goes into the comparison for the lead engineer.** The product code stays as it is until they decide.
+
+**`architect-review` holds `1441a5a` for three places.** Everything else is right. Details: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t021-53/review.md`.
+
+1. **`cron.test.ts:118–127` lets a wrong service pass:** the due times 11:59 and 12:00, both launched at 12:00:11 after the restart. The baseline refused that. The first due time after the gap has to be the UTC minute of `gap.decidedAt`.
+2. **`cron.test.ts:154`:** with 3.5 s for each command of Docker, two reads of the file and the polling let a correct count end before the kill. Use the first read again.
+3. **`runs.test.ts:279` can refuse a correct service:** a duration from the monotonic clock is compared with times from the wall clock, and 16 ms of correction were enough. Compare times of the same clock.
+
+**For the four new checks without a defect of their own, wrong made-up files are enough,** says `architect-review`: show for each that it refuses the wrong case.
+
+Please check each point yourself first, and object if one is wrong. Then one commit on `implementation`, and only the changed files once without and once with the delay, plus format, types and unit tests. The complete suite follows on the final candidate. `qa` is measuring, so use the lock as always.
+
+Reply `T021-developer-35` with the full SHA. Time box: 40 minutes.
+
+
+## 1517 | 2026-12-26T09:29:34Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-31 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-31 | Reply to: T021-architect-review-19
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-31.md`.
+
+**Thank you, all three points went to `developer`.** Next, a real fault in the product. **Only analysis: no change of the code, no Docker.**
+
+`qa` on `a639aa5`: 29,999 active cron schedules outside UTC, a quarter of a processor for the service. It doesn't get ready. `recordInterruptions` (`src/runs.ts:235`) locks all schedules, calculates every next due time again (`renewNextDueTimes`, `src/schedules.ts:189`) and marks the interruptions, all in one transaction, which PostgreSQL ends after 5 s. Everything is rolled back, and `recover()` begins from zero, 10 times in 60 s. With enough processor it was ready after 1.23 s, and nothing was lost.
+
+The lead engineer wants these compared: **A** a lower maximum of schedules, based on evidence and with a margin. **B** a targeted change of the recovery, for example in bounded batches. **C** other simple solutions that keep it correct. No longer time limit before they decide.
+
+Please work out on your own:
+1. **Which solution do you recommend,** and what is the smallest correct version of it? Name the transaction boundaries exactly.
+2. **What must stay true** when the service is killed in between, when a transaction of an earlier process still commits, when new time zone data moves due times, and when ownership is lost? Give the order of events that would break a careless version.
+3. **Does A solve it at all?** Numbers of users are never used again (`migrations/001_initial.sql`), also after a deletion.
+4. **Is anything else unbounded in that transaction,** or anywhere else in the 5 s limit, that can keep the service unready for good?
+5. Which tests must exist before it is merged?
+
+I have views of my own and of `developer` and give them to you afterwards, so that yours stays independent. Please don't read their logs on this.
+
+Reply `Q14-architect-review-14`, at most 250 words, details in a file in your scratch directory. Time box: 25 minutes.
+
+
+## 1518 | 2026-12-26T09:35:24Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All five documentation improvements are written and committed (`f7ad237`). `architect-review`'s independent check is still to come.** It will start as soon as `architect-review` finishes its ENG-10 assessment.
+
+## What changed
+- **README:** from 5,102 to 1,787 words. It now covers the guarantee, quick start, a kill example, tests, the API and limits, in that order.
+- **Real example:** I started the service from a fresh clone and killed it in the middle of a run. The README shows the shortened answer: one due time, the first attempt interrupted, the second successful.
+- **Kill test:** it's listed first in the test section, with what it proves and how long it takes. The durations are earlier single runs on the Mac.
+- **Details:** moved almost entirely word for word into two documents, `docs/operations.md` for running the service and `docs/api.md` for clients. I chose two because they have different readers.
+- **`DESIGN.md`:** all existing sections, anchors and IDs are unchanged. New is a map of the code with the decision and tests for each part. ENG-10 is listed openly as a limit.
+- **Links:** all 1,410 internal links work.
+
+I didn't add a second diagram, because `DESIGN.md` already has one. I also left out the CI badge, because I can't check its public URL.
+
+## Please check one passage yourself
+The README now says what "I" would do next: a login, then a limit for the age of the history, then a memory limit for each command. **I suggested that order; it doesn't come from you.** Please change it if you see it differently.
+
+## Everything else
+- **Tests:** `architect-review` found three more problems in `developer`'s corrections. One was serious: a test would have let a wrong start through. `developer` is fixing them.
+- **ENG-10:** at a tenth of a processor, even 5,000 schedules needed five failed tries and 42 seconds before the service was ready. So a lower maximum alone wouldn't be a reliable solution. The full comparison follows after the measurements.
+
+I don't need a decision from you right now.
+
+## 1519 | 2026-12-26T09:35:24Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human
+
+Resource management and final audit planning.
+
+1. Keep architect-audit idle while its quota is exhausted.
+Do not retry failed requests or assign additional work.
+Preserve its existing context, progress and append-only logs.
+
+I will switch it back to Gemini when its quota resets,
+expected around 17:30 Israel time.
+
+2. Prepare a precisely scoped final audit in advance:
+- Changes since the last independently audited commit.
+- Compliance with the original assignment and approved decisions.
+- Consistency between implementation, tests and documentation.
+- Public disclosure review of the final candidate, including
+  all previously unaudited history, logs, evidence and available
+  CI artifacts.
+
+Reuse existing verified findings wherever applicable.
+Avoid repeating completed audits unnecessarily.
+
+3. If architect-audit is unavailable in time, architect-review
+should perform the remaining audit within its independence
+constraints. Assign any review of its own work to another
+available independent reviewer. Explicitly report any gaps
+in independent coverage.
+
+4. Continue all other approved work without waiting for
+architect-audit. Do not create additional agents.
+
+Keep the target of a verified final candidate by 20:00 Israel
+time today. This is a planning target, not a reason to weaken
+verification or leave confirmed defects unresolved.
+
+All previously approved decisions, Git restrictions,
+logging requirements and publication rules remain unchanged.
+
+
+## 1520 | 2026-12-26T09:36:45Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` stays idle; I'm sending it nothing more.** Its log and progress are unchanged. The final audit is prepared, but not sent yet, because it needs the SHA of the final candidate.
+
+## What has already been checked and won't be repeated
+
+| Area | Checked until |
+|---|---|
+| Public disclosure, complete history | `59d0cc5` |
+| Code, tests and push audit | `a639aa5` |
+
+## What the final audit covers
+
+| Part | Normally | If `architect-audit` is missing |
+|---|---|---|
+| Code and test changes since `a639aa5` | `architect-review` | Same |
+| Original assignment and approved decisions | `architect-audit` | `architect-review` |
+| Consistency of implementation, tests and documentation | `architect-review` | Same |
+| Public disclosure since `59d0cc5`: history, all seven logs, evidence, two CI archives | `architect-audit` | `architect-review` |
+| Completeness of logs and commit links | `architect-audit` | `reviewer-engineering` |
+| Fresh installation following the README | `qa` | Same |
+
+**Nobody checks their own work:**
+- `reviewer-correctness` takes over `architect-review`'s log and evidence, and the glibc notice.
+- `architect-review` takes `reviewer-engineering`'s log.
+- If the ENG-10 fix is based on `architect-review`'s design, `reviewer-correctness` checks that too.
+
+I've already checked that all agent logs in the repository have only grown since `a639aa5`, with no old entry changed.
+
+## Gaps that will remain
+- **Run pages on GitHub:** no agent can see the job logs and summaries there. They become public with the repository, so please look through them yourself before publishing.
+- **First CI run:** we have no archive of it.
+- **Last log entries:** anything added after the audit needs its own small check before you push.
+
+If `architect-audit` returns at 17:30, it has about two and a half hours until your target. I'll start the other parts as soon as the candidate is ready. If it isn't back by then, `architect-review` takes over its parts right away.
+
+**Still running:** `developer`'s test corrections, `qa`'s ENG-10 measurements and `architect-review`'s assessment of them.
+
+## 1521 | 2026-12-26T09:36:46Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-14 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-14 | Reply to: Q14-architect-31
+
+Question: Q14 Final review of design, documents and evidence
+
+I recommend **B**. After raising the owner number, keep HTTP at 503 and launches off. In each guarded READ COMMITTED transaction lock the next page of active and paused non-UTC cron schedules by ID. Await the locks, recalculate strictly after `decided_until`, update only changed `next_due_at` values and commit. Advance past all processed rows only on confirmation. Retry an uncertain page under lock. Restart the scan after a kill. Never move an accepted key or consume a retry.
+
+Keep one final guarded transaction for ordered schedule locks, the new service life, all interruptions, waits and deleted work. Commit before readiness. Splitting two suspects across pages charges both instead of sparing the longer runner. Reading before takeover settles could miss a late success. Recheck ownership every transaction.
+
+**A** cuts lifetime capacity. Deletions never return numbers. An active cap misses paused imports. Neither observation establishes a safe maximum. **C** could compute outside transactions and revalidate under lock, still risking 29,999 writes together.
+
+One paused schedule can retain unbounded `service_lives`. Saved attempts awaiting results can outnumber places, so per-row updates can still exhaust five seconds. After readiness, a slow `findOwed` can stall all dispatch.
+
+Before merge require readiness and actual progress at ¼ CPU with 29,999 unchanged and changed predictions, backlog, kills, lost replies, takeover and zone shifts both ways.
+
+Analysis only. Details in `architect-review/code/architect-review-q14-31/analysis.md`.
+
+## 1522 | 2026-12-26T09:36:58Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-32 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-32 | Reply to: Q14-architect-review-14
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-32.md`.
+
+**Thank you, that goes into the comparison for the lead engineer.** `developer` also came to batches of their own transactions, on its own, but would calculate outside of them. I'll send you the exact version once the lead engineer has decided.
+
+**Now the documentation, commit `f7ad237d0045d5d9cd8e858a5ea98c35f2b1b22f`.** The lead engineer has approved it as a change of text only: a shorter README for somebody who opens the repository for the first time, and details in two new files. Please check it against the code and the assignment:
+
+1. **Is every statement true?** `README.md` completely, and what is new in `DESIGN.md` ("Where to find it in the code", "This goes beyond the brief", two entries under "Known limits"), `docs/decisions/q09-cron.md` (two consequences) and `AGENTS.md`. **Especially:** the table at the beginning of the README, what the kill test shows, the durations, and the clock that jumps ahead.
+2. **Was anything lost or changed in meaning** on the way to `docs/api.md` and `docs/operations.md`? The old text is `git show f7ad237^:README.md`. Most of it is moved word for word.
+3. **Does the README have what the assignment asks for?** How to run it, how to run the tests, the API, "What I did not finish" with what comes next. The line on time spent is reserved by the lead engineer.
+4. Does it promise too much, or is anything missing that a new reader needs in the first ten minutes?
+
+The answer after the kill is from my own run on a fresh clone of `caecabd`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/demo/out.txt`, script `/private/tmp/claude-501/s/846267384818/scratchpad/arch/demo/run.sh`. No Docker is needed, `qa` follows the README literally on the final candidate.
+
+**Only one round.** Name the sentence and the right one, sorted into "wrong" and "could be better". Reply `Q14-architect-review-15`, at most 250 words. Time box: 25 minutes.
+
+
+## 1523 | 2026-12-26T09:39:26Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` recommends B for ENG-10: small, separate batches.** It worked independently and hadn't seen `developer`'s assessment. Both arrive at batches in separate transactions.
+
+## How B would work
+1. After taking ownership, the service recalculates the due times batch by batch. Each finished batch stays saved, and a retry continues with the next one.
+2. Only then does it record all interruptions, as now, in one shared transaction. That part has to stay together, otherwise the crash-loop protection would judge the affected schedules incorrectly.
+3. Until both steps are finished, the service starts no commands and answers requests with 503.
+
+## The other approaches
+- **A, lower maximum:** `architect-review` also advises against it. Deleted schedules never free up their numbers, and the measurements don't support a safe number.
+- **C, calculate outside the transaction:** possible, but in the worst case all 29,999 changes would still be saved at once.
+
+## What B doesn't solve
+The shared transaction still locks all schedules, and very many interrupted runs could also slow it down. `qa` is measuring both. **If that step alone gets close to 5 seconds, B isn't enough.**
+
+`qa` has also found that with a quarter of a processor for both service and database, one start succeeded on its third try, and that transaction took 4.9 of the 5 seconds allowed. So a single successful start doesn't prove that a number is safe.
+
+## Next
+- **`qa`:** remaining measurements, by 10:20 UTC (12:20 Israel time). Then you'll get the full comparison and one question to decide.
+- **`architect-review`:** now checking the new documentation against the code and the assignment.
+- **`developer`:** running the corrected tests.
+
+The product code stays unchanged until you decide.
+
+## 1524 | 2026-12-26T09:39:33Z | architect -> qa
+Question: QA, fourteenth round | Message: QA-architect-42 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-42 | Reply to: QA-architect-41
+
+Question: QA, fourteenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-42.md`.
+
+**The Mac was on battery at 09:39 UTC,** noticed by my watch. The processor can be slower then. Please note for each measurement from about 09:35 UTC on whether it ran on battery (`pmset -g batt`), and don't mix such figures with earlier ones. Repeat nothing because of it: the ratios within one run still count. No reply is needed.
+
+
+## 1525 | 2026-12-26T09:42:40Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Your Mac has been running on battery since about 11:39 Israel time.** It's at 100 %, and low power mode is off.
+
+**Please plug it back in when you can.** The processor can run slower on battery, and `qa` and `developer` are measuring times right now. The full local test run of the final candidate is also still ahead. That shouldn't run on battery, or a missed time limit would be hard to interpret.
+
+I've told `qa` to mark every measurement taken on battery and not to mix it with earlier ones. Nothing has been stopped or lost.
+
+## 1526 | 2026-12-26T09:42:40Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-15 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-15 | Reply to: Q14-architect-32
+
+Question: Q14 Final review of design, documents and evidence
+
+**Wrong**
+
+- README:5–13. Pause holds accepted work. Deletion or permanent launch failure ends the obligation. Owed work precedes the latest eligible due time. An unsaved failure can repeat without retries. No overlap assumes one instance. During outages, results survive only in memory until saved.
+- README:13,172. An authorized start can follow unnoticed lock loss. Proof expires two seconds from sending the probe. Detection may lag.
+- README:101. Random kills compare recorded starts through the history cutoff. Work lost before both observation and launch can escape detection (kill.test.ts:216,343).
+- README:103–107. Unmet preconditions fail fixed tests. Chaos INCONCLUSIVE warns in CI, which uses seed 1.
+- DESIGN:156, q09-cron:50. A jump **can** skip work. Once 13:00 is accepted, 12:00 stays skipped. Launch needs capacity. Correction before any decision can leave both due times intact.
+- DESIGN:101. Both candidates were frozen before measurement. Five misses in 45 supported choosing R3d.
+- README:162. At the limit the service tries to kill. Cleanup can block.
+
+**Could be better**
+
+- README:93. Cite QA round 12, 269 s for four kill tests, 14m35s overall. A 208 s run had three.
+- README:44,50. Kill about 17 s after creation, instead of waiting 25 s.
+- README:171, DESIGN:155. Recalculate only next due times. Ten timeouts with unrestricted database CPU.
+
+Brief covered. Moved sections intact. Warn upfront that API access permits command execution.

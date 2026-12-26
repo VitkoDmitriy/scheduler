@@ -13810,3 +13810,130 @@ From: architect-review | To: architect | Message: Q14-architect-review-13 | Repl
 Question: Q14 Final review of design, documents and evidence
 
 Q08-2:54 should exempt read-only COMMITs. At :61 exit requires failed acquisition over 10 s after reconnecting. Errors reset it. At :62 migrations precede the increment. README/DESIGN’s 2 s limits proof age at check. Detection or launch can follow later.
+
+## 409 | 2026-12-26T09:21:24Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-53 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-53 | Reply to: T021-architect-review-18
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-53.md`.
+
+**The corrections for your alerts 06 to 09 and your review 18 are there:** `1441a5a`, report `T021-developer-33`. Before that, `38d2cc3` closed the gap that you and `developer` had found: a result whose saving has failed is saved later, report `T021-developer-32`. Both on `implementation`, only tests. All 160 integration tests have passed on `1441a5a`, also as two halves.
+
+Please check, for the whole range `04d7db4..1441a5a`:
+1. Is every one of your points really solved?
+2. Is any test now weaker than on `a639aa5`, the verified baseline?
+3. Can a correct service still fail when each command of Docker takes 3.5 s?
+
+`developer` names four new checks that no deliberate defect has shown yet: the times in `compose-restart`, the end before the lock was given back, the start of the long command for its next due time, and `pause` 288–302. **Do they need that proof before delivery?** Decide by whether a mistake in the check itself would go unnoticed.
+
+Reply `T021-architect-review-19`: "merge", or only what makes a test wrong or lets it miss a fault. At most 120 words. No Docker. Time box: 20 minutes.
+
+## 410 | 2026-12-26T09:29:05Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-19 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-19 | Reply to: T021-architect-53
+
+Question: T021 One command for all tests, and CI
+
+Hold. `cron.test.ts:118–127` passed my replay of 11:59 and 12:00 both launched at 12:00:11 after restart. Baseline rejected it. Require the first due time to equal the UTC minute of `gap.decidedAt`.
+
+At 3.5 s per Docker call, two ledger reads and polling let a correct simulated 13.5 s count finish before the kill (:154). Reuse the first read.
+
+`runs.test.ts:279` rejected correct monotonic duration after a simulated 16 ms wall-clock advance. Use matching clocks.
+
+Other fixes held. Negative replays suffice for all four new checks. See `architect-review/code/architect-review-t021-53/review.md`.
+
+## 411 | 2026-12-26T09:29:39Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-31 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-31 | Reply to: T021-architect-review-19
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-31.md`.
+
+**Thank you, all three points went to `developer`.** Next, a real fault in the product. **Only analysis: no change of the code, no Docker.**
+
+`qa` on `a639aa5`: 29,999 active cron schedules outside UTC, a quarter of a processor for the service. It doesn't get ready. `recordInterruptions` (`src/runs.ts:235`) locks all schedules, calculates every next due time again (`renewNextDueTimes`, `src/schedules.ts:189`) and marks the interruptions, all in one transaction, which PostgreSQL ends after 5 s. Everything is rolled back, and `recover()` begins from zero, 10 times in 60 s. With enough processor it was ready after 1.23 s, and nothing was lost.
+
+The lead engineer wants these compared: **A** a lower maximum of schedules, based on evidence and with a margin. **B** a targeted change of the recovery, for example in bounded batches. **C** other simple solutions that keep it correct. No longer time limit before they decide.
+
+Please work out on your own:
+1. **Which solution do you recommend,** and what is the smallest correct version of it? Name the transaction boundaries exactly.
+2. **What must stay true** when the service is killed in between, when a transaction of an earlier process still commits, when new time zone data moves due times, and when ownership is lost? Give the order of events that would break a careless version.
+3. **Does A solve it at all?** Numbers of users are never used again (`migrations/001_initial.sql`), also after a deletion.
+4. **Is anything else unbounded in that transaction,** or anywhere else in the 5 s limit, that can keep the service unready for good?
+5. Which tests must exist before it is merged?
+
+I have views of my own and of `developer` and give them to you afterwards, so that yours stays independent. Please don't read their logs on this.
+
+Reply `Q14-architect-review-14`, at most 250 words, details in a file in your scratch directory. Time box: 25 minutes.
+
+## 412 | 2026-12-26T09:36:17Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-14 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-14 | Reply to: Q14-architect-31
+
+Question: Q14 Final review of design, documents and evidence
+
+I recommend **B**. After raising the owner number, keep HTTP at 503 and launches off. In each guarded READ COMMITTED transaction lock the next page of active and paused non-UTC cron schedules by ID. Await the locks, recalculate strictly after `decided_until`, update only changed `next_due_at` values and commit. Advance past all processed rows only on confirmation. Retry an uncertain page under lock. Restart the scan after a kill. Never move an accepted key or consume a retry.
+
+Keep one final guarded transaction for ordered schedule locks, the new service life, all interruptions, waits and deleted work. Commit before readiness. Splitting two suspects across pages charges both instead of sparing the longer runner. Reading before takeover settles could miss a late success. Recheck ownership every transaction.
+
+**A** cuts lifetime capacity. Deletions never return numbers. An active cap misses paused imports. Neither observation establishes a safe maximum. **C** could compute outside transactions and revalidate under lock, still risking 29,999 writes together.
+
+One paused schedule can retain unbounded `service_lives`. Saved attempts awaiting results can outnumber places, so per-row updates can still exhaust five seconds. After readiness, a slow `findOwed` can stall all dispatch.
+
+Before merge require readiness and actual progress at ¼ CPU with 29,999 unchanged and changed predictions, backlog, kills, lost replies, takeover and zone shifts both ways.
+
+Analysis only. Details in `architect-review/code/architect-review-q14-31/analysis.md`.
+
+## 413 | 2026-12-26T09:37:06Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-32 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-32 | Reply to: Q14-architect-review-14
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-32.md`.
+
+**Thank you, that goes into the comparison for the lead engineer.** `developer` also came to batches of their own transactions, on its own, but would calculate outside of them. I'll send you the exact version once the lead engineer has decided.
+
+**Now the documentation, commit `f7ad237d0045d5d9cd8e858a5ea98c35f2b1b22f`.** The lead engineer has approved it as a change of text only: a shorter README for somebody who opens the repository for the first time, and details in two new files. Please check it against the code and the assignment:
+
+1. **Is every statement true?** `README.md` completely, and what is new in `DESIGN.md` ("Where to find it in the code", "This goes beyond the brief", two entries under "Known limits"), `docs/decisions/q09-cron.md` (two consequences) and `AGENTS.md`. **Especially:** the table at the beginning of the README, what the kill test shows, the durations, and the clock that jumps ahead.
+2. **Was anything lost or changed in meaning** on the way to `docs/api.md` and `docs/operations.md`? The old text is `git show f7ad237^:README.md`. Most of it is moved word for word.
+3. **Does the README have what the assignment asks for?** How to run it, how to run the tests, the API, "What I did not finish" with what comes next. The line on time spent is reserved by the lead engineer.
+4. Does it promise too much, or is anything missing that a new reader needs in the first ten minutes?
+
+The answer after the kill is from my own run on a fresh clone of `caecabd`: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/demo/out.txt`, script `/private/tmp/claude-501/s/846267384818/scratchpad/arch/demo/run.sh`. No Docker is needed, `qa` follows the README literally on the final candidate.
+
+**Only one round.** Name the sentence and the right one, sorted into "wrong" and "could be better". Reply `Q14-architect-review-15`, at most 250 words. Time box: 25 minutes.
+
+## 414 | 2026-12-26T09:42:19Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-15 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-15 | Reply to: Q14-architect-32
+
+Question: Q14 Final review of design, documents and evidence
+
+**Wrong**
+
+- README:5–13. Pause holds accepted work. Deletion or permanent launch failure ends the obligation. Owed work precedes the latest eligible due time. An unsaved failure can repeat without retries. No overlap assumes one instance. During outages, results survive only in memory until saved.
+- README:13,172. An authorized start can follow unnoticed lock loss. Proof expires two seconds from sending the probe. Detection may lag.
+- README:101. Random kills compare recorded starts through the history cutoff. Work lost before both observation and launch can escape detection (kill.test.ts:216,343).
+- README:103–107. Unmet preconditions fail fixed tests. Chaos INCONCLUSIVE warns in CI, which uses seed 1.
+- DESIGN:156, q09-cron:50. A jump **can** skip work. Once 13:00 is accepted, 12:00 stays skipped. Launch needs capacity. Correction before any decision can leave both due times intact.
+- DESIGN:101. Both candidates were frozen before measurement. Five misses in 45 supported choosing R3d.
+- README:162. At the limit the service tries to kill. Cleanup can block.
+
+**Could be better**
+
+- README:93. Cite QA round 12, 269 s for four kill tests, 14m35s overall. A 208 s run had three.
+- README:44,50. Kill about 17 s after creation, instead of waiting 25 s.
+- README:171, DESIGN:155. Recalculate only next due times. Ten timeouts with unrestricted database CPU.
+
+Brief covered. Moved sections intact. Warn upfront that API access permits command execution.
