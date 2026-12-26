@@ -54,10 +54,10 @@ describe('a start that is committed after the death of the service', () => {
 
     const log = await proxyLog();
     assert.doesNotMatch(log, /commit lost/, 'inconclusive: the database has given up');
-    const steps = log.split('\n').filter((one) => /^(commit|taken over)/.test(one));
+    const steps = log.split('\n').filter((one) => /^(commit|take)/.test(one));
     assert.deepEqual(
       steps.slice(steps.indexOf('commit held')),
-      ['commit held', 'commit released', 'taken over'],
+      ['commit held', 'takeover refused', 'commit released', 'taken over'],
       'nobody takes over before every change of the earlier owner has ended',
     );
     assert.deepEqual(
