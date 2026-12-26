@@ -10164,3 +10164,21 @@ The test remembers the due time of the run that it saw running, and looks for ex
 **Tests:** `check`, 140 unit tests, the seven defects still fit. Only `kill.test.ts` is changed.
 
 Open: none.
+
+## 859 | 2026-12-26T03:04:54Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-07 | Reply to: -
+
+Reply to: T006-architect-18 (point 2)
+
+**T009, the test waits until it sees a slow look: DONE**
+Commit: d26789fbf17a2600359143c5051337df78bae3e4
+
+The second check in the test with the slow looks asked only once and could hit the moment between two looks. Now it waits for a slow look, like the first one. **I haven't reproduced the failure:** I can't force that moment reliably. The cause is clear from the code.
+
+**Tests:** all of `refused-decision.test.ts` (4 of 4). With the engine from before `64ff733`, the test still fails: "gave up after 20000 ms: a healthy run". `check`, 140 unit tests. Only this file is changed.
+
+**The slow run of T021-architect-19 starts now, on this commit.**
+
+Open: none.
