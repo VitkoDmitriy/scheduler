@@ -8,6 +8,9 @@ import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
 
 type Metrics = Record<string, number>;
 
+/** What an attempt goes through before its result is saved and counted. */
+const IN_BETWEEN = ['waiting_to_start', 'running', 'ended_not_saved', 'outdated'];
+
 // One after the other: each one counts what the ones before it have done.
 describe('health and metrics', () => {
   let project: ComposeProject;
@@ -65,7 +68,8 @@ describe('health and metrics', () => {
         (sum, { type, dueTimes }) => sum + (type === 'skipped' ? dueTimes : 0),
         0,
       ),
-      isSettled: entries.every(({ type, state }) => type === 'skipped' || state !== 'running'),
+      // Whatever else waits is held by the pause, like the retry of a failure that is counted already.
+      isSettled: !all.some(({ state }) => IN_BETWEEN.includes(state)),
     };
   };
   const waitForStarts = (ledger: string, count: number) =>
@@ -299,15 +303,16 @@ describe('health and metrics', () => {
     /** Names and labels, also of the lines that explain them. */
     const series = (text: string) =>
       text.split('\n').map((line) => line.replace(/ [\d.e+-]+$/, ''));
+    const countSuccesses = async () => (await read())['attempts{outcome=succeeded}'] ?? NaN;
+    const earlier = await countSuccesses();
     const before = await readText();
     const created = await Promise.all(
       Array.from({ length: 50 }, (_, index) => create({ name: `named-${index}`, command: 'true' })),
     );
-    await sleep(3_000);
+    await waitUntil('50 results more', async () => (await countSuccesses()) >= earlier + 50);
     const text = await readText();
     assert.deepEqual(series(text), series(before));
     assert.ok(created.every(({ id }) => !text.includes(id)) && !text.includes('named-'));
-    assert.ok(((await read())['attempts{outcome=succeeded}'] ?? 0) >= 50);
   });
 });
 

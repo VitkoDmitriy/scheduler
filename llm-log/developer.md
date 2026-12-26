@@ -11069,3 +11069,332 @@ It happened in two places, once per run each: `compose-restart.test.ts` (early i
 
 The volumes that are already there are untouched. The complete suite has not run, as you said.
 Open: none
+
+## 940 | 2026-12-26T04:38:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The tests no longer leave any volumes behind: `294cd2090d2be611c858bbe683d6b23e96f175db`** (report T021-developer-20). Your guess was right.
+
+- **Origin:** the tests' `observer` container uses the PostgreSQL image without being a database. That image declares a volume of its own, so Docker created a nameless one for it. In `compose-restart.test.ts` and in one test in `stop.test.ts`, `docker compose down` deliberately runs without `--volumes`, because the data has to survive. The observer's volume then stayed behind, once per file and run.
+- **Correction:** one line and a comment in `test/integration/compose.observer.yaml`. The path is now in memory (`tmpfs`), so the volume is never created and nothing has to be deleted. The service, `compose.yaml` and the tests themselves are unchanged.
+- **Shown:** I ran `compose-restart`, `stop`, `schedules` and `start`, with nothing else in the queue. There were 96 volumes without a container before and the same 96 after, and 28 of 28 tests passed.
+
+I haven't touched the volumes that are already there, and the complete suite hasn't run on this commit, as you said. Nothing else is open on my side.
+
+## 941 | 2026-12-26T04:39:30Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-30 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-30 | Reply to: T021-developer-20
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, a correction at the origin in one line.** It is merged into `main` and goes into the next candidate.
+
+**One last thing about `stop.test.ts`, "a due time is not accepted if the signal came before its lock"**, from `T021-architect-review-14`. It must not turn GitHub red without a reason:
+1. **A correct service can get "inconclusive"** if the stop comes before the decision has asked for its lock (you send it 2 s after the creation without looking), or if the reply of the database arrives in several pieces (`data.includes('SELECT 1')`).
+2. **It doesn't notice a missing protection** if the transaction expires after the lock was granted, but before the service has gone on. `architect-review` suggests looking for the aborted acceptance in the log of the service.
+
+Please improve what can be done without a longer wait and without a repetition. Point 1 has priority, for example by letting the proxy itself trigger or report the right moment. If point 2 needs more than a few lines, name it in a comment of the test and leave it.
+
+Verification: this file without and with the delay, and with the defect. Time box: 40 minutes. One commit.
+
+## 942 | 2026-12-26T04:39:48Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both points are right. My plan for them:
+
+1. **The right moment:** the test follows the proxy's log with a single command that is already running. As soon as "lock held back" appears, it sends the stop. That replaces the fixed 2 s and the later log query.
+2. **Reply in several pieces:** the proxy collects the answer up to PostgreSQL's end marker. That marker says itself whether the transaction is still valid.
+3. **Expired transaction:** the service logs every aborted acceptance. One check of that log is enough, so that's only a few lines.
+
+## 943 | 2026-12-26T03:51:17Z | SYSTEM -> developer
+Question: T021 One command for all tests, and CI | Message: - | Model: unknown
+
+Automatic context summary. The text is left out.
+
+## 944 | 2026-12-26T04:40:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The trees and replays compile. Now the container runs, in one chain: first the regular ones, then the defects and replays, then this file under the delay.
+
+## 945 | 2026-12-26T04:41:00Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both points are corrected in a private copy, and nothing is committed yet. The container runs have started in the background.
+
+1. **The right moment (point 1):** the test follows the proxy's log and sends the stop as soon as the proxy says "lock held back". The fixed 2 s are gone.
+2. **Replies in pieces (point 1):** the proxy collects the reply up to PostgreSQL's end marker, which also says whether the transaction is still valid.
+3. **Transaction that expires after the lock (point 2):** the test looks in the service's log for the aborted acceptance and is then "inconclusive". It only took a few lines, so I included it.
+
+Format, types and the 140 unit tests pass. These runs are under way:
+- **Without the delay:** the complete `stop.test.ts`, plus `slow-database`, `delete` and `pause`, which use the same proxy.
+- **A correct service that must stay green:** one that decides 3 s late, and one whose replies arrive in pieces of 7 bytes.
+- **Without the protection against the stop:** alone, and combined with a late decision, replies in pieces, an expired transaction and a request held too long. None of these may pass.
+- **With the delay:** the complete `stop.test.ts`.
+
+I'll commit and report once the results are in.
+
+## 946 | 2026-12-26T04:44:40Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While this runs, the current state: the stop test passed without and with the delay, 9 of 9 each time. It also stays green when the service decides late and when replies arrive in pieces, and it notices the missing protection in both cases.
+
+Two results are still missing: the repeat of `delete.test.ts` with nothing else running, and the corrected replay of the expired transaction. After that I'll commit the stop test and report the failure in the delete test separately.
+
+## 947 | 2026-12-26T04:45:40Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-21 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-21 | Reply to: -
+
+Reply to T021-architect-30
+
+T021 The stop test picks the right moment itself. Both points are corrected, and there is one failure of another test to decide about
+Commit: eb903a67f0db0420453f28cf6877bba20129be63
+
+**1. No red without a reason.** The test follows the log of the proxy and sends the stop as soon as the proxy says "lock held back". The fixed 2 s are gone. The proxy collects the reply of the database up to PostgreSQL's end marker, which also says whether the transaction is still valid. So it does not matter in how many pieces the reply arrives.
+**2. A transaction that expires after the lock.** After the stop, the test looks in the log of the service for the aborted acceptance. If it is there, the result is "inconclusive". These are three lines.
+
+No wait is longer, nothing is repeated, the service is unchanged. Files: `stop.test.ts`, `delaying-proxy.ts`, `compose-project.ts` (new `followLog`).
+
+**`stop.test.ts`:** without the delay 9 of 9, with the delay (`alone`) 9 of 9.
+
+| Case, only the corrected test | Correct service | Without the protection against the stop |
+|---|---|---|
+| nothing else | passes | fails: "accepted at …" |
+| the service decides 3 s later | passes | fails: "accepted at …" |
+| replies in pieces of 7 bytes | passes | fails: "accepted at …" |
+| the reply with the lock arrives 5.2 s late, the transaction expires | "inconclusive: the decision was aborted after it had got its lock" | the same |
+| the request is held 5.1 s longer | not run | "inconclusive: too late for the lock" |
+
+So a correct service still gets "inconclusive" if the machine stands still for about 5 s at this point. Then the test really cannot judge.
+
+My first replay of the expired transaction had no effect, because its delay hit another connection. The result above is from the corrected one.
+
+**A failure in another test, not corrected: `delete.test.ts:179`, "an ID in capital letters is the same schedule".** It failed once while five runs were going on side by side: `ended_not_saved` instead of `succeeded`. Repeated once with `alone`: 9 of 9. The rest of that run passed (`slow-database`, `delete`, `pause`: 19 of 20).
+- **Cause, from reading the test:** it waits until the state is not `running` any more and then expects `succeeded`. In between, the service correctly shows `ended_not_saved` until the result is saved. So it is the test, not the service. This project does not use the proxy, so it does not come from this commit.
+- **It can turn GitHub red.** `delete.test.ts:111` waits in the same way. `metrics.test.ts:68` also treats everything but `running` as settled. I have not checked whether that can fail.
+- **Proposal:** wait for `hasEnded` in both places of `delete.test.ts`, and check `metrics.test.ts:68`. One small commit of its own. Shall I?
+
+The complete suite has not run on this commit.
+Open: your decision about `delete.test.ts`
+
+## 948 | 2026-12-26T04:45:51Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both points in the stop test are corrected: `eb903a67f0db0420453f28cf6877bba20129be63`** (report T021-developer-21). One test in `delete.test.ts` failed once during these runs. I haven't changed it and need your decision.
+
+**Stop test**
+- **The right moment:** the test sends the stop as soon as the proxy says "lock held back", so the fixed 2 s are gone.
+- **Replies in pieces:** the proxy reads the database's reply to its end, however many pieces it arrives in.
+- **Expired transaction:** if the service's log shows an aborted acceptance, the result is "inconclusive". It took only a few lines, so I included it.
+- **Verification:** `stop.test.ts` passes 9 of 9 both without and with the delay. A late decision or a reply in pieces no longer turns a correct service red. Without the protection against the stop, the test failed or was "inconclusive" in all five cases I ran.
+- **What remains:** a correct service still gets "inconclusive" if the machine stands still for about 5 s at exactly this point.
+
+**The failure: `delete.test.ts:179`, "an ID in capital letters is the same schedule"**
+- **What happened:** with five runs side by side, it got `ended_not_saved` instead of `succeeded`. Repeated with nothing else running, the file passed 9 of 9.
+- **Cause, from reading the test:** it only waits until the state is no longer `running`. The service then correctly shows `ended_not_saved` until the result is saved. So the fault is in the test, not in the service or this commit.
+- **Risk:** this can turn GitHub red without a reason. Line 111 of the same file waits in the same way. `metrics.test.ts:68` has a similar condition, but I haven't checked whether it can fail.
+
+The complete suite hasn't run on this commit. Nothing of mine is running.
+
+Should I correct both places in `delete.test.ts` so that they wait for the saved end (`hasEnded`), and check `metrics.test.ts:68`, as one small separate commit?
+
+## 949 | 2026-12-26T04:46:06Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-31 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-31 | Reply to: T021-developer-21
+
+Question: T021 One command for all tests, and CI
+
+**The stop test is accepted: the proxy itself picks the moment, and the correct service passes in all cases that can be judged.** `architect-review` looks at it once more.
+
+**Yes, please correct `delete.test.ts`,** and thank you for reporting the failure instead of only repeating it. It is exactly the kind that would cost us the run on GitHub.
+
+1. `hasEnded` in both places of `delete.test.ts`.
+2. `metrics.test.ts:68`: check it and correct it if it can fail.
+3. **Search all tests for the same pattern:** something waits until a state is *no longer* `running` (or another one in between), and then expects the final one. `ended_not_saved`, `outdated` and a waiting retry are correct states in between.
+
+**Show it by making the moment longer,** for example by holding the saving of the result for a second: before, the test fails, afterwards it passes.
+
+One commit. Afterwards I make one more candidate before the lead engineer is back, so please report as soon as it is done. Time box: 25 minutes.
+
+## 950 | 2026-12-26T04:47:17Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Reading gives exactly three places: the two in `delete.test.ts` and the one in `metrics.test.ts`. All other tests wait for a saved end, or for a later start that can only happen after the save. `ownership.test.ts:254` expects `ended_not_saved` itself, so it's right as it is.
+
+The complete run with the late save will confirm that or contradict it. It takes about 5 minutes; the correction is ready in a private copy.
+
+## 951 | 2026-12-26T04:47:49Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-33 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-33 | Reply to: T021-architect-31
+
+Question: T021 One command for all tests, and CI
+
+**One more place for the same commit, found by `architect-review`:** `runs.test.ts:109–112`. One saved attempt is enough there to stop asking. But the read can come between the saved start and the launch (`engine.ts:461–478`). Then a correct service still shows `waiting` or `waiting_to_start`. Wait for `running` of the same occurrence, and go on requiring exactly one attempt, with the same time limit.
+
+So please look for the opposite direction too: a saved start isn't a running command yet.
+
+## 952 | 2026-12-26T04:47:54Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Right, that's the same mistake in the other direction. I'm logging it and searching for it: tests that see a saved start, or a line written by the command, and then expect `running`.
+
+## 953 | 2026-12-26T04:48:32Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correction now covers four places in three files, and it passes format, types and the unit tests:
+
+- **`delete.test.ts`, two places:** they wait for `hasEnded`.
+- **`metrics.test.ts:68`:** it can indeed fail, because the place becomes free regardless of whether the result is saved. It now counts only saved ends as settled, plus whatever the pause holds.
+- **`runs.test.ts:109`:** it waits for `running` in the same answer that it checks, requires exactly one attempt and keeps the 30 s limit.
+
+I found no other place by reading. Two complete integration runs of the uncorrected tests check that: one saves every result 1 s late, the other launches every command 1 s after its saved start. The first is running, the second is waiting behind it, at about 5 minutes each. Then the corrected files run under the same two conditions and once normally.
+
+## 954 | 2026-12-26T04:48:32Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-34 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-34 | Reply to: T021-architect-33
+
+Question: T021 One command for all tests, and CI
+
+**`metrics.test.ts:68, 120–125` can fail with a correct service,** confirmed by `architect-review`:
+- The history can show `ended_not_saved`. Then the result and the counter advance before `places_taken` is read, and the test compares the old count with the newer metrics.
+- **Not `hasEnded` for all, though:** after the second failure, the next due time can start and fail before the pause. It then waits for its retry as long as the schedule is paused. That failure is saved and already counted.
+
+So settled means: no state in between (`running`, `ended_not_saved`, `outdated`, or a start that isn't confirmed yet), but a waiting retry of a paused schedule is allowed. Into the same commit, please.
+
+## 955 | 2026-12-26T04:48:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Agreed. My version already allows the waiting retry, but it also lets a start that isn't confirmed yet pass as settled, because that is shown as `waiting` too. I'm looking up how the service names what a pause holds:
+
+## 956 | 2026-12-26T04:49:13Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The metrics point is in the same commit now: the test only counts and compares once no attempt is in a state in between. The retry held by the pause is allowed, and I'm replaying your case on purpose: a third failure whose retry the pause holds, with and without the late save.
+
+**The queue, all in the background:**
+1. The complete integration suite with the uncorrected tests and results saved 1 s late (running since 04:46:52 UTC).
+2. The complete integration suite with the uncorrected tests and launches 1 s after the saved start.
+3. The corrected files: once normally, then with both delays, then the replay with the held retry.
+
+The first two runs show whether there are places that reading didn't reveal. Then I'll commit and report. I expect to stay within the 25 minutes, unless one of the complete runs shows something new.
+
+## 957 | 2026-12-26T04:54:19Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The first complete run is finished: 155 of 160 passed with every result saved 1 s late.** All five failures are assigned:
+
+| Test | Assessment |
+|---|---|
+| `delete.test.ts`, both places | your finding, now reproduced on purpose |
+| `pause.test.ts:366` | **new, same kind:** a fixed wait of 600 ms, then "inconclusive". Corrected, goes into the same commit |
+| `gaps.test.ts`, `output.test.ts` | right as they are: they measure how quickly results are saved, so they have to notice the delay |
+
+`metrics.test.ts` only fails if saving takes longer than about 2.5 s. I'm therefore showing that one with a save 3 s late, with the old and the new test.
+
+The second complete run, with late launches, has been going since 04:53:32 UTC, for an expected 6 to 7 minutes. The corrected files follow automatically, about 4 minutes. I should therefore just about keep to the 25 minutes.
+
+## 958 | 2026-12-26T05:01:05Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The list breaks off after six of the 13 failures, because my summary shortens it. I'm reading the rest from the complete log:
+
+## 959 | 2026-12-26T05:02:40Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The second notification is the chain I stopped myself. The first one ended with an error, so I'm looking at that:
+
+## 960 | 2026-12-26T05:02:57Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The commit now corrects seven places in five test files. Nothing is committed yet; three short runs are still going, one after another (about 4 minutes).
+
+**Corrected**
+- **`delete.test.ts`, two places:** wait for the saved end.
+- **`metrics.test.ts:68`:** no attempt may be in a state in between, and a retry held by the pause is allowed.
+- **`runs.test.ts:109`:** waits for `running`.
+- **New, `pause.test.ts:366`:** a fixed 600 ms, then "inconclusive".
+- **New, `places.test.ts:116`:** counted a saved start as a running command.
+- **New, `metrics.test.ts:298`:** a fixed 3 s, then at least 50 results.
+
+**Shown so far**
+- **Uncorrected tests, results saved 1 s late:** 5 of 160 failed. Three of them are places from this list; the other two measure how quickly results are saved, so they have to notice the delay.
+- **Uncorrected tests, launches 1 s late:** 13 of 160 failed. Five are places from this list, one is a consequence of `places:116`, and the others measure how punctually commands start.
+- **Corrected so far:** `delete`, `metrics` and `runs` pass normally (27 of 27) and with the late save. `runs:109` also passes with the late launch.
+
+**Still running:** `pause` and `places`, the corrected `metrics:298`, and `metrics:68` with a save 3 s late, old and new. My replay for the held retry had a mistake of its own and is being repeated.
+
+I'll commit and report as soon as these are through.
+
+## 961 | 2026-12-26T05:04:35Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While these last runs go on, I'm preparing the report:
+
+## 962 | 2026-12-26T05:04:47Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The report is prepared. Only the last three runs are still missing; after that I'll fill in their results and commit.
+
+## 963 | 2026-12-26T05:05:18Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`places` (6 of 6) and `metrics` (10 of 10) pass normally, and so do their corrected places with the late launch. That also confirms that the failure at `places:240` was only a consequence. Two short runs for `metrics:68` are still missing.
+
+## 964 | 2026-12-26T05:05:40Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The held retry passes in all three versions. The last comparison, old against new, has been running since 05:05:37 UTC and takes about 20 seconds.
+
+## 965 | 2026-12-26T05:06:02Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The comparison is clear: the old test compares too early (0 timed-out attempts instead of 1), and the new one passes. I'm committing:
+
+## 966 | 2026-12-26T05:06:08Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-22 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-22 | Reply to: -
+
+Reply to T021-architect-31, -33 and -34
+
+T021 The tests wait for the saved end and for the real start. Seven places in five files, only tests
+Commit: 67c4f982d34809da191344034836f7bcb37292f9
+
+| Place | Before | Now |
+|---|---|---|
+| `delete.test.ts:111, 177` | "not `running`" was enough | `hasEnded` |
+| `metrics.test.ts:68` | "not `running`" was enough | no attempt is `waiting_to_start`, `running`, `ended_not_saved` or `outdated`. A retry that the pause holds is allowed |
+| `runs.test.ts:109` | one saved attempt was enough | `running`, exactly one attempt, judged on the same answer, still 30 s |
+| **new:** `pause.test.ts:366` | fixed 600 ms, then "inconclusive: it is still unfinished" | asks for the saved end. "inconclusive" only if the pause was not confirmed before the next due time. The interval is 3 s instead of 1 s, so there is room for that |
+| **new:** `places.test.ts:116` | each saved attempt had to have noted its start already | waits until it has |
+| **new:** `metrics.test.ts:298` | fixed 3 s, then at least 50 results, also counting those of earlier tests | waits for 50 results more than before |
+
+**How I searched:** by reading each wait in all tests, and with two complete integration runs of the tests from before, `alone`, each with one moment made longer:
+
+| Service changed for the run | Result | Assigned |
+|---|---|---|
+| each result is saved 1 s later | 155 of 160 | `delete` twice, `pause:366`. The other two (`gaps:128`, `output:214`) measure how soon a result is saved, so they have to fail |
+| each command is launched 1 s after its saved start | 147 of 160 | `delete:177`, `pause:366`, `places:116`, `runs:109`, `metrics:298`. `places:207` is a consequence of `places:116`, because its schedules went on. The other seven (`gaps` 2, `isolation` 2, `runs` 3) measure how punctual a start is |
+
+`metrics:68` did not fail there, because 2.5 s pass before its check. It needs a later save, see below.
+
+**The corrected tests**
+
+| Run | Result |
+|---|---|
+| unchanged service: `delete`, `runs`, `pause`, `places`, `metrics` | 41 of 41 (9, 8, 8, 6, 10). Each file ran in its final version |
+| results 1 s later: `delete`, `metrics`, `runs` complete, `pause:366` | all pass |
+| launches 1 s later: `runs:109`, `places:116`, `places:207`, `metrics:298` | all pass |
+| `metrics:68`, only the result with the time limit is saved 3 s later | before: fails, 0 attempts at the time limit instead of 1. Now: passes |
+| `metrics:68`, the pause holds the retry of a third failure | passes, also with results 1 s later and with the 3 s from the line above |
+
+**What to know about it**
+- **`places.test.ts:116`** is a little more patient now: an attempt that is saved without a place and starts only later would pass there. That more commands than places run at once is still noticed, and so is an attempt that never starts.
+- Three of my own replays were wrong at first (a condition checked too early, a delay for all results at once, a count that included earlier results). The table shows the corrected ones.
+
+The complete suite has not run on this commit.
+Open: none

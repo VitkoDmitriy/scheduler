@@ -107,9 +107,7 @@ describe('delete', { concurrency: true }, () => {
       await requestDeletion(project, id);
       assert.equal((await findOldest(project, id)).state, 'running');
       await project.giveSign('deleted');
-      await waitUntil('the end', async () => {
-        return (await findOldest(project, id)).state !== 'running';
-      });
+      await waitUntil('the end', async () => hasEnded(await findOldest(project, id)));
       const history = await project.history(id);
       const [skipped, occurrence] = [history.at(-2), history.at(-1)];
       assert.deepEqual(states(occurrence), ['failed']);
@@ -174,7 +172,7 @@ describe('delete', { concurrency: true }, () => {
       assert.equal((await findOldest(project, capitals)).state, 'running');
       await project.giveSign('capitals-end');
 
-      await waitUntil('its end', async () => (await findOldest(project, id)).state !== 'running');
+      await waitUntil('its end', async () => hasEnded(await findOldest(project, id)));
       const entry = await findOldest(project, id);
       assert.deepEqual([entry.state, states(entry)], ['succeeded', ['succeeded']]);
       const schedule = await project.get(`/schedules/${id}`);

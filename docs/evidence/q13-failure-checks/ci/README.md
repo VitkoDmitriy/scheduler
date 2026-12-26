@@ -69,12 +69,14 @@ Many tests were added or changed after run 2. So `developer` ran all integration
 | The same, a second service | The command of 25 s was over before its starts were counted | `c0008a7` |
 | The same, the database restarts | A newer history was compared with an older ledger | `42e90ab`, `6ad4540` |
 | `places.test.ts` | The planned time of the retry had passed before the reason was read | `adbcf6c` |
-| `stop.test.ts` | The request was held for a fixed time, not until the stop | `eda0eb0` |
+| `stop.test.ts` | The request was held for a fixed time, not until the stop | `eda0eb0`, `eb903a6` |
 
 **Now commands and requests wait for a sign from the test instead of for a fixed time.** No limit of the service and no expected wait was changed. After the corrections, the five files passed with the delay, 38 of 38, and without it. Each corrected test also noticed a defect that was built into the service for it.
 
 **The first corrections were not all right.** `architect-review` replayed them and found two tests that noticed less than before, one that a correct service could fail, and two that could disturb the next test. The table names the second corrections too. `ownership.test.ts` and `stop.test.ts` then passed again with the delay, 26 of 26.
 
 **What the test of the crash loop can't notice:** two defects of the rule that make no difference to any of its six waits.
+
+**Seven more places read a correct state too early,** for example "ended, not saved yet" instead of the result. `developer` noticed the first one when a test failed once with five runs side by side, and `architect-review` found two by reading. To find the others, `developer` ran all integration tests twice with a changed service: once every result was saved 1 s later, once every command was launched 1 s after its saved start. Corrected in `67c4f98`. The tests that measure how punctual the service is still failed there, as they should.
 
 **This is a simulation on a Mac.** It replaces no run on GitHub.

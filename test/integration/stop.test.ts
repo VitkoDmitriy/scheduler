@@ -229,22 +229,28 @@ describe('stopping in order', { concurrency: true }, () => {
     after(() => project.remove());
 
     test('a due time is not accepted if the signal came before its lock', async () => {
-      // From now on, the proxy holds back the request for the lock of the first decision until the
-      // service says that it is stopping. PostgreSQL ends such a transaction after 5 s, and then
-      // nothing is accepted anyway. So the stop is sent without looking, and judged afterwards.
-      await project.compose('kill', '--signal', 'SIGUSR2', 'proxy');
-      const { id, createdAt } = await project.createSchedule({
-        command: 'true',
-        intervalSeconds: 1,
-      });
-      await sleep(Date.parse(createdAt) + 2_000 - Date.now());
-      await project.compose('stop', 'scheduler');
-      const log = await project.compose('logs', '--no-color', '--no-log-prefix', 'proxy');
-      assert.match(
-        log,
-        /lock held back .*lock requested .*lock granted /s,
-        `inconclusive: the decision did not get its lock after the signal. The proxy says: ${log}`,
-      );
+      // The proxy holds back the request for the lock of the first decision until the service says that
+      // it is stopping. PostgreSQL ends such a transaction after 5 s, and then nothing is accepted
+      // anyway. So the log is followed, and the stop is the only command of Docker in this time.
+      const proxy = project.followLog('proxy');
+      const waitForProxy = (text: RegExp) =>
+        waitUntil(`the proxy says ${text}`, async () => text.test(proxy.read()));
+      let id = '';
+      try {
+        await project.compose('kill', '--signal', 'SIGUSR2', 'proxy');
+        await waitForProxy(/waiting for the first decision/);
+        ({ id } = await project.createSchedule({ command: 'true', intervalSeconds: 1 }));
+        await waitForProxy(/lock held back/);
+        await project.compose('stop', 'scheduler');
+        await waitForProxy(/lock (not )?granted/);
+      } finally {
+        proxy.stop();
+      }
+      const said = proxy.read();
+      assert.match(said, /lock granted/, `inconclusive: too late for the lock. ${said}`);
+      const log = await project.compose('logs', '--no-color', 'scheduler');
+      const isAborted = log.includes('a due time could not be accepted yet');
+      assert.ok(!isAborted, 'inconclusive: the decision was aborted after it had got its lock');
       await startAgain(project);
       const startedAt = await project.serviceStart();
       const readAccepted = async () =>

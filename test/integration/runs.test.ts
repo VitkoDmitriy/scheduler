@@ -106,10 +106,13 @@ describe('runs', () => {
 
     test('a running command is shown as running', async () => {
       const { id } = await project.createSchedule({ command: 'sleep 60', intervalSeconds: 1 });
-      await waitForEntries(id, 'an attempt', (entries) => entries[0]?.attempts.length === 1);
-
-      const [occurrence] = await project.history(id);
-      assert.equal(occurrence.state, 'running');
+      let occurrence: Json;
+      // Its start is saved a moment before the launch, so an attempt alone does not say that it runs.
+      await waitForEntries(id, 'a running command', (entries) => {
+        occurrence = entries.at(-1);
+        return occurrence?.state === 'running';
+      });
+      assert.equal(occurrence.attempts.length, 1);
       const { startedAt, ...attempt } = occurrence.attempts[0];
       assert.ok(startedAt);
       assert.deepEqual(attempt, {

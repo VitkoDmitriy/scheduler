@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ComposeProject, waitUntil, type Json } from './compose-project.ts';
+import { ComposeProject, hasEnded, waitUntil, type Json } from './compose-project.ts';
 
 const TOLERANCE_MS = 1_500;
 /** How far the clocks of the test and of the containers can be apart. */
@@ -358,13 +358,15 @@ describe('pause and resume', { concurrency: true }, () => {
     test('paused while nothing was unfinished: nothing is claimed about the pause', async () => {
       const { id, createdAt } = await project.createSchedule({
         command: 'true',
-        intervalSeconds: 1,
+        intervalSeconds: 3,
       });
-      const due = (number: number) => Date.parse(createdAt) + number * 1_000;
-      await sleep(due(1) + 600 - Date.now());
-      const [run] = await project.history(id);
-      assert.equal(run.state, 'succeeded', 'inconclusive: it is still unfinished');
+      const due = (number: number) => Date.parse(createdAt) + number * 3_000;
+      await waitUntil('the first result', async () => hasEnded((await project.history(id)).at(-1)));
       await request(project, id, 'pause');
+      assert.ok(
+        Date.now() < due(2),
+        'inconclusive: the second one can have begun before the pause',
+      );
       await sleep(due(3) + 400 - Date.now());
       await request(project, id, 'resume');
       const gap = (await project.history(id)).find(({ type }) => type === 'skipped');
