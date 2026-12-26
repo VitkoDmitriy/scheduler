@@ -12713,3 +12713,69 @@ Not run: the complete suite, and these files with the delay. `compose-project.ts
 **Not changed:** `runs.test.ts` 105 compares `endedAt` with `startedAt + 500`, for a command that sleeps 0.5 s. It doesn't use `durationMs`, but has the same cause: a correction of the wall clock backwards by more than the few ms of start and end could refuse a correct service. The line before it already requires at least 500 ms of `durationMs`. The two times could be compared in the same way as in `output` 255. Do you want that?
 
 **Also not changed:** in the last part of `cron.test.ts` (`resumed` and `deleted`), "no start" is an empty or missing file, so a read that fails looks the same. It is older than this round, and it is read three times. Listing the files that exist would close it. Do you want that too?
+
+## 1071 | 2026-12-26T09:55:29Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Both orders (57 and 58) are done in one commit:** `bf8e2bb0f689c82b1432deacd02eda98e9054e18` (report T021-developer-36). It changes tests only; the product is still identical to `a639aa5`.
+
+**Durations without the wall clock**
+- `output` 346 and `runs` now share one helper, and their upper limits are unchanged. The time between the two notes is rounded to whole milliseconds before the comparison, so −11 ms and +1000 ms are refused.
+- `output` 246 now uses a clock that nobody corrects.
+- **I found a third place, `output` 255.** It compared `durationMs` with `endedAt - startedAt`. The command now notes both clocks, so the test can take a correction back out. The 50 ms limit stays.
+
+**`cron` 159:** the later read has to begin with exactly the lines of the first one, and a failed read fails the test.
+
+| Check | Result |
+|---|---|
+| `cron`, `output` and `runs`, without the delay | 23 of 23 |
+| Unit tests (format and types pass too) | 140 of 140 |
+| Made-up right and wrong values against the real test lines | 32 of 32 |
+
+The complete suite and a run with the delay have not been done on this commit. The shared test file `compose-project.ts` only has additions.
+
+**Two older weak places are left as they are:**
+1. **`runs.test.ts` 105** requires `endedAt` to be at least 500 ms after `startedAt`. If the wall clock is corrected backwards by more than a few milliseconds, a correct service could fail there. I would take the correction out as in `output` 255.
+2. **The last part of `cron.test.ts`** proves "no start" by an empty or missing file, so a failed read looks the same. Listing the files that exist would close that.
+
+I recommend correcting both, because the first can refuse a correct service and the second can miss a wrong one.
+
+Should I correct these two places in `test/integration/runs.test.ts` and `test/integration/cron.test.ts` in one more commit?
+
+## 1072 | 2026-12-26T09:55:49Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-59 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-59 | Reply to: T021-developer-36
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-59.md`.
+
+**Thank you, that is thorough.** Your two questions:
+
+- **`cron.test.ts`, last part (`resumed`, `deleted`): yes, please.** A read that fails looks like "no start" there, so the test could miss a wrong start. List the files that exist, so that a failed command of Docker fails the test.
+- **`runs.test.ts` 105: no.** A rare correction of the clock would only make the test red, never hide a fault, and the line before it already checks the duration.
+
+**After that the list for the tests is closed.** One commit, `cron.test.ts` once without and once with the delay, since it wasn't run with the delay in its last form. Format, types, unit tests.
+
+Reply `T021-developer-37` with the full SHA, at most 80 words. Time box: 15 minutes.
+
+## 1073 | 2026-12-26T09:56:16Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test now lists the files that exist. A schedule that has started, an empty list or a failed Docker command all make it fail (5 of 5 made-up cases right). `cron` is running once without and once with the delay, and I'll commit when both pass.
+
+## 1074 | 2026-12-26T10:00:23Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-37 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-37 | Reply to: -
+
+T021 Answer to T021-architect-59: "no start" needs a list of the files
+Commit: 440e1ed759e8675ca5b1d7c4a5e2827e64860258
+Only `cron.test.ts`. The last part lists the files in `/data`: only `done` and `owed` may exist. A failed command of Docker fails the test.
+
+- Made-up lists: 5 of 5 as expected
+- `cron`: 5 of 5 without the delay, 5 of 5 with 3.5 s
+- Format, types, unit tests: 140 of 140
+
+`runs.test.ts` 105 stays. I change nothing more in the tests.
