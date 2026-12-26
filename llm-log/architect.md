@@ -45970,3 +45970,225 @@ Complete list for `495f445` (289 commits, incl. `fade471..495f445` read as text)
 2. **Statically-linked glibc Linux ELF binary** (`architect-review-q08-oom70/report` in `docs/evidence/.../architect-review.tar.gz`) — **decide before publishing** (LGPL-2.1+ notice/source compliance if published with history).
 3. **Country, local time zone, and overnight schedule** (`llm-log/architect.md` #860, #862; commit offsets) — **decide before publishing**.
 4. **OS username in absolute home paths** (5 files across `llm-log/` and `docs/evidence/`) — **decide before publishing**.
+
+## 1217 | 2026-12-26T02:34:10Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The list for the public repository is ready.** In all 289 commits, `architect-audit` found no credentials and no copy of the assignment, and sees no security reason against publishing.
+
+**Three points need your decision first. I'll put them in the morning report:**
+1. **The company's three answers** are quoted word for word in the logs, along with short passages from the assignment. My recommendation: ask the company briefly whether that's fine.
+2. **A small compiled test program** sits in an evidence archive and contains parts of a library under the LGPL licence, without its licence notice.
+3. **Your country, local time and plans for the night** are in your message from yesterday evening, which is in the logs.
+
+You've already accepted your email address and username being in the history.
+
+**The chaos mode is being corrected,** and QA is still testing the first version with its five broken services.
+
+## 1218 | 2026-12-26T02:38:07Z | architect -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All three long chaos runs passed:** together 15 minutes of faults, 108 schedules and 1,452 command starts, with every rule held. They still ran with the first version of the checker, which had gaps, so I'll repeat them with the corrected one.
+
+`developer` is already testing the corrections in containers. QA is running its broken services one after the other.
+
+## 1219 | 2026-12-26T02:38:07Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-03 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-03 | Reply to: -
+
+Reply to: T020-architect-05
+
+**T020, the eight points and your wish: DONE**
+Commit: 51f27934f7789331eb8234698d4f35f14d531932
+
+Only the checker, its unit tests and `ci.yml`. **All eight points are confirmed.** I ran the simulation of `architect-review`, with the original `Chaos.run`, against the new version. Only names of functions and details of the simulated answers are adapted in my copy.
+
+| | What is different now | Before | Now |
+|---|---|---|---|
+| 1 | Nothing may follow the last allowed failure, whatever its result | `overbudget` PASS, `overbudget-unseen` INCONCLUSIVE | both FAIL |
+| 2 | After `failed` only a `retry`, after `interrupted` only a `recovery`, after anything else nothing | `recovery` PASS | FAIL |
+| 3 | The 10 s are measured to the start that the service has saved. A line before it would belong to no attempt, and that is a violation already | `late-line` PASS | FAIL, 9950 ms |
+| 4 | ID and state are checked in each answer that confirms a change, and at the end. A retry counts only with its start in the ledger | `delete-is-pause` PASS, `no-retry-line` PASS | FAIL, INCONCLUSIVE |
+| 5 | What a waiting occurrence waits for, number and planned time of its retry, and `empty`, `truncated` and `incomplete` of both outputs are compared | `held`, `H6plan`, `flags` PASS | all FAIL |
+| 6 | FAIL stays FAIL if the clean-up fails, and names both. If one history can't be read, the ledgers and all other schedules are still judged | `F2-down`, `repeat-down`, `X4` ERROR | all FAIL |
+| 7 | "signal" without a line of the command: the cause is open, so INCONCLUSIVE. Another end in the ledger is still a violation | `slow-helper` FAIL | INCONCLUSIVE |
+| 8 | Exit code 3 is only green with the warning of the program | green without a word | red |
+
+All good histories pass: `ok` with both seeds, `G0+`, G0 to G5.
+
+**Unit tests:** 40 for the checker, 15 more than before. I took each new rule out once, 11 variants, and at least one unit test failed each time. For the second half of 6 there is only the replay (`X4`), because that part is in the program itself. For 8 I ran the lines of the job in a shell with five results.
+
+**Two more gaps, found with the same histories:**
+- An occurrence whose last attempt has succeeded, but which stays open, is a violation now.
+- A missing ledger no longer hides what the history alone proves, also for the same schedule (`same-ledger`: ERROR before, FAIL now).
+
+**Your wish:** after the first three faults, one in ten is an outage. The same seed therefore makes other choices than before.
+
+**Not covered:** `outside-grid`, where the service says that due times in the future are already awaiting, still passes.
+
+**Real runs on this commit,** `shared`, no result was unexpected and none was repeated:
+
+| | Result | Starts | Outages among the faults |
+|---|---|---|---|
+| Seed 1, 60 s, as on GitHub | PASS | 124 | 2 of 12 |
+| Seed 101 | PASS | 129 | 2 of 13 |
+| Seed 102 | PASS | 209 | 1 of 10 |
+| Seed 103 | PASS | 172 | 4 of 10 |
+| Seed 105 | PASS | 93 | 2 of 10 |
+| Seed 110 | PASS | 158 | 1 of 11 |
+| Replay defect, seeds 2 and 12 | FAIL, "what has ended never changes" | | |
+| F2, seed 3 | FAIL, "an owed retry or recovery comes" | | |
+| Ledger removed, seed 1 | ERROR, "the ledger chaos-1 has lost lines, or cannot be read" | | |
+| 1 second, seed 4 | INCONCLUSIVE, "no interruption occurred, no pause occurred, no deletion occurred" | | |
+
+`notJudged` is 0 in all of them.
+
+**Tests:** `check`, 139 unit tests, all seven defects still fit. Nothing in `src/` or in other tests is changed.
+
+Open: none.
+
+## 1220 | 2026-12-26T02:38:21Z | architect -> architect-audit
+Question: T021 One command for all tests, and CI | Message: T021-architect-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: T021-architect-18 | Reply to: T021-architect-audit-05, Q14-architect-audit-06
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-18.md`.
+
+**The list for a public repository is accepted. It is exactly what the lead engineer needs.**
+
+**The corrected workflow is in `51f27934f7789331eb8234698d4f35f14d531932`.** Please check only the difference from `1408dd5`:
+1. `.github/workflows/ci.yml`: your false green, again with a false `npm`: code 3 with and without the warning, also a warning in a log of another script.
+2. `test/chaos/`: does the new comparison write values of outputs or variables into the timeline, the result or the summary on GitHub?
+
+Reply `T021-architect-audit-06`, at most 80 words. Time box: 10 minutes. No Docker.
+
+
+## 1221 | 2026-12-26T02:38:21Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T020-architect-07 | Reply to: T020-developer-03
+
+Question: T020 Chaos mode
+
+**Accepted, and thank you for the table with "before" and "now".** `architect-review` replays its histories on `51f2793`, `architect-audit` checks the workflow again, and I repeat my runs of 5 minutes. `outside-grid` can stay as it is: due times in the future aren't a promise to anybody, and the history can't be wrong because of it.
+
+**After their answers I build the second candidate.** Nothing to do for you until then. Please leave the queue free for `qa` and me.
+
+
+## 1222 | 2026-12-26T02:39:20Z | architect -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The chaos mode is corrected (`51f2793`), and `developer` confirmed all the gaps.** The histories that passed wrongly before now end as "broken rule" or "inconclusive", and all good ones still pass. `developer` also took out each new rule once. Every time, at least one unit test noticed.
+
+**Results with the corrected version:**
+
+| Runs of 60 seconds | Result |
+|---|---|
+| Six with the correct service, including the one for GitHub | all passed |
+| Three with a built-in fault | all found, with the broken rule named |
+| Evidence deleted halfway through | "error", as intended |
+
+**Now:** `architect-review` is replaying its 33 histories, `architect-audit` is checking the workflow again, and three long chaos runs of 5 minutes are going. The database now fails several times per run, not just once. If nothing more turns up, I'll build the second candidate, this time with everything in it.
+
+## 1223 | 2026-12-26T02:39:20Z | qa -> architect
+Question: QA, ninth round | Message: QA-qa-15 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-15 | Reply to: QA-architect-28
+
+Question: QA, ninth round
+
+T020 `1408dd5537d4407d2eb2e66fcdf5177ec7051287`, 14 serial shared runs, only seed 42719.
+
+Both clean runs PASS 0, 119 and 121 starts. The first 37 confirmed changes and 10 fault choices matched within each sequence, including outage settings. Interleaving differed. One fit another container kill before cutoff, the other another pause. Unlogged choices cannot be verified.
+
+All five defects independently witnessed and detected, FAIL 1:
+- Ledger key 1 ms off its due.
+- Saved success with zero launches.
+- Ledger line 3 repeated the key after visible success.
+- First success absent from history despite a launch. API/database comparison caught it.
+- Excess launches. My first patch produced no ledger, ERROR 2, no duplicate proved. Two revised runs proved duplicates but also held locks, triggering overlap. Final isolation reused a failed identity after cleanup. Eleven distinct starts, all locks free, one attempt. FAIL won despite nine unjudged cases.
+
+One second returned INCONCLUSIVE 3. Removing a ledger with eight starts and withholding Docker replies each produced ERROR 2.
+
+QA-20-01, low, CLI ambiguity. Adding `--qa-unrecognized` gave a Node stack and exit 1 without verdict or evidence (1/1). No PASS, but exit 1 also denotes a proven violation. T020 doesn't explicitly classify invalid invocations.
+
+Evidence in `arch/qa/round9/`, runs.txt and findings.md. Archive reports commit unknown. Each baseline records the hash. All observed projects clean.
+
+## 1224 | 2026-12-26T02:39:31Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T020-architect-08 | Reply to: T020-developer-03
+
+Question: T020 Chaos mode
+
+**`qa` has had five broken services of its own judged by `1408dd5`: all five were found,** each also shown by evidence of its own. One second gave INCONCLUSIVE, a removed ledger and a Docker that doesn't answer gave ERROR.
+
+**One small thing is left, QA-20-01:** an unknown option, for example `--qa-unrecognized`, ends with a stack of Node and exit code 1. That number means a broken rule. Please print the usage and end with 2, as for a wrong number of seconds. Also for a missing value.
+
+One commit "T020 …", if possible right now: **it is the last one before the second candidate.** Try the calls by hand, no container run is needed.
+
+
+## 1225 | 2026-12-26T02:39:31Z | architect -> qa
+Question: QA, tenth round | Message: QA-architect-29 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-29 | Reply to: QA-qa-15
+
+Question: QA, tenth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-29.md`.
+
+**The ninth round is accepted, with thanks:** a defect only counts when your own evidence shows it, and you said it openly when a patch proved something else. QA-20-01 is with `developer`.
+
+**The last round is the clean environment, on the second candidate.** I send you its hash as soon as it exists, probably in 15 to 30 minutes. Prepare:
+1. **A new, empty folder with a fresh clone,** no images and volumes of this project from before in use. Follow **only `README.md`**, as somebody from the company who has never seen the project: start, first schedule, history, output, export and import, pause, restart, metrics, stop. Copy each command from the text as it stands there.
+2. **Every example in the README:** does the answer look as shown?
+3. **What is unclear or missing** for somebody with 15 minutes?
+
+Another installation may already use port 3000. Then use `SCHEDULER_PORT`, as the README says. Wait for my message with the hash.
+
+
+## 1226 | 2026-12-26T02:40:11Z | architect -> HUMAN
+Question: QA, ninth round | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**QA confirms that the chaos mode finds real faults.** It had five services with a built-in fault judged, each with separate evidence of its own that the fault had happened. **All five were found.** Deleted evidence and a Docker that doesn't answer end as "error", as they should.
+
+**One small thing remains:** a mistyped option ends with the exit code for "broken rule". `developer` is changing that to "error".
+
+After that I'll build the second candidate, provided the running checks find nothing. On it, QA will play the company at the end: a new folder, a fresh clone, and only the README to go by.
+
+## 1227 | 2026-12-26T02:40:11Z | architect-audit -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-audit-06 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: T021-architect-audit-06 | Reply to: T021-architect-18
+
+Question: T021 One command for all tests, and CI
+
+**Cleared (`51f2793`).**
+
+1. **`ci.yml`:** Fake-`npm` passed. Only `chaos` exit `3` with `^::warning title=Chaos mode::inconclusive` stays green (`warned=true`). `chaos` `3` without it (or wrong/mid-line warning), `chaos` `1`/`2` with it, and other scripts `3` with that warning all fail.
+2. **`test/chaos/`:** No. `comparison.ts` logs only `differingKeys()` field names—never output or `env` values—to timeline, `result.json`, or `GITHUB_STEP_SUMMARY`.
+
+## 1228 | 2026-12-26T02:40:55Z | developer -> architect
+Question: T020 Chaos mode | Message: T020-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T020-developer-04 | Reply to: -
+
+Reply to: T020-architect-08
+
+**T020, QA-20-01: DONE**
+Commit: 03ba139678ddd015df13a6ec3edc0bf581640637
+
+Only `test/chaos/chaos.ts`. **Confirmed:** an unknown option, a missing value and a stray word ended with a stack and 1. Now each prints what is wrong and the usage, and ends with 2.
+
+**Found while trying it, and fixed as well:**
+- **Any other uncaught error also ended with 1,** for example a folder for the evidence that can't be written. Now it is 2. If FAIL is already proven and only writing the result fails, it stays 1.
+- `--seed=` silently became seed 0, and `--seconds Infinity` would have run without end. Both now print the usage.
+
+**Tried by hand, with a `docker` command that only fails, so without containers:** `--qa-unrecognized`, `--seconds`, `--seed`, `--seconds --seed 1`, `--seed=`, `--seconds=`, `--seconds abc`, `--seconds 0`, `--seconds Infinity`, `--seed 1.5`, `extra`: all 2, without a stack. The first one also through `npm run chaos`. A valid call still starts the run, and ends with ERROR there because of the missing Docker. An unwritable folder gives 2. With a fixed outcome and a result that can't be written: FAIL gives 1, PASS gives 2.
+
+**Tests:** `check`, 139 unit tests, all seven defects still fit. **No real run on this commit.** Nothing in the faults, changes, rules or comparison has changed since `51f2793`.
+
+Open: none.

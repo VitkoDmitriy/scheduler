@@ -19,7 +19,7 @@
 
 **Chaos mode** is a program of its own, `npm run chaos`. It starts the service with the Compose file of the product and disturbs it only through HTTP and Docker. The service contains nothing for it.
 
-- It kills the service, makes commands fail, hang and leave processes behind, stops the database once, and creates, pauses, resumes and deletes schedules.
+- It kills the service, makes commands fail, hang and leave processes behind, stops the database, and creates, pauses, resumes and deletes schedules.
 - Seed, settings and a timeline of all events are always kept. The seed repeats the choices, not the exact timing.
 - At the end everything the API shows is compared with the database, by schedule, due time and attempt number, never by due time alone. **Agreement of the two proves nothing about the commands.** That comes from the file which only the commands write.
 
@@ -49,4 +49,4 @@ The team's analysis:
 
 ## How it will be checked
 
-Each fixed test has to fail once with its defect built in. For the chaos mode, two defective services have to give FAIL, a missing evidence file ERROR, and a run without a required event INCONCLUSIVE.
+Each fixed test has to fail once with its defect built in. For the chaos mode, two defective services have to give FAIL, a missing evidence file ERROR, and a run without a required event INCONCLUSIVE. **All of that has been shown:** [results of the chaos mode](../evidence/q13-failure-checks/chaos.md).

@@ -23,7 +23,7 @@
 | [q08-shutdown](q08-shutdown/README.md) | Q08-2: what did the service do before this decision? |
 | [q09-cron](q09-cron/README.md) | Q09: which cron library, and what happens when the clocks change |
 | [q10-output](q10-output/README.md) | Q10: is the last line of an error message still missing when a command has ended? |
-| [q13-failure-checks](q13-failure-checks/README.md) | Q13: failure checks, on paper |
+| [q13-failure-checks](q13-failure-checks/README.md) | Q13: failure checks on paper, the runs on GitHub, and [the chaos mode with the faults found](q13-failure-checks/chaos.md) |
 | [q15-finding-work](q15-finding-work/README.md) | Q15: what does it cost to look for due work every 200 ms? |
 
 Most of the files belong to one question: how healthy schedules survive a crash loop (`q08-crash-loop`). All measured runs are kept there, also the failed ones.

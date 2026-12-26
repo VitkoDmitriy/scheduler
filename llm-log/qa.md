@@ -1827,3 +1827,104 @@ Question: - | Message: - | Model: GPT-6
 
 Both clean runs passed. The first 37 confirmed changes and 10 fault choices matched in their respective sequences, including the outage settings. Their interleaving differed. Before the cutoff, one run fit in another container kill and the other fit in another pause.
 
+## 215 | Sat Dec 26 02:27:40 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The one-second run returned INCONCLUSIVE (3), and the unresponsive Docker endpoint produced ERROR (2). An unknown option produced a Node stack trace and exit 1 with no verdict. I’ll flag that distinction because exit 1 also denotes a proven violation.
+
+## 216 | Sat Dec 26 02:29:21 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The wrong-key variant returned FAIL (1). The ledger shows the key was 1 ms ahead of the original due time. The next variant has already reported successes where the patch substituted an empty command. I’ll compare its final history and ledger before counting a detection.
+
+## 217 | Sat Dec 26 02:30:26 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The checker caught a saved success with zero starts. In the duplicate case, my hook ran but I haven’t seen any command markers yet. I’ll check the final ledger and, if necessary, correct the injection before assessing duplicate detection.
+
+## 218 | Sat Dec 26 02:31:37 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The checker caught a replay after visible success. The first duplicate injection returned ERROR because it produced no ledger at all. I’ve revised that patch to preserve the launcher’s arguments and will run it under the same seed. The first attempt stays in the report.
+
+## 219 | Sat Dec 26 02:32:58 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The history-gap variant returned FAIL for a mismatch between the API and stored rows. I independently found the missing due time in the command file and confirmed that it was absent from repeated history responses. The revised duplicate case is queued.
+
+## 220 | Sat Dec 26 02:35:12 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Removing the backed-up ledger produced ERROR (2). The revised duplicate case produced two starts for one attempt, but another process still held the lock, so the checker reported overlap. I’m isolating the one-to-one rule with a command that exits normally with code 3.
+
+## 221 | Sat Dec 26 02:36:19 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The exit-3 command also left a lock, and the checker caught the overlap again. I’m testing one more variation under the same seed. It reuses an already failed occurrence’s identity after cleanup, so the lock can be free for both starts.
+
+## 222 | Sat Dec 26 02:38:12 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The isolated duplicate case returned FAIL for the intended rule. I counted 11 starts under one identity, all with free locks, against one saved attempt. The checker reported that mismatch despite nine unjudged cases. All 12 Docker projects observed during the runs are clean.
+
+## 223 | Sat Dec 26 02:38:56 UTC 2026 | qa -> architect
+Question: QA, ninth round | Message: QA-qa-15 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-15 | Reply to: QA-architect-28
+
+Question: QA, ninth round
+
+T020 `1408dd5537d4407d2eb2e66fcdf5177ec7051287`, 14 serial shared runs, only seed 42719.
+
+Both clean runs PASS 0, 119 and 121 starts. The first 37 confirmed changes and 10 fault choices matched within each sequence, including outage settings. Interleaving differed. One fit another container kill before cutoff, the other another pause. Unlogged choices cannot be verified.
+
+All five defects independently witnessed and detected, FAIL 1:
+- Ledger key 1 ms off its due.
+- Saved success with zero launches.
+- Ledger line 3 repeated the key after visible success.
+- First success absent from history despite a launch. API/database comparison caught it.
+- Excess launches. My first patch produced no ledger, ERROR 2, no duplicate proved. Two revised runs proved duplicates but also held locks, triggering overlap. Final isolation reused a failed identity after cleanup. Eleven distinct starts, all locks free, one attempt. FAIL won despite nine unjudged cases.
+
+One second returned INCONCLUSIVE 3. Removing a ledger with eight starts and withholding Docker replies each produced ERROR 2.
+
+QA-20-01, low, CLI ambiguity. Adding `--qa-unrecognized` gave a Node stack and exit 1 without verdict or evidence (1/1). No PASS, but exit 1 also denotes a proven violation. T020 doesn't explicitly classify invalid invocations.
+
+Evidence in `arch/qa/round9/`, runs.txt and findings.md. Archive reports commit unknown. Each baseline records the hash. All observed projects clean.
+
+## 224 | Sat Dec 26 02:39:02 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged [QA-qa-15](llm-log/qa.md#L1873). Across 14 runs on `1408dd5`, chaos detected all five independently witnessed defects. Both clean runs passed. Seed 42719 repeated the observed choices within each sequence, with different interleaving and cutoff points.
+
+**QA-20-01** flags an unknown option returning exit 1 with a stack trace and no verdict. The first duplicate injection produced no ledger. A later isolated run proved 11 starts for one attempt with free locks.
+
+All observed Docker projects were clean. I’ll wait for the next assignment.
+
+## 225 | Sat Dec 26 02:39:40 UTC 2026 | architect -> qa
+Question: QA, tenth round | Message: QA-architect-29 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-29 | Reply to: QA-qa-15
+
+Question: QA, tenth round
+
+First append this message to your log. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-29.md`.
+
+**The ninth round is accepted, with thanks:** a defect only counts when your own evidence shows it, and you said it openly when a patch proved something else. QA-20-01 is with `developer`.
+
+**The last round is the clean environment, on the second candidate.** I send you its hash as soon as it exists, probably in 15 to 30 minutes. Prepare:
+1. **A new, empty folder with a fresh clone,** no images and volumes of this project from before in use. Follow **only `README.md`**, as somebody from the company who has never seen the project: start, first schedule, history, output, export and import, pause, restart, metrics, stop. Copy each command from the text as it stands there.
+2. **Every example in the README:** does the answer look as shown?
+3. **What is unclear or missing** for somebody with 15 minutes?
+
+Another installation may already use port 3000. Then use `SCHEDULER_PORT`, as the README says. Wait for my message with the hash.
+
+## 226 | Sat Dec 26 02:39:45 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment and prepare an empty QA workspace. I’ll wait for the hash before cloning or running anything, then use only that candidate’s README for the walkthrough.
+
+## 227 | Sat Dec 26 02:40:06 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Logged QA-architect-29 and verified that the new clone directory is empty. The walkthrough checklist and evidence sheets are ready outside it. No clone, build or test has started. I’ll wait for the second candidate’s hash.
+

@@ -2,7 +2,7 @@
 
 A scheduling service: callers register commands over HTTP, the service runs them when they are due and keeps a record of every run. This document is for the engineer who picks it up next. It gives the whole picture on a few pages. Each decision has its own file with the options, the reasons, the evidence and all details. **If this page and a decision file differ, the decision file counts.**
 
-**Status:** Q01 to Q13 and Q15 are decided. The service exists except for the parts that the [tickets](docs/tasks/README.md) still show as open. Open: Q14, the final review. The [decision index](llm-log/commits.md) links every decision to its discussion and commit. Words with a fixed meaning are in the [glossary](GLOSSARY.md).
+**Status:** Q01 to Q13 and Q15 are decided. The service is complete, what it lacks is under [Known limits](#known-limits). Open: Q14, the final review. The [decision index](llm-log/commits.md) links every decision to its discussion and commit. Words with a fixed meaning are in the [glossary](GLOSSARY.md).
 
 "The brief" is the company's take-home brief, version 6. The company also answered three questions in writing, cited here as clarifications 1-3: agent time doesn't count as working time, an existing engine is allowed if this document gives the reasons, and killing and restarting the application process is enough.
 
@@ -106,7 +106,7 @@ Definitions only, without history. An import is all or nothing, and creates new,
 
 ### Failure checks (Q13)
 
-**Fixed tests carry the guarantee, chance only adds to them.** The kill test judges by a file that only the commands write, so a wrong history can't hide a broken promise. It does rely on the key that the service gives each command. Each fixed test has failed once with its defect built in, or has to. The chaos mode is a separate program outside the service. [Details](docs/decisions/q13-failure-checks.md), [mandatory checks](docs/tasks/mandatory-checks.md)
+**Fixed tests carry the guarantee, chance only adds to them.** The kill test judges by a file that only the commands write, so a wrong history can't hide a broken promise. It does rely on the key that the service gives each command. Each fixed test has failed once with its defect built in. The chaos mode is a separate program outside the service. It has found no fault so far, [reading the code and fixed tests have](docs/evidence/q13-failure-checks/chaos.md#faults-found-in-the-service). [Details](docs/decisions/q13-failure-checks.md), [mandatory checks](docs/tasks/mandatory-checks.md)
 
 ### Finding due work (Q15)
 
