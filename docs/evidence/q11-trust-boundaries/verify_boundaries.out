@@ -1,0 +1,42 @@
+=== Starting isolated 778e001 Compose stack ===
+Service healthy on 127.0.0.1:39147
+Created baseline schedule: 4ab4f47a-f211-4037-89c1-dfc143c7e0da (status=201)
+
+=== PART (b): Host header validation (DNS rebinding server-side check) ===
+  [GET /healthz with foreign Host] -> HTTP 200, ACAO=none, body={"status":"ok"}
+  [GET /export with foreign Host] -> HTTP 200, ACAO=none, body={"version":1,"schedules":[{"name":"baseline-synthetic","command":"echo baseline-ok","intervalSeconds":3600,"timezone":"U
+  [POST /schedules with foreign Host + JSON] -> HTTP 201, ACAO=none, body={"id":"0e5d5dba-fcba-4821-9c25-c603ff5fa1b5","name":"via-foreign-host","command":"echo host-check","cron":null,"interval
+
+=== PART (b): CORS preflight & simple-request checks (all state-changing routes) ===
+  [OPTIONS /schedules (preflight)] -> HTTP 404, ACAO=none, body={"error":{"code":"not_found","message":"OPTIONS /schedules does not exist"}}
+  [POST /schedules text/plain (simple)] -> HTTP 400, ACAO=none, body={"error":{"code":"invalid_request","message":"request: must be a JSON object"}}
+  [POST /schedules form-urlencoded (simple)] -> HTTP 415, ACAO=none, body={"error":{"code":"invalid_request","message":"Unsupported Media Type"}}
+  [POST /schedules multipart/form-data (simple)] -> HTTP 415, ACAO=none, body={"error":{"code":"invalid_request","message":"Unsupported Media Type"}}
+  [POST /schedules no Content-Type] -> HTTP 415, ACAO=none, body={"error":{"code":"invalid_request","message":"Unsupported Media Type"}}
+  [POST /import text/plain (simple)] -> HTTP 400, ACAO=none, body={"error":{"code":"invalid_request","message":"request: must be a JSON object"}}
+  [POST /import form-urlencoded (simple)] -> HTTP 415, ACAO=none, body={"error":{"code":"invalid_request","message":"Unsupported Media Type"}}
+  [POST /import multipart/form-data (simple)] -> HTTP 415, ACAO=none, body={"error":{"code":"invalid_request","message":"Unsupported Media Type"}}
+  [POST /import no Content-Type] -> HTTP 415, ACAO=none, body={"error":{"code":"invalid_request","message":"Unsupported Media Type"}}
+  [POST /schedules/<known-id>/pause no Content-Type (simple)] -> HTTP 200, ACAO=none, body={"id":"4ab4f47a-f211-4037-89c1-dfc143c7e0da","name":"baseline-synthetic","command":"echo baseline-ok
+  [POST /schedules/<known-id>/resume text/plain (simple)] -> HTTP 200, ACAO=none, body={"id":"4ab4f47a-f211-4037-89c1-dfc143c7e0da","name":"baseline-synthetic","command":"echo baseline-ok
+  [POST /schedules/<known-id>/pause form-urlencoded (simple)] -> HTTP 415, ACAO=none, body={"error":{"code":"invalid_request","message":"Unsupported Media Type"}}
+  [POST /schedules/<known-id>/pause multipart/form-data (simple)] -> HTTP 415, ACAO=none, body={"error":{"code":"invalid_request","message":"Unsupported Media Type"}}
+  [POST /schedules/<random-id>/pause text/plain (unknown ID)] -> HTTP 404, ACAO=none, body={"error":{"code":"not_found","message":"There is no schedule 00000000-0000-4000-8000-000000000001"}}
+  [OPTIONS /schedules/<known-id> DELETE (preflight)] -> HTTP 404, ACAO=none, body={"error":{"code":"not_found","message":"OPTIONS /schedules/4ab4f47a-f211-4037-89c1-dfc143c7e0da does
+
+=== PART (a): Scheduled command accessing PostgreSQL with built-in Node + /app/node_modules/pg ===
+Created probe schedule: 3eabd0bd-14a2-49c2-9a2d-a3b179fe55bf
+Probe /data/probe-result.json:
+  {"uid":30002,"gid":20000,"procEnvReadable":false,"role":{"current_user":"scheduler","rolsuper":true},"schedCount":3,"sawEnvSecret":true,"occBefore":1,"attBefore":3,"canDeleteAttemptsRows":3,"canUpdateOccurrencesRows":1,"insertedFakeSkippedFor":"4ab4f47a-f211-4037-89c1-dfc143c7e0da","ownershipBefore":"5","ownershipAfter":"6"}
+Baseline history after probe (check for forged skipped range dueTimes=42):
+  {"awaiting":null,"entries":[{"type":"skipped","firstDueAt":"2026-12-26T17:22:05.611Z","lastDueAt":"2026-12-26T17:22:05.611Z","dueTimes":42,"decidedAt":"2026-12-26T17:22:05.611Z","rule":{"reason":"deleted","detail":"the schedule was deleted before they were accepted"},"circumstances":{"previousOccurrence":null}},{"type":"skipped","firstDueAt":"2026-12-26T17:22:05.151Z","lastDueAt":"2026-12-26T17:22:05.151Z","dueTimes":42,"decidedAt":"2026-12-26T17:22:05.151Z","rule":{"reason":"deleted","detail":"the schedule was deleted before they were accepted"},"circumstances":{"previousOccurrence":null}},{"type":"skipped","firstDueAt":"2026-12-26T17:22:04.699Z","lastDueAt":"2026-12-26T17:22:04.699Z","dueTimes":42,"decidedAt":"2026-12-26T17:22:04.699Z","rule":{"reason":"deleted","detail":"the schedule was deleted before they were accepted"},"circumstances":{"previousOccurrence":null}}],"nextCursor":null}
+Scheduler logs excerpt (checking for ownership takeover exit):
+  scheduler-1  | {"level":60,"time":1798305724705,"pid":7,"hostname":"17eab0edff0a","msg":"another scheduler service has taken over this database while the connection was lost"}
+  scheduler-1  | {"level":40,"time":1798305725103,"pid":7,"hostname":"17eab0edff0a","interrupted":1,"decidedAt":"2026-12-26T17:22:05.100Z","msg":"an earlier process was interrupted"}
+  scheduler-1  | {"level":60,"time":1798305725157,"pid":7,"hostname":"17eab0edff0a","msg":"another scheduler service has taken over this database while the connection was lost"}
+  scheduler-1  | {"level":40,"time":1798305725568,"pid":7,"hostname":"17eab0edff0a","interrupted":1,"decidedAt":"2026-12-26T17:22:05.565Z","msg":"an earlier process was interrupted"}
+  scheduler-1  | {"level":60,"time":1798305725616,"pid":7,"hostname":"17eab0edff0a","msg":"another scheduler service has taken over this database while the connection was lost"}
+  scheduler-1  | {"level":40,"time":1798305726255,"pid":7,"hostname":"17eab0edff0a","interrupted":1,"decidedAt":"2026-12-26T17:22:06.252Z","msg":"an earlier process was interrupted"}
+
+=== Cleaning up isolated Compose stack ===
+Cleanup complete.

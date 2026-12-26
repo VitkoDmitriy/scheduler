@@ -1,0 +1,61 @@
+778e001853f17e812815748a5fd660fe05859361 review-q14-d32b0632e902
+node:24-bookworm-slim sha256:dae47219c5f0b6e73547db1bb45414cb7bf012464e28073cf81fbbe2261ad115
+postgres:17-alpine sha256:3ad001d39dd71a345308556d144cc818fd2c208cc734de66563d3853069616a2
+Loopback HTTP port 57628
+Offline build v24.19.0 11.17.0
+ Network review-q14-d32b0632e902_default Creating 
+ Network review-q14-d32b0632e902_default Created 
+ Volume review-q14-d32b0632e902_data Creating 
+ Volume review-q14-d32b0632e902_data Created 
+ Volume review-q14-d32b0632e902_database Creating 
+ Volume review-q14-d32b0632e902_database Created 
+ Container review-q14-d32b0632e902-db-1 Creating 
+ Container review-q14-d32b0632e902-db-1 Created 
+ Container review-q14-d32b0632e902-scheduler-1 Creating 
+ Container review-q14-d32b0632e902-scheduler-1 Created 
+ Container review-q14-d32b0632e902-db-1 Starting 
+ Container review-q14-d32b0632e902-db-1 Started 
+ Container review-q14-d32b0632e902-scheduler-1 Starting 
+ Container review-q14-d32b0632e902-scheduler-1 Started 
+Healthy. Fresh installation, no schedules: True
+Scheduled check succeeded
+Scheduled command, test login from exported compose.yaml: {"databaseUrlInherited": false, "gid": 20000, "info": {"readonly": "on", "superuser": "on"}, "node": "v24.24.0", "pg": "8.23.1", "privileges": [{"delete": true, "insert": true, "read": true, "relation": "attempts", "update": true}, {"delete": true, "insert": true, "read": true, "relation": "occurrences", "update": true}, {"delete": true, "insert": true, "read": true, "relation": "outputs", "update": true}, {"delete": true, "insert": true, "read": true, "relation": "ownership", "update": true}, {"delete": true, "insert": true, "read": true, "relation": "request_keys", "update": true}, {"delete": true, "insert": true, "read": true, "relation": "schedules", "update": true}, {"delete": true, "insert": true, "read": true, "relation": "service_lives", "update": true}, {"delete": true, "insert": true, "read": true, "relation": "skipped_ranges", "update": true}], "uid": 30000}
+alias GET /healthz 200 allow-origin absent state -
+alias GET /schedules 200 allow-origin absent state -
+alias JSON inert POST /schedules 201 allow-origin absent state active
+cross origin GET /schedules 200 allow-origin absent state -
+preflight OPTIONS /schedules 404 allow-origin absent state -
+empty POST /schedules 400 allow-origin absent state -
+text/plain POST /schedules 400 allow-origin absent state -
+application/x-www-form-urlencoded POST /schedules 415 allow-origin absent state -
+multipart/form-data; boundary=example POST /schedules 415 allow-origin absent state -
+preflight OPTIONS /import 404 allow-origin absent state -
+empty POST /import 400 allow-origin absent state -
+text/plain POST /import 400 allow-origin absent state -
+application/x-www-form-urlencoded POST /import 415 allow-origin absent state -
+multipart/form-data; boundary=example POST /import 415 allow-origin absent state -
+empty POST /schedules/{fixture}/pause 200 allow-origin absent state paused
+confirmed by local GET: paused
+empty POST /schedules/{fixture}/resume 200 allow-origin absent state active
+confirmed by local GET: active
+text/plain POST /schedules/{fixture}/pause 200 allow-origin absent state paused
+confirmed by local GET: paused
+text/plain POST /schedules/{fixture}/resume 200 allow-origin absent state active
+confirmed by local GET: active
+preflight OPTIONS /schedules/{fixture} 404 allow-origin absent state -
+Schedules at end: 3
+ Container review-q14-d32b0632e902-scheduler-1 Stopping 
+ Container review-q14-d32b0632e902-scheduler-1 Stopped 
+ Container review-q14-d32b0632e902-scheduler-1 Removing 
+ Container review-q14-d32b0632e902-scheduler-1 Removed 
+ Container review-q14-d32b0632e902-db-1 Stopping 
+ Container review-q14-d32b0632e902-db-1 Stopped 
+ Container review-q14-d32b0632e902-db-1 Removing 
+ Container review-q14-d32b0632e902-db-1 Removed 
+ Network review-q14-d32b0632e902_default Removing 
+ Volume review-q14-d32b0632e902_database Removing 
+ Volume review-q14-d32b0632e902_data Removing 
+ Volume review-q14-d32b0632e902_database Removed 
+ Volume review-q14-d32b0632e902_data Removed 
+ Network review-q14-d32b0632e902_default Removed 
+Project, containers, network and volumes removed

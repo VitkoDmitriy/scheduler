@@ -49,9 +49,11 @@
 | Only check `Host` | Rejected by the lead engineer. A page that knows the ID of a schedule could still pause or resume it |
 | **Check `Host` and `Origin`** (chosen) | About one small file, no setting |
 
-**What it isn't:** authentication. A program on the machine can send any `Host` it likes, and still run commands. **What it costs:** a client that uses another name, for example through a reverse proxy with its own domain, is refused.
+**What it isn't:** authentication. A program on the machine can send any `Host` it likes, and still run commands. **What it costs:** a client that uses another name, for example through a reverse proxy with its own domain, is refused. So is the name of a container instead of that of the service.
 
-**What was checked:** `architect-review` and `architect-audit` confirmed separately at the service that a foreign `Host` could create a schedule and read the export (`llm-log/architect.md`, entries 1625 and 1626). Whether a browser lets such an attack through depends on its own protections. Nobody tried that.
+**What remains:** `scheduler` and `host.docker.internal` are names that the DNS of a hostile network could answer. A public website alone can't do that. A cross-site `GET` without `Origin` is still answered. It changes nothing, and the browser doesn't show the answer to the website.
+
+**What was checked:** `architect-review` and `architect-audit` confirmed separately at the service that a foreign `Host` could create a schedule and read the export (`llm-log/architect.md`, entries 1625 and 1626). Whether a browser lets such an attack through depends on its own protections. Nobody tried that. `reviewer-correctness` reviewed the change with about 60 raw requests and found no bypass (entry 1632). [Record](../evidence/q11-trust-boundaries/README.md).
 
 ### Commands and the database
 
