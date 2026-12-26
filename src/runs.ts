@@ -227,6 +227,11 @@ export class RunStore {
     });
   }
 
+  /** One page of them. Only at the start, page after page, before the interruptions are recorded. */
+  renewNextDueTimes(after: string | null): Promise<string | null> {
+    return this.#database.transaction((queries) => renewNextDueTimes(queries, after));
+  }
+
   /**
    * Attempts without a result of an earlier process were interrupted. Only right after the start,
    * before anything is launched or answered. Their occurrences get new attempts like all owed work.
@@ -236,7 +241,6 @@ export class RunStore {
       // A transaction that the earlier process left behind holds the lock of its schedule. Once all
       // locks are ours, whatever it saved is visible, and nothing of it can follow any more.
       await queries.query('select from schedules order by id for update');
-      await renewNextDueTimes(queries);
       const interrupted = await recordInterrupted(queries);
       const now = new Date();
       const dropped = await queries.query<{ scheduleId: string; dueAt: Date }>(

@@ -62,7 +62,10 @@ export async function recordInterrupted(queries: Queries): Promise<Interrupted> 
       diedAt: last?.seenAt ?? now,
       now,
     });
-    for (const [{ id }, trouble] of judged) await saveTrouble(queries, id, trouble);
+    await saveTroubles(
+      queries,
+      Array.from(judged, ([{ id }, trouble]) => ({ id, trouble })),
+    );
   }
   // No trouble reaches back to them any more.
   await queries.query(
@@ -89,7 +92,7 @@ export async function noteAcceptance(
     now: now.getTime(),
     couldStartAt: Math.max(dueAt.getTime(), success?.endedAt.getTime() ?? 0),
   });
-  await saveTrouble(queries, id, changed);
+  await saveTroubles(queries, [{ id, trouble: changed }]);
 }
 
 /** In the transaction that saves a success. */
@@ -108,7 +111,7 @@ export async function noteSuccess(
     endedAt: endedAt.getTime(),
     isFirstAttempt: attempts.length === 1,
   });
-  await saveTrouble(queries, id, changed);
+  await saveTroubles(queries, [{ id, trouble: changed }]);
 }
 
 /** In the transaction that resumes a schedule. */
@@ -117,7 +120,7 @@ export async function noteResume(
   { id, trouble }: Troubled,
   now: Date,
 ): Promise<void> {
-  await saveTrouble(queries, id, afterResume(trouble, now.getTime()));
+  await saveTroubles(queries, [{ id, trouble: afterResume(trouble, now.getTime()) }]);
 }
 
 /** Renewed again and again, so that the next start knows until when the service was there. */
@@ -165,21 +168,33 @@ async function readHeldUntil(queries: Queries, except: string[]): Promise<number
   return held.map(({ heldUntil }) => heldUntil);
 }
 
-async function saveTrouble(queries: Queries, id: string, trouble: Trouble): Promise<void> {
-  const time = (moment: number | null) => (moment === null ? null : new Date(moment));
+/**
+ * One statement for all of them, because a statement for each took too long for one transaction. No
+ * schedule may be in it twice: it has at most one attempt without a result.
+ */
+async function saveTroubles(queries: Queries, troubled: readonly Troubled[]): Promise<void> {
+  const list = <T>(choose: (trouble: Trouble) => T) => troubled.map((one) => choose(one.trouble));
+  const times = (choose: (trouble: Trouble) => number | null) =>
+    list(choose).map((moment) => (moment === null ? null : new Date(moment)));
   await queries.query(
-    `update schedules set strikes = $2, interruptions = $3, trouble_since = $4,
-       last_interrupted_at = $5, last_run_ms = $6, start_deadline = $7, held_until = $8
-     where id = $1`,
+    `update schedules set strikes = changed.strikes, interruptions = changed.interruptions,
+       trouble_since = changed.since, last_interrupted_at = changed.last_interrupted_at,
+       last_run_ms = changed.last_run_ms, start_deadline = changed.deadline,
+       held_until = changed.held_until
+     from unnest($1::uuid[], $2::integer[], $3::integer[], $4::timestamptz[], $5::timestamptz[],
+         $6::bigint[], $7::timestamptz[], $8::timestamptz[])
+       as changed (id, strikes, interruptions, since, last_interrupted_at, last_run_ms, deadline,
+         held_until)
+     where schedules.id = changed.id`,
     [
-      id,
-      trouble.strikes,
-      trouble.interruptions,
-      time(trouble.since),
-      time(trouble.lastInterruptedAt),
-      trouble.lastRunMs,
-      time(trouble.deadline),
-      time(trouble.heldUntil),
+      troubled.map(({ id }) => id),
+      list(({ strikes }) => strikes),
+      list(({ interruptions }) => interruptions),
+      times(({ since }) => since),
+      times(({ lastInterruptedAt }) => lastInterruptedAt),
+      list(({ lastRunMs }) => lastRunMs),
+      times(({ deadline }) => deadline),
+      times(({ heldUntil }) => heldUntil),
     ],
   );
 }

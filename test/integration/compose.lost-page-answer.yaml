@@ -1,0 +1,6 @@
+# Lets the proxy of compose.lost-answer-proxy.yaml lose the answer to the first COMMIT that renews due
+# times, instead of the one that saves a start. Only for the tests.
+services:
+  proxy:
+    environment:
+      CHANGE: update schedules set next_due_at = changed.due_at
