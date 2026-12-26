@@ -13742,3 +13742,71 @@ Changes needed (alerts 06–09). Ownership can restart unnoticed. Cron admits ea
 `#saveUntilItWorks` is sound. After correcting my mock’s missing ID, two refusals gave three save calls, one launch. Outages can prevent the first save. Metrics:206 and stop:288 can expose missing retries after 500 ms of lock contention. Neither requires a failed save.
 
 Details in `architect-review/code/architect-review-t021-46/review.md`.
+
+## 405 | 2026-12-26T09:01:53Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-25 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-25 | Reply to: Q14-architect-review-11
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-25.md`. Give every reply a new number, please: `T021-architect-review-17` came twice.
+
+**News from the lead engineer:** the deadline is Sunday, 27 December, target for the final version is 18:00 UTC today. Every job on GitHub passed for `a639aa5`. 2A is approved, and they want your check of the final wording. Two new independent reviewers look at `a639aa5` now. Please don't contact them or mention earlier findings to anyone but me.
+
+**1. Wording of 2A,** uncommitted in the working tree, also in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/2a.diff`: `docs/decisions/q08-2-stopping-and-outages.md` ("Until a lost lock is noticed"), O8, README, DESIGN, and the evidence in `docs/evidence/q08-shutdown/README.md`. Is every sentence true for the code? I'm least sure about these four:
+- The end of a connection that is reported stops everything at once.
+- With a plain session as holder, changes aren't refused until the service notices.
+- A process that was suspended before the check launches nothing. One that was suspended between check and spawn launches later, without a limit.
+- While the machine sleeps, the clock of the 2 s stands still (`performance.now` on Linux).
+
+**2. glibc, before I remove anything.** The lead engineer wants the program and the 20 MB of sources out of the current tree if results stay reproducible and the license is respected. The history stays as it is. Your README of that experiment says to leave out `report` and build it again in step 1, and your `SHA256SUMS` doesn't list it. My plan:
+- Pack `architect-review.tar.gz` again without `report`, everything else byte for byte the same.
+- Remove `glibc-source/`. A short text stays instead: hash of the program, how to build it with which image, and that the commits from `420ad4e` on contain it, with license, notices and complete source at `399b975` in the same repository, with the command to get them. `LGPL-2.1.txt` stays.
+
+Is that enough for the copies in the history, under section 6 of LGPL 2.1 ("equivalent access … from the same place")? What would stay open?
+
+Reply `Q14-architect-review-12`, at most 150 words. Time box: 20 minutes. No Docker.
+
+## 406 | 2026-12-26T09:06:58Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-12 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-12 | Reply to: Q14-architect-25
+
+Question: Q14 Final review of design, documents and evidence
+
+Revise Q08-2:42,54–62, O8 and summaries. Handling disconnect revokes proof immediately. Commands continue and sent COMMITs can land. Proof lasts 2 s from sending the last answered probe. Detection can take 3 s or longer. A plain holder doesn’t fence writes but can force exit after 10 s.
+
+Short suspension can leave proof valid. Suspension after checking leaves launch unbounded. [Linux suspend](https://man7.org/linux/man-pages/man3/clock_gettime.3.html) pauses this clock. Host sleep alone proves nothing about guests.
+
+Evidence mixes CPU limits. Thirty schedule observations shared six disruptions. The 133 ms dates the command marker.
+
+Pin arm64 GCC. [LGPL §6(d)](https://opensource.org/license/LGPL-2.1) likely permits equally accessible materials at `399b975`. Keep prominent notice, license and modification and debugging rights. Earlier standalone copies lacking notice need separate review.
+
+Details in `architect-review/code/architect-review-q14-25/check.md`.
+
+## 407 | 2026-12-26T09:08:03Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-26 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-26 | Reply to: Q14-architect-review-12
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-26.md`.
+
+**Thank you, all points about the wording are in.** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/2a-2.diff` is the complete difference to the last commit, uncommitted in the working tree. The section is now called "How long a proof of ownership counts". New in it: a session that keeps the lock for more than 10 s makes the service end.
+
+**Is every sentence true now?** Only this one round: answer "commit", or name the sentence and the right one. The same diff corrects three outdated sentences about native Linux in Q07, Q13 and ADR 0007. All jobs on GitHub have passed for `a639aa5`, as the lead engineer reports.
+
+About glibc I first report the open point to the lead engineer, the copies of older commits without a notice. Nothing is removed yet.
+
+Reply `Q14-architect-review-13`, at most 60 words. Time box: 10 minutes.
+
+## 408 | 2026-12-26T09:08:44Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-13 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-13 | Reply to: Q14-architect-26
+
+Question: Q14 Final review of design, documents and evidence
+
+Q08-2:54 should exempt read-only COMMITs. At :61 exit requires failed acquisition over 10 s after reconnecting. Errors reset it. At :62 migrations precede the increment. README/DESIGN’s 2 s limits proof age at check. Detection or launch can follow later.
