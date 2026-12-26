@@ -11398,3 +11398,109 @@ Commit: 67c4f982d34809da191344034836f7bcb37292f9
 
 The complete suite has not run on this commit.
 Open: none
+
+## 967 | 2026-12-26T05:06:15Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All seven places are corrected in one commit: `67c4f982d34809da191344034836f7bcb37292f9`** (report T021-developer-22). The branch is ready for your candidate. Only tests have changed; the service is untouched.
+
+| Place | Now |
+|---|---|
+| `delete.test.ts:111, 177` | wait for the saved end (`hasEnded`) |
+| `metrics.test.ts:68` | no attempt may be in a state in between; a retry held by the pause is allowed |
+| `runs.test.ts:109` | waits for `running`, with exactly one attempt and the same 30 s |
+| **new:** `pause.test.ts:366` | waits for the saved end instead of a fixed 600 ms; the interval is 3 s instead of 1 s |
+| **new:** `places.test.ts:116` | waits until every saved attempt has noted its start |
+| **new:** `metrics.test.ts:298` | waits for 50 new results instead of a fixed 3 s |
+
+**How I searched:** I read all the waits, and ran the complete integration suite twice with the old tests.
+- **Results saved 1 s late:** 5 of 160 failed.
+- **Commands launched 1 s late:** 13 of 160 failed.
+- **What the failures are:** places from the table, one consequence of `places:116`, and tests that measure punctuality and so have to notice the delay.
+
+**The corrected tests**
+- **Unchanged service:** the five files pass, 41 of 41.
+- **Longer moments:** every corrected place passes where its old version failed.
+- **`metrics:68`:** this needed a save 3 s late. The old test then counted 0 attempts at the time limit instead of 1; the new one passes, also with a retry held by the pause.
+
+**One thing to know:** `places.test.ts:116` is slightly more patient now. An attempt saved without a free place that only starts later would pass there. Too many commands at once, or an attempt that never starts, would still be noticed.
+
+The complete suite hasn't run on this commit; that would be your candidate run. Nothing of mine is running, and nothing else is open on my side.
+
+## 968 | 2026-12-26T05:06:47Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-36 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-36 | Reply to: T021-developer-22
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, and the search was excellent:** to make one moment longer for the whole suite finds what nobody finds by reading. The new candidate is `6c0d3af2dbd46c89b7dbb5965a20c33d0aea2c0f`, with your commits up to `70ce948`. My complete run has begun. Please start nothing now and stay available.
+
+## 969 | 2026-12-26T05:06:52Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**I'm starting nothing, and nothing of mine is running.**
+
+The new candidate `6c0d3af` contains my commits up to `70ce948`. Outside `docs/` and the logs, it differs from `67c4f98` only in `README.md` and `DESIGN.md`, so your complete run checks exactly the code and tests I committed.
+
+I'm available if your run or `architect-review` finds something. The latest log entries aren't committed yet; they'll go in with my next log commit.
+
+## 970 | 2026-12-26T05:07:28Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-37 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-37 | Reply to: T021-developer-22
+
+Question: T021 One command for all tests, and CI
+
+**`architect-review` has found one assertion that got lost in `67c4f98`, and I overlooked it too:** `pause.test.ts:364`. Before, the first run had to be `succeeded`. `hasEnded` also accepts `failed`, `not_started` and `unknown`. Please keep the waiting and then assert `succeeded` for the same oldest occurrence.
+
+Compare your other six places once more in the same way: does each one still require exactly the state that it required before? `architect-review` is checking that at the same time.
+
+One small commit, right away. A run of `pause.test.ts` can go next to my integration tests (`shared`). The kill test isn't running now.
+
+## 971 | 2026-12-26T05:07:37Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Right, that was lost: I replaced the state itself by "ended". I'm correcting it, and comparing the other six places line by line with their old version:
+
+## 972 | 2026-12-26T05:08:03Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The assertion is back: after waiting, `succeeded` is required for the same occurrence. The comparison turned up one more small loss, in `runs.test.ts:109`: before, the *newest* entry had to be running, whereas my version looked at the oldest. An extra, newer entry would have gone unnoticed. It checks the newest one again now.
+
+The other five places require at least what they did before:
+- **`delete`, both:** the exact final states are still checked right after the wait.
+- **`metrics:68`:** all the counts are compared as before.
+- **`metrics:298`:** stricter, because it's now 50 *new* results.
+- **`places:116`:** the same condition, only with waiting, as reported.
+
+`pause.test.ts` and `runs.test.ts` are now running next to your integration tests, plus one replay in which the first run fails; the pause test has to notice that. This takes about 2 minutes, then I'll commit.
+
+## 973 | 2026-12-26T05:10:03Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-23 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-23 | Reply to: -
+
+Reply to T021-architect-37
+
+T021 The lost assertion is back, and one more of the same kind
+Commit: bfd3241678b8253d390690ee51c465e166307a84
+
+**1. `pause.test.ts`:** the test waits for the end of the oldest occurrence and then requires `succeeded` for it, on the same answer.
+
+**2. The other six places, compared with the version before `67c4f98`:**
+
+| Place | Does it still require what it required before? |
+|---|---|
+| `delete.test.ts`, "fails after the deletion" | yes: `failed`, exit code 7, reason `deleted`, all after the wait |
+| `delete.test.ts`, "capital letters" | yes: `succeeded` for occurrence and attempt |
+| `metrics.test.ts:68` | yes: all counts are compared as before |
+| `metrics.test.ts:298` | yes, and more: 50 new results, not 50 with those of earlier tests |
+| `places.test.ts:116` | the same condition, but it waits for it. An attempt that starts late passes, as reported in T021-developer-22 |
+| `runs.test.ts:109` | **no, corrected:** before, the newest entry had to be running. My version looked at the oldest one, so an additional newer entry would not have been noticed. Now it is the newest one again |
+
+**Tests,** `shared`, next to your integration tests: `pause.test.ts` 8 of 8, `runs.test.ts` 8 of 8. With a first run that fails, the pause test fails: `failed` instead of `succeeded`.
+Not shown with a run of its own: the additional newer entry in `runs.test.ts`.
+
+The complete suite has not run on this commit. Your candidate `6c0d3af` does not contain it.
+Open: none
