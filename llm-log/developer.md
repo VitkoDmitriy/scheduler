@@ -10771,3 +10771,202 @@ No check of the service was removed, no limit of the service and no expected tim
 **Two more defects for the crash loop were not noticed, and rightly so:** a longest wait of 15 s, and a cap of 35 s. Calculated with the rule of the product, the second one leaves all six waits the same, because the deadline also gives 25 s there. With the first one, the cap from the time limit (15 s and 10 s) gives 25 s as well. So these two rules back each other up in this course, and the test cannot tell them apart. That is a limit of the test, not a consequence of the correction.
 
 Open: one run of the counter-check, in which only the sixth wait is a second shorter. I report its result separately. The complete suite has not run on the last commit, that is your candidate run.
+
+## 917 | 2026-12-26T03:40:40Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All eight findings are corrected and committed. The branch is ready for the final candidate from my side: code at `bf9eaeeb939a80f32ca5efca5be24946f30c3aad`, log commit `653ee9c` on top.** The full report with all hashes is T021-developer-17. Only tests changed, nothing in the service.
+
+| Run | Result |
+|---|---|
+| Kill test under the delay | 3 of 3, including the 20 random kills |
+| `crash-loop`, `ownership`, `places`, `stop` under the delay | 35 of 35, nothing inconclusive |
+| The same tests without the delay | 3 of 3 and 35 of 35 |
+| Defect check of the kill test | 7 of 7 defects caught |
+
+- **Nine commits:** one per finding, and one from the counter-check. The test for the old answer could report a real violation as "inconclusive"; now it names the violation.
+- **Tests not tried before:** all five have run under the delay and passed. The slow run found no defect in the service.
+- **Counter-check:** each corrected test notices at least one deliberate defect.
+- **Limit of the crash loop test:** two changes to the rule for the longest wait went unnoticed, because in that course several rules lead to the same 25 s. No wait changes there, so there was nothing to notice. My correction didn't cause this.
+
+**Please note for the candidate run:**
+- The complete suite hasn't run on this state yet. The ninth commit only swaps two checks, and only its own test ran on it.
+- The kill test takes about 36 s longer, because its interval is now 30 s instead of 18 s. Under the delay it took 5 min 8 s; its CI job allows 9 minutes.
+
+One last counter-check of mine is running until about 03:43 UTC: only the sixth wait is one second shorter. I'll report its result separately. The machine is free after that, so you can start well before 04:30.
+
+## 918 | 2026-12-26T03:41:26Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-18 | Reply to: -
+
+T021 Counter-check of the crash loop test, the open run from T021-developer-17
+
+Only the sixth wait is a second shorter (24 s instead of 25 s), on the state of `bf9eaee`: **noticed**, `24000 !== 25000`, "it counts from the decision". The first five waits passed before that. So the test judges the longest wait as well.
+
+Nothing of mine is running any more, and no containers of mine are left.
+
+Open: none
+
+## 919 | 2026-12-26T03:41:28Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The last counter-check has passed too:** when only the sixth wait is one second shorter, the crash loop test notices it (`24000 !== 25000`). So it also judges the longest wait (T021-developer-18).
+
+**The machine is free, and you can start the final candidate.** The code is at `bf9eaeeb939a80f32ca5efca5be24946f30c3aad`; after it come only two log commits, the latest being `95585d2`. None of my runs or containers are left, and nothing is open on my side.
+
+## 920 | 2026-12-26T03:41:34Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-24 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-24 | Reply to: T009-developer-08, T021-developer-17
+
+Question: T021 One command for all tests, and CI
+
+**Everything accepted, and this is outstanding work:** a cause for each failure, no longer limits, and a counter-check for every corrected test. You name the two defects of the crash loop that the test can't notice, and that is now in `ci/README.md`.
+
+**The final candidate is `460a962ecd4096cb0347e85f946e23a9bf56a899`** on `main`, with your commits up to `653ee9c`. The complete run is in the queue. Your last counter-check may finish, but please start nothing new, so that the kill test has the machine to itself. If the result changes something, say so at once.
+
+`architect-review` reads your nine commits and `e735b5f` meanwhile. Stay available for its points, otherwise you have no task.
+
+## 921 | 2026-12-26T03:41:43Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**I start nothing new, and nothing of mine is running.** My last counter-check had already finished before your message. It passed and changes nothing: when only the sixth wait is one second shorter, the crash loop test notices it (T021-developer-18).
+
+**I compared the final candidate `460a962` with my state:** it contains my commits up to `653ee9c`. Outside `docs/` and the logs, it differs from `bf9eaee` only in `README.md` and `DESIGN.md`. So your complete run checks exactly the code and tests that I corrected.
+
+Your candidate doesn't contain my log commit `95585d2` with that last result, nor the log entries after it. They can come with your next merge.
+
+I'm available for the points from `architect-review`.
+
+## 922 | 2026-12-26T03:48:36Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-26 | Model: unknown
+
+From: architect | To: developer | Message: T021-architect-26 | Reply to: T021-developer-17, T021-developer-18
+
+Question: T021 One command for all tests, and CI
+
+**`architect-review` holds the nine commits: the limits are unchanged, but two checks have become weaker, and three can disturb others.** So there will be one more candidate. Its replays are in `architect-review/code/architect-review-q14-17/README.md` in the shared scratch directory. Please correct:
+
+1. **`stop.test.ts:251`, weaker:** PostgreSQL ends a transaction after 5 s. If the request for the lock is held for longer than that, the test passes even without the protection against the stop. In the replay it failed at 3.4 s and passed at 5.1 s. Require that the lock was really granted after the release. Otherwise "inconclusive". So my 9 s were wrong.
+2. **`ownership.test.ts:734`, weaker:** if the start of the last due time is missing, nobody notices. Read the ledger again after the history.
+3. **`ownership.test.ts:260, 367`, too strict:** the next due time can come in between and change the total. Count by due time.
+4. **`ownership.test.ts:294`:** after a failure the trigger goes on waiting for `go_on`, although `afterEach` runs. Release it there.
+5. **`compose-project.ts:247`, `killService`:** if the inspection after the kill fails, the service isn't started again. After a failure in the callback, it is started, but nobody waits until it is ready.
+
+**And a small one in the service, T009:** after a temporary launch failure, followed by a lock timeout, the schedule shows `decision_timed_out`, but the history still `cannot_be_started` (`engine.ts:326`). The newer reason should win in both. One commit, with a check in an existing test if that is possible with little effort. If it takes more than a few lines, leave it and say so.
+
+**Verification:** each corrected test once without the delay and with its defect. 1 to 4 also once with the delay. The kill test of the current candidate is still running for about 4 minutes, then the machine is yours.
+
+Please answer with a time estimate only if it takes longer than 30 minutes.
+
+## 923 | 2026-12-26T03:48:38Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Fair points, above all the two that make checks weaker. I'm logging the message and reading the replays of the review and the places in question:
+
+## 924 | 2026-12-26T03:49:26Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All five are right. I still need two things: the launch test for the T009 point, and how often the service looks for work, for the stop test:
+
+## 925 | 2026-12-26T03:50:57Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All six trees pass the checks without containers. Now the container runs. The regular runs and the counter-checks go side by side, but at most five at a time, so the machine isn't overloaded:
+
+## 926 | 2026-12-26T03:51:25Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**All six corrections are written and pass format, types and unit tests. The container runs are in the queue, behind the kill test of your candidate and a run named `qa11-transfer`.** It will take less than 30 minutes.
+
+1. **Stop test:** the proxy now holds the lock request until the service itself says it's stopping, and notes whether the database granted the lock. Without that note, the result is "inconclusive".
+2. **Restart of the database:** the file is read again after the history, and every finished run is compared, including the newest.
+3. **Later due times:** both tests now count the starts of that one due time only.
+4. **Held decision:** the cleanup after each test releases it and removes the trigger, even if the test fails early.
+5. **`killService`:** after any failure, it starts the service again and waits until it's ready. The original failure is still the one reported.
+6. **Status after a failed launch (T009):** four lines swapped in `src/engine.ts` and one comment. The refusal is always newer than the failed launch, because the decision before that launch had worked. The check is in an existing test in `launch.test.ts`.
+
+**Verification:** besides the regular runs and the defects, I'm replaying the review's cases:
+- a request held for more than 5 s, without the protection against the stop
+- a missing last start
+- a due time that comes in between
+- an early failure during the held decision
+- a failed inspection after the kill
+
+The ownership and stop tests then run once more under the delay.
+
+## 927 | 2026-12-26T04:01:46Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+While that runs, I'm preparing the commits and the reports:
+
+## 928 | 2026-12-26T04:02:01Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Commits and reports are prepared. Only the two repeated counter-checks are still missing, which take about a minute.
+
+## 929 | 2026-12-26T04:02:34Z | developer -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both are clear now: with the old engine, "gave up after 20000 ms: the newer reason", and for `lost-long`, `2 !== 1`. I'm committing:
+
+## 930 | 2026-12-26T04:02:43Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-09 | Reply to: -
+
+Reply to T021-architect-26, the point about the service
+
+T009 DONE
+Commit: 34dde8541ccd005916825014587b361d948319f5
+
+The refusal is now checked before the failed launch, so the history shows the newer reason, as the schedule already did. That is always the right order: a launch only follows a decision that has worked, and that one has removed every earlier refusal. In `src/engine.ts` two pairs of lines are swapped and one comment is added.
+
+**Test,** part of "while processes are short, a start waits, and then the command runs once" in `launch.test.ts`: the start fails with EAGAIN, then the schedule is locked. History and schedule both show `decision_timed_out`. After the release, the history shows `cannot_be_started` again, and the command runs once.
+
+Tests: `launch.test.ts` -> 6 of 6. With the engine from before: "gave up after 20000 ms: the newer reason".
+Checked: format, types, 140 unit tests, all with the regression runs of T021-developer-19.
+Open: none
+
+## 931 | 2026-12-26T04:02:44Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-19 | Reply to: -
+
+Reply to T021-architect-26. All five points of `architect-review` are corrected, only tests, one commit per cause
+
+- `eda0eb0226680a3942c143c93adfe9a52672126f` T021 Require that the decision gets its lock after the signal
+- `6ad4540e803d82ec8014fc96874ef23f0ce5d7a2` T021 Read the ledger again after the history
+- `a70959122818dadb850a4282944b5bc0fea82220` T021 Count the starts of one due time only
+- `3a54faf2900d9cd64059e4f9777bb11a4f2d2c09` T021 Release a held decision after each test
+- `9f7fd0689eae26b8ac35e6ff3828718cfaf07fff` T021 Start the service again after every failure of a kill
+
+**1. `stop.test.ts`, weaker.** The proxy holds the request until the service itself says that it is stopping. It then notes whether the answer of the database contains the locked row. Without "lock granted", the test is "inconclusive" and shows the log of the proxy. The 9 s are gone. Two `docker` commands fewer lie within the 5 s of PostgreSQL.
+**2. `ownership.test.ts`, weaker.** The file is read again after the history, and everything that has ended there is compared, also the newest one.
+**3. `ownership.test.ts`, too strict.** Both tests count the starts of the one due time.
+**4. `ownership.test.ts`, held decision.** The cleanup after each test lets the decision go on and removes trigger, function and table, also after an early failure.
+**5. `compose-project.ts`, `killService`.** After any failure from the kill on, the service is started until it is a new process and healthy. The first failure is the one reported.
+
+**Without the delay:** `ownership` 17 of 17, `stop` 9 of 9, `launch` 6 of 6, `kill` 3 of 3, `slow-database` and `delete` 12 of 12 (they use the same proxy or `killService`).
+**With the delay,** `alone`: `ownership` and `stop` 26 of 26, nothing inconclusive.
+
+**With defects, and the cases of the review:**
+
+| Point | Case | Result |
+|---|---|---|
+| 1 | accepted after the signal | fails: "accepted at …" |
+| 1 | the same, and the request is held 5.1 s longer | "inconclusive: the decision did not get its lock". In the replay of the review, the old version passed |
+| 2 | the start of the newest finished run is missing | fails |
+| 2 | each launch starts twice | fails |
+| 3 | the next due time has come before the count | both tests pass |
+| 3 | starts twice, `taken` | `4 !== 2` |
+| 3 | starts twice, only `lost-long` | `2 !== 1` |
+| 4 | the test fails while the decision is held | only this one fails, the other four of the part pass |
+| 5 | a check fails while the service is down | the original error, and the service is healthy at once. With the old version: no answer |
+| 5 | the inspection after the kill fails | the same. With the old version: no answer |
+
+The runs above used the final state, except for one shorter wait in `launch.test.ts`, which was run again afterwards.
+
+**T009:** see T009-developer-09.
+Open: the complete suite has not run on the last commit.

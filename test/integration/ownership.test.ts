@@ -27,6 +27,10 @@ const readLines = async (project: ComposeProject, ledger: string): Promise<Line[
   }));
 const countStarts = async (project: ComposeProject, ledger: string): Promise<number> =>
   (await readLines(project, ledger)).filter(({ event }) => event === 'start').length;
+const readStartsOf = async (project: ComposeProject, ledger: string, { dueAt }: Json) =>
+  (await readLines(project, ledger)).filter(
+    ({ event, dueTime }) => event === 'start' && dueTime === dueAt,
+  );
 /** Works until the test gives the sign with this name. */
 const untilSign = (name: string) => `until [ -e /data/${name} ]; do sleep 0.05; done`;
 const waitForLines = (project: ComposeProject, ledger: string, count: number) =>
@@ -178,7 +182,20 @@ describe('one owner of the database', { concurrency: true }, () => {
       await project.waitForHealth(200);
     });
     after(() => project.remove());
-    afterEach(() => endOthers(project));
+    afterEach(async () => {
+      // One test holds back a decision. If it fails early, that decision would go on waiting.
+      await project.sql(
+        `begin;
+         do $$ begin
+           if to_regclass('go_on') is not null then insert into go_on default values; end if;
+         end $$;
+         commit;
+         drop trigger if exists held on occurrences;
+         drop function if exists wait_for_test;
+         drop table if exists go_on`,
+      );
+      await endOthers(project);
+    });
 
     test('nothing starts and nothing is saved, and a running command is not repeated', async () => {
       const started = await project.serviceStart();
@@ -256,8 +273,10 @@ describe('one owner of the database', { concurrency: true }, () => {
         return (await countStarts(project, 'lost-short')) >= startsBefore + 2;
       });
       await waitUntil('the result', async () => hasEnded(await readOldest(project, long.id)));
-      assert.deepEqual(states(await readOldest(project, long.id)), ['succeeded']);
-      assert.equal(await countStarts(project, 'lost-long'), 1);
+      const saved = await readOldest(project, long.id);
+      assert.deepEqual(states(saved), ['succeeded']);
+      // The next due time can have come meanwhile, so only this one counts.
+      assert.equal((await readStartsOf(project, 'lost-long', saved)).length, 1);
       const { schedules } = (await project.get('/schedules')).body;
       assert.ok(schedules.every(({ name, state }: Json) => name === null && state === 'active'));
       assert.equal(await project.serviceStart(), started, 'without a restart');
@@ -334,9 +353,6 @@ describe('one owner of the database', { concurrency: true }, () => {
       assert.equal(attempts.length, 1);
       assert.equal((await readLines(project, 'decision'))[0]?.key, `${id}/${dueAt}`);
       await project.request('DELETE', `/schedules/${id}`);
-      await project.sql(
-        'drop trigger held on occurrences; drop function wait_for_test; drop table go_on',
-      );
     });
 
     test('somebody else was the owner meanwhile: it ends and saves nothing', async () => {
@@ -362,8 +378,9 @@ describe('one owner of the database', { concurrency: true }, () => {
       await project.waitForHealth(200);
 
       await waitUntil('the end', async () => hasEnded(await readOldest(project, id)));
-      assert.deepEqual(states(await readOldest(project, id)), ['interrupted', 'succeeded']);
-      const starts = (await readLines(project, 'taken')).filter(({ event }) => event === 'start');
+      const repeated = await readOldest(project, id);
+      assert.deepEqual(states(repeated), ['interrupted', 'succeeded']);
+      const starts = await readStartsOf(project, 'taken', repeated);
       assert.equal(starts.length, 2);
       assert.equal(starts[0]?.key, starts[1]?.key);
       assert.match(await readLog(project), /has taken over this database/);
@@ -730,14 +747,14 @@ describe('one owner of the database', { concurrency: true }, () => {
       const read = `fetch('http://127.0.0.1:3000/schedules/${id}/history?limit=100')
         .then((a) => a.text()).then((text) => console.log(text))`;
       const { stdout } = await project.docker('exec', container, 'node', '-e', read);
-      // The file was read before the history, so it cannot contain what became due afterwards.
-      const newest = starts.at(-1)?.dueTime ?? '';
-      const both = JSON.parse(stdout).entries.filter(
-        (entry: Json) => hasEnded(entry) && entry.dueAt <= newest,
-      );
-      assert.ok(both.length >= 3, `only ${both.length} were compared`);
-      for (const entry of both) {
-        const own = starts.filter(({ dueTime }) => dueTime === entry.dueAt).length;
+      const ended = JSON.parse(stdout).entries.filter(hasEnded);
+      assert.ok(ended.length >= 3, `only ${ended.length} have ended`);
+      // Read after the history, so every start of what has ended there has to be in it.
+      const allLines = await readLines(project, 'both');
+      for (const entry of ended) {
+        const own = allLines.filter(
+          ({ event, dueTime }) => event === 'start' && dueTime === entry.dueAt,
+        ).length;
         const completed = states(entry).filter((state: string) => state === 'succeeded').length;
         const interrupted = states(entry).filter((state: string) => state === 'interrupted').length;
         assert.ok(own >= completed && own <= completed + interrupted, JSON.stringify(entry));

@@ -152,6 +152,22 @@ describe('commands that cannot be started', () => {
         return all[0]?.waiting?.reason === 'cannot_be_started';
       });
       entry = entries[0];
+      // The newest reason counts, for the schedule as well as for its history.
+      const release = await project.holdTransaction(
+        `select from schedules where id = '${schedule.id}' for update`,
+      );
+      try {
+        const isNewer = async () =>
+          (await project.history(schedule.id))[0]?.waiting?.reason === 'decision_timed_out';
+        await waitUntil('the newer reason', isNewer, 20_000);
+        const { refusedDecision } = (await project.get(`/schedules/${schedule.id}`)).body;
+        assert.equal(refusedDecision.reason, 'decision_timed_out');
+      } finally {
+        await release();
+      }
+      await historyOnce(schedule.id, 'the reason again', (all) => {
+        return all[0]?.waiting?.reason === 'cannot_be_started';
+      });
       await sleep(2_500); // Several further tries.
       [entry] = await project.history(schedule.id);
     } finally {

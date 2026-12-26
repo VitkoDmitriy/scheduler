@@ -62,15 +62,19 @@ Many tests were added or changed after run 2. So `developer` ran all integration
 
 | Test | Why it failed | Correction |
 |---|---|---|
-| `kill.test.ts`, the first kill | The command of 3 s was over before the kill. The two tests after it then met a stopped service | `8e077a4` |
+| `kill.test.ts`, the first kill | The command of 3 s was over before the kill. The two tests after it then met a stopped service | `8e077a4`, `9f7fd06` |
 | `crash-loop.test.ts` | The kill came after the time limit of 15 s | `32e8471` |
-| `ownership.test.ts`, the lock is lost | The command had ended before. The lock stayed away and let three more tests fail | `74c536f` |
+| `ownership.test.ts`, the lock is lost | The command had ended before. The lock stayed away and let three more tests fail | `74c536f`, `a709591`, `3a54faf` |
 | The same, an old answer | The pause never hit the moment with a question on its way | `8ba2a93`, `bf9eaee` |
 | The same, a second service | The command of 25 s was over before its starts were counted | `c0008a7` |
-| The same, the database restarts | A newer history was compared with an older ledger | `42e90ab` |
+| The same, the database restarts | A newer history was compared with an older ledger | `42e90ab`, `6ad4540` |
 | `places.test.ts` | The planned time of the retry had passed before the reason was read | `adbcf6c` |
-| `stop.test.ts` | The request was held for a fixed time, not until the stop | `2586e14` |
+| `stop.test.ts` | The request was held for a fixed time, not until the stop | `eda0eb0` |
 
-**Now commands and requests wait for a sign from the test instead of for a fixed time.** No limit of the service and no expected wait was changed. After the corrections, the five files passed with the delay, 38 of 38, and without it. Each corrected test also noticed a defect that was built into the service for it. In the crash loop, two other defects make no difference to any of the six waits, so the test can't notice them.
+**Now commands and requests wait for a sign from the test instead of for a fixed time.** No limit of the service and no expected wait was changed. After the corrections, the five files passed with the delay, 38 of 38, and without it. Each corrected test also noticed a defect that was built into the service for it.
+
+**The first corrections were not all right.** `architect-review` replayed them and found two tests that noticed less than before, one that a correct service could fail, and two that could disturb the next test. The table names the second corrections too. `ownership.test.ts` and `stop.test.ts` then passed again with the delay, 26 of 26.
+
+**What the test of the crash loop can't notice:** two defects of the rule that make no difference to any of its six waits.
 
 **This is a simulation on a Mac.** It replaces no run on GitHub.
