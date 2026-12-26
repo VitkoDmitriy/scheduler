@@ -25,7 +25,7 @@ From `SIGTERM` or `SIGINT` on:
 
 ### While the database is away
 
-- The service stays alive, however long it takes. Once it has noticed, nothing is accepted or started, because that has to be saved first. An attempt that was saved just before can still be launched, see [below](#how-long-a-proof-of-ownership-counts).
+- The service stays alive, however long it takes. Once it has noticed that its connection is lost, nothing is accepted or started, because that has to be saved first. An attempt that was saved just before can still be launched, see [below](#how-long-a-proof-of-ownership-counts).
 - Running commands finish. Their time limit and clean-up don't need the database.
 - A known result stays in memory, at most one for each schedule with its last 16 KiB of output, and is saved when the database is back. The command isn't repeated.
 - This is never a failure of a command and uses up no retry.

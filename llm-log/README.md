@@ -58,7 +58,7 @@ This page is the entry point. It shows eight decisions in which the lead enginee
 - **Problem:** when is protection against crash loops good enough? The criterion was to be fixed before any mechanism was measured.
 - **AI recommendation (274):** limits on delay and progress for the healthy schedules.
 - **Decision (275):** not final. "A protection mechanism must not pass the evaluation simply by indefinitely postponing problematic work". A deliberately defective service had to prove that the criterion notices this.
-- **Next round (301, 302):** two such services confirmed the gap, and the criterion was corrected. The lead engineer then pointed out that it still missed a pattern which the analysis had already described: a schedule that crashes the service once on every run, by example about 480 times a day, while a healthy ten-minute command never completes.
+- **Next round (301, 302):** two such services confirmed the gap, and the criterion was corrected. The lead engineer then pointed out that it still missed a pattern which the analysis had already described: a schedule that is due every three minutes, crashes the service on each first attempt and succeeds on recovery. That would allow about 480 crashes a day, while a healthy ten-minute command never completes.
 - **Outcome:** [Q08-1](commits.md#q08-1), commit `7a7166d`. The protection that was finally chosen has a [known exception](../docs/decisions/q08-crash-loops.md), which the lead engineer accepted explicitly (741).
 
 ### 7. A missed performance target as a warning, with hard limits next to it

@@ -18,7 +18,7 @@ A single-instance scheduling service. Register shell commands over HTTP with a c
 | The service was down for several due times | Previously accepted work is finished first. Of the missed due times, only the latest one runs; the others are recorded as skipped |
 | A command fails and the failure is saved | It is retried only if the schedule has retries configured |
 | A command runs longer than its period | Runs of one schedule never overlap. The next run waits, and then only the latest due time runs |
-| Database unavailable | Once the service detects the outage, it starts nothing new. Running commands finish, and their results are held in memory until they can be saved. If the service dies before that, even just after the database is back, those commands run again |
+| Database unavailable | Once the service detects that its database connection is lost, it starts nothing new. Running commands finish, and their results are held in memory until they can be saved. If the service dies before that, even just after the database is back, those commands run again |
 
 All of this assumes one running instance, stored data that survives, trusted commands and a database that nothing else modifies. [DESIGN.md](DESIGN.md) explains the reasoning and the exact limits.
 
@@ -56,7 +56,7 @@ All of this assumes one running instance, stored data that survives, trusted com
    curl -s "$URL/schedules/$ID/history"
    ```
 
-**Troubleshooting:** if the wait ends without a response, the service is not ready. These commands show why:
+**Troubleshooting:** if the wait ends without a response, the service is not ready or cannot be reached. These commands help to find out why:
 
 ```sh
 curl -i --max-time 2 "$URL/healthz"
@@ -64,7 +64,7 @@ docker compose ps --all
 docker compose logs --tail 50 scheduler db
 ```
 
-`503` means that the service is running but still waiting, and the error code names the reason, for example `database_unavailable`. If there is no response at all, check that both containers are running. A container in the state `Created` was never started: if another program is using the port, only the output of `docker compose up -d` says so. Choose another `SCHEDULER_PORT` and start again from step 1.
+`503` means that the service is running but not ready, and the error code names the reason, for example `database_unavailable`. If there is no response at all, check that both containers are running. A container in the state `Created` was never started: if another program is using the port, only the output of `docker compose up -d` says so. Choose another `SCHEDULER_PORT` and start again from step 1.
 
 **Shutdown:** `docker compose down` stops everything and keeps the data. `docker compose down --volumes` also **deletes all schedules, their history and the files in `/data`.**
 
@@ -223,7 +223,7 @@ curl -i "$URL/schedules" \
   --data-binary "$BODY"
 ```
 
-Repeating this request creates nothing new and returns the original response. Without the header, a repeat can create a second schedule. Pause, resume and delete need no key, but repeat a pause or a resume only if you still want that state: it also undoes what someone else has sent in the meantime. [Details](docs/api.md#creating-a-schedule-safely)
+However often this request is repeated, it creates at most one schedule. Once that is saved, every repeat receives the original response. Without the header, a repeat can create a second schedule. Pause, resume and delete need no key, but repeat a pause or a resume only if you still want that state: it also undoes what someone else has sent in the meantime. [Details](docs/api.md#creating-a-schedule-safely)
 
 The [API reference](docs/api.md) covers all run states, error codes, the rules for cron and clock changes, retries, and pause and resume.
 

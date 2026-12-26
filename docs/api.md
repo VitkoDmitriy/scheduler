@@ -17,7 +17,7 @@ There is no authentication. To make it harder for a website in a browser on the 
 - **`Host`** has to be an IP address, `localhost`, `host.docker.internal` or `scheduler`, with any port. A client that uses another name, for example a domain of its own on a reverse proxy, gets 403 with `host_not_allowed`.
 - **`Origin`** may be missing. If it is there, it has to be `http://` with the same host and port as `Host`, where no port means 80. Any other origin, also `null`, gets 403 with `origin_not_allowed`. Browsers send this header with requests that can change something, but not with every `GET`. `curl` and most other clients don't send it.
 
-If one of them can't be read or is there twice, the answer is 400 with `invalid_request`. Some malformed requests are refused by Node.js before that, with 400 and no body. Headers of proxies, such as `X-Forwarded-Host`, are ignored.
+`Host` is checked first. If a header that is checked can't be read or is there twice, the answer is 400 with `invalid_request`. Some malformed requests are refused by Node.js before that, with 400 and no body. Headers of proxies, such as `X-Forwarded-Host`, are ignored.
 
 **This is neither authentication nor complete protection in the browser.** Other programs can send any header, and a cross-site `GET` without `Origin` is still answered, although it changes nothing.
 
@@ -63,10 +63,10 @@ curl -i -X POST http://127.0.0.1:3000/schedules \
   --data-binary '{"command":"echo done","intervalSeconds":60}'
 ```
 
-- **Same key, same body:** you get the original answer with the same ID and the header `Idempotency-Replayed: true`, and nothing is created or changed. That also holds after a restart, and if the schedule has been paused or deleted since. `GET /schedules/<id>` shows its current state.
+- **Same key, same body:** once the first request is saved, you get the original answer with the same ID and the header `Idempotency-Replayed: true`, and nothing is created or changed. That also holds after a restart, and if the schedule has been paused or deleted since. `GET /schedules/<id>` shows its current state.
 - **Same key, other body:** 409, or 400 or 413 if the new body is not valid. **Only the exact bytes count.** Other spaces, another order of the fields or a new serialization of the same data are another body. So keep the body and send it again unchanged.
 - A key for a creation and the same key for an import have nothing to do with each other. Keys never expire.
-- **Without the header, every successful request creates a schedule.** After a lost answer, a repeat can leave you with two schedules that both run your command, and their `SCHEDULER_IDEMPOTENCY_KEY` values differ. Look at the list of schedules before you repeat such a request. **That is no proof:** the lost one may still be on its way.
+- **Without the header, every successful request creates new schedules:** a creation one, an import one for each definition. After a lost answer, a repeat can leave you with two schedules that both run your command, and their `SCHEDULER_IDEMPOTENCY_KEY` values differ. Look at the list of schedules before you repeat such a request. **That is no proof:** the lost one may still be on its way.
 
 This header protects your request to the service. `SCHEDULER_IDEMPOTENCY_KEY` protects what your command does, but only if the command, or whatever receives its effects, uses it.
 
