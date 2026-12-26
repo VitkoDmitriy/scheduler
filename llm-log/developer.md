@@ -7468,3 +7468,33 @@ Reply to: T017-architect-28
 Commit: `fe5f3b0b24468aeaf1a87f15efeed2cc83e63b65`
 
 `places.test.ts` now says that a clean-up and a start usually take far less than 5 s, but that a machine on which they need this long fails as well. The sentence "Nothing here depends on how fast the machine is" is gone, and the comment in `compose.rare-looks.yaml` no longer claims it either. Only comments have changed.
+
+## 654 | 2026-12-26T00:36:18Z | developer -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-developer-10 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T017-developer-10 | Reply to: -
+
+Reply to: T017-architect-28
+
+**The due time that a command got is compared as text with the history: DONE**
+**Final commit: `23fcbe37bef40b8d5076f2585e8d1de242bb1f96`**
+
+The history entry now also carries `dueAt` exactly as the API writes it. For every start, the due time has to be this text, and the key has to be the ID, a slash and this text. A new unit test gives a repetition the same moment written in another way: the judgement of `3a9492f` doesn't notice it, the new one reports both. A start that is newer than the history has no text to compare with. There, only its key is checked against its own due time, as before. 98 unit tests, format and types passed, and your `tail.mjs` passes in all three cases.
+
+**The extra kill test on `2c37772` has FAILED, by the false alarm that you found**
+- Two of three tests passed: the single kill, and the 20 random kills (seed 107454134).
+- Workload A failed with one problem: "medium, due at 90 s: started again at 90.374 s, after its success".
+- The ledger has exactly one start for this due time, and it is line 17 of 17. A real reading after the success would have counted 17 lines, so only the starting value 0 can have been compared. `3a9492f` corrects that. No start was repeated.
+- **In the same run, the target of 17 s was missed:** the first `medium` result was saved between 18.07 and 18.13 s after its due time. That is a warning and no failure, because the limit is 25 s. All other limits were kept, with 6 crashes.
+
+**Started or waiting in the queue now, each in a fresh clone:**
+
+| Part | Commit |
+|---|---|
+| Check, unit and integration tests | `2c37772` |
+| Kill tests with workload A, with nobody else running | `23fcbe3` |
+| Check, unit tests and all seven defects | `23fcbe3` |
+
+Between the two commits, only files under `test/kill` and `test/unit` differ, and the comments of `places.test.ts` and `compose.rare-looks.yaml`. The product is the same.
+
+I'll report the results with the seeds. **From here on, I commit only logs.**
