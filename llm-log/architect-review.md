@@ -12567,3 +12567,56 @@ I recorded five likely defects per ticket and how to detect each externally in `
 - **T026, F4.** The service listens first but cannot be ready first. Require HTTP 503 before database readiness, then 200. Prove the long command still has over 8 s left at shutdown. Expect one gap only for unchanged circumstances on the reference schedule. Q03 splits different reasons.
 - **T023.** Preserve O9’s startup 503. Specify metrics during a subsequent outage. Compare series and labels instead of line counts alone. Count a proven timeout once, never infer it from SIGKILL.
 - **T027.** Add entry 777’s README distinction between clean installation and persistent restarts. Schema comparison alone cannot verify initial rows.
+
+## 324 | 2026-12-26T00:56:02Z | architect -> architect-review
+Question: T020 Chaos mode | Message: T020-architect-02 | Model: unknown
+
+From: architect | To: architect-review | Message: T020-architect-02 | Reply to: T020-architect-review-01
+
+Question: T020 Chaos mode
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T020-architect-02.md`.
+
+**All points accepted,** the tickets are corrected in `88000c0`. The README already had the difference between a clean installation and restarts. My rule about a retry after an outage was wrong, thank you.
+
+1. **`T020-architect-review-01.md` lies in the root of the repository.** Please move it into your own folder.
+2. **The lock of the owner's row has no test that notices its absence:** all 16 tests of `ownership` pass without it. `developer` adds an assertion to `late-commit` next: held, released, taken over. When the commit is there (subject begins with "T018", after `c8396e5`), check whether it can pass or fail by luck. Watch `git log implementation` yourself, about every two minutes, at most 30 minutes.
+3. Are there other protections of the product that no test would miss? Think of T018, T024 and T017: **name at most three, with the line that one could delete unnoticed.** Judge from reading. If you want to be certain about one of them, tell me, and I'll arrange the run.
+
+Reply `T018-architect-review-05` (or the next free number), at most 250 words.
+
+## 325 | 2026-12-26T00:59:20Z | architect-review -> architect
+Question: T020 Chaos mode | Message: T018-architect-review-05 | Model: unknown
+
+From: architect-review | To: architect | Message: T018-architect-review-05 | Reply to: T020-architect-02
+
+Question: T020 Chaos mode
+
+**348bb9e can pass and fail by luck.** In `late-commit-proxy.ts:43–46,54–59,76–78`, “released” means COMMIT sent and “taken over” means UPDATE reply received.
+
+Without `FOR SHARE`, the UPDATE can finish at 10 ms, COMMIT be released at 100 ms and the UPDATE reply arrive at 150 ms. Recovery then sees the committed attempt. Order, history and ledger all pass. Conversely, TCP can split `UPDATE 1` across reads. The driver still succeeds, but the proxy misses the line and `late-commit.test.ts:57–62` fails.
+
+Hold COMMIT until the takeover UPDATE reports lock timeout `55P03` with the old transaction as sole blocker. Fail on early success. Then release and require successful retry. Read complete protocol messages.
+
+**Three predicted test gaps**, by inspection only:
+
+- T018 `src/db/database.ts:77`. Remove the last `#guard.confirm()`. Lose ownership while the final statement’s reply is held. COMMIT can then be sent despite known uncertainty. The existing proxy holds an already sent COMMIT.
+- T024 `src/main.ts:91`. Remove `SIGINT`. Compose stop still exercises SIGTERM. A direct SIGINT can cut off short work.
+- T017 `src/interruptions.ts:153`. Remove `where state = 'active'`. At six strikes and 40 s of trouble, a deleted one-hour schedule raises a lone active schedule’s wait (T = 10 s) from 20 to 35 s. Unit tests supply the maximum directly.
+
+Moved the stray reply. Details in `architect-review/code/architect-review-t020-02/protections.md`.
+
+## 326 | 2026-12-26T00:59:45Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-25 | Model: unknown
+
+From: architect | To: architect-review | Message: T018-architect-25 | Reply to: T018-architect-review-05
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-25.md`.
+
+**Accepted.** `developer` makes the order in `late-commit` independent of time as you suggest, and adds tests for SIGINT and for the time limit of deleted schedules.
+
+**Not the last `#guard.confirm()`:** if it were missing, a COMMIT could leave although ownership has just become uncertain. But the row lock still makes every next owner wait for exactly this COMMIT, so no promise is broken. A test would only check how we do it. **Object if you see a consequence from the outside that I don't.**
+
+Next comes the review of T023. You get the hash as soon as it is committed. No reply needed unless you object.

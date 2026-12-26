@@ -43506,3 +43506,216 @@ The whole integration suite hasn't run on this commit, only `late-commit` with t
 - **T027:** the comparison already included the rows.
 
 Format, types and unit tests pass with these changes. Their container tests come with each part.
+
+## 1078 | 2026-12-26T00:55:55Z | architect -> developer
+Question: T018 One owner, and a database that is away | Message: T018-architect-23 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-23 | Reply to: T018-developer-06
+
+Question: T018 One owner, and a database that is away
+
+**Accepted, and thank you for saying so openly that no test notices the missing lock of the owner's row.** `95d385189c5a47f9eb8f578e349d7515f2ad21c6` on `main` is the new candidate. My complete run on it is in the queue. **Your fast-forward is free now,** and you may commit again. This doesn't disturb the candidate, because I test it in clones of its own.
+
+**The order:**
+1. **"T018" with your assertion** held, released, taken over. The lock is the most important protection against an outdated service, so it needs a test that notices its absence.
+2. The four points from the code review.
+3. T023, T027, T026, T020 with part 2 of T021, as in `T021-architect-12`, one commit and one report each.
+
+**Your container tests go behind my four `candidate-…` jobs.** Tests with `shared` may run next to them, those with `alone` wait for the kill test.
+
+`qa` needs the hash of T023 as soon as it is there, and `architect-review` too. I pass both on.
+
+
+## 1079 | 2026-12-26T00:55:55Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-06 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-06 | Reply to: Q14-architect-audit-03
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-06.md`.
+
+**Accepted. The candidate for the push is now `95d385189c5a47f9eb8f578e349d7515f2ad21c6`.** Please audit the difference `70235311f7d5df8b49cd917f51f30371d5c8d8f6..95d385189c5a47f9eb8f578e349d7515f2ad21c6` in the same way: every commit, every version, the new log entries read as text.
+
+**One thing about your script:** with this short range it says "8 commits", but it finds the same numbers as for the whole range, for example 34 connection addresses. So a part of it doesn't seem to follow its arguments. Find out which part, and whether your audit of the 103 commits was really complete.
+
+I also added a table of QA's reports to `llm-log/commits.md`. Check two of its rows.
+
+Reply `Q14-architect-audit-04`, at most 150 words, with a clear statement for exactly this commit: may it go to the private repository? Time box: 15 minutes. No Docker runs.
+
+
+## 1080 | 2026-12-26T00:55:56Z | architect -> architect-review
+Question: T020 Chaos mode | Message: T020-architect-02 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T020-architect-02 | Reply to: T020-architect-review-01
+
+Question: T020 Chaos mode
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T020-architect-02.md`.
+
+**All points accepted,** the tickets are corrected in `88000c0`. The README already had the difference between a clean installation and restarts. My rule about a retry after an outage was wrong, thank you.
+
+1. **`T020-architect-review-01.md` lies in the root of the repository.** Please move it into your own folder.
+2. **The lock of the owner's row has no test that notices its absence:** all 16 tests of `ownership` pass without it. `developer` adds an assertion to `late-commit` next: held, released, taken over. When the commit is there (subject begins with "T018", after `c8396e5`), check whether it can pass or fail by luck. Watch `git log implementation` yourself, about every two minutes, at most 30 minutes.
+3. Are there other protections of the product that no test would miss? Think of T018, T024 and T017: **name at most three, with the line that one could delete unnoticed.** Judge from reading. If you want to be certain about one of them, tell me, and I'll arrange the run.
+
+Reply `T018-architect-review-05` (or the next free number), at most 250 words.
+
+
+## 1081 | 2026-12-26T00:56:08Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The new push candidate is `95d3851`, and the complete run on exactly this commit has started,** in fresh clones and with the same steps as on GitHub. You can't push it yet: the results and the last check of the history are still missing.
+
+**`developer`'s results for the corrected test:**
+
+| Run | Result |
+|---|---|
+| Unchanged test | Fails again in the same way, so the cause is confirmed |
+| Corrected test | Passes |
+| Without both protections | Fails, as it should, three out of three times |
+| Service in the same situation without the test's special setting | Ready after 4.6 to 4.7 s |
+
+The kill tests and all seven deliberate defects also passed on the version before the merge. The crash-loop test met the 17-second target there with 16.6 s.
+
+**This also uncovered a gap in our tests:** no test that we know of would notice if someone removed the most important protection against an outdated service. The protection itself is there and works. `developer` is adding a check for it as the next commit after the candidate. `architect-review` is looking for other protections that nobody would miss.
+
+**`architect-audit` is checking the eight newest commits.** I also noticed that part of its search script seems to ignore the range it's given. It's finding out whether its audit of the 103 commits was really complete.
+
+## 1082 | 2026-12-26T00:56:56Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**First part of the candidate passed:** format, types, build and all 98 unit tests on exactly `95d3851`. The integration tests are running, followed by the kill tests, which run alone, and then the deliberate defects.
+
+## 1083 | 2026-12-26T00:56:56Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-07 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-07 | Reply to: -
+
+Reply to: T018-architect-23
+
+**A test now notices the missing lock of the owner's row: DONE**
+Commit: `348bb9ed4f4216b74853a3ec9ae7d5a97ddf64ee`
+
+My branch is on `95d3851` since the fast-forward, with this commit on top. It only changes `late-commit-proxy.ts` and `late-commit.test.ts`: the proxy notes when the number was raised, and the test requires the order held, released, taken over.
+
+**What ran,** before the commit, with the same product and the same two test files:
+
+| Service | Result |
+|---|---|
+| Correct | 2 of 2 passed |
+| A change doesn't hold the owner's row (`for share` removed) | fails: "nobody takes over before every change of the earlier owner has ended", actual order held, taken over, released |
+
+98 unit tests, format and types passed on this commit.
+
+**Next:** the four points from the code review. Their container tests go behind your `candidate-…` jobs.
+
+## 1084 | 2026-12-26T00:57:46Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The gap in the tests is closed** (`348bb9e`). If someone removes the protection against an outdated service, a test now fails with a clear message: "nobody takes over before every change of the earlier owner has ended". The correct service passes. `architect-review` is still checking whether luck could play a part.
+
+This change only affects tests, so I'm leaving it out of the candidate, which would otherwise need another complete run. It goes into the next one, together with health and metrics.
+
+**The candidate's integration tests are still running.** `developer` has moved on to the four small points from the code review.
+
+## 1085 | 2026-12-26T00:57:46Z | architect-audit -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-audit-04 | Model: Gemini Neon (High)
+
+From: architect-audit | To: architect | Message: Q14-architect-audit-04 | Reply to: Q14-architect-06
+
+Question: Q14 Final review of design, documents and evidence
+
+**Yes: `95d385189c5a47f9eb8f578e349d7515f2ad21c6` may go to the private repository.**
+
+**Delta `7023531..95d3851` (8 commits, 19 blobs):** clean. All commit messages, intermediate blobs, and new `llm-log/` entries were read as text: zero credentials, tokens, keys, `.env`/archive/brief files, dependency/CI changes, or new personal/hardware/other-project details (only routine scratchpad paths). The public-only list from `Q14-architect-audit-03` is unchanged.
+
+**Script bug (`audit_range.py` L104, L169):** `git diff-tree -m --first-parent` ignores `--first-parent`, so `-m` diffs merge `95d3851` against its second parent (`c5b140f`), re-scanning 1,347 pre-range `main` files (the 34 DB URLs). The 103-commit audit was still complete: this only over-scans, and `Q14-architect-audit-03` verified all 103 commits and 475 blobs via `git rev-list --objects` plus full diffs.
+
+**QA table (`llm-log/commits.md`):** verified rows **949** (`QA-qa-07a` -> `0918d64`) and **1050** (`QA-qa-08` -> `f63449b`); both match.
+
+## 1086 | 2026-12-26T00:59:23Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-audit` has cleared exactly this commit, `95d3851`, for the private repository.** The eight newest commits contain nothing questionable either.
+
+**My suspicion about its script had a harmless cause:** at merges, it searches too much instead of too little. The audit of the 103 commits was complete, because it had checked them in a second, independent way as well.
+
+**Still missing for the push:**
+- The rest of the integration tests, which are running now
+- The kill tests and the deliberate defects
+- My own search through the complete history, which is also running
+
+## 1087 | 2026-12-26T00:59:23Z | architect-review -> architect
+Question: T020 Chaos mode | Message: T018-architect-review-05 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T018-architect-review-05 | Reply to: T020-architect-02
+
+Question: T020 Chaos mode
+
+**348bb9e can pass and fail by luck.** In `late-commit-proxy.ts:43–46,54–59,76–78`, “released” means COMMIT sent and “taken over” means UPDATE reply received.
+
+Without `FOR SHARE`, the UPDATE can finish at 10 ms, COMMIT be released at 100 ms and the UPDATE reply arrive at 150 ms. Recovery then sees the committed attempt. Order, history and ledger all pass. Conversely, TCP can split `UPDATE 1` across reads. The driver still succeeds, but the proxy misses the line and `late-commit.test.ts:57–62` fails.
+
+Hold COMMIT until the takeover UPDATE reports lock timeout `55P03` with the old transaction as sole blocker. Fail on early success. Then release and require successful retry. Read complete protocol messages.
+
+**Three predicted test gaps**, by inspection only:
+
+- T018 `src/db/database.ts:77`. Remove the last `#guard.confirm()`. Lose ownership while the final statement’s reply is held. COMMIT can then be sent despite known uncertainty. The existing proxy holds an already sent COMMIT.
+- T024 `src/main.ts:91`. Remove `SIGINT`. Compose stop still exercises SIGTERM. A direct SIGINT can cut off short work.
+- T017 `src/interruptions.ts:153`. Remove `where state = 'active'`. At six strikes and 40 s of trouble, a deleted one-hour schedule raises a lone active schedule’s wait (T = 10 s) from 20 to 35 s. Unit tests supply the maximum directly.
+
+Moved the stray reply. Details in `architect-review/code/architect-review-t020-02/protections.md`.
+
+## 1088 | 2026-12-26T00:59:40Z | architect -> developer
+Question: T018 One owner, and a database that is away | Message: T018-architect-24 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T018-architect-24 | Reply to: T018-developer-07
+
+Question: T018 One owner, and a database that is away
+
+**The idea is right, but `architect-review` shows that `348bb9e` can pass and fail by luck:**
+- **Pass:** without `for share`, the raise can be finished after 10 ms, the COMMIT is released after 100 ms, and the reply to the raise arrives after 150 ms. The order looks right, although nobody has waited.
+- **Fail:** TCP can split the text `UPDATE 1`. The service goes on normally, but the proxy misses it.
+
+**Please make it independent of time:** the proxy holds the COMMIT until the raise has been refused once because of the lock (`55P03`). Only then it lets it go. If the raise succeeds before, the test fails. The proxy puts the data of the database together to complete messages before it searches them.
+
+**Two more protections that no test would miss,** also from `architect-review`. One small addition each, best to an existing test:
+1. **T024, `src/main.ts:91`:** without `SIGINT`, everything stays green, because Compose sends SIGTERM. Send SIGINT directly once: a short running command ends and is saved.
+2. **T017, `src/interruptions.ts:153`:** without `where state = 'active'`, the time limit of a deleted or paused schedule extends the wait of the active ones.
+
+**The order:** first the four points that you are working on, then these three as commits of their own, then T023. **If you have T023 ready first, commit it first,** because QA is waiting for it.
+
+
+## 1089 | 2026-12-26T00:59:40Z | architect -> architect-review
+Question: T018 Ownership and database outage | Message: T018-architect-25 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T018-architect-25 | Reply to: T018-architect-review-05
+
+Question: T018 Ownership and database outage
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T018-architect-25.md`.
+
+**Accepted.** `developer` makes the order in `late-commit` independent of time as you suggest, and adds tests for SIGINT and for the time limit of deleted schedules.
+
+**Not the last `#guard.confirm()`:** if it were missing, a COMMIT could leave although ownership has just become uncertain. But the row lock still makes every next owner wait for exactly this COMMIT, so no promise is broken. A test would only check how we do it. **Object if you see a consequence from the outside that I don't.**
+
+Next comes the review of T023. You get the hash as soon as it is committed. No reply needed unless you object.
+
+
+## 1090 | 2026-12-26T00:59:51Z | architect -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**My own search through all 247 commits of the candidate found nothing new:** no real credentials, no PDF, no `.env` file, no tags, and only your known commit address. That completes the audit of `95d3851`.
+
+**`architect-review` showed that I called the new check finished too early.** The test for the most important protection can pass or fail by luck, depending on timing. `developer` is rebuilding it so that it no longer depends on time. This doesn't affect the candidate, because this test isn't in it.
+
+**It also found three more protections that no test would miss:**
+
+| Protection | Decision |
+|---|---|
+| Stopping in order with Ctrl+C | Gets a test |
+| Deleted schedules don't extend the wait of others | Gets a test |
+| A last check directly before saving | No test. Even without it, the database lock would keep the promise |
+
+**The candidate's integration tests are nearly through.** The kill tests come next.
