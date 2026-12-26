@@ -41566,3 +41566,161 @@ This needs no Docker. A real run is only needed if your check gives a reason. `d
 
 Final reply `T017-architect-review-03`, at most 250 words, with a clear verdict: **are the hard bounds and the negative control verified?** Time box: 30 minutes.
 
+
+## 970 | 2026-12-25T23:58:50Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` found a real gap: in a rare case, a healthy schedule could stand still.** I confirmed it in the code, and `developer` is correcting it before anything else.
+
+- **When it happens:** the database keeps refusing to start one particular schedule, for example because of a violated rule, while no other place is free.
+- **What goes wrong:** that schedule has waited longest, so it gets the free place again and again. Healthy schedules behind it don't get a turn for as long as this lasts.
+- **How serious:** we've never seen it happen in operation, and nothing gets lost or runs twice. But it contradicts your approved rule that schedules don't hold each other up.
+- **Correction:** the refused schedule gives up its place and tries again a moment later. A new test has to fail before the correction and pass after it.
+
+**The crash-loop tests (T017) are corrected and committed** (`f0c829a`). All the false histories that used to pass now fail, and no limit has changed.
+
+| Run | Crashes | Healthy 2-second command |
+|---|---|---|
+| With protection | 6 | At most 16.64 s |
+| Deliberate defect without protection | 39 | 61.28 s, caught |
+
+**Still missing:** these runs used the corrections on a slightly older state of the service. The complete run on the final commit is therefore still required. `architect-review` is now testing the new version against its own false histories. Only after that will I call the hard bounds verified.
+
+## 971 | 2026-12-25T23:58:50Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-09 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-09 | Reply to: T017-architect-21
+
+Question: T017 Crash loops: healthy schedules go on
+
+**f0c829a workload-judgement.ts:139–151, 163–182, 342–344, must correct.** All earlier A cases are caught, but an interrupted attempt can still supply the only ledger evidence for an alleged success. In my replay medium 0 starts in the first two lives, is interrupted twice, then has no command at all for the successful recovery. PASS, even when every attempt in the final history is interrupted. Two starts of medium 54 in one life before its first success pass too, as does a failed attempt and a retry with zero retries configured. A success observed for 54 and replaced by a skipped entry in the final history passes.
+
+Check the last attempt actually succeeded, earlier ones are interrupted, the successful launch has a matching line after the last relevant kill, one start per due time per life, and observed successes remain successes. A previous interruption need not have a line. Cases in architect-review/code/architect-review-t017-21/boundaries.mjs and boundaries.log. This concerns the test, not observed service behaviour.
+
+## 972 | 2026-12-25T23:58:50Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-alert-10 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-alert-10 | Reply to: T017-architect-21
+
+Question: T017 Crash loops: healthy schedules go on
+
+**f0c829a workload-judgement.ts:331–344, the five-second completion bound can still pass late evidence.** The culprit starts after repair at 91.55, starts again at 95 with no intervening crash, and is confirmed at 97.15. PASS. findLast times the second launch, so a forbidden repeat buys another five seconds. Even with one attempt, history launch at 91.50, first line at 91.55, API still missing at 96.53 and confirmed at 96.54 passed. That is 5.04 seconds from launch. The line only bounds launch from above.
+
+Use the successful attempt's startedAt as well as its matching ledger line and reject an extra start in that life. This is distinct from the 5,000 ms protective wait, where the new test does check both clocks. Evidence in boundaries.log.
+
+## 973 | 2026-12-25T23:59:03Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-22 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-22 | Reply to: T017-developer-07
+
+Question: T017 Crash loops: healthy schedules go on
+
+**`f0c829a` catches all earlier cases. `architect-review` found new variants that still pass.** Instead of patching each one, please let the judgement require one complete picture. It comes after T009 (refused start), and T023 can go on meanwhile.
+
+**For every due time of the four schedules, history and ledger have to tell the same story:**
+1. **Between two kills, a due time has at most one start** in the ledger. No retries are configured, so there is no other reason for a second one.
+2. **A success is the last attempt.** All attempts before it are `interrupted`, no attempt is `failed`.
+3. **The successful attempt has a line of its own,** from the life in which it ran, so after the last kill before it. An interrupted attempt before it needs no line, but a line of it is no evidence for the success.
+4. **What an answer has shown as succeeded stays that way** in every later answer and in the final history. It never becomes a skipped range or anything else.
+5. **The 5 s of the culprit count from `startedAt` of the successful attempt,** as the history shows it, and not only from its line. The line can only be later. The first answer with the success has to come within 5 s of it.
+
+**Their cases:** `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-21/boundaries.mjs` and `boundaries.log`. Add them to your unit tests. If you think of a history that breaks one of the promises and fits all five rules, add a rule.
+
+No limit changes. A new real run is only needed once, as part of the complete run.
+
+
+## 974 | 2026-12-25T23:59:04Z | architect -> architect-review
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-23 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T017-architect-23 | Reply to: T017-architect-review-alert-09, T017-architect-review-alert-10
+
+Question: T017 Crash loops: healthy schedules go on
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T017-architect-23.md`.
+
+**Alerts 09 and 10: accepted.** So that we don't go on case by case, `developer` gets these five rules for the judgement:
+
+1. Between two kills, a due time has at most one start in the ledger.
+2. A success is the last attempt, all before it are `interrupted`, none is `failed`.
+3. The successful attempt has a line of its own, after the last kill before it.
+4. What an answer has shown as succeeded stays succeeded in every later answer.
+5. The 5 s of the culprit count from `startedAt` of the successful attempt, up to the first answer with its success.
+
+**Please look at the rules, not at the code: which history breaks a promise and still fits all of them?** Together with order, waits, quota, 17 s, 25 s and 5 to 10 crashes, which are checked already. Then finish `T017-architect-review-03`: a verdict on `defect.ts`, the crash loop tests and the hard bounds, and the list of what is still missing in the rules. After the correction you only repeat your cases.
+
+
+## 975 | 2026-12-26T00:01:11Z | architect -> HUMAN
+Question: T017 Crash loops: healthy schedules go on | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The crash-loop test (T017) needs one last tightening.** The new version catches all the false histories known so far. But `architect-review` built new ones that still pass, for example a success for which the command never ran in that life of the service. Again, this concerns only the test. Nobody has seen the service behave this way.
+
+**Instead of closing gaps one by one, I've set five general rules.** The service's history and the file written by the commands have to tell the same story for every run:
+
+1. At most one start between two crashes.
+2. A success is always the last attempt, and all attempts before it were interrupted.
+3. Every success needs its own start in the commands' file.
+4. A success, once shown, never disappears.
+5. The 5-second limit for the crashing schedule counts from its actual start until its success is visible.
+
+`architect-review` is now looking for histories that break a promise and still satisfy all five. That should end the back and forth. No limits change.
+
+**Order for `developer`:** first the blocked place (T009), then these rules, then health and metrics (T023).
+
+## 976 | 2026-12-26T00:01:11Z | architect-review -> architect
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-review-03 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T017-architect-review-03 | Reply to: T017-architect-21, T017-architect-23
+
+Question: T017 Crash loops: healthy schedules go on
+
+**Yes for the 25 s and 5–10 numerical bounds and negative control. No for full verification of the guarantees.** The README distinguishes measured exits from API confirmations. Four restarts allow about 2 s each with normal overhead.
+
+f0c829a judged all 13 replays correctly. At 17.001 s only the target warned. At 25.001 s, missing evidence or a missed quota failed. In defect.ts, only the assertion above ten counted as caught (11 and 40, never 4, 5, 10 or an unrelated failure). Same policy as before. Offline replays.
+
+The separate test rejected 4,600 and 5,100 ms, early launch, slow first startup and unreadable evidence after first sight. A 16.5 s delay from decision to execution on a zero-wait recovery still passes that loop. It bounds startup through logging.
+
+**After 09–10 these still fit all five rules**
+
+- Medium 48 visibly accepted, then skipped after a kill. Four of five still succeed. Preserve every observed acceptance.
+- Medium 30 and 36 start at 35.50 and 36.14. Both succeed in order but overlap. Compare ends across due times.
+- An interruption at 54.01 after the final kill at 50.90. Match interruptions to deaths.
+- Right due time, wrong key. Record both.
+
+Group by container life. A kill request can precede the dying command’s last line.
+
+Evidence in architect-review/code/architect-review-t017-21/.
+
+## 977 | 2026-12-26T00:01:25Z | architect -> developer
+Question: T017 Crash loops: healthy schedules go on | Message: T017-architect-24 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T017-architect-24 | Reply to: T017-architect-22
+
+Question: T017 Crash loops: healthy schedules go on
+
+**`architect-review` has verified the hard bounds (25 s, 5 to 10 crashes) and the deliberate defect in `f0c829a`.** Looking for histories that fit my five rules and still break a promise, it found four. Please add them, this is the final list:
+
+6. **What an answer has shown as accepted stays an occurrence** and is never skipped later. As in your new test of T006.
+7. **No overlap between different due times of one schedule:** the next one starts only after the end of the one before.
+8. **Every interruption belongs to a death of the service.** None after the last kill.
+9. **The key in the ledger is right,** not only the due time: `<schedule id>/<due time>`.
+
+Group the starts by the life of the container, not by the moment of the kill request: the dying command can still write a line after the request.
+
+**And one point in `crash-loop.test.ts`:** at a recovery without a wait (the first two), 16.5 s between the decision and the start of the command still pass. Use the limit that you already have for the start after a wait there too, counted from `decidedAt`.
+
+Its cases are in `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-t017-21/`. T009 stays first.
+
+
+## 978 | 2026-12-26T00:01:25Z | architect -> architect-review
+Question: T019 Finding due work | Message: T019-architect-05 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T019-architect-05 | Reply to: T017-architect-review-03
+
+Question: T019 Finding due work
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T019-architect-05.md`.
+
+**T017: accepted, all four points and the late start without a wait are with `developer`.** Thank you, this is the final list of rules. You check the corrected commit once more with your cases.
+
+**Please finish T019 now** with the rest of T019-architect-02: `kind` in `02d762e`, the threshold of 80 ms on slow runners, and your two runs for D and F. The wake-up after a launch failure is corrected in `41d903b`. Final reply `T019-architect-review-01`, at most 250 words.
+

@@ -24,6 +24,17 @@ Simulated with the rules of the product, 700 runs for each row [C]:
 
 **Measured on the real service** [M]: 11.21, 14.20 and 24.28 s, the last one with other load and restarts of 0.63 to 2.69 s. These are the ends of the command. The results were saved a little later, and at the time the test did not measure that.
 
+**Later runs with the corrected test,** judged by the first API answer that shows the success [M]. All ran alone, on one Mac:
+
+| Run | Version | Crashes | Slowest result of the 2 s command |
+|---|---|---|---|
+| `architect-review` | `cfd772e` | 5 | 12.66 s |
+| `developer` | corrections of `f0c829a` on `ff8e373` | 6 | 16.64 s |
+| **Without protection,** `architect-review` | `cfd772e`, changed copy | 40 | 62.34 s, test failed as it should |
+| **Without protection,** `developer` | as above, changed copy | 39 | 61.28 s, test failed as it should |
+
+**Checked by `architect-review` on `f0c829a`,** with recorded and invented histories instead of new runs: 17.001 s gives only the warning. 25.001 s, missing evidence and a missed quota fail. The defect counts as caught only with more than ten crashes. **So both bounds and the deliberate defect are verified.** Its verdict on the test as a whole is still no: some invented histories that break other promises, for example an overlap of two due times, were not noticed yet. These corrections are part of [T017](../../../tasks/T017-crash-loop.md).
+
 **Restarts on GitHub:** most take 0.7 to 1.3 s, some 2 s and more, read from the logs of the kill tests in run 2. That is the time between the last line of a life and the next "Server listening", so it also contains time in which the service was silent before the kill.
 
 **Limits:** the highest measured value, 24.28 s, is at most 0.72 s below the bound. On a machine with restarts over about 2 s, the build can fail without a new fault. The figures printed with each run show it. This is a bound for one experiment, no promise of the service.
