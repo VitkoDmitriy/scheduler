@@ -109,7 +109,7 @@ There was one service, no takeover and no restart. So the failure doesn't touch 
 **What has changed since:**
 - The launch in the first test now waits for a sign, which comes only after the service itself has reported the loss (`f518ab6`, `7e4cca8`). Every start is compared with the moment at which the service noted that the lock was back.
 - The second test recognizes the retry by its key and its place in the history, not by the number of lines, and exactly one retry may start (`fedd96c`, `7e4cca8`).
-- GitHub runs the integration tests in two jobs, each with half of the files, and two files at once instead of four (`9c1cfad`). Both halves together are the same 160 tests.
+- GitHub runs the integration tests in two jobs, each with half of the files, and two files at once instead of four (`9c1cfad`). Both halves together are the same 160 tests, and 166 since [T028](../../../tasks/T028-start-with-many-schedules.md).
 
 ## Run 4: passed
 

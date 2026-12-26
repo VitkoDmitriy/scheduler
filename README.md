@@ -84,7 +84,7 @@ This is a real answer of `GET /schedules/<id>/history`. The service was killed 2
 }
 ```
 
-One due time, two attempts, and both are visible. What the second one has printed is at `/schedules/<id>/history/2026-12-26T09:30:27.706Z/attempts/2/output`: `report for 2026-12-26T09:30:27.706Z`. It got the original due time, although it started later.
+One due time, two attempts, and both are visible. What the second one has printed is at `/schedules/<id>/history/<dueAt>/attempts/2/output`, with the `dueAt` of the run that was interrupted. Here it is `report for 2026-12-26T09:30:27.706Z`. The second attempt got the original due time, although it started later.
 
 ## Tests
 
@@ -94,8 +94,8 @@ You need Docker, and Node.js 24 or newer. Run `npm ci` first, and stop a running
 |---|---|---|
 | **`npm run test:kill`** | **The kill test** | 4.5 min |
 | `npm run test:kill:defect` | Builds seven deliberate defects into copies of the service, and shows that the kill test catches each one | 3.5 min |
-| `npm run test:all` | All tests, including both above | 14.5 min |
-| `npm run check` | Format, types and build | Seconds |
+| `npm run test:all` | All tests, including both above | 15 min |
+| `npm run check` and `npm test` | Format, types and build, and the unit tests | Seconds |
 | `npm run chaos -- --seconds 60 --seed 123` | Kills the service, stops the database and changes schedules at random. Not part of `test:all` | About 1.5 min |
 
 The times are from one complete run on a Mac with Docker Desktop. A slower machine needs longer.
@@ -142,12 +142,11 @@ For example, every weekday at 02:30 in Berlin, with two retries:
 
 ```json
 {
-  "name": "nightly tests",
-  "command": "./run-tests.sh",
+  "name": "nightly report",
+  "command": "echo \"$REGION: report for $SCHEDULER_DUE_TIME\"",
   "cron": "30 2 * * 1-5",
   "timezone": "Europe/Berlin",
   "env": { "REGION": "eu" },
-  "workingDirectory": "/data/tests",
   "retries": 2
 }
 ```

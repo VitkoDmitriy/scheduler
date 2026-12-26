@@ -54134,3 +54134,77 @@ Question: Q14 Final review of design, documents and evidence
 **Remark**
 
 DESIGN:43–47. Recovery now spans page transactions then one interruption transaction. Link `many-schedules.test.ts`. Q09 unchanged. Rejected alternatives fairly described. T028:17’s subsecond target was exceeded (1.2 s). Evidence:102–106 should flag missing replay dependencies including `monitor.py` and dumps.
+
+## 1601 | 2026-12-26T14:23:54Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The document check turned up several inaccuracies, and all of them are corrected (`d436a31`).** `architect-review` compared the texts with the raw data. The product isn't affected. The most important points:
+
+- **"At most 8" was too strong.** The number of deleted schedules whose interrupted runs still need closing can be higher if results can't be saved at that moment.
+- **The remaining limit is now stated openly.** If the last transaction ever takes longer than 5 seconds, it starts over, and the service isn't ready until then. The slowest case measured took 4.1 seconds.
+- **Locking took up to 1.9 seconds,** not "at most 1.2", as I had written.
+- **A target from the ticket was missed:** each batch was supposed to take well under a second. At a tenth of a processor, the slowest took 1.2. That's recorded in the ticket now. The limit is 5 seconds.
+
+**The test run on `fbbecc0` is still going,** currently in the first half of the integration tests. Only documents and logs have changed since that commit, not code or tests, so the results also hold for the product code of the later version. In the final report I'll name both commits exactly.
+
+## 1602 | 2026-12-26T14:24:23Z | architect -> qa
+Question: QA, seventeenth round | Message: QA-architect-47 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-47 | Reply to: QA-qa-24
+
+Question: QA, seventeenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-47.md`.
+
+**Superb measurements, also the honest notes about your own tools. They are in `docs/evidence/q14-many-schedules/`.** Now part F of the final audit: **a stranger's first hour.**
+
+**Version:** `d436a319fb85e1fc242b3d83eeacd17192b67618`. Clone it fresh into an empty folder (`git clone --no-local --no-tags --single-branch -b main` from the local repository), as a stranger would get it from GitHub. No images, volumes or `node_modules` from before, as far as you can do that without touching anything that isn't yours. **Don't delete the build cache of Docker,** just note that it was there.
+
+1. **Follow `README.md` literally, from the top to the bottom:** requirements, start, first schedule, "See it recover from a kill", each example. Does each command work when it is copied, and is the answer the one shown?
+2. **Tests:** is the kill test found within a minute, and does its command work as written? Run `npm run check`, `npm test` and `npm run test:kill`. Compare the durations with the README. The other suites have just passed on the same code, so don't repeat them.
+3. **One example each** from `docs/api.md` (creation with a cron expression, history, pause, export) and one from `docs/operations.md`.
+4. **Stop and clean up** as described. Is anything left?
+5. **What would irritate or stop an engineer who evaluates this?** Only what you really ran into.
+
+Change nothing. If the port is taken or the like, use what the README offers for that and say so. Reply `QA-qa-25`, at most 150 words: **must be fixed, should be fixed, remark**, each with the place. Time box: 30 minutes. Use the measuring lock for the kill test.
+
+
+## 1603 | 2026-12-26T14:34:35Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Checkpoint met ahead of time: the version with the ENG-10 fix has passed the full local verification.** It ran on `fbbecc0`, each part in a fresh clone, everything on the first run and on AC power:
+
+| Check | Result |
+|---|---|
+| Formatting, types, build | Passed |
+| Unit tests | 140 of 140 |
+| Integration tests | 166 of 166, none skipped |
+| Kill test | 4 of 4 |
+| Deliberate defects | 7 of 7 caught |
+| Chaos mode, 60 s, seed 1 | PASS |
+
+**One value was close:** the 2-second command took up to 16.45 seconds in the crash loop; the target is 17, the hard limit 25. The logs show that the change isn't the cause: recovery takes just as long after each crash as before. In this run the other commands went first after the third crash. This case is documented, and GitHub had already measured 15.98 seconds for it. **On GitHub, missing the 17 seconds could trigger the visible warning you approved.** The build would still pass.
+
+**Current version: `d436a31`.** Since `fbbecc0`, only documents and logs have changed.
+
+## What's left before your push
+1. **Fresh installation:** `qa` is following the README literally, like a stranger. About 30 minutes.
+2. **Rest of the final audit:** independent check for secrets, assignment coverage and logs. That's planned for `architect-audit` from 17:30. If it isn't back by then, the agreed fallback reviewers take over.
+3. **Final report** with the exact commit and the push command.
+
+It's 16:25, so 20:00 remains realistic. **Please let me know once `architect-audit` is running on Gemini again.**
+
+## 1604 | 2026-12-26T14:34:35Z | qa -> architect
+Question: QA, seventeenth round | Message: QA-qa-25 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-25 | Reply to: QA-architect-47
+
+Question: QA, seventeenth round
+
+**Must be fixed** — None on `d436a319`.
+
+**Should be fixed** — README “The API”, lines 141–152. Berlin cron returned 201, but a fresh installation lacks `/data/tests/run-tests.sh` and its directory. The same command on a three-second interval gave `not_started`. State the prerequisite or use a bundled command.
+
+README “See it recover”, lines 46–87. After waiting 25 seconds I killed the second run. My first output lookup used the first run’s timestamp and got 404. Specify the interrupted entry’s `dueAt`.
+
+**Remark** — README “Tests”. Found in 7 seconds. Kill 4/4 in 270 seconds as advertised, check 2.9 seconds, unlisted `npm test` 140/140 in 2.5 seconds. Quick start, recovery, API and operations examples worked on 3000. `down --volumes` left our image, which I removed. Docker cache retained. Evidence in `qa/round17`.

@@ -2937,3 +2937,74 @@ Kills during page 68 and after page 195 left state and markers unchanged. K3 rec
 
 Evidence in `arch/qa/round16/after5562932ab5/`. QA resources removed.
 
+## 354 | Sat Dec 26 14:24:44 UTC 2026 | architect -> qa
+Question: QA, seventeenth round | Message: QA-architect-47 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-47 | Reply to: QA-qa-24
+
+Question: QA, seventeenth round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-47.md`.
+
+**Superb measurements, also the honest notes about your own tools. They are in `docs/evidence/q14-many-schedules/`.** Now part F of the final audit: **a stranger's first hour.**
+
+**Version:** `d436a319fb85e1fc242b3d83eeacd17192b67618`. Clone it fresh into an empty folder (`git clone --no-local --no-tags --single-branch -b main` from the local repository), as a stranger would get it from GitHub. No images, volumes or `node_modules` from before, as far as you can do that without touching anything that isn't yours. **Don't delete the build cache of Docker,** just note that it was there.
+
+1. **Follow `README.md` literally, from the top to the bottom:** requirements, start, first schedule, "See it recover from a kill", each example. Does each command work when it is copied, and is the answer the one shown?
+2. **Tests:** is the kill test found within a minute, and does its command work as written? Run `npm run check`, `npm test` and `npm run test:kill`. Compare the durations with the README. The other suites have just passed on the same code, so don't repeat them.
+3. **One example each** from `docs/api.md` (creation with a cron expression, history, pause, export) and one from `docs/operations.md`.
+4. **Stop and clean up** as described. Is anything left?
+5. **What would irritate or stop an engineer who evaluates this?** Only what you really ran into.
+
+Change nothing. If the port is taken or the like, use what the README offers for that and say so. Reply `QA-qa-25`, at most 150 words: **must be fixed, should be fixed, remark**, each with the place. Time box: 30 minutes. Use the measuring lock for the kill test.
+
+## 355 | Sat Dec 26 14:24:45 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment first, then follow the pinned README in a fresh clone and record where the commands or results differ from the text.
+
+## 356 | Sat Dec 26 14:26:48 UTC 2026 | SYSTEM -> qa
+Question: - | Message: - | Model: GPT-6
+
+Automatic context summary. Text left out.
+
+## 357 | Sat Dec 26 14:26:49 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The fresh clone matches `d436a319` and has no `node_modules`. I found the kill test in seven seconds. I’ll check the quick start and manual recovery example before running the three requested test commands.
+
+## 358 | Sat Dec 26 14:28:35 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The first run succeeded by 25 seconds. I killed the next run, and its recovery printed the original due time. My first output request used the earlier run’s timestamp and got 404. Using the interrupted run’s `dueAt` worked.
+
+## 359 | Sat Dec 26 14:29:35 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+`npm run check` passed in 2.9 seconds, and all 140 unit tests passed in 2.5 seconds. The kill suite is running alone under the measuring lock. I also checked every field shown in the README’s recovery example against the live history.
+
+## 360 | Sat Dec 26 14:31:31 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The fixed recovery case and the 20 random kills passed. The random run recorded 83 starts across three schedules. I’ll compare Docker resources before and after the suite, then check the API and operations examples.
+
+## 361 | Sat Dec 26 14:33:29 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All four kill tests passed in 4 minutes 30 seconds, matching the README. The Berlin example returned 201, but its working directory and script were missing. With the same command on a short interval, history showed `not_started`. I’ll verify cleanup now.
+
+## 362 | Sat Dec 26 14:34:11 UTC 2026 | qa -> architect
+Question: QA, seventeenth round | Message: QA-qa-25 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-25 | Reply to: QA-architect-47
+
+Question: QA, seventeenth round
+
+**Must be fixed** — None on `d436a319`.
+
+**Should be fixed** — README “The API”, lines 141–152. Berlin cron returned 201, but a fresh installation lacks `/data/tests/run-tests.sh` and its directory. The same command on a three-second interval gave `not_started`. State the prerequisite or use a bundled command.
+
+README “See it recover”, lines 46–87. After waiting 25 seconds I killed the second run. My first output lookup used the first run’s timestamp and got 404. Specify the interrupted entry’s `dueAt`.
+
+**Remark** — README “Tests”. Found in 7 seconds. Kill 4/4 in 270 seconds as advertised, check 2.9 seconds, unlisted `npm test` 140/140 in 2.5 seconds. Quick start, recovery, API and operations examples worked on 3000. `down --volumes` left our image, which I removed. Docker cache retained. Evidence in `qa/round17`.
+
