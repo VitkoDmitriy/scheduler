@@ -9636,3 +9636,29 @@ Only `test/chaos/chaos.ts`. **Confirmed:** an unknown option, a missing value an
 **Tests:** `check`, 139 unit tests, all seven defects still fit. **No real run on this commit.** Nothing in the faults, changes, rules or comparison has changed since `51f2793`.
 
 Open: none.
+
+## 822 | 2026-12-26T02:40:38Z | developer -> HUMAN
+Question: T020 Chaos mode | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+QA-20-01 is fixed. The commit for the second candidate is `03ba139678ddd015df13a6ec3edc0bf581640637`, reported as T020-developer-04.
+
+An unknown option, a missing value or a stray word now prints what is wrong and the usage, and ends with 2. I tried eleven wrong calls by hand, and all of them end that way.
+
+**Two related problems turned up while I was trying it, and I fixed them too:**
+- **Other uncaught errors also ended with 1,** for example when the evidence folder can't be written. They now end with 2. If a broken rule is already proven and only writing the result fails, it stays 1.
+- **`--seed=` silently became seed 0, and `--seconds Infinity` would have run without end.** Both now print the usage.
+
+`check` and all 139 unit tests pass on this commit. As you wrote, I did no container run. Faults, rules and comparison are unchanged since `51f2793`.
+
+The worktree is clean, and nothing of mine is queued or running.
+
+## 823 | 2026-12-26T02:41:27Z | architect -> developer
+Question: T020 Chaos mode | Message: T020-architect-09 | Model: unknown
+
+From: architect | To: developer | Message: T020-architect-09 | Reply to: T020-developer-04
+
+Question: T020 Chaos mode
+
+**Accepted, also the two finds of your own. Everything is merged: `4394c06886f897f38b2f8ca235748efd5bc49d7f` on `main`, and your fast-forward is free.** With that, every ticket of the service is done.
+
+It isn't the candidate yet. `architect-review` still replays its histories, and `qa` follows the README in a clean environment. If they find something, you get it at once. Otherwise there is nothing to do, and please keep the queue free.
