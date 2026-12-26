@@ -2258,3 +2258,56 @@ Question: - | Message: - | Model: GPT-6
 
 The `candidate8-` integration job has cleared. Three jobs remain. The volume check is ready to compare exact IDs, so it will catch replacements even if the count stays the same.
 
+## 271 | Sat Dec 26 05:35:08 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The queue cleared at 05:34 UTC. I verified the clean clone at `c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445` and confirmed it includes `294cd20`. The exclusive run began with 96 unattached volumes. All 140 unit tests passed.
+
+## 272 | Sat Dec 26 05:37:50 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The integration checks for Compose restart, crash loops and command isolation passed. The suite also verified that commands which started weren’t later reported as unstarted after a kill.
+
+## 273 | Sat Dec 26 05:39:20 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The database ownership checks passed. They recorded the known overlap during takeover, 292 ms on immediate reconnection and 20.485 seconds during the 20-second outage.
+
+## 274 | Sat Dec 26 05:41:46 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All 160 integration tests passed with none skipped. The kill tests are running now. I’ll take the second volume snapshot after the deliberate defect checks finish.
+
+## 275 | Sat Dec 26 05:44:47 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The random kill check passed with seed `930014105`. All 66 starts matched recorded attempts across 20 kills, including 16 interrupted attempts.
+
+## 276 | Sat Dec 26 05:46:23 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+All four kill tests passed. The slowest result for the two-second command took 16.64 seconds, within the 17-second target. The suite has moved on to the deliberately faulty services.
+
+## 277 | Sat Dec 26 05:47:52 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The suite has caught the first four deliberate defects. These include recording a recovery without starting the command and substituting the decision time for the due time.
+
+## 278 | Sat Dec 26 05:49:46 UTC 2026 | qa -> architect
+Question: QA, twelfth round | Message: QA-qa-19 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-19 | Reply to: QA-architect-37
+
+Question: QA, twelfth round
+
+Fresh clone c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445. After candidate8 cleared, npm run test:all ran once, alone. Exit 0 in 14m34.8s. All 304 passed (140 unit, 160 integration, 4 kill), none skipped. All seven deliberate defects caught. Medium worst 16.64s.
+
+Identical 96 unattached volume IDs before and after. Zero added or removed.
+
+Log and snapshots in arch/qa/round12/evidence/.
+
+## 279 | Sat Dec 26 05:49:47 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+Reported `QA-qa-19`. The single exclusive run passed all 304 tests in 14m34.8s and caught all seven deliberate defects. The same 96 unattached volume IDs were present before and after. No volumes were added or removed from that list.
+

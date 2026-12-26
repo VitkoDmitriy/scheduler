@@ -48824,3 +48824,52 @@ Question: T021 One command for all tests, and CI | Message: - | Model: Claude Op
 **Chaos mode passed on `c6d4ed2`:** 60 seconds of random kills and outages, with 11 schedules and 122 command starts. No rule was broken.
 
 **The deliberate defects are still running.** The failing tests in their output are intended: a defect is built into the service each time, and the kill test has to fail. The first four have been detected that way so far. I'll read the final verdict once the job has finished.
+
+## 1396 | 2026-12-26T05:50:08Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**You can push now: `c6d4ed2` has passed my complete run and the private-data check, and it replaces `80c5466`.** `qa`'s extra run is still pending. I expect it by about 05:50 UTC and will report the result.
+
+```
+git push --no-follow-tags origin c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445:refs/heads/main
+```
+
+**Results on exactly this version, in five fresh clones and without repeats:**
+
+| Check | Result |
+|---|---|
+| Format, types, build, unit tests | 140 of 140 |
+| Integration tests | 160 of 160, none skipped |
+| Kill tests | 4 of 4 |
+| Deliberate defects | 7 of 7 caught |
+| Chaos mode, 60 s | passed: 11 schedules, 122 starts |
+| 17 s target | met with 16.68 s |
+| Private data, all 246 new commits | nothing against pushing to the private repository |
+
+`architect-review` has approved the design, documents and evidence for this version.
+
+**Changed since `80c5466`:** only tests, logs and one evidence document. Several tests could fail on a slow machine although the service was right.
+
+**Known risks:**
+- **Not yet proven on GitHub:** all six failures from your last run are fixed, but only a run there can confirm it.
+- **A warning about the 17 s target is possible.** That's the visible warning you approved. The hard bound of 25 s still turns the job red.
+- **Not cleared for a public repository yet.** The open points are in the morning report.
+
+**What I need from you:**
+1. Push, then send me the result. If a job is red, please send the evidence archive as well.
+2. Answer the decisions in the morning report: order after a database outage, takeover of up to 2 s, the line on time spent, and the points about going public.
+
+After that, I need about an hour for the final version.
+
+## 1397 | 2026-12-26T05:50:08Z | qa -> architect
+Question: QA, twelfth round | Message: QA-qa-19 | Model: GPT-6
+
+From: qa | To: architect | Message: QA-qa-19 | Reply to: QA-architect-37
+
+Question: QA, twelfth round
+
+Fresh clone c6d4ed2c92bbd426a6abfe5725cd7e5e4525f445. After candidate8 cleared, npm run test:all ran once, alone. Exit 0 in 14m34.8s. All 304 passed (140 unit, 160 integration, 4 kill), none skipped. All seven deliberate defects caught. Medium worst 16.64s.
+
+Identical 96 unattached volume IDs before and after. Zero added or removed.
+
+Log and snapshots in arch/qa/round12/evidence/.
