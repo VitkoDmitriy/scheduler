@@ -12836,3 +12836,109 @@ Only `output.test.ts`. The lower bound comes from `/proc/uptime`, first and last
 - **Limit:** a start about 20 ms late still passes, 25 ms doesn't (originally from 8 ms on). The uptime has steps of 10 ms
 - `output`: 10 of 10, once
 - Format, types, unit tests: 140 of 140
+
+## 1080 | 2026-12-26T10:03:51Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The late measurement is refused again:** `6fcdd61039e9c762658e3c9818e3fc736c62367e` (report T021-developer-38). The commit changes only `output.test.ts`.
+
+The shell now notes `/proc/uptime` as its first and last step, and the lower bound comes from there. The notes with both clocks are only used to take out a correction of the wall clock.
+
+| Check | Result |
+|---|---|
+| The reviewer's case, measured 40 ms late | refused, also with the wall clock 200 ms forward |
+| Correct service, wall clock 200 ms forward or back | accepted |
+| Duration with the 100 ms wait in it | refused |
+| `output`, one run | 10 of 10 |
+| Unit tests (format and types pass too) | 140 of 140 |
+
+**One limit remains:** `/proc/uptime` has steps of 10 ms, so the test is a little coarser than the original version. In the replay, a measurement that begins 20 ms late still passes, and 25 ms is refused. The original version refused it from 8 ms on. From the code, I expect the real delay of this defect to be only a few milliseconds, which the original would probably have missed too. I haven't measured that, so I would leave it as it is.
+
+The complete suite is still to come on your final candidate. The worktree is clean and nothing of mine is running.
+
+## 1081 | 2026-12-26T10:39:37Z | architect -> developer
+Question: T028 The start copes with every possible number of schedules | Message: T028-architect-01 | Model: unknown
+
+From: architect | To: developer | Message: T028-architect-01 | Reply to: T021-developer-38
+
+Question: T028 The start copes with every possible number of schedules
+
+First append this message to `llm-log/developer.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T028-architect-01.md`.
+
+**The tests of T021 are merged (`7768e6a`), and everything has passed on it: 160 integration tests, kill test, 7 defects, chaos mode. Thank you.** Please merge `main` into `implementation` first, it has the ticket.
+
+**The lead engineer has approved approach B.** Ticket: `docs/tasks/T028-start-with-many-schedules.md`. The analysis of `architect-review` on which it is based: `/private/tmp/claude-501/s/846267384818/scratchpad/arch/architect-review/code/architect-review-q14-31/analysis.md`. Its page calculates **under the lock** of the page. That is a little slower than your proposal, but simpler, and a success or a pause that an earlier process still saves can't be missed.
+
+**Two steps:**
+1. **Now: only the tests.** The regression test that never gets ready on `7768e6a`, on any machine and for exactly this reason, and the others from the ticket as far as they can be written before the change. Show the failure on `7768e6a`.
+2. **Only after my message that the measurement of `qa` is good: the change in `src/`.** Don't touch it before. As small as possible, no other refactoring, no new setting, 5 s and 29,999 unchanged.
+
+**If you see that a point of the ticket is wrong or not needed, say so before you build it.** Reuse existing tests where one already covers a situation, and name it.
+
+**When `src/` is changed, everything has to run once completely.** At 15:30 UTC there is a checkpoint with the lead engineer.
+
+Reply `T028-developer-01` for step 1, at most 150 words: which tests, how they fail on `7768e6a`, what is missing. Time box: 45 minutes. `qa` is measuring, so use the lock.
+
+## 1082 | 2026-12-26T10:39:47Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+`main` already contains all of my commits, so the merge is a plain fast-forward.
+
+## 1083 | 2026-12-26T10:43:20Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Both variants are queued against the unchanged product:
+
+1. **Slow database:** this has to show the failure.
+2. **Fast database:** this shows whether the tests themselves work wherever the old version can already pass.
+
+## 1084 | 2026-12-26T10:49:49Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+I see one more race: at the beginning the followed log also contains refusals from earlier tests, and they could still arrive late. A unique marker in the log rules that out.
+
+## 1085 | 2026-12-26T10:50:08Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+PostgreSQL also logs the statement itself, so the marker appears twice and my check would look between the two. My last run is still queued, so I'm stopping it before it starts.
+
+## 1086 | 2026-12-26T10:50:23Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The stopped run had not started and left nothing behind. The runs so far are waiting in turn with those of `qa`.
+
+## 1087 | 2026-12-26T10:55:16Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The report is drafted. It goes out once the fast variant and `late-commit`, the other user of the changed proxy, have run.
+
+## 1088 | 2026-12-26T11:00:07Z | developer -> HUMAN
+Question: T028 The start copes with every possible number of schedules | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+With a fast database the regression test passes on the same product. So it fails only because all rows together take too long. `late-commit` still passes with the changed proxy, 3 of 3.
+
+## 1089 | 2026-12-26T11:00:12Z | developer -> architect
+Question: T028 The start copes with every possible number of schedules | Message: T028-developer-01 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T028-developer-01 | Reply to: -
+
+T028 IN_PROGRESS, step 1: tests written, `src/` unchanged
+Tests, not committed because they are red: `git show 9fdd6eeb4f448e403c327bde5d9b6e4569eff8b5est/integration/many-schedules.test.ts`
+
+600 outdated due times, a trigger makes each save take 10 ms.
+
+| New test | On `7768e6a` |
+|---|---|
+| Gets ready, owed run only afterwards | **Never in 60 s,** every try: "transaction timeout". Passes with 1 ms |
+| Killed between pages, in a page, while recording | No page saved |
+| Taken over between pages | No page saved |
+| Exactly one page, and one more | One transaction |
+| Answer to a COMMIT lost | Passes, only protects |
+
+**Existing:** `cron` (time zone data), `crash-loop` (planned stop, several suspects), `late-commit`.
+
+**Missing**
+- Unchanged due times save nothing, so no trigger slows them. Only `qa` can show that.
+- In three tests, everything after the first page is untried until step 2.
+
+**Ticket:** no objections. Planned: 100 schedules for each page. Waiting for your message.
