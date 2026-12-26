@@ -34,6 +34,14 @@ const waitForLines = (project: ComposeProject, ledger: string, count: number) =>
 const readOldest = async (project: ComposeProject, id: string): Promise<Json> =>
   (await project.history(id)).at(-1);
 const states = (entry: Json) => entry.attempts.map(({ state }: Json) => state);
+/** Asks the second service from the inside, because it has no port of its own. */
+const askSecond = async (project: ComposeProject, path: string): Promise<Json> => {
+  const ask = `fetch('http://127.0.0.1:3000${path}').then((a) => a.text()).then(console.log)`;
+  const { stdout } = await project.docker('exec', `${project.name}-second`, 'node', '-e', ask);
+  return JSON.parse(stdout);
+};
+const readLog = (project: ComposeProject, service = 'scheduler') =>
+  project.compose('logs', '--no-color', '--no-log-prefix', service);
 const readCode = async (project: ComposeProject, method: string, path: string, body?: unknown) => {
   const answer = await project.request(method, path, body);
   return [answer.status, answer.body?.error?.code];
@@ -104,6 +112,41 @@ describe('one owner of the database', { concurrency: true }, () => {
       await Promise.all([assert.rejects(other), cutOwner(project)]);
       await project.waitForHealth(200);
       assert.equal((await project.get('/schedules')).status, 200);
+    });
+
+    test('lost while a migration waits for its own lock: the schema is not changed', async () => {
+      await project.compose('stop', '--timeout', '1', 'scheduler');
+      await project.sql('drop schema public cascade; create schema public');
+      const SCHEMA_LOCK = `hashtext('schema_migrations')`;
+      const isFor = (lock: string) => `objid::bigint = (${lock}::bigint & 4294967295)`;
+      // All in one session, because the service only waits for some seconds.
+      const other = project.sql(`
+        select pg_advisory_lock(${SCHEMA_LOCK});
+        do $$ begin
+          while not exists (select from pg_locks where ${isFor(SCHEMA_LOCK)} and not granted) loop
+            perform pg_sleep(0.05);
+          end loop;
+        end $$;
+        select pg_terminate_backend(pid) from pg_locks where ${isFor(LOCK)} and granted;
+        select pg_advisory_lock(${LOCK});
+        select pg_sleep(1);
+        select pg_advisory_unlock(${SCHEMA_LOCK});
+        select pg_sleep(60)`);
+      const settled = assert.rejects(other);
+      await project.compose('start', 'scheduler');
+      await waitUntil('the migration could go on', async () => {
+        const count = `select count(*) from pg_stat_activity
+          where wait_event = 'PgSleep' and query like '%pg_sleep(60)' and not exists (
+            select from pg_locks where ${isFor(SCHEMA_LOCK)} and pid = pg_stat_activity.pid)`;
+        return (await project.sql(count)) === '1';
+      });
+      await sleep(1_000);
+      const tables = `select count(*) from pg_tables where schemaname = 'public'`;
+      assert.equal(await project.sql(tables), '0');
+      assert.match(await readLog(project), /it is uncertain/);
+
+      await Promise.all([settled, cutOwner(project)]);
+      await project.waitForHealth(200);
     });
   });
 
@@ -183,8 +226,175 @@ describe('one owner of the database', { concurrency: true }, () => {
       const starts = (await readLines(project, 'taken')).filter(({ event }) => event === 'start');
       assert.equal(starts.length, 2);
       assert.equal(starts[0]?.key, starts[1]?.key);
-      const log = await project.compose('logs', '--no-color', '--no-log-prefix', 'scheduler');
-      assert.match(log, /has taken over this database/);
+      assert.match(await readLog(project), /has taken over this database/);
+    });
+
+    test('somebody took over unnoticed: the next change is refused, and it ends', async () => {
+      const started = await project.serviceStart();
+      const { schedules } = (await project.get('/schedules')).body;
+      const LOSS = 'it is uncertain';
+      const lossesBefore = (await readLog(project)).split(LOSS).length;
+      // It still has the lock and gets an answer to every question about it.
+      await project.sql('update ownership set number = number + 1');
+      const { status } = await project.post('/schedules', { command: 'true', intervalSeconds: 60 });
+      assert.notEqual(status, 201);
+      await waitUntil('it has ended', async () => (await project.serviceStart()) !== started);
+      assert.equal((await readLog(project)).split(LOSS).length, lossesBefore);
+      await project.waitForHealth(200);
+      const after = (await project.get('/schedules')).body.schedules;
+      assert.equal(after.length, schedules.length, 'nothing was saved');
+    });
+
+    test('stopped meanwhile: that is noted when the lock is back, and is no crash', async () => {
+      const { id } = await project.createSchedule({
+        command: command('noted', 30),
+        intervalSeconds: 5,
+      });
+      await waitForLines(project, 'noted', 1);
+      const other = await takeLockAway(project, 60);
+      const stopped = project.compose('stop', 'scheduler');
+      await waitUntil('the stop is noticed', async () => {
+        return (await readCode(project, 'GET', '/healthz'))[1] === 'stopping';
+      });
+      await sleep(1_000);
+      await Promise.all([assert.rejects(other.isOver), cutOwner(project)]);
+      await stopped;
+      await project.compose('start', 'scheduler');
+      await project.waitForHealth(200);
+      assert.equal(states(await readOldest(project, id))[0], 'interrupted');
+      assert.equal((await project.get(`/schedules/${id}`)).body.interruptions, 0);
+    });
+  });
+
+  describe('between the decision to start and the launch', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await ComposeProject.create(OBSERVER, 'test/integration/compose.slow-pipes.yaml');
+      await project.compose('up', '--detach', '--build');
+      await project.waitForHealth(200);
+    });
+    after(() => project.remove());
+
+    /** Returns while the output of its first command is being prepared. */
+    const createWaiting = async (ledger: string): Promise<string> => {
+      const { id } = await project.createSchedule({
+        command: command(ledger, 0),
+        intervalSeconds: 30,
+      });
+      await waitUntil('the start is saved', async () => {
+        return (await project.history(id))[0]?.attempts[0]?.state === 'waiting_to_start';
+      });
+      return id;
+    };
+    /** Nothing was started before that moment, and afterwards everything once. */
+    const assertStartedAfter = async (moment: number, id: string, ledger: string) => {
+      await waitUntil('the end', async () => hasEnded(await readOldest(project, id)));
+      const { dueAt } = await readOldest(project, id);
+      const starts = (await readLines(project, ledger)).filter(({ event }) => event === 'start');
+      assert.deepEqual(
+        starts.map(({ dueTime }) => dueTime),
+        [dueAt],
+      );
+      assert.ok(starts[0] && starts[0].time > moment, `started at ${starts[0]?.time}`);
+    };
+
+    test('the lock is lost: the command starts only when it is back', async () => {
+      const id = await createWaiting('between-lost');
+      const other = await takeLockAway(project, 60);
+      await sleep(6_000);
+      const back = Date.now();
+      await Promise.all([assert.rejects(other.isOver), cutOwner(project)]);
+      await assertStartedAfter(back, id, 'between-lost');
+      assert.deepEqual(states(await readOldest(project, id)), ['succeeded'], 'the same attempt');
+    });
+
+    test('the service is stopped: the command starts only after the next start', async () => {
+      const id = await createWaiting('between-stopped');
+      await project.compose('stop', 'scheduler');
+      await project.compose('start', 'scheduler');
+      await project.waitForHealth(200);
+      const started = Date.parse(await project.serviceStart());
+      await assertStartedAfter(started, id, 'between-stopped');
+    });
+  });
+
+  describe('while the service itself is held up', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await ComposeProject.create(
+        OBSERVER,
+        'test/integration/compose.stale-answer-proxy.yaml',
+      );
+      await project.compose('up', '--detach', '--build');
+      await project.waitForHealth(200);
+    });
+    after(async () => {
+      await project.docker('rm', '--force', `${project.name}-second`).catch(() => undefined);
+      await project.remove();
+    });
+    const change = () => project.post('/schedules', { command: 'true', intervalSeconds: 3_600 });
+    const countLosses = async () => (await readLog(project)).split('it is uncertain').length - 1;
+
+    test('it is still the owner: a change waits for that answer, and is saved', async () => {
+      const started = await project.serviceStart();
+      await project.compose('pause', 'scheduler');
+      const changing = change();
+      await sleep(3_000);
+      await project.compose('unpause', 'scheduler');
+      assert.equal((await changing).status, 201);
+      assert.equal(await countLosses(), 0, 'the connection was kept');
+      assert.equal(await project.serviceStart(), started);
+    });
+
+    test('another one took over: an old answer allows nothing any more', async (t) => {
+      await project.createSchedule({
+        command: `echo "$(cat /etc/hostname) 0 $SCHEDULER_DUE_TIME" >> /data/held`,
+        intervalSeconds: 1,
+      });
+      await waitForLines(project, 'held', 2);
+      const service = (await project.compose('ps', '--quiet', 'scheduler')).trim();
+      const signalProxy = (signal: string) => project.compose('kill', '--signal', signal, 'proxy');
+      const countHeld = async () =>
+        (await readLog(project, 'proxy')).split('answer held').length - 1;
+
+      // The service must not have given up before it was stopped, so that it still trusts the answer.
+      await waitUntil('it is held up with a question in flight', async () => {
+        await project.waitForHealth(200);
+        const [lossesBefore, heldBefore] = [await countLosses(), await countHeld()];
+        await signalProxy('SIGUSR2');
+        await waitUntil('the answer is held', async () => (await countHeld()) > heldBefore);
+        await project.compose('pause', 'scheduler');
+        if ((await countLosses()) === lossesBefore) return true;
+        await project.compose('unpause', 'scheduler');
+        return false;
+      });
+      const pausedAt = Date.now();
+      await signalProxy('SIGHUP');
+      await project.startSecondService();
+      await waitUntil('the second one takes over', async () => {
+        return (await askSecond(project, '/healthz')).status === 'ok';
+      });
+      await sleep(Math.max(0, pausedAt + 2_500 - Date.now()));
+
+      const before = await project.serviceStart();
+      const { schedules } = await askSecond(project, '/schedules');
+      const answers: number[] = [];
+      await project.compose('unpause', 'scheduler');
+      await waitUntil('the first one ends by itself', async () => {
+        answers.push((await change()).status);
+        return (await project.serviceStart()) !== before;
+      });
+      t.diagnostic(`answers to changes: ${answers.join(', ')}`);
+      assert.ok(answers.includes(503), 'inconclusive: it has answered nothing');
+      assert.ok(!answers.includes(201), 'nothing was accepted');
+      const after = await askSecond(project, '/schedules');
+      assert.equal(after.schedules.length, schedules.length, 'nothing was saved');
+      assert.match(await readLog(project), /has taken over this database/);
+      const lines = await readLines(project, 'held');
+      const later = lines.filter(({ dueTime }) => Date.parse(dueTime) > pausedAt);
+      const byFirst = later.filter(({ event }) => event === service.slice(0, 12));
+      assert.ok(later.length > 0, 'inconclusive: the second one has started nothing');
+      assert.deepEqual(byFirst, [], 'the first one has started nothing any more');
     });
   });
 
@@ -395,13 +605,8 @@ describe('one owner of the database', { concurrency: true }, () => {
         await project.remove();
       });
 
-      /** Asks the second service from the inside, because it has no port of its own. */
-      const askSecond = async (path: string): Promise<Json> => {
-        const ask = `fetch('http://127.0.0.1:3000${path}').then((a) => a.text()).then(console.log)`;
-        return JSON.parse((await project.docker('exec', second(), 'node', '-e', ask)).stdout);
-      };
       const readOldestOfSecond = async (id: string): Promise<Json> =>
-        (await askSecond(`/schedules/${id}/history?limit=100`)).entries.at(-1);
+        (await askSecond(project, `/schedules/${id}/history?limit=100`)).entries.at(-1);
 
       test('it ends, saves nothing and leaves no process, and the work is repeated', async (t) => {
         const service = (await project.compose('ps', '--quiet', 'scheduler')).trim();
@@ -441,7 +646,10 @@ describe('one owner of the database', { concurrency: true }, () => {
         assert.deepEqual((await findProcesses()).sort(), ['attached-', 'detached-'], 'the control');
         await project.startSecondService();
         await waitUntil('the second one waits', async () => {
-          return (await askSecond('/healthz').catch(() => null))?.error?.code === 'another_owner';
+          return (
+            (await askSecond(project, '/healthz').catch(() => null))?.error?.code ===
+            'another_owner'
+          );
         });
 
         const started = await project.serviceStart();
@@ -449,7 +657,7 @@ describe('one owner of the database', { concurrency: true }, () => {
         await cutOwner(project);
         await project.docker('exec', service, 'touch', '/data/cut');
         await waitUntil('the second one takes over', async () => {
-          return (await askSecond('/healthz')).status === 'ok';
+          return (await askSecond(project, '/healthz')).status === 'ok';
         });
         await sleep(awaySeconds * 1_000);
         assert.equal(await project.serviceStart(), started, 'it stays alive without a database');

@@ -19,7 +19,7 @@ const log = pino({ level: 'trace' }, { write: (line: string) => void logged.push
 const ownership = new Ownership('postgres://nobody@127.0.0.1:1/none', log, () => undefined);
 const nowhere = new Database(
   'postgres://nobody@127.0.0.1:1/none',
-  { assertCertain: () => undefined },
+  { confirm: () => Promise.resolve(), confirmWithin: () => Promise.resolve() },
   log,
 );
 const runs = new RunStore(nowhere);

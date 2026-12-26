@@ -144,9 +144,14 @@ describe('places', { concurrency: true }, () => {
       });
 
       // The next one gets the free place, but its start cannot be saved until the test allows it.
-      const release = await project.holdTransaction(
-        `select from schedules where id = '${next.id}' for update`,
+      await project.sql(
+        `create function wait_for_test() returns trigger language plpgsql as $$ begin
+           while not pg_try_advisory_xact_lock(77) loop perform pg_sleep(0.05); end loop;
+           return new; end $$;
+         create trigger held before insert on attempts for each row
+           when (new.schedule_id = '${next.id}') execute function wait_for_test()`,
       );
+      const release = await project.holdTransaction('select pg_advisory_xact_lock(77)');
       await project.giveSign('leave');
       await waitUntil('its place is free', async () => {
         return (await newest(leaving.id)) === 'planned_time_not_reached';

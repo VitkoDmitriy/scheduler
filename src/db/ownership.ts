@@ -2,7 +2,13 @@ import { setImmediate as nextLook, setTimeout as sleep } from 'node:timers/promi
 import type { FastifyBaseLogger } from 'fastify';
 import { Client } from 'pg';
 import { withLimits } from './connection.ts';
-import { DatabaseUnavailable, describeError, type Database } from './database.ts';
+import {
+  DatabaseUnavailable,
+  describeError,
+  type ChangeGuard,
+  type Database,
+  type Queries,
+} from './database.ts';
 
 const LOCK = `hashtext('scheduler_owner')`;
 /** An owner that has died is gone by then, see the keepalives below. */
@@ -11,6 +17,7 @@ const LOCK_AGAIN_AFTER_MS = 200;
 const CONNECT_AGAIN_AFTER_MS = 500;
 const CONNECT_LIMIT_MS = 5_000;
 const WATCH_EVERY_MS = 1_000;
+/** So long is waited for an answer, and so long it counts, both from the moment of its question. */
 const ANSWER_LIMIT_MS = 2_000;
 /** Its limit is the one of `failWithoutAnswer`. This one only has to be longer. */
 const WATCH_QUERY = { text: 'select 1', query_timeout: 10 * ANSWER_LIMIT_MS };
@@ -21,28 +28,38 @@ const KEEPALIVES = {
   tcp_keepalives_count: 2,
 };
 
+const TAKEN_OVER =
+  'another scheduler service has taken over this database while the connection was lost';
+
 /** Another service uses this database, or has used it meanwhile. This one has to end. */
 export class AnotherOwner extends Error {}
 
 /** It is not certain that this service is the only one. The change was not made. */
 export class NotOwner extends DatabaseUnavailable {}
 
-export type OwnershipState = 'waiting_for_database' | 'waiting_for_lock' | 'certain' | 'uncertain';
+/** Until the lock was taken for the first time. */
+export type OwnershipState = 'waiting_for_database' | 'waiting_for_lock' | 'taken';
 
 /**
  * Makes sure that only one service changes the database: the owner holds a lock on a connection of
  * its own. If that connection breaks, the service cannot know whether it is still the owner. Then
  * nothing may be started or saved until it has the lock again and nobody else had it meanwhile.
+ *
+ * Every answer on that connection only proves that the service was the owner when it sent the
+ * question. If the service itself was held up, that can be long ago, and only a new answer counts.
  */
-export class Ownership {
+export class Ownership implements ChangeGuard {
   readonly #url: string;
   readonly #log: FastifyBaseLogger;
   readonly #onAnotherOwner: (error: AnotherOwner) => void;
   #state: OwnershipState = 'waiting_for_database';
   #holder: Client | undefined;
+  /** When the last question was sent that has an answer, by a clock that nobody can set. */
+  #provenAt = -Infinity;
   /** What this service has raised the number to. Null until then: it has not changed anything. */
   #number: string | null = null;
-  #certainty = Promise.withResolvers<void>();
+  /** Resolved by every answer, and when the connection is lost. */
+  #news = Promise.withResolvers<void>();
 
   /** `onAnotherOwner` is only called after the lock was taken for the first time. */
   constructor(url: string, log: FastifyBaseLogger, onAnotherOwner: (error: AnotherOwner) => void) {
@@ -56,15 +73,37 @@ export class Ownership {
   }
 
   get isCertain(): boolean {
-    return this.#state === 'certain';
+    return performance.now() - this.#provenAt <= ANSWER_LIMIT_MS;
   }
 
-  whenCertain(): Promise<void> {
-    return this.#certainty.promise;
+  async whenCertain(): Promise<void> {
+    while (!this.isCertain) await this.#news.promise;
   }
 
-  assertCertain(): void {
-    if (!this.isCertain) throw new NotOwner('it is uncertain whether this service is the owner');
+  /**
+   * As long as the connection stands, a new answer or its loss follows soon, so that is waited for.
+   * A connection that is lost can take any time.
+   */
+  async confirm(): Promise<void> {
+    while (!this.isCertain) {
+      if (!this.#holder) throw new NotOwner('it is uncertain whether this service is the owner');
+      await this.#news.promise;
+    }
+  }
+
+  /**
+   * Whoever takes over raises the number first. That waits for the end of this transaction, or this
+   * one waits for it and then reads the new number.
+   */
+  async confirmWithin(queries: Queries): Promise<void> {
+    if (this.#number === null) return;
+    const [row] = await queries.query<{ number: string }>(
+      'select number::text as number from ownership for share',
+    );
+    if (row?.number === this.#number) return;
+    const error = new AnotherOwner(TAKEN_OVER);
+    this.#onAnotherOwner(error);
+    throw error;
   }
 
   /** Waits for the database without a limit, but not for another owner. Changes nothing. */
@@ -139,16 +178,13 @@ export class Ownership {
       'select number::text as number from ownership',
     );
     if (rows[0]?.number !== this.#number) {
-      throw new AnotherOwner(
-        'another scheduler service has taken over this database while the connection was lost',
-      );
+      throw new AnotherOwner(TAKEN_OVER);
     }
   }
 
   #hold(client: Client): void {
     this.#holder = client;
-    this.#state = 'certain';
-    this.#certainty.resolve();
+    this.#state = 'taken';
     client.on('error', () => this.#lose(client));
     client.on('end', () => this.#lose(client));
     void this.#watch(client);
@@ -156,20 +192,30 @@ export class Ownership {
 
   async #watch(client: Client): Promise<void> {
     while (this.#holder === client) {
-      await sleep(WATCH_EVERY_MS);
+      const askedAt = performance.now();
       try {
         await Promise.race([client.query(WATCH_QUERY), failWithoutAnswer()]);
       } catch {
         this.#lose(client);
       }
+      if (this.#holder !== client) return;
+      this.#provenAt = askedAt;
+      this.#tellNews();
+      await sleep(Math.max(0, askedAt + WATCH_EVERY_MS - performance.now()));
     }
+  }
+
+  #tellNews(): void {
+    const { resolve } = this.#news;
+    this.#news = Promise.withResolvers();
+    resolve();
   }
 
   #lose(client: Client): void {
     if (this.#holder !== client) return;
     this.#holder = undefined;
-    this.#state = 'uncertain';
-    this.#certainty = Promise.withResolvers();
+    this.#provenAt = -Infinity;
+    this.#tellNews();
     this.#log.warn('it is uncertain whether this service is still the owner of the database');
     discard(client);
     this.take().then(
@@ -196,7 +242,7 @@ export class Ownership {
 
 /**
  * If the service itself was held up, for example by a large import, the time is over before an answer
- * that has arrived meanwhile was read. So that one is read before giving up.
+ * that has arrived meanwhile was read. So that one is read before giving up the connection.
  */
 async function failWithoutAnswer(): Promise<never> {
   await sleep(ANSWER_LIMIT_MS);

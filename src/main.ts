@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { pino } from 'pino';
 import { ConfigError, readConfig } from './config.ts';
 import { Database } from './db/database.ts';
@@ -15,6 +16,7 @@ import { checkEnvironment, UnsupportedEnvironment } from './start-check.ts';
 
 /** From the signal on, for everything that a stop still waits for. Compose waits longer. */
 const STOP_LIMIT_MS = 8_000;
+const NOTE_STOP_AGAIN_AFTER_MS = 250;
 
 async function main(): Promise<void> {
   const config = readConfig(process.env);
@@ -50,6 +52,18 @@ async function main(): Promise<void> {
     logger: log,
   });
 
+  const noteStop = async (hasEnded: () => boolean): Promise<void> => {
+    for (let tries = 0; ; tries += 1) {
+      try {
+        return await runs.noteStop();
+      } catch (error) {
+        if (tries === 0) log.warn({ err: error }, 'the stop could not be saved yet');
+        if (hasEnded()) return;
+        await sleep(NOTE_STOP_AGAIN_AFTER_MS);
+      }
+    }
+  };
+
   /** The lock is only released by the end of the process, so nobody takes over before. */
   const stop = async (signal: string): Promise<void> => {
     if (isStopping) return;
@@ -63,11 +77,11 @@ async function main(): Promise<void> {
     // Before the service is ready there is nothing to wait for. HTTP is closed last, so that requests
     // are answered until then. Closing waits for the answers that are still missing.
     if (ready) {
-      // What is cut off was no crash. Without the database, the time limit ends this.
-      const saved = runs.noteStop().catch((error: unknown) => {
-        log.warn({ err: error }, 'the stop could not be saved');
-      });
+      // What is cut off was no crash. Tried again only as long as something else still has to end.
+      let hasEnded = false;
+      const saved = noteStop(() => hasEnded);
       await engine.stop();
+      hasEnded = true;
       await saved;
       await app.close();
     }
@@ -100,8 +114,7 @@ const START_OBSTACLES: Record<OwnershipState, { code: ErrorCode; message: string
     code: 'another_owner',
     message: 'The service is still starting. Another scheduler service is using its database',
   },
-  certain: STARTING,
-  uncertain: STARTING,
+  taken: STARTING,
 };
 
 main().catch((error: unknown) => {

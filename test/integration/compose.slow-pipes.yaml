@@ -1,0 +1,14 @@
+# Preparing the output of a command takes 5 s, so that something can happen between the decision to
+# start it and its launch. Only for the tests.
+services:
+  scheduler:
+    configs:
+      - source: mkfifo
+        target: /usr/local/bin/mkfifo
+        mode: 0755
+configs:
+  mkfifo:
+    content: |
+      #!/bin/sh
+      sleep 5
+      exec /usr/bin/mkfifo "$$@"

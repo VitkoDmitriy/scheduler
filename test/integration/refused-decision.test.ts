@@ -125,8 +125,9 @@ describe('refused decisions while only one place is free', () => {
     await waitUntil('one place is taken', isRunning);
 
     // More of them than free places, and all of them have waited longer than the healthy one.
-    const unstarted = await Promise.all(['a', 'b', 'c'].map((name) => create(NOTE + name, 3)));
-    const unaccepted = await create(`${NOTE}d`, 3);
+    const NAMES = ['a', 'b', 'c', 'locked'];
+    const unstarted = await Promise.all(NAMES.map((name) => create(NOTE + name, 3)));
+    const unaccepted = await create(`${NOTE}unaccepted`, 3);
     const refuse = (table: string, ids: string[]) =>
       `alter table ${table} add constraint refuse_${table}
         check (schedule_id not in ('${ids.join("','")}')) not valid;`;
@@ -139,6 +140,10 @@ describe('refused decisions while only one place is free', () => {
       );
     await waitUntil('all are refused', async () => !(await readRefusals()).includes(null));
     const refusals = await readRefusals();
+    // The database does not even get to the refusal of this one: somebody else has locked it.
+    const release = await project.holdTransaction(
+      `select from schedules where id = '${ids.at(-1)}' for update`,
+    );
 
     const healthy = await create(`${NOTE}healthy`, 1);
     const countSuccesses = async () =>
@@ -152,10 +157,11 @@ describe('refused decisions while only one place is free', () => {
     await sleep(5_000);
     const [seconds, tries] = [(Date.now() - from) / 1_000, (await countTries()) - triesBefore];
     assert.ok(tries >= 3, 'each of them keeps its chance');
-    assert.ok(tries <= 3 * (seconds + 1), `${tries} tries in ${seconds} s`);
+    assert.ok(tries <= ids.length * (seconds + 1), `${tries} tries in ${seconds} s`);
     assert.deepEqual(await readRefusals(), refusals, 'refused all the time');
     assert.ok(await isRunning(), 'the other place was taken all the time');
 
+    await release();
     await project.sql(
       ['attempts', 'occurrences']
         .map((table) => `alter table ${table} drop constraint refuse_${table};`)
@@ -163,14 +169,14 @@ describe('refused decisions while only one place is free', () => {
     );
     // The healthy one goes on every second. Nevertheless, everyone gets the place now.
     for (const [index, { id, createdAt }] of refused.entries()) {
-      const name = 'abcd'.charAt(index);
+      const name = NAMES[index] ?? 'unaccepted';
       const first = new Date(Date.parse(createdAt) + 3_000).toISOString();
       await waitUntil(`the run of ${name}`, async () => {
         return (await project.history(id)).some(({ state }) => state === 'succeeded');
       });
       const [start] = await project.readLedger(name);
       // What was accepted before is still owed. Of the others, only the latest one runs.
-      if (name !== 'd') assert.deepEqual(start, [first, `${id}/${first}`]);
+      if (id !== unaccepted.id) assert.deepEqual(start, [first, `${id}/${first}`]);
     }
   });
 });

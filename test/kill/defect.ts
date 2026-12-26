@@ -71,7 +71,7 @@ const DEFECTS: readonly Defect[] = [
       ],
       [`export class Engine {`, `export class Engine {\n  isPretending = false;`],
       [
-        `await startCommand(launch, this.#processLimit);`,
+        `await startCommand(launch, this.#processLimit, mayStart);`,
         `this.isPretending
       ? {
           processId: undefined, startedAt: new Date(),
@@ -83,7 +83,7 @@ const DEFECTS: readonly Defect[] = [
             stderr: { bytes: Buffer.alloc(0), truncated: false, incomplete: false },
           }),
         }
-      : await startCommand(launch, this.#processLimit);
+      : await startCommand(launch, this.#processLimit, mayStart);
     this.isPretending = false;`,
       ],
     ],

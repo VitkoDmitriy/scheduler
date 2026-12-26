@@ -180,6 +180,40 @@ describe('stopping in order', { concurrency: true }, () => {
     }
   });
 
+  describe('during a decision', { concurrency: false }, () => {
+    let project: ComposeProject;
+    before(async () => {
+      project = await ComposeProject.create(
+        'test/integration/compose.observer.yaml',
+        'test/integration/compose.delaying-proxy.yaml',
+      );
+      await project.compose('up', '--detach', '--build');
+      await project.waitForHealth(200);
+    });
+    after(() => project.remove());
+
+    test('a due time is not accepted if the signal came before its lock', async () => {
+      const { id } = await project.createSchedule({ command: 'true', intervalSeconds: 1 });
+      const readProxy = () => project.compose('logs', '--no-color', '--no-log-prefix', 'proxy');
+      // The proxy delays the request for the lock of the first decision by 2.5 s.
+      await waitUntil('the decision waits', async () => {
+        return (await readProxy()).includes('lock held back');
+      });
+      const stopped = project.compose('stop', 'scheduler');
+      await waitForStopping(project);
+      const isStillWaiting = !(await readProxy()).includes('lock requested');
+      assert.ok(isStillWaiting, 'inconclusive: the lock was requested before the signal');
+      await stopped;
+      await startAgain(project);
+      const startedAt = await project.serviceStart();
+      const readAccepted = async () =>
+        (await project.history(id)).filter(({ type }) => type === 'occurrence');
+      await waitUntil('a due time is accepted', async () => (await readAccepted()).length > 0);
+      const { acceptedAt } = (await readAccepted()).at(-1);
+      assert.ok(Date.parse(acceptedAt) > Date.parse(startedAt), `accepted at ${acceptedAt}`);
+    });
+  });
+
   describe('while a result is being saved', { concurrency: false }, () => {
     let project: ComposeProject;
     before(async () => {

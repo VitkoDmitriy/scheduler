@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { cleanUp, type Blocked } from './clean-up.ts';
 import { startCommand, type RunningCommand } from './commands.ts';
-import { DatabaseUnavailable } from './db/database.ts';
+import { DatabaseUnavailable, LockTimeout } from './db/database.ts';
 import { chooseStarts, isHeld, isSuspect, waitsForOthers } from './crash-loops.ts';
 import type { Ownership } from './db/ownership.ts';
 import { describeLaunchFailure, type LaunchFailure } from './launch-failures.ts';
@@ -291,7 +291,9 @@ export class Engine {
         scheduleId,
         async () =>
           !this.#isStopping &&
-          (await this.#decide({ scheduleId, undecidedFrom }, () => this.#runs.accept(scheduleId))),
+          (await this.#decide({ scheduleId, undecidedFrom }, () =>
+            this.#runs.accept(scheduleId, () => !this.#isStopping),
+          )),
       );
       if (isAccepted) this.#change.resolve();
     } catch (error) {
@@ -363,9 +365,9 @@ export class Engine {
     } catch (error) {
       // Nothing was started. The next look decides again.
       this.#log.warn({ err: error, scheduleId }, 'a schedule could not be advanced');
-      // Refused only for this schedule. If the database is away, nobody else could start either.
-      const isRefused = !(error instanceof DatabaseUnavailable);
-      if (isRefused && this.#places.get(scheduleId) === 'reserved') {
+      // If the database is away, nobody else could start either. Otherwise only this one cannot.
+      const isAway = error instanceof DatabaseUnavailable && !(error instanceof LockTimeout);
+      if (!isAway && this.#places.get(scheduleId) === 'reserved') {
         await this.#letOthersGoFirst(scheduleId);
       }
     } finally {
@@ -389,17 +391,19 @@ export class Engine {
     const launch = await this.#decide({ scheduleId, undecidedFrom: null }, () =>
       this.#runs.start(scheduleId, attemptId),
     );
-    // The attempt stays saved, and is used once it is certain again that nobody else starts it.
-    if (!launch || !this.#ownership.isCertain || this.#isStopping) return undefined;
-    let command: RunningCommand;
+    if (!launch) return undefined;
+    const mayStart = () => this.#ownership.isCertain && !this.#isStopping;
+    let command: RunningCommand | undefined;
     try {
-      command = await startCommand(launch, this.#processLimit);
+      command = await startCommand(launch, this.#processLimit, mayStart);
     } catch (error) {
       const failure = describeLaunchFailure(error);
       // Within this turn, because a deletion can have the next one, before the failure is saved.
       this.#launchProblems.set(scheduleId, failure);
       return failure;
     }
+    // The attempt stays saved, and is used once it is certain again that nobody else starts it.
+    if (!command) return undefined;
     this.#attempts.set(scheduleId, { id: attemptId, launchedAt: command.startedAt, end: null });
     this.#places.set(scheduleId, 'launched');
     this.#launchProblems.delete(scheduleId);

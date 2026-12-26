@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { DatabaseError, Pool, type PoolClient, type QueryResultRow } from 'pg';
 import { BEGIN, withLimits } from './connection.ts';
@@ -12,15 +13,26 @@ const SERVER_LIMITS = {
 };
 /** Ends the waiting for a database that accepts a query but never answers it. */
 const ANSWER_LIMIT_MS = 10_000;
-const HEALTH_QUERY = { text: 'select 1', query_timeout: 2_000 };
+const HEALTH_LIMIT_MS = 1_000;
+const HEALTH_QUERY = { text: 'select 1', query_timeout: HEALTH_LIMIT_MS };
+
+const LOCK_TIMEOUT = '55P03';
 
 /** The database gave no usable answer in time. It can be unknown whether a change was saved. */
 export class DatabaseUnavailable extends Error {}
 
+/** Only what was asked for is locked by somebody else. The database works, and nothing was saved. */
+export class LockTimeout extends DatabaseUnavailable {}
+
 /** Knows whether this service may change the database at the moment. */
 export interface ChangeGuard {
-  /** Throws if it is not certain that this service is the only one. */
-  assertCertain(): void;
+  /** Fails if it is not certain that this service is the only one. Can wait for an answer first. */
+  confirm(): Promise<void>;
+  /**
+   * Fails if another service has taken over. Otherwise, none can before the transaction has ended.
+   * The connection of the lock can be lost for some time before this service knows it.
+   */
+  confirmWithin(queries: Queries): Promise<void>;
 }
 
 /** Sends queries, either each on its own or as part of a transaction. */
@@ -57,11 +69,12 @@ export class Database implements Queries {
    * again: the server then rolls back, unless it is already carrying out the COMMIT.
    */
   async transaction<T>(work: (queries: Queries) => Promise<T>): Promise<T> {
-    this.#guard.assertCertain();
+    await this.#guard.confirm();
     return this.#transact(BEGIN, async (queries) => {
-      this.#guard.assertCertain();
+      await this.#guard.confirmWithin(queries);
+      await this.#guard.confirm();
       const result = await work(queries);
-      this.#guard.assertCertain();
+      await this.#guard.confirm();
       return result;
     });
   }
@@ -97,13 +110,13 @@ export class Database implements Queries {
     }
   }
 
-  async isReachable(): Promise<boolean> {
-    try {
-      await this.#pool.query(HEALTH_QUERY);
-      return true;
-    } catch {
-      return false;
-    }
+  /** Whether the database answers within a second, including the time to get a connection. */
+  isReachable(): Promise<boolean> {
+    const answer = this.#pool.query(HEALTH_QUERY).then(
+      () => true,
+      () => false,
+    );
+    return Promise.race([answer, sleep(HEALTH_LIMIT_MS, false)]);
   }
 }
 
@@ -115,7 +128,10 @@ async function send<Row extends QueryResultRow>(
   try {
     return (await target.query<Row>(text, values)).rows;
   } catch (error) {
-    throw isAnswer(error) ? error : new DatabaseUnavailable(describeError(error), { cause: error });
+    if (isAnswer(error)) throw error;
+    const isLocked = error instanceof DatabaseError && error.code === LOCK_TIMEOUT;
+    const Unavailable = isLocked ? LockTimeout : DatabaseUnavailable;
+    throw new Unavailable(describeError(error), { cause: error });
   }
 }
 

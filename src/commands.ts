@@ -61,12 +61,20 @@ export interface RunningCommand {
   readonly output: Promise<Output>;
 }
 
+/** Undefined if `mayStart` says no directly before the process would be created. */
 export async function startCommand(
   { schedule, dueAt }: Launch,
   processLimit: number,
-): Promise<RunningCommand> {
+  mayStart: () => boolean,
+): Promise<RunningCommand | undefined> {
   const dueTime = dueAt.toISOString();
   const output = await openOutput();
+  // From here to the launch, nothing may be waited for.
+  if (!mayStart()) {
+    output.closeWriteEnds();
+    await output.finish();
+    return undefined;
+  }
   // Before the launch, so that a command never seems to have started later or taken less than it did.
   const startedAt = new Date();
   const start = performance.now();

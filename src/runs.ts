@@ -112,13 +112,17 @@ export class RunStore {
       }));
   }
 
-  /** Accepts the latest due time if the schedule is free. Nothing is started, so no place is needed. */
-  accept(scheduleId: string): Promise<boolean> {
+  /**
+   * Accepts the latest due time if the schedule is free. Nothing is started, so no place is needed.
+   * `mayAccept` is asked at the moment of the decision.
+   */
+  accept(scheduleId: string, mayAccept: () => boolean): Promise<boolean> {
     return this.#database.transaction(async (queries) => {
       const schedule = await lockSchedule(queries, scheduleId);
       if (schedule?.state !== 'active') return false;
       if (await findOpenOccurrence(queries, scheduleId)) return false;
       // Waiting for the lock can take long, and what counts is the moment of the decision.
+      if (!mayAccept()) return false;
       return acceptLatest(queries, schedule, new Date());
     });
   }

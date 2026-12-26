@@ -84,6 +84,7 @@ export class GapCounter {
     const range = { after: new Date(first.getTime() - 1), upTo: last };
     const counting = new DueTimeCount(dueRule(schedule), range);
     while (!counting.isComplete) {
+      await this.#ownership.whenCertain();
       counting.continue(PIECE_MS);
       await sleep(PIECE_MS);
     }

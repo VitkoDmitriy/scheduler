@@ -21,6 +21,7 @@ createServer((client) => {
     if (data.includes('from schedules where id = $1 for update')) {
       decisions += 1;
       if (decisions === 1) {
+        console.log(`lock held back ${Date.now()}`);
         requestsFrom = requestsFrom
           .then(() => sleep(HOLD_MS))
           .then(() => {
