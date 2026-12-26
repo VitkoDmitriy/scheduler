@@ -730,7 +730,13 @@ describe('one owner of the database', { concurrency: true }, () => {
       const read = `fetch('http://127.0.0.1:3000/schedules/${id}/history?limit=100')
         .then((a) => a.text()).then((text) => console.log(text))`;
       const { stdout } = await project.docker('exec', container, 'node', '-e', read);
-      for (const entry of JSON.parse(stdout).entries.filter(hasEnded)) {
+      // The file was read before the history, so it cannot contain what became due afterwards.
+      const newest = starts.at(-1)?.dueTime ?? '';
+      const both = JSON.parse(stdout).entries.filter(
+        (entry: Json) => hasEnded(entry) && entry.dueAt <= newest,
+      );
+      assert.ok(both.length >= 3, `only ${both.length} were compared`);
+      for (const entry of both) {
         const own = starts.filter(({ dueTime }) => dueTime === entry.dueAt).length;
         const completed = states(entry).filter((state: string) => state === 'succeeded').length;
         const interrupted = states(entry).filter((state: string) => state === 'interrupted').length;
