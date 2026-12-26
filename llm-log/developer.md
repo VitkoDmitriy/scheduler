@@ -9928,3 +9928,63 @@ Commit: bad1ca81d38b32c73676db1911af226edc872085
 - **`metrics.ts`:** "Those that were ended by their time limit are only in timed_out." About a lost answer: "whatever it saved can be missing here", and for skipped due times also "One change can skip a whole range."
 
 **Tests:** `check`, 140 unit tests. `stop.test.ts` (9 of 9) ran with the check in `/healthz`, but before the two texts. `metrics.test.ts` is running now, you get the result with T006.
+
+## 843 | 2026-12-26T02:53:29Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+All pass, so I'm committing T009 now and `/healthz` directly after it. For T023, `metrics.test.ts` hasn't run with the new help texts yet, so it gets its turn right behind:
+
+## 844 | 2026-12-26T02:53:52Z | developer -> HUMAN
+Question: T006 Recovery after a kill, and the kill test | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+T009 and T023 are corrected and committed. For your complete run, please wait for the third commit with the V4 test:
+
+| Ticket | Commit | What it does |
+|---|---|---|
+| T009 | `64ff73361a6ce7e9ce048a5448f9494477aa619d` | Whoever cannot start goes to the end of the queue, also after 25P04 |
+| T023 | `bad1ca81d38b32c73676db1911af226edc872085` | `/healthz` answers 503 if the stop begins during the check, and both texts are corrected |
+
+- **Both new T009 tests fail without the correction.** The healthy schedule doesn't run within 20 s there. With the correction, the tests pass in 7 and 8 s.
+- **25P04:** I showed it once, as you asked. With the old engine the healthy schedule never ran, with the new one it did.
+- **Tests concerned:** `refused-decision`, `places`, `launch`, `slow-database` and `stop` all pass, 28 of 28, as do `check` and 140 unit tests.
+- **V2, starts twice:** the 20 kills find this variant too: one attempt, two starts. So V2 is now caught in all three variants.
+
+**Still open:**
+- the V4 test for the short race, now running with the whole kill test and against the swapped order
+- the log line that names 25P04
+- `metrics.test.ts` with the new help texts
+
+## 845 | 2026-12-26T02:55:53Z | developer -> architect
+Question: T006 Recovery after a kill, and the kill test | Message: T006-developer-09 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T006-developer-09 | Reply to: -
+
+Reply to: T006-architect-16
+
+**T006, the test for the short race: DONE**
+Commit: e3ada7d373e09dd2ff01a554ed8ce46acd4d0dac
+
+**New in `kill.test.ts`:** "the service answers nothing until the interruption is saved, however long that takes". Only this file is changed.
+
+1. A command runs. The container is killed, and while it is down, the test locks the row of the schedule.
+2. The service starts. **The test waits until the service itself has logged that it could not record the interruption.** So it is certain that the service is up and has tried.
+3. As long as the lock is held, the history has to answer 503 `starting`.
+4. After the release, the first answer shows `interrupted`.
+
+**It doesn't depend on the speed of the machine:** the service can't get past the lock, so the wrong answer lasts as long as the test needs. The lock is held for at most 60 s. If a machine needs longer, the test fails with a message about the lock, it doesn't pass.
+
+| | Result |
+|---|---|
+| The product | passes, 2.6 s |
+| Your order swapped, otherwise the product | fails: "it answers already", with the attempt as `outdated`, 3 s |
+| The same, shown as `running` | fails: "it answers already", with the attempt as `running`, 3 s |
+
+Before, the last one passed both old tests.
+
+**Still owed from T006-developer-08: V2, "starts the command twice".** "After 20 kills", alone, with `KILL_SEED=1`, fails as it should: attempt 1 has two starts within 2 ms, the second one with the lock `taken` ("2 !== 1", 33 s). So V2 is found in all three variants.
+
+**Still owed from T009-developer-06: 25P04.** The log says "terminating connection due to transaction timeout", as `EndedAtLimit`, in `saveStart`. The healthy schedule ran, and the slow one followed with the same single attempt.
+
+**Tests:** the whole `kill.test.ts` (3 of 3, 136 s), `check`, 140 unit tests. The seven defects still fit. The container tests ran before the two texts of T023, which change only a comment and help texts. `metrics.test.ts` is still running.
+
+Open: the result of `metrics.test.ts`.
