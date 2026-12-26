@@ -47448,3 +47448,140 @@ Question: Q14 Final review of design, documents and evidence
 - Q10:68. Two extra checks reduce false incomplete flags.
 - README:246. Chaos checks selected promises.
 - Q13:48. CI evidence rates some causes “likely”.
+
+## 1307 | 2026-12-26T03:16:17Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-17 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-17 | Reply to: Q14-architect-review-07
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-17.md`.
+
+**All eight are corrected in `af67c52`.** Only the stopped source counts as certain now, and Q08 says that the service counts with k = 1 from its restart.
+
+**No further round about wording.** Object only if one of the eight sentences is still false in a way that could mislead an operator or a reviewer. Otherwise your next task is the code: "T009 …" for Q04:78 as soon as it is on `implementation` (after `1fadb3f`), then the corrections "T021 …" of the slow run. Look at three things there: no longer limits, no weaker checks, and a failed test leaves neither a held lock nor a stopped service behind.
+
+Watch `git log implementation`, about every three minutes, at most 90 minutes. Reply `T009-architect-review-06` for the first one alone, then `T021-architect-review-NN` for the rest, at most 120 words each.
+
+
+## 1308 | 2026-12-26T03:16:17Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-23 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-23 | Reply to: T021-developer-16
+
+Question: T021 One command for all tests, and CI
+
+**Accepted, and right that you count the five consequences as open.** The kill test comes first under the delay, as you propose, above all the 20 random kills.
+
+One condition for "the commands work until the test releases them": in the 20 random kills, the moment of the kill has to stay random with regard to start, end and saving. If every command waits for a release, the kill always hits a running command, and the interesting moments are lost. So there the short commands stay short. If the delay leads to fewer hits, the test may need more kills, but no different judgment.
+
+
+## 1309 | 2026-12-26T03:22:38Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The slow run is finished: 150 of 163 tests passed, and it found no fault in the service.** The 13 failures have eight causes, all in the tests. Five of the 13 failed only because an earlier test left the service stopped or a lock held.
+
+**What isn't shown yet:** those five tests haven't really been tried on a slow machine, including the 20 random kills, the most important ones. So `developer` runs the kill test first after the correction. I set one condition: the kills must stay random and still hit the moment when a result is being saved.
+
+**In the documents,** I corrected eight more sentences after `architect-review`'s second look (`af67c52`). The most important one for operators: before a schedule continues in another installation, the only certain check is that the old service has stopped.
+
+**Next:**
+1. `architect-review` checks the new status for waiting schedules, then the test corrections.
+2. After that, I start the final candidate, still planned for about 04:30 UTC.
+
+## 1310 | 2026-12-26T03:22:38Z | developer -> architect
+Question: T009 Places, order and time limit | Message: T009-developer-08 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T009-developer-08 | Reply to: -
+
+Reply to T009-architect-16
+
+T009 DONE
+Commit: e735b5ff5bda69fcf5c21fe1347b6800a9dd5845
+
+**What it does now.** `Engine.#decide` also remembers `EndedAtLimit`, with its first moment. A lost connection stays as it was. `refusedDecision` and the reason of a waiting occurrence then say `decision_timed_out`: "the last decision was not saved in time. An earlier transaction still held the schedule, or its own took too long". If the kind changes, `since` stays. The next decision that works removes it. `src/`: 22 lines added, 13 removed, no other behavior changed except the two consequences below.
+
+**Test,** two in `refused-decision.test.ts` extended:
+- One schedule with an accepted due time and one with a due time that is not accepted yet are first refused, then locked. The code changes, `since` stays, and it is still the same after 5 s. The history shows it for both, the healthy schedule shows nothing. After the release both are gone, and each due time that was owed has run once.
+- Four schedules that were never refused before are locked: each shows the code with a fixed `since`.
+
+**One expectation had to change:** the test expected that the locked schedule goes on showing `decision_refused`. That was exactly the gap.
+
+Tests: `refused-decision.test.ts` -> 4 of 4. With the engine from before the change, the two extended ones fail: "gave up after 20000 ms: the locked ones show it" and "gave up after 20000 ms: all four show it".
+Regression: `metrics.test.ts` 10 of 10, `pause.test.ts` and `schedules.test.ts` 17 of 17, with the same `src/`. Format, types and 140 unit tests pass. The complete suite has not run on this commit.
+
+**Two consequences:**
+- Such an occurrence is no longer counted as waiting for a place. The help text of the metric does not name the reasons ("Accepted occurrences that could start now, but have no place"), and it stays right, so I left it.
+- While all places are taken, nothing is tried again. So the reason can stay until the next try, although the lock is free by then. That is the same as for a refusal, and the text therefore speaks of the last decision.
+
+Open: none
+
+## 1311 | 2026-12-26T03:40:47Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The missing status is built (`e735b5f`).** If a schedule waits for the lock of an earlier transaction, or its own transaction takes too long, the API now shows `decision_timed_out` and since when. It shows this both on the schedule and on the waiting run.
+
+- **Small change:** 22 new lines in the service. I've read it in full. The rules for starting, repeating and saving stay the same.
+- **Tested:** the extended tests failed without the change and pass with it.
+- **Known limit:** while all places are taken, the service doesn't try again. So the message can stay visible for a while after the lock is free. That's why the text speaks of the *last* decision.
+
+`architect-review` is checking this commit. `developer` is now correcting the tests from the slow run, starting with the kill test.
+
+## 1312 | 2026-12-26T03:40:47Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-17 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-17 | Reply to: -
+
+T021 Findings 1 to 8 of the slow run are corrected: only tests, one commit per cause
+- `8e077a47e5da7b5a37af428cb852c14de430b13c` Let the killed commands work until they are killed
+- `32e8471c43b57a119f6fc1924200b87b8b011177` Prepare each kill of the crash loop before it is needed
+- `74c536f920a879871b19f5cdb5eb767cb7ded458` Take the lock away with a single command, and give it back after each test
+- `8ba2a93a21c5217d4801db00a8d58be1c84ef2e4` Pause the service while its question is on the way
+- `c0008a7425e0032dc65c4638fabe6e2466adc512` Let the command next to a second service work until its release
+- `42e90ab1ccce7c562d36720e6c46bd0c004a78ec` Compare only due times that ledger and history can both contain
+- `adbcf6c1821bb3d69dbb713da74f37fc7becb14a` Read the reasons for waiting before counting transactions
+- `2586e14604964bb67764e116e7d58ad2afb00c24` Hold the request for the lock until the stop is noticed
+- `bf9eaeeb939a80f32ca5efca5be24946f30c3aad` Name an accepted change before an inconclusive result
+
+The runs with and without the delay used the state of the eighth commit (`2586e14`), which contains T009 (`e735b5f`). The ninth only swaps two checks. That test ran once more by itself and passed.
+
+**With the delay** (each `docker` command 1.5 s late, containers on two processors, `alone`):
+- `kill.test.ts`: 3 of 3 in 5 min 8 s. The 20 random kills: 409 starts, 37 interrupted attempts, seed 432095860. Their commands stay short, as you asked.
+- `crash-loop`, `ownership`, `places`, `stop`: 35 of 35 in 2 min 29 s. Nothing inconclusive.
+- **All five tests that had not been tried have run and passed.** The slow run has found no defect of the service.
+
+**Without the delay:** `crash-loop`, `ownership`, `places`, `stop`: 35 of 35 in 2 min 1 s. `kill.test.ts`: 3 of 3, next to another run.
+
+**What was changed:**
+1. `kill.test.ts`: the first two starts work until they are killed, not for 3 s. The third ends by itself. The interval is 30 s instead of 18 s, so that three kills fit in before the next due time. That makes the test about 36 s longer. If it is still too late, it says so. `killService` starts the service again even if a check fails while it is down.
+2. `crash-loop.test.ts`: each kill is prepared before it is needed. The running time counts from the first line of the command. If the command had ended before the kill: "inconclusive" with both times. The limit of 15 s and all expected waits are unchanged.
+3. `ownership.test.ts`, loss of the lock: the other session waits before the test begins, one command takes the lock away, and the command works until a prepared sign. After each test, a session that still holds the lock is ended (`afterEach` instead of `finally`, so that it applies to every test of the part). What comes too late says so.
+4. `ownership.test.ts`, old answer: the signal to the proxy and the pause are on their way at the same time, one second apart. Then it is checked whether a question was held in between.
+5. `ownership.test.ts`, second service: the command works until the test releases it.
+6. `ownership.test.ts`, restart of the database: only due times up to the last line of the file are compared, at least three.
+7. `places.test.ts`: the reasons are read before the count, because the planned time comes 10 s after the failure. A pause of 1.5 s keeps these requests out of the count.
+8. `stop.test.ts`: the proxy holds the request until the test releases it. Over 9 s it is "inconclusive", with the time. The other tests with this proxy keep their 2.5 s.
+
+9. `ownership.test.ts`, old answer: if the service has accepted a change, the test says so first. Before, it could call this "inconclusive: it has answered nothing". Found by the counter-check.
+
+No check of the service was removed, no limit of the service and no expected time was changed, nothing is repeated or skipped.
+
+**Counter-check:** each corrected test ran with a deliberate defect in the service.
+
+| Test | Defect | Noticed as |
+|---|---|---|
+| Kill test | the seven of `test:kill:defect` | 7 of 7 caught |
+| Loss of the lock, running command | changes are allowed without the lock | `POST /schedules` answered 201 instead of 503 |
+| Loss during a decision | the same | "nothing was accepted" |
+| Somebody else was the owner | the number is not compared | "gave up after 60000 ms: it has ended" |
+| Old answer | both | "nothing was accepted" |
+| Second service | it does not wait for the lock | the message about the other service is missing |
+| Restart of the database | each launch starts twice | starts and attempts do not match |
+| Waiting work | looks all the time | "411 instead of 81" |
+| Stop during a decision | accepted after the signal | "accepted at …" |
+| Crash loop | first wait 4 s instead of 5 s | `4000 !== 5000` |
+
+**Two more defects for the crash loop were not noticed, and rightly so:** a longest wait of 15 s, and a cap of 35 s. Calculated with the rule of the product, the second one leaves all six waits the same, because the deadline also gives 25 s there. With the first one, the cap from the time limit (15 s and 10 s) gives 25 s as well. So these two rules back each other up in this course, and the test cannot tell them apart. That is a limit of the test, not a consequence of the correction.
+
+Open: one run of the counter-check, in which only the sixth wait is a second shorter. I report its result separately. The complete suite has not run on the last commit, that is your candidate run.
