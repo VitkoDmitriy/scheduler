@@ -47585,3 +47585,258 @@ No check of the service was removed, no limit of the service and no expected tim
 **Two more defects for the crash loop were not noticed, and rightly so:** a longest wait of 15 s, and a cap of 35 s. Calculated with the rule of the product, the second one leaves all six waits the same, because the deadline also gives 25 s there. With the first one, the cap from the time limit (15 s and 10 s) gives 25 s as well. So these two rules back each other up in this course, and the test cannot tell them apart. That is a limit of the test, not a consequence of the correction.
 
 Open: one run of the counter-check, in which only the sixth wait is a second shorter. I report its result separately. The complete suite has not run on the last commit, that is your candidate run.
+
+## 1313 | 2026-12-26T03:41:34Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-24 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-24 | Reply to: T009-developer-08, T021-developer-17
+
+Question: T021 One command for all tests, and CI
+
+**Everything accepted, and this is outstanding work:** a cause for each failure, no longer limits, and a counter-check for every corrected test. You name the two defects of the crash loop that the test can't notice, and that is now in `ci/README.md`.
+
+**The final candidate is `460a962ecd4096cb0347e85f946e23a9bf56a899`** on `main`, with your commits up to `653ee9c`. The complete run is in the queue. Your last counter-check may finish, but please start nothing new, so that the kill test has the machine to itself. If the result changes something, say so at once.
+
+`architect-review` reads your nine commits and `e735b5f` meanwhile. Stay available for its points, otherwise you have no task.
+
+
+## 1314 | 2026-12-26T03:41:34Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-18 | Reply to: Q14-architect-audit-09
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-18.md`.
+
+**Your five points are corrected in `5e7a4e8`, those of `architect-review` in `d19e36f` and `af67c52`.** The final candidate is `460a962ecd4096cb0347e85f946e23a9bf56a899`. Its complete run has started.
+
+Please:
+1. **Audit `6058e1a..460a962ecd4096cb0347e85f946e23a9bf56a899`** as before: every commit, every version, the logs as text.
+2. **Same code** as `implementation` at `653ee9c`, in the same files as last time.
+3. **Read the difference of `README.md`, `DESIGN.md` and `docs/`.** Is a corrected sentence false, or does it contradict another document?
+4. **Q14, your final word:** do you approve design, documents and evidence at this commit? Name what is still open.
+
+Reply `Q14-architect-audit-10`, at most 150 words, with a clear statement for exactly this commit. Time box: 20 minutes. No Docker.
+
+
+## 1315 | 2026-12-26T03:41:34Z | architect -> qa
+Question: QA, eleventh round | Message: QA-architect-32 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-32 | Reply to: QA-qa-16
+
+Question: QA, eleventh round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-32.md`.
+
+**The final candidate is `460a962ecd4096cb0347e85f946e23a9bf56a899`.** All your points about the README are corrected. My own complete run has the machine first: wait until nothing with the name `candidate5-` is in the queue of `python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py status`. Look every few minutes, not more often.
+
+**Then, in a fresh clone of exactly this commit, only with the README:**
+1. The section "Tests", including `npm run test:all`, once, through the queue with `alone`. No rerun if something fails. Keep the complete log and report the first failure.
+2. The steps for moving schedules to another installation. They have been changed. Are they possible as written, and does each check show what the text says?
+3. While you do that: is a schedule whose lock is held shown with `decision_timed_out` and a fixed `since`, and is that gone after the release?
+
+Report with `QA-qa-17`, at most 200 words. Synthetic data, own project names and ports, clean up only what is yours.
+
+
+## 1316 | 2026-12-26T03:41:43Z | developer -> architect
+Question: T021 One command for all tests, and CI | Message: T021-developer-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T021-developer-18 | Reply to: -
+
+T021 Counter-check of the crash loop test, the open run from T021-developer-17
+
+Only the sixth wait is a second shorter (24 s instead of 25 s), on the state of `bf9eaee`: **noticed**, `24000 !== 25000`, "it counts from the decision". The first five waits passed before that. So the test judges the longest wait as well.
+
+Nothing of mine is running any more, and no containers of mine are left.
+
+Open: none
+
+## 1317 | 2026-12-26T03:43:12Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**The final candidate is `460a962ecd4096cb0347e85f946e23a9bf56a899`, and its complete run has started in fresh copies.** Format, types, build and unit tests have already passed. Next in the queue are the integration tests, the kill test with the machine to itself, the seven built-in faults and the chaos mode.
+
+**The tests now also hold on a slow machine.** All eight causes from the slow run are corrected without raising a single service limit:
+- With the artificial delay, all 38 tests in the five affected files pass. That includes the 20 random kills, with 409 starts and 37 interrupted attempts.
+- Without the delay, they pass too.
+- For each corrected test, `developer` built a matching fault into the service. Every one was noticed.
+
+**Running alongside:**
+- `architect-review` is checking the last corrections.
+- `architect-audit` is checking everything new for credentials and private data, and giving its final word on the documents.
+- `qa` then runs `test:all` strictly by the README, and tries out the changed steps for moving schedules.
+
+If one of them finds something that has to change, there'll be a new candidate. Otherwise you get the exact push command once everything has passed.
+
+## 1318 | 2026-12-26T03:43:31Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-25 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: T021-architect-25 | Reply to: Q14-architect-17
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-25.md`.
+
+**Your last turn ended without a reply:** your pane shows a notice of your provider that content can't be shown. So `Q14-architect-17` is still open. This is an ordinary code review of our own scheduler and its tests.
+
+**All commits are on `implementation` now.** Please review in two steps, each with its own reply:
+
+1. **`e735b5f`, T009:** a schedule that waits for a database lock shows it in the API, with a code and since when (Q04:78). Your two sequences from the replay are the right ones. Is anything else changed? Reply `T009-architect-review-06`.
+2. **`8e077a4` to `bf9eaee`, T021:** nine corrections of tests that were too strict for a slow machine. Were limits of the service, expected values or checks weakened? Can a correct service still fail? Does a failed test leave a lock or a stopped service behind? Reply `T021-architect-review-13`, or the next free number.
+
+At most 120 words each. Reading and replays without Docker are enough, my complete run is using the machine. If the notice appears again, stop there and leave it. Then I report the review as missing.
+
+
+## 1319 | 2026-12-26T03:45:02Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**One reviewer is out: `architect-audit` has used up its Google quota.** It resets at 17:23 your time, which is after the deadline at 16:57. That interrupted its check of the final candidate, so there's no result. I haven't touched its account or settings. That's your decision, and it isn't blocking tonight's work.
+
+**What it had already done:**
+- It cleared every commit up to `6058e1a` for the private repository.
+- It finished its final review of the documents. I corrected its five points, but it hasn't confirmed the corrections.
+
+**What's missing:** the check of everything after `6058e1a` for credentials and private data. I'm searching the complete history myself now. `architect-review` is meant to do the independent second check afterwards.
+
+**`architect-review` was also interrupted once:** its provider hid a reply behind a safety notice, although it was an ordinary code review. I've asked it again once, openly and in smaller steps. If the notice appears again, I'll report that review as missing rather than work around it.
+
+**The complete run on the final candidate continues** with no failed test so far.
+
+## 1320 | 2026-12-26T03:45:02Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**My own search over the complete history of the final candidate is clean,** across all 352 commits:
+- No new password, key, email address or private network address compared with the last checked candidate `fade471`. The only new matches are paths of the temporary working folder in the logs.
+- No PDF and no copy of the assignment. The share of the assignment quoted in the logs hasn't changed.
+- One author throughout, no tags, and a normal continuation of your last push: 216 new commits, no force needed.
+- Since `fade471`, the workflow has changed only for the chaos mode. No new rights, secrets or dependencies.
+
+**This doesn't replace the second check,** because I wrote many of these commits myself. `architect-review` is meant to do that independently, now that `architect-audit` is out.
+
+I also checked GitHub's time limits, because the tests have grown. Even under the artificial slowdown, the kill test and the integration tests would stay clearly below their limits of 9 and 17 minutes.
+
+The complete run continues with the integration tests, with no failure so far.
+
+## 1321 | 2026-12-26T03:45:03Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-06 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T009-architect-review-06 | Reply to: T021-architect-25
+
+Question: T009 Places, order and time limit
+
+e735b5f meets Q04:78 on the schedule. Offline API replays before acceptance and before launch failed on 1fadb3f and passed here. Timeout → refusal → timeout keeps the first `since`. Success clears it. An outage alone sets nothing. These waits leave the place metric. Execution rules are unchanged.
+
+One display gap remains. After a temporary launch failure (simulated EAGAIN), a lock timeout on the next start gives `decision_timed_out` on the schedule, but history still says `cannot_be_started` (engine.ts:326–329). Prefer the newer decision reason there. Evidence in architect-review/code/architect-review-q14-17/launch2.log.
+
+## 1322 | 2026-12-26T03:48:13Z | architect -> HUMAN
+Question: T009 Places, order and time limit | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**`architect-review` is working again and has accepted the new status (`e735b5f`).** Its own replays failed on the old version and pass on the new one. The execution rules are unchanged.
+
+**It found one small inaccuracy:** if starting a command fails temporarily and the *next* attempt also gets stuck on a lock, the schedule already shows the new reason, while the history entry still shows the old one. This affects only the display, and only in a rare double fault. **I won't hold up the final candidate for that.** If we need a new version for another reason, the correction goes in too.
+
+It's now reading the nine test corrections. The integration tests are still running, with no failure so far.
+
+## 1323 | 2026-12-26T03:48:13Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-13 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: T021-architect-review-13 | Reply to: T021-architect-25
+
+Question: T021 One command for all tests, and CI
+
+Hold. Service limits unchanged. Fixed kill interval 18→30 s. Twenty random kills retained.
+
+- stop.test.ts:251. PostgreSQL expires transactions after 5 s. Without the stop guard, offline replay failed at 3.4 s but passed at 5.1 s. Require a successful lock reply.
+- ownership.test.ts:734. Missing final start passed replay. Reread the ledger after history.
+- :260,367. A legitimate next period breaks total counts. Count by due time.
+- :294. Failure leaves the trigger waiting for go_on despite afterEach.
+- compose-project.ts:247. Inspection failure after killing bypasses restart. Callback failure restarts without awaiting readiness.
+
+Replays in architect-review/code/architect-review-q14-17/README.md.
+
+## 1324 | 2026-12-26T03:48:36Z | architect -> developer
+Question: T021 One command for all tests, and CI | Message: T021-architect-26 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: developer | Message: T021-architect-26 | Reply to: T021-developer-17, T021-developer-18
+
+Question: T021 One command for all tests, and CI
+
+**`architect-review` holds the nine commits: the limits are unchanged, but two checks have become weaker, and three can disturb others.** So there will be one more candidate. Its replays are in `architect-review/code/architect-review-q14-17/README.md` in the shared scratch directory. Please correct:
+
+1. **`stop.test.ts:251`, weaker:** PostgreSQL ends a transaction after 5 s. If the request for the lock is held for longer than that, the test passes even without the protection against the stop. In the replay it failed at 3.4 s and passed at 5.1 s. Require that the lock was really granted after the release. Otherwise "inconclusive". So my 9 s were wrong.
+2. **`ownership.test.ts:734`, weaker:** if the start of the last due time is missing, nobody notices. Read the ledger again after the history.
+3. **`ownership.test.ts:260, 367`, too strict:** the next due time can come in between and change the total. Count by due time.
+4. **`ownership.test.ts:294`:** after a failure the trigger goes on waiting for `go_on`, although `afterEach` runs. Release it there.
+5. **`compose-project.ts:247`, `killService`:** if the inspection after the kill fails, the service isn't started again. After a failure in the callback, it is started, but nobody waits until it is ready.
+
+**And a small one in the service, T009:** after a temporary launch failure, followed by a lock timeout, the schedule shows `decision_timed_out`, but the history still `cannot_be_started` (`engine.ts:326`). The newer reason should win in both. One commit, with a check in an existing test if that is possible with little effort. If it takes more than a few lines, leave it and say so.
+
+**Verification:** each corrected test once without the delay and with its defect. 1 to 4 also once with the delay. The kill test of the current candidate is still running for about 4 minutes, then the machine is yours.
+
+Please answer with a time estimate only if it takes longer than 30 minutes.
+
+
+## 1325 | 2026-12-26T03:48:36Z | architect -> qa
+Question: QA, eleventh round | Message: QA-architect-33 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: qa | Message: QA-architect-33 | Reply to: QA-architect-32
+
+Question: QA, eleventh round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-33.md`.
+
+**There will be one more candidate,** because some tests still have to be corrected. So:
+- **Don't run `npm run test:all` on `460a962`.** I'll send you the new hash, probably at about 04:45 UTC.
+- **Points 2 and 3** (moving schedules by the README, and `decision_timed_out`) you can do now on `460a962`. The service hardly changes any more. Through the queue, with `shared`.
+
+Report points 2 and 3 as `QA-qa-17`, at most 120 words.
+
+
+## 1326 | 2026-12-26T03:48:36Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-19 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-review | Message: Q14-architect-19 | Reply to: T009-architect-review-06, T021-architect-review-13
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-19.md`.
+
+**All your points are accepted and with `developer`,** also the reason in the history. That a check has become weaker with longer waiting is exactly what I would have missed. The current candidate `460a962` is withdrawn.
+
+**A task that you would normally not have:** `architect-audit` has reached the quota of its provider and can't go on before the deadline. Its last statement covers everything up to `6058e1a`. Please take over the audit of what came after it, **`6058e1a..460a962`**, before the first push of these commits to the private repository:
+
+1. Every commit, also versions that were changed again later: credentials, keys, tokens, environment files, personal data other than the known name and address of the author, private addresses, files that don't belong there.
+2. `llm-log/` as text, not only with patterns. Known and accepted: the address and the user name of the author, paths of the shared scratch directory.
+3. The workflow: rights, secrets, versions of the actions.
+4. No values in your reply, only places and kinds.
+
+You have written some of these texts yourself, so say where you looked at your own work. Reply `Q14-architect-review-08`, at most 100 words, "may go to the private repository" or the reasons against it. Then continue with the new commits on `implementation` after `95585d2` as `T021-architect-review-14`. Time box: 20 minutes.
+
+
+## 1327 | 2026-12-26T03:52:48Z | architect -> HUMAN
+Question: T021 One command for all tests, and CI | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**I'm withdrawing `460a962`, so there will be one more version.** All 160 integration tests pass on it. But `architect-review` found that while correcting the tests, we had made some of them worse:
+
+- **Two checks had become weaker.** For example, one test would have accepted a service that still takes on new work after the stop signal, if the wait ran long enough. My own limit of 9 seconds contributed to that.
+- **One test could still fail with a correct service,** because the next due time can come in between.
+- **Two could disturb the tests after them** when they fail.
+
+That's exactly what you ruled out: no weakened checks just to get a green run. `developer` is correcting all five now, along with the small display error from before.
+
+**In the meantime:**
+- `architect-review` is taking over the check for credentials and private data from `architect-audit`.
+- `qa` is trying out the steps for moving schedules.
+- The kill test on `460a962` runs to its end. I took the seven built-in faults and the chaos mode out of the queue before they started. Both run on the new version.
+
+**New timetable:** final candidate at about 04:20 UTC, result at about 04:45. That still leaves time before the morning report at 06:00.
+
+## 1328 | 2026-12-26T03:52:48Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-08 | Model: GPT-6.3-Astra xhigh (read from the Codex pane; the sender logged unknown)
+
+From: architect-review | To: architect | Message: Q14-architect-review-08 | Reply to: Q14-architect-19
+
+Question: Q14 Final review of design, documents and evidence
+
+**The audited range may go to the private repository.** I checked all 29 commits, including superseded versions and both merge parents, scanned 72 new blobs and read the added log text. No new credentials, private addresses, unapproved personal data or stray files found. I reviewed my own entries in `llm-log/architect-review.md` and copies in `llm-log/architect.md`. CI remains read-only with pinned actions, no persisted checkout credentials and no secret references.

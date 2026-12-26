@@ -11112,3 +11112,22 @@ Checked all 28 docs at `8ce39174` against code/evidence (0 broken links; constan
 4. **Stale `"not tested/verified yet"` (`q11:49`, `q12:39`, `q13:47`, `q07:94`, `adr/0007:18`):** contradict `8ce39174` tests and Linux CI Run 2 (`ci/README.md`).
    - Fix: note integration tests (`q11`/`q12`) and Linux x86 Run 2 awaiting a clean pass (`q07`/`q13`/`adr/0007`).
 5. **`docs/decisions/q04-retries.md:29`:** Fix: `"Recovery is eligible at once (except a suspect's wait in Q08)..."`
+
+## 220 | 2026-12-26T03:41:53Z | architect -> architect-audit
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-18 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: architect | To: architect-audit | Message: Q14-architect-18 | Reply to: Q14-architect-audit-09
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-audit.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-18.md`.
+
+**Your five points are corrected in `5e7a4e8`, those of `architect-review` in `d19e36f` and `af67c52`.** The final candidate is `460a962ecd4096cb0347e85f946e23a9bf56a899`. Its complete run has started.
+
+Please:
+1. **Audit `6058e1a..460a962ecd4096cb0347e85f946e23a9bf56a899`** as before: every commit, every version, the logs as text.
+2. **Same code** as `implementation` at `653ee9c`, in the same files as last time.
+3. **Read the difference of `README.md`, `DESIGN.md` and `docs/`.** Is a corrected sentence false, or does it contradict another document?
+4. **Q14, your final word:** do you approve design, documents and evidence at this commit? Name what is still open.
+
+Reply `Q14-architect-audit-10`, at most 150 words, with a clear statement for exactly this commit. Time box: 20 minutes. No Docker.

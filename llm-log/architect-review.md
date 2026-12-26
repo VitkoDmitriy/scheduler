@@ -13230,3 +13230,78 @@ First append this message to `llm-log/architect-review.md`. An exact copy is at 
 **No further round about wording.** Object only if one of the eight sentences is still false in a way that could mislead an operator or a reviewer. Otherwise your next task is the code: "T009 …" for Q04:78 as soon as it is on `implementation` (after `1fadb3f`), then the corrections "T021 …" of the slow run. Look at three things there: no longer limits, no weaker checks, and a failed test leaves neither a held lock nor a stopped service behind.
 
 Watch `git log implementation`, about every three minutes, at most 90 minutes. Reply `T009-architect-review-06` for the first one alone, then `T021-architect-review-NN` for the rest, at most 120 words each.
+
+## 366 | 2026-12-26T03:43:36Z | architect -> architect-review
+Question: T021 One command for all tests, and CI | Message: T021-architect-25 | Model: unknown
+
+From: architect | To: architect-review | Message: T021-architect-25 | Reply to: Q14-architect-17
+
+Question: T021 One command for all tests, and CI
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/T021-architect-25.md`.
+
+**Your last turn ended without a reply:** your pane shows a notice of your provider that content can't be shown. So `Q14-architect-17` is still open. This is an ordinary code review of our own scheduler and its tests.
+
+**All commits are on `implementation` now.** Please review in two steps, each with its own reply:
+
+1. **`e735b5f`, T009:** a schedule that waits for a database lock shows it in the API, with a code and since when (Q04:78). Your two sequences from the replay are the right ones. Is anything else changed? Reply `T009-architect-review-06`.
+2. **`8e077a4` to `bf9eaee`, T021:** nine corrections of tests that were too strict for a slow machine. Were limits of the service, expected values or checks weakened? Can a correct service still fail? Does a failed test leave a lock or a stopped service behind? Reply `T021-architect-review-13`, or the next free number.
+
+At most 120 words each. Reading and replays without Docker are enough, my complete run is using the machine. If the notice appears again, stop there and leave it. Then I report the review as missing.
+
+## 367 | 2026-12-26T03:44:40Z | architect-review -> architect
+Question: T009 Places, order and time limit | Message: T009-architect-review-06 | Model: unknown
+
+From: architect-review | To: architect | Message: T009-architect-review-06 | Reply to: T021-architect-25
+
+Question: T009 Places, order and time limit
+
+e735b5f meets Q04:78 on the schedule. Offline API replays before acceptance and before launch failed on 1fadb3f and passed here. Timeout → refusal → timeout keeps the first `since`. Success clears it. An outage alone sets nothing. These waits leave the place metric. Execution rules are unchanged.
+
+One display gap remains. After a temporary launch failure (simulated EAGAIN), a lock timeout on the next start gives `decision_timed_out` on the schedule, but history still says `cannot_be_started` (engine.ts:326–329). Prefer the newer decision reason there. Evidence in architect-review/code/architect-review-q14-17/launch2.log.
+
+## 368 | 2026-12-26T03:48:00Z | architect-review -> architect
+Question: T021 One command for all tests, and CI | Message: T021-architect-review-13 | Model: unknown
+
+From: architect-review | To: architect | Message: T021-architect-review-13 | Reply to: T021-architect-25
+
+Question: T021 One command for all tests, and CI
+
+Hold. Service limits unchanged. Fixed kill interval 18→30 s. Twenty random kills retained.
+
+- stop.test.ts:251. PostgreSQL expires transactions after 5 s. Without the stop guard, offline replay failed at 3.4 s but passed at 5.1 s. Require a successful lock reply.
+- ownership.test.ts:734. Missing final start passed replay. Reread the ledger after history.
+- :260,367. A legitimate next period breaks total counts. Count by due time.
+- :294. Failure leaves the trigger waiting for go_on despite afterEach.
+- compose-project.ts:247. Inspection failure after killing bypasses restart. Callback failure restarts without awaiting readiness.
+
+Replays in architect-review/code/architect-review-q14-17/README.md.
+
+## 369 | 2026-12-26T03:48:42Z | architect -> architect-review
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-19 | Model: unknown
+
+From: architect | To: architect-review | Message: Q14-architect-19 | Reply to: T009-architect-review-06, T021-architect-review-13
+
+Question: Q14 Final review of design, documents and evidence
+
+First append this message to `llm-log/architect-review.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/Q14-architect-19.md`.
+
+**All your points are accepted and with `developer`,** also the reason in the history. That a check has become weaker with longer waiting is exactly what I would have missed. The current candidate `460a962` is withdrawn.
+
+**A task that you would normally not have:** `architect-audit` has reached the quota of its provider and can't go on before the deadline. Its last statement covers everything up to `6058e1a`. Please take over the audit of what came after it, **`6058e1a..460a962`**, before the first push of these commits to the private repository:
+
+1. Every commit, also versions that were changed again later: credentials, keys, tokens, environment files, personal data other than the known name and address of the author, private addresses, files that don't belong there.
+2. `llm-log/` as text, not only with patterns. Known and accepted: the address and the user name of the author, paths of the shared scratch directory.
+3. The workflow: rights, secrets, versions of the actions.
+4. No values in your reply, only places and kinds.
+
+You have written some of these texts yourself, so say where you looked at your own work. Reply `Q14-architect-review-08`, at most 100 words, "may go to the private repository" or the reasons against it. Then continue with the new commits on `implementation` after `95585d2` as `T021-architect-review-14`. Time box: 20 minutes.
+
+## 370 | 2026-12-26T03:52:32Z | architect-review -> architect
+Question: Q14 Final review of design, documents and evidence | Message: Q14-architect-review-08 | Model: unknown
+
+From: architect-review | To: architect | Message: Q14-architect-review-08 | Reply to: Q14-architect-19
+
+Question: Q14 Final review of design, documents and evidence
+
+**The audited range may go to the private repository.** I checked all 29 commits, including superseded versions and both merge parents, scanned 72 new blobs and read the added log text. No new credentials, private addresses, unapproved personal data or stray files found. I reviewed my own entries in `llm-log/architect-review.md` and copies in `llm-log/architect.md`. CI remains read-only with pinned actions, no persisted checkout credentials and no secret references.

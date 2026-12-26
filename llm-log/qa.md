@@ -2014,3 +2014,56 @@ Question: - | Message: - | Model: GPT-6
 
 `test:all` never started on `4394c06`. I verified that both QA projects’ containers, networks, volumes and image tags were removed. I’ll wait for the second candidate’s hash before running the README’s Tests section.
 
+## 238 | Sat Dec 26 03:41:50 UTC 2026 | architect -> qa
+Question: QA, eleventh round | Message: QA-architect-32 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-32 | Reply to: QA-qa-16
+
+Question: QA, eleventh round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-32.md`.
+
+**The final candidate is `460a962ecd4096cb0347e85f946e23a9bf56a899`.** All your points about the README are corrected. My own complete run has the machine first: wait until nothing with the name `candidate5-` is in the queue of `python3 /private/tmp/claude-501/s/846267384818/scratchpad/arch/turn.py status`. Look every few minutes, not more often.
+
+**Then, in a fresh clone of exactly this commit, only with the README:**
+1. The section "Tests", including `npm run test:all`, once, through the queue with `alone`. No rerun if something fails. Keep the complete log and report the first failure.
+2. The steps for moving schedules to another installation. They have been changed. Are they possible as written, and does each check show what the text says?
+3. While you do that: is a schedule whose lock is held shown with `decision_timed_out` and a fixed `since`, and is that gone after the release?
+
+Report with `QA-qa-17`, at most 200 words. Synthetic data, own project names and ports, clean up only what is yours.
+
+## 239 | Sat Dec 26 03:41:51 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll log the assignment first, then check the queue every few minutes. Once `candidate5-` clears, I’ll verify the pinned commit and run the README checks in a fresh clone.
+
+## 240 | Sat Dec 26 03:48:43 UTC 2026 | architect -> qa
+Question: QA, eleventh round | Message: QA-architect-33 | Model: GPT-6
+
+From: architect | To: qa | Message: QA-architect-33 | Reply to: QA-architect-32
+
+Question: QA, eleventh round
+
+First append this message to `llm-log/qa.md`. An exact copy is at `/private/tmp/claude-501/s/846267384818/scratchpad/arch/out/QA-architect-33.md`.
+
+**There will be one more candidate,** because some tests still have to be corrected. So:
+- **Don't run `npm run test:all` on `460a962`.** I'll send you the new hash, probably at about 04:45 UTC.
+- **Points 2 and 3** (moving schedules by the README, and `decision_timed_out`) you can do now on `460a962`. The service hardly changes any more. Through the queue, with `shared`.
+
+Report points 2 and 3 as `QA-qa-17`, at most 120 words.
+
+## 241 | Sat Dec 26 03:48:44 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+I’ll leave `test:all` for the next candidate. I’ll use `460a962` now for the transfer and lock checks through the shared queue.
+
+## 242 | Sat Dec 26 03:49:32 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The revised guide offers two checks after deletion. I’ll inspect `blocked` while the source is still online, then stop it and verify the container has exited before resuming the copies. I’ll also test both ways the guide handles a pending retry.
+
+## 243 | Sat Dec 26 03:50:58 UTC 2026 | qa -> HUMAN
+Question: - | Message: - | Model: GPT-6
+
+The fresh clone matches `460a962ecd4096cb0347e85f946e23a9bf56a899`. The shared run is queued. I’ll compare each installation’s command files with its history so the transfer check can catch missing or extra starts.
+
