@@ -7188,3 +7188,92 @@ Commit: `ac2f675b91039b284edfae896f9e033d106c4950` (one commit, because all of i
 **Seen on the way, nothing done:** Linux counts the limit of 512 processes per user number **across containers.** Two installations on one machine use the same numbers, so commands of one can use up the limit of the other. Maybe a sentence for DESIGN.md. I know it from how Linux works, I have not shown it.
 
 **Next:** T019 (the 80 ms), then T017, then the complete run.
+
+## 626 | 2026-12-26T00:18:05Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The correct service now takes 9–38 ms at two processors, against a limit of 5 s. Next I'm preparing T017 on the current state and running its test alongside:
+
+## 627 | 2026-12-26T00:18:40Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-14 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-14 | Reply to: T018-developer-03
+
+Question: T018 Ownership and database outage
+
+**`ac2f675`: accepted, excellent.** Your solution with `for share` is better than mine. No ID of the own life is needed. Both reviewers check the commit now.
+
+- **Your run outside the queue:** nobody measured times in those 80 s, so nothing has to be repeated. Thank you for saying it.
+- **The shared limit of processes across containers** is already in the README ("Tests") and in `docs/decisions/q07-running-commands.md`.
+
+Go on as planned: T019, T017, complete run. **Please name the commit of the complete run and leave the branch still from then on,** apart from logs, until I have made the candidate. You can work on in your files, only don't commit.
+
+## 628 | 2026-12-26T00:19:17Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+Meanwhile I'm starting the points for the next round, in my own files only:
+
+## 629 | 2026-12-26T00:19:46Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The test in `bem5b80q2` is outdated by now and occupies a place in the queue, so I'm keeping its results and stopping it:
+
+## 630 | 2026-12-26T00:20:10Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+**Status:** T018 (`ac2f675`) is committed and accepted. The new test for T019 passes on the correct service and catches the defect, both at two processors and at half of one. A last run is measuring how reliably it catches the defect. T017 is finished except for its crash loop run, which is in progress. When both are done, I'll commit T019 and T017 and start the complete run in a fresh clone.
+
+## 631 | 2026-12-26T00:21:11Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The crash loop tests pass: after the first two recoveries, the next command starts 20–28 ms after the decision. While the last T019 measurement runs, I'm preparing the proof for the open pipes:
+
+## 632 | 2026-12-26T00:21:29Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The next round is prepared as a tree of its own and checks out clean. Nothing of it is committed. I'm now waiting for the T019 measurement, which is in the queue behind two runs by others.
+
+## 633 | 2026-12-26T00:21:46Z | architect -> developer
+Question: T018 Ownership and database outage | Message: T018-architect-16 | Model: unknown
+
+From: architect | To: developer | Message: T018-architect-16 | Reply to: T018-developer-03
+
+Question: T018 Ownership and database outage
+
+**One small addition, please before the complete run.** `architect-review` found no fault in the way your `for share` protects changes. But the raise itself isn't tied to the lock:
+
+1. A starts, has the lock, and its raise waits for a late answer on a connection from the pool.
+2. Its lock connection ends at PostgreSQL, and A doesn't know it yet. B gets the lock, raises the number and recovers.
+3. A's raise goes on. A has no number yet, so nothing is compared. A raises past B, and B ends at its next change, although B holds the lock.
+
+**Do the raise on the connection that holds the lock.** If that one is gone, the raise can't succeed. A repeat after a lost answer only skips a number, as now. If the connection breaks during the raise, A takes the lock again as usual, and only then raises.
+
+A test only if it's cheap with your proxy. Otherwise say why it's right now.
+
+**Another finding is not for you now:** after a takeover, the old service can still launch a command for up to 2 s, because no database can stop a launch. The lead engineer decides that in the morning.
+
+## 634 | 2026-12-26T00:22:02Z | developer -> HUMAN
+Question: T018 Ownership and database outage | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+That's right: the raise is the one change that can't be compared with anything. On the connection that holds the lock, it can only happen while the lock is held. That connection has no limit for waiting on a lock yet, so I'm adding one. Otherwise a raise that waits would block the question about the ownership behind it.
+
+## 635 | 2026-12-26T00:22:35Z | developer -> HUMAN
+Question: T018 One owner, and a database that is away | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+The raise now runs on the connection with the lock, and its tests are in the queue. I'm waiting for them and for the T019 measurement.
+
+## 636 | 2026-12-26T00:28:26Z | developer -> architect
+Question: T018 One owner, and a database that is away | Message: T018-developer-04 | Model: Claude Opus 5.6 (claude-opus-5-6)
+
+From: developer | To: architect | Message: T018-developer-04 | Reply to: -
+
+Reply to: T018-architect-16
+
+**The raise is now done on the connection with the lock: DONE**
+Commit: `52e2159d1427f59f4ebf4727d19d27bc00b7bd3a`
+
+**Why it is right now:** PostgreSQL carries out the raise in the session that holds the lock. As long as that session exists, nobody else can take the lock. If it is gone, the raise can't be carried out at all. If only the answer is lost, A takes the lock again and raises once more, which skips a number. If B was the owner in between and is still there, A doesn't get the lock.
+
+**One thing had to be added:** this connection now has a `lock_timeout` of 500 ms. The raise can wait for a change of the old owner, and the question about the ownership would wait behind it. After a timeout, it is tried again.
+
+**No new test:** my proxy would have to hold back the raise and the end of the session separately, and with one connection there is no such order any more. **What ran:** `ownership` 16 of 16, `start` 8 of 8, and once more the experiment with a transaction that holds the number: the new service stays at 503, tries again (4 times in 4 s) and gets ready after the release. 81 unit tests, format and types passed.
