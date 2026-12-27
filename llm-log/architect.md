@@ -56164,3 +56164,213 @@ push command that pushes all outstanding commits to main.
 
 I will perform the push myself.
 
+
+## 1678 | 2026-12-26T20:58:31Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human | Recovered afterwards from the original session history
+
+The final GitHub CI failed in npm run test:kill:defect.
+
+Six of seven deliberate defects were correctly detected.
+
+The failing mutation is:
+
+"The recovery closes an interrupted occurrence of an
+overdue schedule as succeeded."
+
+KILL_SEED=327761666
+
+Failure at test/kill/kill.test.ts:313:18:
+
+AssertionError:
+random-0, due 2026-12-26T20:45:54.262Z: no success
+
+Actual: interrupted
+Expected: succeeded
+
+The underlying kill test failed, but the defect runner
+reported THE DEFECT WAS NOT CAUGHT.
+
+Investigate this specific failure.
+
+1. Inspect defect.ts and kill.test.ts.
+2. Determine whether the mutation was actually detected
+   through a different assertion than expected.
+3. Determine whether this is a flaky test, an overly
+   restrictive detection criterion, a timing issue,
+   or a genuine product defect.
+4. Reproduce with the exact seed in an isolated copy
+   if necessary.
+5. Recommend the smallest correct solution.
+
+Do not weaken assertions, reduce coverage or introduce
+automatic retries to conceal failures.
+
+READ-ONLY INVESTIGATION ONLY.
+Do not modify project files, including logs.
+Do not commit or push.
+Report findings before making any changes.
+
+
+## 1679 | 2026-12-26T20:58:33Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6) | Recovered afterwards from the original session history
+
+I'll read the defect runner and the kill test first. No project files or logs will be changed.
+
+
+## 1680 | 2026-12-26T21:02:20Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6) | Recovered afterwards from the original session history
+
+I've reproduced the exact failure. I'll remove my copies and confirm that the project is untouched.
+
+
+## 1681 | 2026-12-26T21:02:34Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6) | Recovered afterwards from the original session history
+
+**The defect was caught, but by a different assertion than the runner expects.** The product and the kill test are fine. The fault is an overly narrow detection pattern in `defect.ts`, and timing decides whether it shows.
+
+## What happened
+The mutation marks every interrupted occurrence of an overdue schedule as `succeeded`. `kill.test.ts` has two checks that can catch this, and the kill's timing decides which one fires first:
+
+| When the kill hits | Assertion that fires |
+|---|---|
+| While the command is working | Line 309: `a success without a complete run in the file` |
+| After the command wrote its `end` line, but before the result is saved | Line 313: `no success` (actual `interrupted`, expected `succeeded`) |
+
+Your CI run hit the second case. `defect.ts:166` accepts only the first message, so it reported "NOT CAUGHT". `random-0` is the likeliest place for this: its command works for only 0.1 s and it is checked first.
+
+## Reproduction
+I ran the random kill test once per variant with your seed, in isolated copies:
+
+| Service | Result |
+|---|---|
+| Correct | Passed |
+| Correct, saving delayed by 400 ms | Passed |
+| Mutated | Failed at line 309 |
+| Mutated, saving delayed by 400 ms | **Failed with your exact message, for `random-0`** |
+
+The seed fixes only the planned kill times, not how they line up with the commands, so the same seed can end either way. I haven't seen the CI logs themselves.
+
+**Not a product defect:** the real service saves the attempt's result and the occurrence's outcome in one transaction (`src/runs.ts:285`). The history reads both in one SQL statement, so a correct service cannot show this contradiction.
+
+## Smallest correct solution
+Change only the `expected` pattern of this one defect, plus a short comment:
+
+```ts
+expected:
+  /a success without a complete run in the file|: no success\s+\+ actual - expected\s+\+ 'interrupted'\s+- 'succeeded'/,
+```
+
+- **Still strict:** line 313 counts only with exactly `interrupted` instead of `succeeded`. Against my four logs, the pattern recognizes both mutated runs and neither correct one.
+- **No lost coverage:** no assertion, test, seed or time limit changes, and there are no retries.
+- **Why not reorder the assertions:** in the delayed run, all nine false successes of `random-0` were of the second kind, so checking line 309 first for each schedule would still have failed.
+
+Re-running the failed job would probably turn it green, but the weakness would remain.
+
+## Current state
+No project files or logs were changed, and nothing was committed. HEAD is still `b2f699d`, and the working tree is clean. The fix would be one new commit that changes only `test/kill/defect.ts`, followed by your push and a new CI run. Because you closed the logs, I would add no entries for this unless you want them.
+
+Do you want me to make this change in `test/kill/defect.ts`, run all seven defects in an isolated copy, and create one local commit without log entries?
+
+
+## 1682 | 2026-12-26T21:06:39Z | HUMAN -> architect
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: human | Recovered afterwards from the original session history
+
+Approved. Implement your proposed minimal correction.
+
+Change only test/kill/defect.ts:
+- Extend the expected pattern for this specific mutation
+  to recognize both legitimate assertion failures.
+- Add a short explanatory comment.
+
+Keep all existing assertions, time limits, seeds and
+coverage unchanged. No automatic retries.
+
+Verification:
+- Run all seven deliberate defects in an isolated copy.
+- Confirm that all seven are detected.
+- Verify both legitimate failure patterns and ensure
+  unrelated failures are rejected.
+- Run formatting, type checks and unit tests.
+
+Do not modify production code, CI configuration,
+documentation or existing logs.
+
+Create one local commit on main:
+
+test: recognize both valid failure modes of the overdue recovery mutation
+
+Keep repository logging closed as previously agreed.
+Confirm that the working tree is clean.
+
+Return the verification results, final SHA and exact
+safe push command.
+
+Do not push. I will push manually.
+
+
+## 1683 | 2026-12-26T21:06:44Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6) | Recovered afterwards from the original session history
+
+I'll make the edit, then run the quick checks in an isolated copy before the full defect run.
+
+
+## 1684 | 2026-12-26T21:07:01Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6) | Recovered afterwards from the original session history
+
+The quick checks pass. Both real failures are accepted, and everything unrelated is rejected. Now the full run of all seven defects, alone on the machine because some of them measure time.
+
+
+## 1685 | 2026-12-26T21:07:03Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6) | Recovered afterwards from the original session history
+
+The full run of all seven defects is under way in the isolated copy. It takes a few minutes, and I'll commit only if all seven are detected. The change to `test/kill/defect.ts` is in place but not committed yet.
+
+
+## 1686 | 2026-12-26T21:10:22Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6) | Recovered afterwards from the original session history
+
+The run finished with exit code 0. Before committing, I'm checking each result and whether the new pattern rejects the output of the other six defects.
+
+
+## 1687 | 2026-12-26T21:10:27Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6) | Recovered afterwards from the original session history
+
+All seven were detected, and the pattern rejects the other six outputs. Committing.
+
+
+## 1688 | 2026-12-26T21:10:37Z | architect -> HUMAN
+Question: Q14 Final review of design, documents and evidence | Message: - | Model: Claude Opus 5.6 (claude-opus-5-6) | Recovered afterwards from the original session history
+
+**The fix is committed on local `main`, and all seven deliberate defects are detected. Nothing has been pushed.**
+
+- **Final SHA:** `5d6ab0832daa0139a60d511f67ed7c510cdcff56`
+
+```sh
+git push --no-follow-tags origin 5d6ab0832daa0139a60d511f67ed7c510cdcff56:refs/heads/main
+```
+
+## The change
+Only `test/kill/defect.ts` changed: the expected pattern of this one mutation, plus a two-line comment. Assertions, time limits, seeds, coverage, production code, CI, documentation and logs are untouched, and there are no retries.
+
+## Verification
+| Check | Result |
+|---|---|
+| All seven defects, first run in an isolated copy | **7 of 7 detected** |
+| Formatting, type check and build | Passed |
+| Unit tests | 148 of 148 passed |
+| Both valid failures (lines 309 and 313) | Accepted |
+| Correct service, with and without the delay | Rejected |
+| Output of the other six defects | Rejected |
+| Six altered outputs, such as a timeout, a different assertion, or `failed` instead of `interrupted` | Rejected |
+
+In the full run, this mutation happened to fail at line 309. I checked the line 313 case against the output from my earlier reproduction, which has the same error as your CI run.
+
+I didn't repeat the integration tests, the regular kill tests or the chaos mode, because none of them use `defect.ts`. No other agent reviewed this commit.
+
+## State
+- **Working tree:** clean; `git status --porcelain` returns nothing.
+- **Outgoing history:** exactly this one commit, a normal fast-forward from `b2f699d`. I compared against the local `origin/main` and did not contact GitHub.
+- **Logging:** still closed, so this fix has no log entries.
+
+After your push, wait until all six CI jobs pass on `5d6ab08` before you submit.
+
